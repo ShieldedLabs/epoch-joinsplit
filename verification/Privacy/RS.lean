@@ -75,11 +75,6 @@ structure Tape (Y : Type) [AddCommGroup Y] [Module F Y] where
 namespace Tape
 variable (p : Tape Y)
 
-/-- One extra direction suffices on the entire forest. -/
-def Pass := Function.Surjective (p.view.comp p.scatter) ∧
-    ∃ r, let v := p.scatter r
-         p.view v = 0 ∧ p.first.Moves v ∧ p.middle.Moves v ∧ p.last.Moves v
-
 def forest (x v : Word) (hv : p.view v = 0) : Forest F F :=
   ⟨p.first.tree 0 x v hv,p.middle.tree 1 x v hv,p.last.tree 2 x v hv⟩
 
@@ -166,10 +161,5 @@ theorem between (x z : Word) (move : p.Protected)
   exact p.line l D _ _ hv h₁ h₂ h₃ prior cap
 
 end Tape
-
-/-- Coordinate count after replacing the transmitted equations by their
-independent degrees of freedom. The 32 omitted terminal values are
-recovered, and the announcement is fixed by the public claim. -/
-abbrev Coordinates := Fin 2247 → F
 
 end Ironwood.Privacy.RS

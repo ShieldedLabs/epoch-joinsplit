@@ -190,26 +190,15 @@ def covered : Prop :=
 
 def pass : Prop := p.covered c ∧ p.tape.Protected
 
-variable (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F) (abort : ℝ)
-
-def real (x : Word) := if p.pass c then p.tape.real l D x else abort
-def sim := if p.pass c then p.tape.simulateFrom l D c.dummy else abort
-
-theorem privacy (x : Word) (hx : c.form x = c.target)
+/-- Once the two conditions hold, no release policy enters the argument. -/
+theorem privacy (ok : p.pass c) (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
+    (x : Word) (hx : c.form x = c.target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
-    |p.real c l D abort x - p.sim c l D abort| ≤ (1 + a + b) / (2:ℝ)^128 := by
-  unfold real sim
-  split
-  · rename_i h
-    apply p.tape.between l D x c.dummy h.2 _ prior cap
-    have same : x - c.dummy ∈ LinearMap.ker c.form := by
-      rw [LinearMap.mem_ker,map_sub,hx,c.solves x hx,sub_self]
-    have mem : p.view x - p.view c.dummy ∈
-        LinearMap.range (p.view.comp (LinearMap.ker c.form).subtype) :=
-      ⟨⟨_,same⟩,map_sub p.view x c.dummy⟩
-    exact h.1 mem
-  · rw [sub_self,abs_zero]
-    positivity
+    |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ (1 + a + b) / (2:ℝ)^128 := by
+  apply p.tape.between l D x c.dummy ok.2 _ prior cap
+  have same : x - c.dummy ∈ LinearMap.ker c.form := by
+    rw [LinearMap.mem_ker,map_sub,hx,c.solves x hx,sub_self]
+  exact ok.1 ⟨⟨_,same⟩,map_sub p.view x c.dummy⟩
 
 end Plan
 end Ironwood.Privacy.RS.Concrete

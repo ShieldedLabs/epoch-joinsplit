@@ -74,33 +74,37 @@ theorem private_release (test : Option Solver) (x : Word) (hx : c.form x = c.tar
     |p.release c abort test (p.tape.real l D x) -
      p.release c abort test (p.tape.simulateFrom l D c.dummy)| ≤
       (1 + a + b) / (2:ℝ)^128 := by
-  have safe := p.privacy c l D abort x hx prior cap
-  cases test with
-  | none => exact safe
-  | some solver =>
-    simp only [release]
-    by_cases good : p.pass c
-    · simp only [real,sim,good,ite_true] at safe
+  have reject : |abort - abort| ≤ (1 + (a : ℝ) + b) / 2^128 := by
+    rw [sub_self,abs_zero]; positivity
+  by_cases good : p.pass c
+  · have safe := p.privacy c good l D x hx prior cap
+    cases test with
+    | none => simpa only [release,good,ite_true] using safe
+    | some solver =>
       apply Tape.average
       intro d
       split
       · exact safe
-      · rw [sub_self,abs_zero]; positivity
-    · have unit : |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ 1 := by
-        rw [Tape.real,Tape.simulateFrom,← Draw.mean_sub]
-        refine le_trans (Draw.abs_mean_le _ _) ?_
-        refine le_trans ?_ (Draw.mean_const (Draw.uniform Masks) _).le
-        refine Draw.mean_mono _ fun _ _ => abs_sub_le_iff.mpr ?_
-        constructor <;> exact (sub_le_self _ (evalSimProb_nonneg ..)).trans (evalSimProb_le_one ..)
-      rw [← Draw.mean_sub]
-      refine le_trans (Draw.abs_mean_le _ _) (le_trans ?_
-        ((p.false_accept c solver good).trans (div_le_div_of_nonneg_right ?_ (by positivity))))
-      · apply Draw.mean_mono
-        intro d _
-        split
-        · exact unit
-        · rw [sub_self,abs_zero]
-      · exact le_trans (le_add_of_nonneg_right (Nat.cast_nonneg a)) (le_add_of_nonneg_right (Nat.cast_nonneg b))
+      · exact reject
+  cases test with
+  | none => simpa only [release,good,ite_false] using reject
+  | some solver =>
+    simp only [release]
+    have unit : |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ 1 := by
+      rw [Tape.real,Tape.simulateFrom,← Draw.mean_sub]
+      refine le_trans (Draw.abs_mean_le _ _) ?_
+      refine le_trans ?_ (Draw.mean_const (Draw.uniform Masks) _).le
+      refine Draw.mean_mono _ fun _ _ => abs_sub_le_iff.mpr ?_
+      constructor <;> exact (sub_le_self _ (evalSimProb_nonneg ..)).trans (evalSimProb_le_one ..)
+    rw [← Draw.mean_sub]
+    refine le_trans (Draw.abs_mean_le _ _) (le_trans ?_
+      ((p.false_accept c solver good).trans (div_le_div_of_nonneg_right ?_ (by positivity))))
+    · apply Draw.mean_mono
+      intro d _
+      split
+      · exact unit
+      · rw [sub_self,abs_zero]
+    · exact le_trans (le_add_of_nonneg_right (Nat.cast_nonneg a)) (le_add_of_nonneg_right (Nat.cast_nonneg b))
 
 end Plan
 end Ironwood.Privacy.RS.Concrete

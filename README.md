@@ -45,7 +45,8 @@ Start with [the typed theorem](verification/Boundary/Typed.lean) and its
 [Lean review guide](verification/AuditTyped.lean). The theorem assumes a
 typed transcript. Relating it to the Rust byte parser and challenge
 generation remains open.
-The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
+The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
+views and the checks required before release. The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
 [full randomized check](docs/verification/rs-rank.md).
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.

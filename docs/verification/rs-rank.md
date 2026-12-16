@@ -71,14 +71,16 @@ route uses a fresh trial on each proof.
 ## Why these matrices
 
 This is the white-box argument for the [checker](../../src/outer/rank.rs).
-Lean proves the [block argument](../../verification/Privacy/RSBlocks.lean)
-and [backwards reconstruction](../../verification/Privacy/RSSender.lean).
-The [reduction theorem](../../verification/Privacy/RSReduction.lean)
-shows that these certificates imply the full test when the reduced
-coordinates reconstruct the disclosed fields and use the same masks,
-openings and encoders. The local lift identities, reconstruction and
-correspondence of the Rust matrices to these hypotheses still require
-human review. The randomized route checks the proposed results directly.
+Lean uses [one block solve](../../verification/Privacy/RSBlocks.lean)
+both to match the visible coordinates and to move hidden leaves. The
+[reduction certificate](../../verification/Privacy/RSReduction.lean)
+uses the full plan's mask map, encoders and opened sets directly.
+It supplies local lift equations, residual ranks and reconstruction of
+the public fields. Lean recovers the mask announcement by running the
+pairings backwards. With this certificate, `PublicTape.publish_reduced`
+eliminates the full check from both experiments on a successful tape.
+Checking that the Rust matrices actually supply the certificate remains
+a human review task. The randomized route checks proposed solutions directly.
 
 * Write a pair as $E=W'+rD$, $O=W'+(1+r)D$, where the successor $W'$
   is fixed and $D=E+O$. Starting with all 128 terminal coordinates,
@@ -121,10 +123,10 @@ At stage entry exclude the high coefficients of one slope lane from
 the solve. With the successor fixed to zero that lane can then equal
 the polynomial vanishing precisely on the opened positions, since
 the additive basis spans the required degrees. It moves each other
-leaf. Lift to earlier stages with all observations zero. This gives one
-kernel direction per stage. A uniform combination fails at any given
-hidden leaf with probability at most $2^{-128}$, so a simultaneous
-direction exists by the union bound.
+leaf. Lift to earlier stages with all observations zero. At each stage, choose a scalar that avoids
+cancellation at every hidden position in that stage. Each position
+excludes at most one scalar and there are fewer positions than field
+elements. Later lifts preserve the stages already handled.
 
 ## Scope
 

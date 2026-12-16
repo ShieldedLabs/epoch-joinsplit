@@ -42,19 +42,21 @@ theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
   rw [(L.mixed I _ e.a e.d).correct,CharTwo.add_eq_zero] at h
   exact h.symm
 
+/-- Rejection and proof release see only the public messages. Both
+experiments use precisely this rule, including the optional trial. -/
+def publish (y : Seeds) (observe : Plan → ℝ) :=
+  match e.outer y with
+  | none => abort
+  | some v => v.release (e.claim L I y) abort (e.solver y) (observe v)
+
 def real := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun p =>
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    match e.outer y with
-    | none => abort
-    | some v => v.release (e.claim L I y) abort (e.solver y) (v.tape.real l (D y) (t p))
+    e.publish L I abort y fun v => v.tape.real l (D y) (t p)
 
 def simulate := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun y =>
-    match e.outer y with
-    | none => abort
-    | some v => v.release (e.claim L I y) abort (e.solver y)
-        (v.tape.simulateFrom l (D y) (e.claim L I y).dummy)
+    e.publish L I abort y fun v => v.tape.simulateFrom l (D y) (e.claim L I y).dummy
 
 theorem joint (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
     (placed : Placed L I (e.inner.proof I w).2 t)
@@ -67,17 +69,13 @@ theorem joint (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
     positivity
   · rename_i nz
     let perm := exchange (e.inner.clear I w) (e.inner.plan I) nz
-    rw [Tape.permutation perm (fun y => match e.outer y with
-      | none => abort | some v => v.release (e.claim L I y) abort (e.solver y)
-        (v.tape.simulateFrom l (D y) (e.claim L I y).dummy))]
+    rw [Tape.permutation perm (fun y => e.publish L I abort y fun v =>
+      v.tape.simulateFrom l (D y) (e.claim L I y).dummy)]
     apply Tape.average
     intro p
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    have eq : perm p = y := rfl
-    dsimp only
-    rw [eq]
-    change |(match e.outer y with
-      | none => abort | some v => v.release (e.claim L I y) abort (e.solver y) (v.tape.real l (D y) (t p))) - _| ≤ _
+    change |e.publish L I abort y _ - e.publish L I abort y _| ≤ _
+    unfold publish
     cases e.outer y with
     | none => simp only [sub_self,abs_zero]; positivity
     | some v => exact v.private_release _ l (D y) abort _ (t p) (e.correct L I w t ok placed p) prior (cap y)

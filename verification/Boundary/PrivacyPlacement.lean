@@ -1,4 +1,5 @@
 import Privacy.Supported
+import Privacy.RSView
 
 /-! Link the RSM2 circuit and checked layout to the privacy sender.
 Trim only omitted witness pairs. Each mask is installed at its own
@@ -16,19 +17,15 @@ def rsBits {n : ℕ} (v : R1CS.Witness n) := unpackWords (trim p.data v)
 def rsWord {n : ℕ} (v : R1CS.Witness n) :=
   place p.layout (DriftLab.Frobenius.pack gf128TraceBasis (p.rsBits v))
 
-def rsScatter : (Fin 3597 → GF128) →ₗ[GF128] Word :=
-  Mask.scatter.comp (LinearMap.pi fun i : Mask.Addresses 16 4 13 =>
-    LinearMap.proj (Mask.Weights.slot i))
-
 theorem rsSeparated : Separated p.layout := p.distinct.separated
 
 /-- Opening data at all private, pad and helper addresses are unchanged
 by adding the mask. The mask functional itself may change. -/
 theorem rsMasked {I : Circuit} {v : Packed} {t : Seeds → Word}
-    (clear : Placed p.layout I v t) (r : Seeds → Fin 3597 → GF128) :
-    Placed p.layout I v (fun a => t a + rsScatter (r a)) := by
+    (clear : Placed p.layout I v t) (r : Seeds → RS.Masks) :
+    Placed p.layout I v (fun a => t a + RS.Concrete.scatter (r a)) := by
   have same (a : Seeds) (j : Slot) (h : Bridge.Available j) :
-      get (t a + rsScatter (r a)) j = get (t a) j := by
+      get (t a + RS.Concrete.scatter (r a)) j = get (t a) j := by
     change get (t a) j + (if h : Mask.marked 13 (Commitment.Address.flat j.1 j.2)
       then r a (Mask.Weights.slot ⟨j,h⟩) else 0) = _
     rw [dite_eq_right h,add_zero]
@@ -49,9 +46,9 @@ theorem rsMasked {I : Circuit} {v : Packed} {t : Seeds → Word}
   · exact fun a => (same a _ sep.s).trans (clear.second a)
   · exact fun a => (same a _ sep.c).trans (clear.helper a)
 
-theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : Fin 3597 → GF128)
+theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : RS.Masks)
     (i : Mask.Addresses 16 4 13) :
-    get (p.rsWord v a + rsScatter r) i.val = r (Mask.Weights.slot i) := by
+    get (p.rsWord v a + RS.Concrete.scatter r) i.val = r (Mask.Weights.slot i) := by
   have disjoint : ¬∃ j : Part p.layout, j.slot = i.val := by
     rintro ⟨j,eq⟩
     exact p.distinct.free j (eq.symm ▸ i.property)
