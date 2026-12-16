@@ -9,6 +9,10 @@ The runner and CSVs also retain the published parameters as `default`.
 The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
 cover proving and verification after preparation.
 
+On 17 December 2026 we added a MacBook Pro M4 Pro and a Galaxy S23, measured
+with the same runner at [`7d9a586`](https://github.com/ShieldedLabs/epoch-joinsplit/tree/7d9a586f).
+Their rows are in the three CSVs. The slides do not include them.
+
 Fast and Compact are experimental parameter choices for the same circuit.
 The [runner](reproduce.py) stages each profile under `target/`, with separate
 proof identifiers and transcript domains. The results compare implementations
@@ -43,7 +47,8 @@ the key digest. On a MacBook Pro M4 Pro at eight workers the runner reports
 about 6.9 s of preparation with the Zcash pin and 1.6 s with the fork.
 
 The slides and CSVs used the Zcash pin on the MacBook Air and iPhone. Add
-`--halo2 upstream` to a `hinoki` command to reproduce them.
+`--halo2 upstream` to a `hinoki` command to reproduce them. The MacBook Pro
+and Galaxy S23 rows use the fork.
 
 ## Run on a Mac
 
