@@ -59,6 +59,7 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check rs-privacy` | Checks the ideal privacy theorem, rank tests and full trial on the fixture after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
+| `./check arithmetic` / `./check rust` | Re-extracts and checks selected Rust kernels. Requires [AArch64 and Aeneas](docs/verification/rust.md). |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |
 

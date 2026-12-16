@@ -63,6 +63,12 @@ case "${1:-}" in
         lake --wfail build Privacy.RSReduction Privacy.RSEndToEnd Checks
         lake env lean -DwarningAsError=true AuditRSM2.lean
         ;;
+    arithmetic)
+        verification/CheckRust.sh --arithmetic
+        ;;
+    rust)
+        verification/CheckRust.sh
+        ;;
     proofs)
         lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
@@ -83,7 +89,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|arithmetic|rust|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac
