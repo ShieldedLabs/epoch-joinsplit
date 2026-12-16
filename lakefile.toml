@@ -1,0 +1,44 @@
+name = "epoch-joinsplit"
+srcDir = "lean"
+defaultTargets = ["Circuit", "Proofs.Recovery.Check"]
+
+[[lean_lib]]
+name = "Model"
+
+[[lean_lib]]
+name = "Circuit"
+globs = ["Circuit.+"]
+
+[[lean_exe]]
+name = "export_fixture"
+root = "Tests.ExportFixture"
+
+[[lean_lib]]
+name = "Proofs"
+allowNonModules = true
+globs = ["Proofs.+"]
+
+[[lean_exe]]
+name = "export_recovery"
+root = "ExportRecovery"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "Spec"
+allowNonModules = true
+globs = ["Spec.+"]
+
+[[lean_exe]]
+name = "check_recovery"
+root = "Proofs.Recovery.Check"
+
+# The review surface has no dependency on the verification package.
+[[lean_lib]]
+name = "Security"
+allowNonModules = true
+globs = ["Security.+"]

@@ -1,0 +1,25 @@
+name = "joinsplit-verification"
+defaultTargets = ["Ironwood", "Boundary", "Checks"]
+
+# The proof project consumes the independent application and security specs.
+[[require]]
+name = "epoch-joinsplit"
+path = ".."
+
+[[require]]
+name = "drift"
+git = "https://github.com/ShieldedLabs/drift.git"
+rev = "919adb91e85075ee51b28b1bfd0878930332732d"
+
+[[lean_lib]]
+name = "Ironwood"
+globs = ["Ironwood.+"]
+
+[[lean_lib]]
+name = "Boundary"
+allowNonModules = true
+globs = ["Boundary.+"]
+
+[[lean_lib]]
+name = "Checks"
+allowNonModules = true

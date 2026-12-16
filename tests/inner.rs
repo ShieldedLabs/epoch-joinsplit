@@ -1,0 +1,64 @@
+//! Regression checks for the inner proof alone, independent of outer parameters.
+use epoch_joinsplit::{
+    inner::{
+        InnerError, InnerPads, InnerPowConfig, InnerProof, prove_inner, verify_inner_transcript,
+    },
+    r1cs::{KernelCircuit, WitnessGenerator, WitnessView, pack_witness_f128},
+    transcript::ChainedChannel,
+};
+
+#[test]
+fn inner_transcript_and_word_claim_are_stable() -> Result<(), String> {
+    let kernel = KernelCircuit::load("tests/fixtures/batch.iwk")?;
+    let c = kernel.layout();
+    let public = [1, 0x1212121212121212];
+    let private = [0x56u8; 8].into_iter().chain([0x9b; 8]).collect::<Vec<_>>();
+    let mut dense = vec![0; c.num_words()];
+    kernel.fill(&public, &private, &mut dense)?;
+    let dense = pack_witness_f128(&dense);
+    let m = c.packet_log as usize;
+    let pads = InnerPads::from_seed(m, &[43; 32]);
+    let channel = || ChainedChannel::new([96; 32]);
+    let prove = |threads, view| {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap();
+        let mut ch = channel();
+        let inner = pool.install(|| prove_inner(c, view, &pads, InnerPowConfig::NONE, &mut ch));
+        (inner, ch.state())
+    };
+    let (inner, state) = prove(1, WitnessView::dense(&dense));
+    let (other, other_state) = prove(4, WitnessView::dense(&dense));
+    assert_eq!(state, other_state);
+    assert_eq!(inner.proof, other.proof);
+    assert_eq!(inner.chals, other.chals);
+    assert_eq!(inner.coefficients(), other.coefficients());
+    assert_eq!(inner.v_final_honest, other.v_final_honest);
+
+    // Fixed before the cleanup. Bind the entire transcript and the resulting
+    // word claim so simultaneous prover and verifier changes cannot hide drift.
+    let mut fingerprint = blake3::Hasher::new();
+    fingerprint.update(&state);
+    for value in inner.coefficients().iter().chain([&inner.v_final_honest]) {
+        fingerprint.update(&value.lo().to_le_bytes());
+        fingerprint.update(&value.hi().to_le_bytes());
+    }
+    assert_eq!(
+        fingerprint.finalize().to_hex().as_str(),
+        "f814115093644ff7345f0fe75f7b45be46e625e0bf80ac502b7904397315ffa9"
+    );
+
+    let verify = |proof: &InnerProof| {
+        let mut ch = channel();
+        let challenges = verify_inner_transcript(m, proof, InnerPowConfig::NONE, &mut ch)?;
+        Ok((challenges, ch.state()))
+    };
+    assert_eq!(verify(&inner.proof), Ok((inner.chals, state)));
+    let mut malformed = inner.proof;
+    malformed.nonces.frob_nonces[6] = 1;
+    assert!(matches!(verify(&malformed), Err(InnerError::Channel(_))));
+    malformed.cts.sumcheck.pop();
+    assert_eq!(verify(&malformed), Err(InnerError::LengthMismatch));
+    Ok(())
+}

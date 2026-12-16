@@ -1,0 +1,56 @@
+# Epoch JoinSplit
+
+A research implementation of **Orchard Recovery JoinSplit**. The circuit checks
+that two input notes can be spent, two output notes are formed correctly, and
+the signed balance agrees with the public transaction. A Rust prover and
+verifier run the complete protocol using ordinary Reed–Solomon codes.
+
+[Transaction specification](lean/README.md) · [Circuit proof](docs/verification/circuit.md) · [Inner proof](docs/verification/inner.md) · [RS protocol](docs/protocol/rs.md) · [Benchmarks](benchmarks/README.md)
+
+## Run one transaction
+
+Use Rust via rustup and Lean via elan. Both toolchains are pinned. The first
+Lean build downloads dependencies and compiles the circuit exporter.
+Run these commands from the repository root.
+
+```sh
+./check prepare
+cargo run --release --locked --example recovery -- 8 1
+```
+
+The example loads the circuit, constructs a witness, generates one proof with
+eight prover workers, and verifies it twice with different worker counts.
+The [public test fixture](fixtures/recovery/README.md) spends notes worth 9 and
+5, creates notes worth 7 and 6, and releases 1 from the pool. Its spending key
+is public. Never use it for real funds.
+
+For single-transaction latency, read `load_to_first_proof_ms` on stderr.
+This includes preparation through serialization and stops before verification.
+The CSV on stdout breaks down proving time and reports proof size.
+
+## Verification status
+
+**Experimental.** The Lean results cover specific mathematical statements.
+There is no end-to-end security or zero-knowledge theorem for the Rust system.
+
+| Component | What is established |
+| --- | --- |
+| [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
+| [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
+| [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
+| [Outer proof](src/outer/mod.rs) | The RSM1 prover and verifier run in Rust. End-to-end extraction, privacy and full correspondence between Rust and Lean remain open. |
+
+See [the verification boundary](SECURITY.md) for assumptions and open questions.
+
+## Reproduce the checks
+
+| Command | What it checks |
+| --- | --- |
+| `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
+| `./check inner` | Builds the inner reduction and audits its dependencies. |
+| `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
+| `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |
+
+The [Rust example](examples/recovery.rs) is the shortest tour of the API.
+The [inner paper](docs/protocol/inner.pdf) explains the reduction. The
+[Lean guide](lean/README.md) maps each transaction rule to its proof.

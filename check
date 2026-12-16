@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+case "${1:-}" in
+    prepare)
+        cargo run --release --locked --example parameters
+        lake exe export_recovery
+        ;;
+    circuit)
+        lake --wfail build Proofs check_recovery export_fixture
+        lake env lean -DwarningAsError=true review/Circuit.lean
+        mkdir -p target
+        tmp=$(mktemp -d "$PWD/target/fixtures.XXXXXXXX")
+        trap 'rm -rf "$tmp"' EXIT
+        mkdir -p "$tmp/tests/fixtures"
+        generator="$PWD/.lake/build/bin/export_fixture"
+        (cd "$tmp" && "$generator")
+        diff -r tests/fixtures "$tmp/tests/fixtures"
+        .lake/build/bin/check_recovery
+        ;;
+    inner)
+        cd verification
+        lake --wfail build Boundary.InnerSoundness Checks
+        lake env lean -DwarningAsError=true AuditInner.lean
+        ;;
+    proofs)
+        cd verification
+        lake --wfail build
+        for name in AuditCircuit AuditInner; do
+            lake env lean -DwarningAsError=true "$name.lean"
+        done
+        ;;
+    integration)
+        cargo fmt --all --check
+        cargo test --release --locked -- --include-ignored
+        ;;
+    pricing)
+        python3 -m unittest discover -s benchmarks/codes
+        python3 benchmarks/codes/recovery.py
+        ;;
+    parameters)
+        lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
+        ;;
+    *)
+        echo "Usage: ./check {prepare|circuit|inner|proofs|integration|pricing|parameters}" >&2
+        exit 2
+        ;;
+esac

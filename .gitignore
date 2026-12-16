@@ -1,0 +1,10 @@
+/target/
+/.lake/
+.DS_Store
+/circuits/*.bin
+/circuits/*.iwk
+/verification/.lake/
+
+.ruff_cache/
+__pycache__/
+/benchmarks/joinsplit_phone/target/

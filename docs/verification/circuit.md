@@ -1,0 +1,170 @@
+# Recovery JoinSplit circuit verification
+
+[Start with the Lean review guide](../../lean/README.md) for the specification,
+R1CS semantics and theorem. This report tracks what has been checked.
+
+**Soundness is proved for the certified spending-key circuit.**
+[`Ironwood.Recovery.sound`](../../lean/Proofs/Recovery/Soundness.lean) takes
+the [certificate](../../lean/Proofs/Recovery/Certificate.lean) for a compiled circuit,
+200 public bytes and any witness satisfying the [R1CS](../../lean/Model.lean)
+under [the public packing](../../lean/Circuit/PublicInput.lean). It proves that
+`extract` returns a `Statement` and a private `Transfer` satisfying
+[`RecoveryJoinSplit.opens`](../../lean/Spec/RecoveryJoinSplit.lean) with the fixed
+[Orchard parameters](../../lean/Spec/Recovery/Orchard.lean). Encoding the statement
+reproduces all 200 supplied bytes. For a known statement `s`, `valid_of_satisfies`
+proves `RecoveryJoinSplit.valid Orchard.parameters s` from satisfaction on its
+encoding. `packedSound` gives the same extraction guarantee when
+copy equations are evaluated with [whole-word operations](../../lean/Proofs/Compiler/Wiring/PackedPorts.lean).
+Neither theorem assumes honest witness generation or the improbability of
+exceptional points.
+
+**Completeness is proved for the five Sinsemilla hash computations.**
+For a valid opening, Lean constructs their local witness values, including
+the equal-point case, without extra hash restrictions. **Full packed
+completeness remains open.** A single assignment must jointly satisfy the
+parent frames, all other frame invocations, all physical copy lanes and the
+public encoding. Individual constructions and the Rust fixture audit do
+not discharge those premises of [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
+
+## Artifact and scope
+
+The [exporter](../../lean/ExportRecovery.lean) and [checker](../../lean/Proofs/Recovery/Check.lean)
+share [one compilation function](../../lean/Circuit/Recovery.lean) that runs
+`JoinSplit.recovery` → `reachable lib root #[]` →
+`Compile.kernel defs (batchPorts := true)`. The checker generates the
+circuit in memory, [certifies its layout](../../lean/Proofs/Recovery/Check/Hashes.lean)
+and compares the encoded bytes with `circuits/recovery.iwk`.
+The theorem is quantified over certified circuits. Instantiation on this
+particular layout uses a successful run of `checkedRecovery`. The executable
+also checks the Recovery dimensions through `checkedDimensions`. Its result contains
+both inputs to the [binary circuit connection](../../verification/Boundary/Circuit.lean)
+for the same layout. Lean does
+not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/recovery/kernel.blake3) is
+`c14b9282f54219f0759506bb2b2a5d85c76fff6724852d51a7ef7aa58d4a0129`.
+
+| Quantity | Checked or measured value |
+|---|---:|
+| Encoded kernel | 388,153,110 bytes |
+| Groups | 139 |
+| Active frame invocations | 4,528 |
+| Batched copy ports | 70,578 |
+| Used word extent / capacity | 2,068,480 / 2,097,152 |
+| Used packet extent / capacity | 2,039,808 / 2,097,152 |
+| Packed private / public 128-bit elements | 981,904 / 13 |
+| Packed witness | 981,917 elements, 15,710,672 bytes |
+| Padded witness domain | 16 MiB |
+
+The [Recovery allocation](../protocol/rs.md#packing) leaves 48,519 elements
+free after the private values, pads, bridge helpers, reserved prefix and
+additional masks. These counts describe this layout. They do not establish
+a minimum, peak prover memory or proof size.
+
+The [residue builder](../../lean/Circuit/PastaResidues.lean) processes the
+first triple in each column before moving to the next triple. Carries enter
+the next layer. This changes the physical gate and witness order, so a proof
+for the previous kernel must be regenerated. The [certificate generator](../../lean/Proofs/Arithmetic/Residues/Leaf/Accumulator.lean)
+replays the same schedule. The checker independently validates the physical
+gate identities and their weighted sum coefficient by coefficient.
+
+For evaluation, [`Batched.holds_iff`](../../lean/Proofs/Recovery/Batched.lean)
+proves that reordering the pins of each linear form and batching consecutive
+frame invocations preserves satisfaction. Each pin list must be a permutation
+of the original, including repeated pins, and the batch widths must add up to
+the group's invocation count. `Batched.sound` then applies the existing
+Recovery extraction theorem. `Batched.tiled_sound` instantiates the theorem
+with pins grouped by source word and the greedy 8, 4, 2, 1 dispatch. It
+proves batch coverage for any division of the group into consecutive tiles
+whose lengths sum to the invocation count. These results concern the Lean model.
+Rust regression tests compare the optimized evaluation with the original
+matrices. The theorem does not verify the Rust implementation.
+
+The [specification](../../lean/Spec/RecoveryJoinSplit.lean) uses complete point
+addition to compute values in `transferRules`. The full predicate `opens`
+also requires `Sequential.defined`, the two checks per Sinsemilla digit
+from the [Orchard recovery frontend](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery.rs#L39-L77)
+and its [pinned gadget](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_gadgets/src/ecc/chip/complete_curve.rs#L233-L395).
+[Hinoki](https://github.com/zcash/halo2/pull/1021) supplies the upstream proving
+backend. The comparison covers these circuit rules at the stated revisions.
+It makes no claim about consensus adoption or formal equivalence to upstream Rust.
+
+The circuit covers one spending key, both viewing-key scopes, two inputs
+and two outputs. Each output uses its corresponding input nullifier as rho.
+The recovery tree has 32 levels with [level-specific internal contexts](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery/tree.rs#L92-L109).
+SigHash is copied as public data. Transcript binding, anchor recognition,
+duplicate nullifier rejection, qsk and note encryption are separate.
+Extracting witness values from an accepting protocol transcript and proving
+zero knowledge are outside this theorem.
+
+## Dependency map
+
+The [copy index](../../lean/Proofs/Recovery/Check/Copies.lean) locates candidate
+lanes. A candidate only counts once its physical equation is checked.
+[FieldFrames](../../lean/Proofs/Recovery/Check/FieldFrames.lean) returns contracts
+for multiplication, squaring, the MDS map and the fused partial round.
+[Layout](../../lean/Proofs/Recovery/Check/Layout.lean) connects those checks to the
+frame invocations used by the transaction. The [root certificate](../../lean/Proofs/Transaction/Root/Kernel.lean)
+records the facts needed for extraction. The [reverse construction](../../lean/Proofs/Transaction/Assembly/Root.lean)
+is separate and conditional on a joint opening witness.
+
+| Obligation | Evidence to check on that layout |
+|---|---|
+| Public input | [Codec](../../lean/Proofs/Transaction/Public/StatementCodec.lean) and [public packing](../../lean/Proofs/Transaction/Public/Packing.lean) connect 200 bytes to the unit and 25 words. Four canonical coordinates come from the producers. |
+| Conservation | [Adder](../../lean/Proofs/Arithmetic/Binary/PackedAdder.lean) → [balance frame](../../lean/Proofs/Transaction/Balance/Frame.lean) → [root flows](../../lean/Proofs/Transaction/Root/Wiring.lean). In reverse, [balance construction](../../lean/Proofs/Transaction/Balance/Witness.lean) → [placement](../../lean/Proofs/Transaction/Assembly/Placement.lean) → [root copy checks](../../lean/Proofs/Transaction/Root/CopiesExport.lean). |
+| Paths | [Aligned compression](../../lean/Proofs/Hash/Blake3/Aligned.lean), domain constants, swaps, guard and physical copies → [membership](../../lean/Proofs/Transaction/Membership/Correctness.lean). Only zero amounts bypass membership. |
+| Keys and notes | Personalized BLAKE2b, reductions, canonical point checks, scope selection, fixed windows, positional hashes and four-way variable multiplication → [key](../../lean/Proofs/Transaction/Keys/Export.lean), [input](../../lean/Proofs/Transaction/Inputs/Result.lean) and [output](../../lean/Proofs/Transaction/Outputs/Commitment.lean) contracts. |
+| Field operations | [Residue identity](../../lean/Proofs/Arithmetic/Residues/Identity.lean) and full schedules bind reduced products and squares, including the inline chord square. The linear map and fused power rounds must agree with the [Poseidon schedule](../../lean/Proofs/Hash/Poseidon/Schedule.lean) and the exact operand and return lanes. |
+| Extraction | [TransferProof.correct](../../lean/Proofs/Transaction/Transfer.lean) combines these contracts with publication, paths and balance. [Export checks](../../lean/Proofs/Transaction/TransferExport.lean) supply the two sides. |
+| Hash domains | [`Tuned.guarded`](../../lean/Proofs/Transaction/Root/HashDomains.lean) carries the five domain checks onto the extracted opening. [`sequential_iff`](../../lean/Proofs/Hash/Sinsemilla/DomainEquivalence.lean) ties their preimages to the specification. |
+
+The layout checks cover placement, bounds, cyclic, negacyclic and low
+residues, late squares, MDS maps,
+fused power rounds, four fixed-base tables and two variable-base products.
+The two GLV multipliers each use 65 signed digits. The
+[split existence proof](../../lean/Proofs/Curve/VariableBase/Split/ShortSplit.lean) is independent
+of the Rust decomposition algorithm.
+
+## Sequential hash and exceptional points
+
+For sequential accumulator A, selected generator S and k remaining digits,
+the [builder](../../lean/Circuit/JoinSplit/Group.lean) uses P = [2^(k+1)]A and
+T = [2^k]S. Two adjacent tables select T and 2T with the same ten bits.
+The circuit requires finite P, x(P) ≠ x(2T), and matching low y bits when
+x(P) = x(T). For P = T it returns 2T. P = −T and P = ±2T are rejected.
+The separate addition of commitment randomness uses complete addition.
+
+* [`allowed_iff`](../../lean/Proofs/Hash/Sinsemilla/Positional/Double.lean) proves exactly
+  the two distinct-x conditions of (A + S) + A. [`stepExact`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Step.lean)
+  and [`hashExact`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Hash.lean) prove the field
+  equations in both directions. Lean checks all 1,024 first digits in both
+  domains. [`opening_iff`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Transfer.lean)
+  applies the equivalence to all five preimages.
+* [Table certificates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Tables.lean) cover
+  109 position tables and both starts. [`run`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Chain.lean)
+  checks the input digits, padding, direct child-to-child copies and result
+  spans for one 51-digit key hash and four 109-digit note hashes. All 482
+  post-start additions use [`frameSound`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Frame.lean)
+  with two multiplications and one inline square each.
+* [`frameComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Witness.lean) constructs
+  the arithmetic inputs, gates and child connections.
+  [`hashComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Construction.lean) joins
+  them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
+  also supplies the corresponding caller input and result spans. Their
+  joint placement in the full packed witness is the outstanding step.
+
+## Reproduction
+
+Run from the root with Lean 4.36.0 and Rust 1.97.1. The root Lake package
+uses mathlib. It has no Epoch or DriftLab dependency.
+
+Generate the tables and kernel once with `./check prepare`. Run
+`./check circuit` to check the tracked fixtures in isolation, build all circuit
+proofs and compare the full kernel to the certified compilation.
+`./check proofs` includes the [circuit axiom audit](../../verification/AuditCircuit.lean).
+It rejects dependencies outside Lean's standard three axioms.
+
+Run `./check integration` to include the large fixture. The
+[Rust fixture audit](../../tests/recovery.rs) checks the digest, dense satisfaction,
+all packed values, the RS proof and rejection of changed anchor
+and SigHash values. This is runtime evidence on one fixture. The artifact
+serializer, Rust loader and Rust witness generator have no formal correspondence
+proof here.

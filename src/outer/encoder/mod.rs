@@ -1,0 +1,253 @@
+//! Stream Reed–Solomon evaluation blocks into Merkle caps.
+mod butterfly;
+mod cap;
+pub(crate) mod domain;
+mod kernel;
+pub(super) use kernel::xor_slice_into;
+
+use super::Stage;
+use crate::{
+    F128,
+    commitment::{Blake3Merkle as H, MerkleHasher, merkle::Digest},
+    eq::{accumulate_monomial_gf64_batch, monomial_weights_gf64},
+    field::{Gf64Reducer, PrecompGf64},
+};
+use cap::Cap;
+use domain::Domain;
+use rayon::prelude::*;
+
+pub(crate) struct Encoder {
+    pub shape: Stage,
+    pub id: u16,
+    pub(crate) domain: Domain,
+}
+
+pub(crate) struct Commitment {
+    cap: Cap,
+}
+
+impl Commitment {
+    pub fn root(&self) -> Digest {
+        self.cap.root()
+    }
+    pub fn open(&self, encoder: &Encoder, word: &[F128], q: &[usize]) -> (Vec<F128>, Vec<Digest>) {
+        self.cap.open(encoder, word, q)
+    }
+}
+pub(crate) fn transpose_folded_raw(
+    k: usize,
+    domain: &Domain,
+    q: &[usize],
+    weights: &[F128],
+    folds: &[F128],
+) -> Vec<F128> {
+    assert_eq!(q.len(), weights.len());
+    let mut main = vec![];
+
+    for (&pos, &w) in q.iter().zip(weights) {
+        let coords = domain.coords(pos, 0, domain.tw.len());
+        let scale = folds
+            .iter()
+            .zip(&coords)
+            .fold(w, |a, (&s, &x)| a.mul(F128::ONE.xor(s.mul_gf64(1 ^ x))));
+        main.push((coords[folds.len()..].to_vec(), scale));
+    }
+    let mut direct = vec![F128::ZERO; k >> folds.len()];
+    accumulate_monomial_gf64_batch(&mut direct, &main, true);
+    direct
+}
+
+impl Encoder {
+    pub fn new(id: u16, shape: Stage) -> Self {
+        Self {
+            id,
+            domain: Domain::new(shape.n(), shape.k),
+            shape,
+        }
+    }
+    fn block(&self) -> usize {
+        self.shape.k / 4
+    }
+
+    fn quarter(&self, msg: &[F128], pos: usize, out: &mut [F128]) {
+        let width = self.shape.width();
+        butterfly::contract(&self.domain, msg, width, pos, out);
+        butterfly::descend(&self.domain, width, pos, self.block().ilog2() as usize, out);
+    }
+
+    pub fn commit(&self, msg: &[F128]) -> Commitment {
+        let width = self.shape.width();
+        assert_eq!(msg.len(), width * self.shape.k);
+        // Stream quarters on large domains. The small exit fits a subtree at a time.
+
+        let mut roots = vec![[0; 32]; self.shape.n() / 64];
+        let block = self.block().max(64);
+        roots
+            .par_chunks_exact_mut(block / 64)
+            .enumerate()
+            .for_each_init(
+                || vec![F128::ZERO; block * width],
+                |buf, (i, out)| {
+                    let pos = i * block;
+                    if block == 64 {
+                        self.subtree(msg, pos, buf);
+                    } else {
+                        self.quarter(msg, pos, buf);
+                    }
+                    H::hash_encoded_caps(self.id, pos as u64, width, 6, buf, out);
+                },
+            );
+        Commitment {
+            cap: Cap::new(roots),
+        }
+    }
+
+    fn subtree(&self, msg: &[F128], pos: usize, out: &mut [F128]) {
+        let width = self.shape.width();
+        let weights = monomial_weights_gf64(&self.domain.coords(pos, 6, self.domain.tw.len()));
+        let red = Gf64Reducer::new();
+        // Reopening contracts many branches onto one small subtree. Collect
+        // the products unreduced, then reduce just once per output element.
+        let size = out.len();
+        let mut acc = vec![PrecompGf64::new(0).mul_unred(F128::ZERO); size];
+        let mut add = |src: &[F128], scale: u64| {
+            let w = PrecompGf64::new(scale);
+            for (a, &x) in acc[size - src.len()..].iter_mut().zip(src) {
+                *a = a.add(w.mul_unred(x));
+            }
+        };
+        for (v, &a) in msg.chunks_exact(size).zip(&weights).skip(1) {
+            add(v, a);
+        }
+        for ((dst, &x), a) in out.iter_mut().zip(msg).zip(acc) {
+            *dst = red.xor_reduce(x, a);
+        }
+        butterfly::descend(&self.domain, width, pos, 6, out);
+    }
+
+    pub fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
+        self.domain.terminal_value(word, pos)
+    }
+
+    pub fn transpose(&self, q: &[usize], weights: &[F128], folds: &[F128]) -> Vec<F128> {
+        transpose_folded_raw(self.shape.k, &self.domain, q, weights, folds)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        commitment::verify_multiproof, eq::eq_table, outer::probes::dot,
+        sumcheck::fold_layer_in_place,
+    };
+
+    // Compare against direct evaluation without shared butterfly kernels.
+    use crate::field::gf64_mul;
+    fn dense_root(enc: &Encoder, word: &[F128]) -> Digest {
+        use crate::commitment::merkle::blake3::{hash_leaf_portable, hash_parent_portable};
+        let s = enc.shape;
+        let evaluate = |pos: usize, input: &[F128]| {
+            // Compute normalized subspace polynomials directly, independently of the FFT.
+
+            let coords: Vec<_> = (0..s.k.ilog2())
+                .map(|i| {
+                    let product =
+                        |x: usize| (0..1 << i).fold(1, |p, j| gf64_mul(p, (x ^ j) as u64));
+                    gf64_mul(
+                        product(pos),
+                        crate::field::gf64_inv(product(1 << i)).unwrap(),
+                    )
+                })
+                .collect();
+            let w = monomial_weights_gf64(&coords);
+            let mut out = vec![F128::ZERO; s.width()];
+            for (coeff, scale) in input.chunks_exact(s.width()).zip(w) {
+                for (v, &x) in out.iter_mut().zip(coeff) {
+                    *v = v.xor(x.mul_gf64(scale));
+                }
+            }
+            out
+        };
+        let mut hashes = Vec::new();
+        for pos in 0..s.n() {
+            hashes.push(hash_leaf_portable(enc.id, pos as u64, &evaluate(pos, word)));
+        }
+        while hashes.len() > 1 {
+            hashes = hashes
+                .chunks_exact(2)
+                .map(|p| hash_parent_portable(&p[0], &p[1]))
+                .collect();
+        }
+        hashes[0]
+    }
+
+    // Compare the dual after every remaining fold to explicit dense folds.
+    #[test]
+    fn streamed_commitment_and_folded_links_match_dense_evaluations() {
+        let s = Stage {
+            k: 256,
+            log_n: 10,
+            anchors: 2,
+            fresh: &[2; 4],
+            queries: 6,
+            query_bits: 0,
+            fold_bits: 0,
+        };
+        let enc = Encoder::new(1, s);
+        let field = |i: usize| F128::new((i + 23) as u64, (19 * i * i + 77) as u64);
+        let word: Vec<_> = (0..s.k * s.width()).map(field).collect();
+        let mut col: Vec<_> = word.iter().step_by(s.width()).copied().collect();
+        let commit = |n| crate::composition::build_qos_pool(n).install(|| enc.commit(&word));
+        let cap = commit(4);
+        assert_eq!(cap.root(), commit(1).root());
+        assert_eq!(cap.root(), dense_root(&enc, &word));
+        let q = [0, 63, 64, 255, 256, 1023];
+        let (leaves, path) = cap.open(&enc, &word, &q);
+        assert!(verify_multiproof::<H>(
+            1,
+            s.log_n,
+            s.width(),
+            &cap.root(),
+            &q,
+            &leaves,
+            &path
+        ));
+        assert!(!verify_multiproof::<H>(
+            0,
+            s.log_n,
+            s.width(),
+            &cap.root(),
+            &q,
+            &leaves,
+            &path
+        ));
+        assert!(!verify_multiproof::<H>(
+            1,
+            s.log_n,
+            s.width(),
+            &cap.root(),
+            &q,
+            &leaves,
+            &path[..path.len() - 1]
+        ));
+        let coeffs = q.map(field);
+        let vals: Vec<_> = leaves.iter().step_by(s.width()).copied().collect();
+        let mut dual = enc.transpose(&q, &coeffs, &[]);
+        assert_eq!(dot(&col, &dual), dot(&vals, &coeffs));
+        let folds = (0..8).map(field).collect::<Vec<_>>();
+        for (j, &r) in folds.iter().enumerate() {
+            fold_layer_in_place(&mut dual, r, false);
+            assert_eq!(dual, enc.transpose(&q, &coeffs, &folds[..j + 1]));
+        }
+        let eq = eq_table(&folds[..4]);
+        for (c, x) in col.iter_mut().zip(word.chunks_exact(16)) {
+            *c = dot(&eq, x);
+        }
+        let ys: Vec<_> = leaves.chunks_exact(16).map(|x| dot(&eq, x)).collect();
+        assert_eq!(
+            dot(&col, &enc.transpose(&q, &coeffs, &[])),
+            dot(&ys, &coeffs)
+        );
+    }
+}
