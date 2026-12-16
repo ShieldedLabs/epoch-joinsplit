@@ -344,10 +344,9 @@ pub(crate) fn prepare_frobenius(
                     prepare_factored_slice(ft, pair, &alpha, active_words, &mut tiles)
                 } else {
                     let mut acc = [UnredAcc::default(); 128];
-                    for (&(p, ref lanes), dest) in
-                        active_words.iter().zip(tiles.chunks_exact_mut(width))
-                    {
-                        for (f, (&a, tile)) in alpha.iter().zip(dest).enumerate() {
+                    for (i, &(p, ref lanes)) in active_words.iter().enumerate() {
+                        for (f, &a) in alpha.iter().enumerate() {
+                            let tile = &mut tiles[i * width + f];
                             let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
                             *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
                             let w = pair(f, p);
