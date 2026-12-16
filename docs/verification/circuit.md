@@ -54,7 +54,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Packed witness | 981,917 elements, 15,710,672 bytes |
 | Padded witness domain | 16 MiB |
 
-The [Recovery allocation](../protocol/rs.md#packing) leaves 48,519 elements
+The [Recovery allocation](../protocol/rs.md#packing) leaves 48,509 elements
 free after the private values, pads, bridge helpers, reserved prefix and
 additional masks. These counts describe this layout. They do not establish
 a minimum, peak prover memory or proof size.

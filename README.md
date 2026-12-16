@@ -38,7 +38,13 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Outer proof](src/outer/mod.rs) | The RSM1 prover and verifier run in Rust. End-to-end extraction, privacy and full correspondence between Rust and Lean remain open. |
+| [Knowledge soundness](verification/Boundary/EndToEnd.lean) | For the Lean RSM2 byte verifier, Lean bounds the probability of acceptance without recovering a valid transfer from the completed random compression log. |
+| [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection in the ideal challenge and Merkle model. |
+
+Start with [the Lean review guide](verification/Review.lean) for the claim,
+extractor costs and implementation assumptions. The Rust prover checks rank
+before release. The optional `rs-privacy-trial` feature also replays the
+[full randomized check](docs/verification/rs-rank.md).
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
@@ -48,6 +54,11 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | --- | --- |
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
+| `./check rs` | Audits the fixed-word RS proof and its dependency list. |
+| `./check rs-knowledge` | Checks the joint failure bound, verifier limits, extraction inventory and review guide. |
+| `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
+| `./check rs-privacy` | Checks the ideal privacy theorem, rank tests and full trial on the fixture after preparation. |
+| `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |
 

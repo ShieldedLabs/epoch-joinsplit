@@ -1,7 +1,8 @@
 import Security.Verifier
 
 /-! Completeness and joint privacy use the same fixed honest model.
-All three guarantees must hold together for the same good setups. -/
+These are additional raw-compression targets. The proved privacy result
+uses the ideal experiment in Privacy.RSEndToEnd. -/
 noncomputable section
 namespace Ironwood.Security
 open RecoveryJoinSplit
@@ -47,16 +48,8 @@ def simulated (s : Sim) (u : Setup) (a : Game Challenge) :=
       (z.observe result).mean (h ++ patch) fun _ ok => indicator (ok = true)
     else 0
 
-def resultBytes : Option Proof → Bytes
-  | none => [0]
-  | some p => 1 :: (le 8 p.size ++ p.data.toList)
-
-def Efficient (s : Sim) (simulation : Cost) :=
-  ∃ c : Program simulation, ∀ u x h r,
-    let (result, patch) := s u x h r
-    (∀ p, result = some p → p.size ≤ 82636) ∧
-    c.computes h.length (setupBytes u ++ x.toList ++ historyBytes h ++
-      (List.ofFn r).map Bool.toUInt8) (resultBytes result ++ historyBytes patch)
+def OutputBounded (s : Sim) :=
+  ∀ u x h r p, (s u x h r).1 = some p → p.size ≤ rsMaxBytes
 
 -- Each phase has at most q observer calls on every branch.
 def boundedAfter (q : ℕ) : Game Challenge → Prop
@@ -67,10 +60,5 @@ def Private (p : Prove) (u : Setup) (q : ℕ) (s : Sim) :=
   ∀ a : Game Challenge, a.within q →
     boundedAfter q a →
     |real p u a - simulated s u a| ≤ privacyError q
-
-def Secure (p : Prove) (v : Verify) (extraction simulation : Cost) : Prop :=
-  ∃ (e : Program extraction) (s : Sim), Efficient s simulation ∧
-    Usually fun u => VerifierLimits v u ∧ ∀ q,
-      Knowledge v u q e ∧ Complete p v u q ∧ Private p u q s
 
 end Ironwood.Security

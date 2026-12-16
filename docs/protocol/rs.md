@@ -1,8 +1,8 @@
 # Recovery with ordinary Reed–Solomon
 
-RSM1 uses ordinary Reed–Solomon codes throughout. Public setup is empty.
+RSM2 uses ordinary Reed–Solomon codes throughout. Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
-and public statement encoding. The wire tag is `RSM1`.
+and public statement encoding. The wire tag is `RSM2`.
 
 ## Encoding and schedule
 
@@ -16,8 +16,8 @@ checks. The streaming butterfly and Merkle cap code serve all three stages.
 
 | Stage | k | log₂ n | Lanes | Entry anchors | Fresh points per fold | Queries | Fold / query bits |
 |---|---:|---:|---:|---:|---|---:|---|
-| 1 | 65,536 | 20 | 16 | 0 | 1, 1, 1, 1 | 56 | 12 / 18 |
-| 2 | 4,096 | 18 | 16 | 2 | 1, 1, 1, 1 | 38 | 12 / 18 |
+| 1 | 65,536 | 20 | 16 | 2 | 4, 4, 4, 4 | 56 | 12 / 18 |
+| 2 | 4,096 | 18 | 16 | 2 | 4, 4, 4, 4 | 38 | 12 / 18 |
 | 3 | 128 | 17 | 32 | 27 | 3, 3, 3, 3, 5 | 11 | 15 / 18 |
 
 The first two agreement thresholds are 268,407 and 33,643. The final
@@ -30,34 +30,60 @@ evaluations.
 
 ## Transcript
 
-The parameter digest uses `epoch-ironwood/RSM1/rs/v1` and the
+The parameter digest uses `epoch-ironwood/RSM2/rs/v1` and the
 [stage metadata](../../src/outer/mod.rs). The [channel](../../src/transcript/channel.rs)
 binds the wire tag, kernel digest, parameter digest and inner work bits.
 The domain strings in the transcript and blinding code are fixed protocol
 inputs. Changing them would invalidate the published vector.
-The first root precedes inner challenges and carries no entry answers.
-The public mask weights and the private masks each cover 3,362 marked
+The first root and two entry answers precede the inner challenges.
+The public mask weights and the private masks each cover 3,597 marked
 addresses in increasing order.
 
 ## Wire
 
 The [wire layout](../../src/composition/wire.rs) uses the counts above. The fixed prefix through
-the first root, mask evaluation and mask nonce occupies 1,972 bytes. The
+the first root, mask evaluation and mask nonce occupies 2,004 bytes. The
 last stage sends 96 terminal coefficients and 31 lane values per opened
-position. The maximum is 82,636 bytes and the length is 12 modulo 32.
+position. The maximum is 83,564 bytes and the length is 12 modulo 32.
 Run `python3 benchmarks/codes/recovery.py` to reproduce the cost calculation.
 
 With the [fixture](../../fixtures/recovery/README.md) and 32 private seed
-bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/rsm1.txt)
-has 79,148 bytes. Run `./check integration` after `./check prepare` to
+bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/rsm2.txt)
+has 80,748 bytes. Run `./check integration` after `./check prepare` to
 reproduce this vector. These tests cover execution and rejection cases.
-End-to-end extraction and zero knowledge for RSM1 remain open.
+
+## Why the extra 928 bytes?
+
+The [fixed-word proof](../../verification/Ironwood/Outer/ReedSolomon.lean)
+uses [Johnson counting](../../verification/Ironwood/Outer/Johnson.lean)
+at the first two stages and [interpolation](../../verification/Ironwood/Outer/Interpolation.lean)
+at the exit. Entry checks distinguish candidate polynomials. Fresh
+points constrain the possible parent and child pairs at each fold.
+The prior RSM1 schedule falls outside these sufficient bounds.
+
+* Two first-stage answers plus two slopes at each of four folds add 10 field elements.
+* Three more points with two endpoints at each of eight folds add 48 field elements.
+
+At 16 bytes each the 58 elements cost 928 bytes before path sharing.
+Compare expected sizes with `python3 benchmarks/codes/recovery.py --rsm1`.
+The transcript domain and mask layout also change. The verifier rejects
+the old tag. The [knowledge theorem](../verification/rs-knowledge.md)
+covers the new schedule for the streaming Lean verifier.
+
+## Proof release
+
+The prover [checks rank](../verification/rs-rank.md) on the realized
+public tape before releasing proof bytes. Failure returns an error.
+Build with `--features rs-privacy-trial` to replay the full randomized
+check as well. The wire and verifier stay the same. The
+[privacy theorem](../../verification/Privacy/RSEndToEnd.lean) assumes
+ideal challenges and Merkle oracles.
 
 ## Packing
 
 The committed word contains 1,048,576 field elements. The layout reserves
-the first 16,384, uses 981,904 private pairs, 1,652 mask addresses outside
-the prefix, 114 pads and three bridge helpers. This leaves 48,519 unused
+the first 16,384, uses 981,904 private pairs, 1,662 mask addresses outside
+the prefix, 114 pads and three bridge helpers. This leaves 48,509 unused
 elements. The public statement has 200 bytes. Its 13 packed elements are
 restored from public input. The [placement test](../../src/composition/recovery.rs)
 compares the placed witness with a dense evaluation.
