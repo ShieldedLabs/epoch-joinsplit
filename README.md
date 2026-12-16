@@ -39,12 +39,12 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Knowledge from a typed transcript](verification/Boundary/Typed.lean) | Lean checks backwards extraction against adaptive Fiat–Shamir trials and a separate random Merkle compression function. |
-| [Knowledge from proof bytes](verification/Boundary/EndToEnd.lean) | For the Lean RSM2 byte verifier, Lean bounds the probability of acceptance without recovering a valid transfer from the completed random compression log. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection in the ideal challenge and Merkle model. |
 
 Start with [the typed theorem](verification/Boundary/Typed.lean) and its
-[Lean review guide](verification/AuditTyped.lean). For the additional
-argument from the streaming verifier, follow [the byte review](verification/Review.lean).
+[Lean review guide](verification/AuditTyped.lean). The theorem assumes a
+typed transcript. Relating it to the Rust byte parser and challenge
+generation remains open.
 The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
 [full randomized check](docs/verification/rs-rank.md).
 
@@ -57,12 +57,10 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
-| `./check rs-typed` | Checks typed knowledge soundness, the shared backwards extractor and its costs independently of the byte verifier. |
-| `./check rs-knowledge` | Checks the joint failure bound, verifier limits, extraction inventory and agreement with the typed proof. |
+| `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
 | `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check rs-privacy` | Checks the ideal privacy theorem, rank tests and full trial on the fixture after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
-| `./check arithmetic` / `./check rust` | Re-extracts and checks selected Rust kernels. Requires [AArch64 and Aeneas](docs/verification/rust.md). |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |
 

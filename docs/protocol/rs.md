@@ -68,7 +68,7 @@ At 16 bytes each the 58 elements cost 928 bytes before path sharing.
 Compare expected sizes with `python3 benchmarks/codes/recovery.py --rsm1`.
 The transcript domain and mask layout also change. The verifier rejects
 the old tag. The [knowledge theorem](../verification/rs-knowledge.md)
-covers the new schedule for the streaming Lean verifier.
+covers the new schedule in the typed Fiat–Shamir model.
 
 ## Proof release
 

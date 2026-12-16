@@ -128,8 +128,8 @@ direction exists by the union bound.
 
 ## Scope
 
-The [knowledge theorem](rs-knowledge.md) uses the random compression
-experiment and requires no privacy rank hypothesis. The privacy proof
+The [knowledge theorem](rs-knowledge.md) uses typed trials and a random
+Merkle compression function and requires no privacy rank hypothesis. The privacy proof
 does not justify replacing the independent challenges with a seeded
 Fiat–Shamir transcript, instantiating the ideal trees with BLAKE3, or
 identifying Rust execution with Lean. It does not bound honest aborts.

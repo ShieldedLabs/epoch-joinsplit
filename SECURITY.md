@@ -33,15 +33,12 @@ including the states checked by replay. Merkle words are reconstructed
 from the final hash log. Using this result alone leaves the transcript
 encoding, challenge generation and separation of the oracles to review.
 
-The [byte-level RSM2 theorem](verification/Boundary/EndToEnd.lean) starts with
-arbitrary proof bytes and a 200-byte public input chosen by an adaptive
-adversary. It covers the streaming Lean verifier with a certified circuit,
-checked placement and fixed initial chaining value. In the random
-compression model let `n = q + 2^20` for an adversary using at most `q`
-calls. The probability of acceptance **and** failure to extract a transfer
-opening that input is at most `n / 2^128 + 8 n (n + 1) / 2^256`. Public
-setup is empty. The [operation inventory](docs/verification/rs-knowledge.md)
-leaves solver costs and implementation overhead to human review.
+For a certified circuit and checked placement, the probability of any
+accepted transcript without recovery of a transfer opening its exact
+200-byte statement is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count
+all structured trials and Merkle calls, including verifier queries, in
+`q`. The [operation inventory](docs/verification/rs-knowledge.md) starts
+after verification and leaves solver costs to human review.
 
 The [privacy theorem](docs/verification/rs-rank.md) assumes a satisfying
 assignment, covering placement, ideal challenge tape and ideal Merkle
@@ -49,7 +46,7 @@ oracles. It accounts for public rejection. The probability of an honest
 abort remains open. Relating the default reduced rank test to the full
 view requires a separate review. Privacy is independent of extraction.
 
-Read [Review.lean](verification/Review.lean) for the precise review
+Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
 boundary. Applying these results to Rust requires checking correspondence
 of the verifier, allocation and seed, as well as the concrete hash and
 randomness assumptions. The extra raw-compression privacy and completeness

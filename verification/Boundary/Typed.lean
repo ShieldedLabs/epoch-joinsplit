@@ -16,7 +16,7 @@ The unit of cost is one typed trial or one Merkle compression call.
 Acceptance is a relation on completed public transcripts. It includes the
 inner replay under every pad interpretation, the response and mask checks,
 the RS rounds and authenticated openings. It does not parse bytes or derive
-challenges from a streaming hash. The byte theorem proves that extra step.
+challenges from a streaming hash. That step requires a separate argument.
 -/
 noncomputable section
 namespace Ironwood.Boundary.RSM2.Typed

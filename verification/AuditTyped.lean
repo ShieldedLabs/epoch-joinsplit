@@ -4,7 +4,7 @@ import Boundary.Typed
 /-!
 # Read the RSM2 knowledge claim without the byte compiler
 
-Run ./check rs-typed. Follow the names with Go to Definition.
+Run ./check rs-knowledge. Follow the names with Go to Definition.
 The three sections below are the public review boundary.
 -/
 open Ironwood Ironwood.Boundary Ironwood.Outer Ironwood.Security
