@@ -11,7 +11,7 @@ open Framing (bytes)
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 6100
 
-abbrev Start := core.result.Result (outer.exchange.Exchange × inner.InnerProof ×
+abbrev Start := core.result.Result (WireReader × ChainedChannel × inner.InnerProof ×
   composition.bridge.Responses) Str × List Security.Key
 
 def Initializes (f : Channel.Table) (d : Security.Digest) (x : Security.Public)
@@ -20,7 +20,7 @@ def Initializes (f : Channel.Table) (d : Security.Digest) (x : Security.Public)
   | none => ∃ e, z = (.Err e,[])
   | some a =>
     let s := Channel.absorb f (Channel.empty d) (Entry.publicBytes (Entry.words x))
-    ∃ c r i v, z = (.Ok (⟨c,.Read r⟩,i,v),s.calls) ∧ Framing.Stored s c ∧
+    ∃ c r i v, z = (.Ok (r,c,i,v),s.calls) ∧ Framing.Stored s c ∧
       Matches a i v ∧ r.bytes = π ∧ r.pos.val = 1922
 
 theorem reject (f : Channel.Table) (d : Security.Digest) (x : Security.Public)

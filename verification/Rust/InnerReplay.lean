@@ -648,14 +648,11 @@ def runPrefix (f : Channel.Table) (seed : Aeneas.Std.Array U8 32#usize)
     seed 26#usize w.to_slice π 21#usize []
   match start with
   | .Err _ => ok (none, log f l prior, none)
-  | .Ok (io, inner, responses) =>
-    match io.wire with
-    | .Write _ => ok (none, log f l prior, none)
-    | .Read r =>
-      let o ← EntryCodec.read r inner responses dst
-      match o with
-      | none => ok (none, log f l prior, none)
-      | some m => runMessage f io.channel prior m l
+  | .Ok (r, channel, inner, responses) =>
+    let o ← EntryCodec.read r inner responses dst
+    match o with
+    | none => ok (none, log f l prior, none)
+    | some m => runMessage f channel prior m l
 
 theorem prefix_eq {C : R1CS.ChipCircuit} (dims : Dimensions C)
     (f : Channel.Table) {l : Speculation.RawLog} (valid : Sampling.Consistent f l)

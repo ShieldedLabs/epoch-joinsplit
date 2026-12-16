@@ -16,9 +16,12 @@ use crate::{
     sumcheck::sum_linear_pairs,
 };
 
-#[allow(dead_code)]
 pub(crate) enum Application<'a> {
     Prove(LinearClaim),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "test replay of the prover stage order")
+    )]
     Verify(FoldedClaim<'a>),
 }
 

@@ -1234,23 +1234,20 @@ def runFrontCrossing (f : Channel.Table) (port_log : Usize) (masks : MaskSchedul
     seed 26#usize w.to_slice π 21#usize []
   match start with
   | .Err _ => ok (none, Channel.log f l prior, none)
-  | .Ok (io, inner, responses) =>
-    match io.wire with
-    | .Write _ => ok (none, Channel.log f l prior, none)
-    | .Read r =>
-      let o ← EntryCodec.read r inner responses dst
-      match o with
-      | none => ok (none, Channel.log f l prior, none)
-      | some m =>
-        let msgRes ← InnerReplay.runMessage f io.channel prior m l
-        match msgRes.1, msgRes.2.2 with
-        | some (pins, resp, rest, chals), some after =>
-          let (vcRes, rest2, after2) ←
-            verify_crossing (methods f) port_log masks chals m.inner.cts resp rest after
-          match vcRes with
-          | .Err _ => ok (none, after2.history, some after2)
-          | .Ok vc => ok (some (pins, vc, rest2, chals), after2.history, some after2)
-        | _, _ => ok (none, msgRes.2.1, msgRes.2.2)
+  | .Ok (r, channel, inner, responses) =>
+    let o ← EntryCodec.read r inner responses dst
+    match o with
+    | none => ok (none, Channel.log f l prior, none)
+    | some m =>
+      let msgRes ← InnerReplay.runMessage f channel prior m l
+      match msgRes.1, msgRes.2.2 with
+      | some (pins, resp, rest, chals), some after =>
+        let (vcRes, rest2, after2) ←
+          verify_crossing (methods f) port_log masks chals m.inner.cts resp rest after
+        match vcRes with
+        | .Err _ => ok (none, after2.history, some after2)
+        | .Ok vc => ok (some (pins, vc, rest2, chals), after2.history, some after2)
+      | _, _ => ok (none, msgRes.2.1, msgRes.2.2)
 
 /-- Complete end-to-end correspondence of `runFrontCrossing` with the RSM2
 `Front.game` for any post-bridge continuation `k` (`Tail.invoke`). -/

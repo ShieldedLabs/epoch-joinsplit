@@ -490,20 +490,6 @@ impl<O: CompressionOracle> OracleChannel<O> {
     }
 
     #[inline]
-    pub(crate) fn from_public(
-        seed: [u8; 32],
-        expected: usize,
-        words: &[u64],
-        mut oracle: O,
-    ) -> Option<Self> {
-        let Some(channel) = ChainedChannel::from_public_oracle(seed, expected, words, &mut oracle)
-        else {
-            return None;
-        };
-        Some(Self { channel, oracle })
-    }
-
-    #[inline]
     pub fn observe_bytes(&mut self, bytes: &[u8]) {
         self.channel.absorb_oracle(bytes, &mut self.oracle);
     }

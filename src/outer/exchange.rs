@@ -106,6 +106,10 @@ pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle
 
 pub(crate) enum Wire<'a> {
     Write(Vec<u8>),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "test replay of the prover stage order")
+    )]
     Read(WireReader<'a>),
 }
 pub(crate) struct Exchange<'a> {

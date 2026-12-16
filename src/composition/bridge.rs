@@ -11,9 +11,11 @@ use crate::inner::skip::SKIP_LANES;
 use crate::inner::{
     FROB_ROUNDS, InnerChals, InnerCts, InnerPads, InnerReplay, InnerWire, replay_inner_algebraic,
 };
+#[cfg(test)]
+use crate::outer::FoldedClaim;
 use crate::outer::exchange::{channel_error_msg, read_and_draw_bounded, read_and_observe_field};
 use crate::outer::layout::draw_mask_weights;
-use crate::outer::{FoldedClaim, LinearClaim, MASK_BITS, MaskSchedule};
+use crate::outer::{LinearClaim, MASK_BITS, MaskSchedule};
 use crate::r1cs::CircuitLayout;
 use crate::transcript::{ProverChannel, VerifierChannel};
 
@@ -341,8 +343,8 @@ pub(crate) fn eval_linear_terminal(
     sum.xor(term)
 }
 
-#[allow(dead_code)]
-pub(crate) fn finish_folded_claim<'a>(
+#[cfg(test)]
+fn finish_folded_claim<'a>(
     circuit: &'a CircuitLayout,
     layout: &'a CompositionLayout,
     public: &'a [F128],
@@ -358,7 +360,7 @@ pub(crate) fn finish_folded_claim<'a>(
     }
 }
 
-#[allow(dead_code)]
+#[cfg(test)]
 pub(super) fn verify<'a>(
     circuit: &'a CircuitLayout,
     layout: &'a CompositionLayout,

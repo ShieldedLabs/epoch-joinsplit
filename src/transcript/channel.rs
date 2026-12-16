@@ -233,26 +233,6 @@ impl ChainedChannel {
     }
 
     #[inline]
-    pub(crate) fn from_public_oracle<O: CompressionOracle>(
-        seed: [u8; 32],
-        expected: usize,
-        words: &[u64],
-        oracle: &mut O,
-    ) -> Option<Self> {
-        if words.len() != expected || words.is_empty() || words[0] & 1 != 1 {
-            return None;
-        }
-        let mut channel = Self::new(seed);
-        let mut i = 0usize;
-        while i < words.len() {
-            let le = words[i].to_le_bytes();
-            channel.absorb_oracle(&le, oracle);
-            i += 1;
-        }
-        Some(channel)
-    }
-
-    #[inline]
     pub(super) fn absorb_fields_oracle<O: CompressionOracle>(
         &mut self,
         elems: &[F128],

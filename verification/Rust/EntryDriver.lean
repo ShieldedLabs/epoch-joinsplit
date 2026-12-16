@@ -103,14 +103,11 @@ def driver (f : Channel.Table) (seed : Aeneas.Std.Array U8 32#usize)
     seed 26#usize w.to_slice π 21#usize []
   match start with
   | .Err _ => ok (prior,none)
-  | .Ok (io,inner,v) =>
-    match io.wire with
-    | .Write _ => ok (prior,none)
-    | .Read r =>
-      let o ← read r inner v dst
-      match o with
-      | none => ok (prior,none)
-      | some m => run f io.channel prior m
+  | .Ok (r, channel, inner, v) =>
+    let o ← read r inner v dst
+    match o with
+    | none => ok (prior,none)
+    | some m => run f channel prior m
 
 variable (f : Channel.Table) {l : DriftLab.Log Raw.O} (valid : Sampling.Consistent f l)
 

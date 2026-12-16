@@ -7,7 +7,7 @@ use crate::{
     outer::{self, Application, Exchange, Wire},
     phase_buffer::PhaseBuffer,
     r1cs::{CircuitLayout, KernelCircuit, WitnessView, pack_witness_f128, witness::write_private},
-    transcript::ChainedChannel,
+    transcript::{ChainedChannel, OracleChannel},
 };
 use std::time::Instant;
 
@@ -58,10 +58,10 @@ fn read_prefix(
 
 // The pinned inner prefix, first digest and its entry answers, mask evaluation
 // and mask nonce must all fit before the verifier can start the channel.
-
 const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
 
-#[allow(dead_code)]
+/// Shared by the verifier and the Lean extraction. Validate the fixed frame
+/// before absorbing any public words into the transcript.
 fn begin<'a>(
     seed: [u8; 32],
     expected: usize,
@@ -69,7 +69,7 @@ fn begin<'a>(
     bytes: &'a [u8],
     packet_log: usize,
     compress: &mut impl FnMut(&[u32; 8], &[u32; 16], u64, u32, u32) -> [u32; 8],
-) -> Result<(Exchange<'a>, InnerProof, Responses), &'static str> {
+) -> Result<(WireReader<'a>, ChainedChannel, InnerProof, Responses), &'static str> {
     // The only variable-length part is a whole number of 32-byte siblings.
     if bytes.len() < TAIL_START
         || bytes.len() > MAX_PROOF_BYTES
@@ -80,42 +80,6 @@ fn begin<'a>(
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
     let Some(channel) = ChainedChannel::from_public(seed, expected, public, compress) else {
-        return Err("invalid public statement");
-    };
-    let io = Exchange {
-        channel,
-        wire: Wire::Read(reader),
-    };
-    Ok((io, inner, responses))
-}
-
-pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
-    seed: [u8; 32],
-    expected: usize,
-    public: &[u64],
-    bytes: &'a [u8],
-    packet_log: usize,
-    oracle: O,
-) -> Result<
-    (
-        WireReader<'a>,
-        crate::transcript::OracleChannel<O>,
-        InnerProof,
-        Responses,
-    ),
-    &'static str,
-> {
-    if bytes.len() < TAIL_START
-        || bytes.len() > MAX_PROOF_BYTES
-        || bytes.len() % 32 != MAX_PROOF_BYTES % 32
-    {
-        return Err("invalid RSM2 length");
-    }
-    let mut reader = WireReader::new(bytes);
-    let (inner, responses) = read_prefix(&mut reader, packet_log)?;
-    let Some(channel) =
-        crate::transcript::OracleChannel::from_public(seed, expected, public, oracle)
-    else {
         return Err("invalid public statement");
     };
     Ok((reader, channel, inner, responses))
@@ -185,6 +149,7 @@ pub struct RecoveryKey<'c> {
     outer: outer::Key<'c>,
     domain: [u8; 32],
 }
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn verify_recovery_with_oracle<O: crate::compression::CompressionOracle>(
     domain: [u8; 32],
@@ -194,21 +159,24 @@ pub(crate) fn verify_recovery_with_oracle<O: crate::compression::CompressionOrac
     s0_dim: usize,
     masks: &outer::MaskSchedule,
     enc0_k: usize,
-
     d0: &outer::encoder::domain::Domain,
-
     enc1_k: usize,
-
     d1: &outer::encoder::domain::Domain,
-
     d2: &outer::encoder::domain::Domain,
     public: &[u64],
     bytes: &[u8],
-    oracle: O,
+    mut oracle: O,
 ) -> Result<(), &'static str> {
     let (log, _, public_words) = circuit.verifier_dimensions();
-    let (mut reader, mut channel, inner_proof, responses) =
-        begin_with_oracle(domain, public_words, public, bytes, log, oracle)?;
+    let (mut reader, channel, inner_proof, responses) = begin(
+        domain,
+        public_words,
+        public,
+        bytes,
+        log,
+        &mut |cv, block, counter, len, flags| oracle.compress_cv(cv, block, counter, len, flags),
+    )?;
+    let mut channel = OracleChannel { channel, oracle };
     let packed = pack_witness_f128(public);
     outer::protocol::verify_key_with_oracle(
         s0_anchors,
@@ -428,7 +396,7 @@ mod tests {
         reject(&[0; 26], &bytes);
         bytes[1922] = 42;
         let mut calls = 0;
-        let (io, _, _) = begin(
+        let (mut reader, _, _, _) = begin(
             [0; 32],
             26,
             &public,
@@ -443,9 +411,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(calls, 3);
-        let Wire::Read(mut reader) = io.wire else {
-            unreachable!()
-        };
         assert_eq!(reader.read_digest().unwrap()[0], 42);
     }
 
@@ -614,6 +579,46 @@ mod tests {
         Ok(())
     }
 
+    // Replay the prover's stage order in read mode as a cross-check of the
+    // production verifier, which streams the stages with a compression oracle.
+    fn verify_via_exchange(
+        key: &RecoveryKey<'_>,
+        public: &[u64],
+        proof: &[u8],
+    ) -> Result<(), String> {
+        let log = key.circuit.packet_log as usize;
+        let (reader, channel, inner, responses) = begin(
+            key.domain,
+            key.circuit.public_words,
+            public,
+            proof,
+            log,
+            &mut crate::transcript::compress_cv,
+        )?;
+        let mut io = Exchange {
+            channel,
+            wire: Wire::Read(reader),
+        };
+        let packed = pack_witness_f128(public);
+        key.outer.execute(&mut io, None, |channel, _| {
+            let chals = crate::inner::verify_inner_transcript(log, &inner, INNER, channel)
+                .map_err(|e| format!("inner replay: {e:?}"))?;
+            let claim = bridge::verify(
+                key.circuit,
+                key.layout,
+                &packed,
+                &inner.wire(&chals),
+                &responses,
+                channel,
+            )?;
+            Ok(Application::Verify(claim))
+        })?;
+        let Wire::Read(reader) = io.wire else {
+            unreachable!()
+        };
+        reader.finish().map_err(String::from)
+    }
+
     #[test]
     #[ignore = "needs the pinned circuits/recovery.iwk"]
     fn recovery_vector() -> Result<(), String> {
@@ -655,6 +660,7 @@ mod tests {
         );
         assert_eq!(vector, VECTOR);
         key.verify(&public, &proof)?;
+        verify_via_exchange(&key, &public, &proof)?;
         crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
         for tag in [b"RSM1", b"BAD0"] {
             let mut wrong_tag = proof.clone();
@@ -664,6 +670,7 @@ mod tests {
         let mut padded = proof.clone();
         padded.extend([0; 32]);
         assert!(key.verify(&public, &padded).is_err());
+        assert!(verify_via_exchange(&key, &public, &padded).is_err());
         // Caller-supplied public data and setup, never proof-selected.
         let mut other = public.clone();
         *other.last_mut().unwrap() ^= 1;
@@ -704,6 +711,10 @@ mod tests {
             assert!(
                 key.verify(&public, &proof).is_err(),
                 "accepted mutation at {at}"
+            );
+            assert!(
+                verify_via_exchange(&key, &public, &proof).is_err(),
+                "stage replay accepted mutation at {at}"
             );
             proof[at] ^= 1;
         }
