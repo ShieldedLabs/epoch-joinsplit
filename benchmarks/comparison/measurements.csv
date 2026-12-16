@@ -1,0 +1,41 @@
+Device,Profile,Workers,Launches,Median proving ms,Median verification ms,Median proof bytes,Median proving peak MB,Maximum proving peak MB,Memory source
+iPhone 16,Epoch Fast,1,1,527.792792,69.2745,95180,198.887192,198.887192,2 ms samples during proving
+iPhone 16,Epoch Fast,4,1,276.242959,30.724708,95180,212.56788,212.56788,2 ms samples during proving
+iPhone 16,Epoch Fast,6,3,253.26408299999997,24.575625,95020,221.562696,222.512968,2 ms samples during proving
+iPhone 16,Epoch Fast,8,3,257.89887500000003,25.438291,95308,230.033224,230.57392,2 ms samples during proving
+iPhone 16,Epoch Fast,10,1,254.01079199999998,25.878708,95468,239.650704,239.650704,2 ms samples during proving
+iPhone 16,Epoch Compact,1,1,1035.723666,81.025917,71820,208.799536,208.799536,2 ms samples during proving
+iPhone 16,Epoch Compact,4,1,469.955375,36.14275,71756,221.136712,221.136712,2 ms samples during proving
+iPhone 16,Epoch Compact,6,1,445.19058299999995,27.878834,71756,230.541128,230.541128,2 ms samples during proving
+iPhone 16,Epoch Compact,8,1,445.965708,26.591583,72140,238.765968,238.765968,2 ms samples during proving
+iPhone 16,Epoch Compact,10,1,411.0355,27.876459,71756,247.187296,247.187296,2 ms samples during proving
+iPhone 16,Epoch Default,1,1,750.6491659999999,80.27145800000001,79052,206.899016,206.899016,2 ms samples during proving
+iPhone 16,Epoch Default,4,1,364.95437499999997,33.923708,79596,213.321592,213.321592,2 ms samples during proving
+iPhone 16,Epoch Default,6,3,316.348084,27.755417,80012,226.346824,226.674504,2 ms samples during proving
+iPhone 16,Epoch Default,8,3,318.627833,27.222458000000003,80044,235.194232,235.407176,2 ms samples during proving
+iPhone 16,Epoch Default,10,1,314.979833,29.412417,79756,243.713864,243.713864,2 ms samples during proving
+iPhone 16,Hinoki,1,1,317.394917,77.596708,62702,356.174096,356.174096,2 ms samples during proving
+iPhone 16,Hinoki,4,1,234.909792,73.965167,62894,354.74876,354.74876,2 ms samples during proving
+iPhone 16,Hinoki,6,3,236.508667,76.919292,62990,356.682072,356.682072,2 ms samples during proving
+iPhone 16,Hinoki,8,3,235.849791,77.391625,62766,356.71484,356.895064,2 ms samples during proving
+iPhone 16,Hinoki,10,1,253.836167,76.05000000000001,62830,356.862416,356.862416,2 ms samples during proving
+MacBook Air M4,Epoch Fast,1,3,491.798833,67.286625,95180,202.85088,204.423744,macOS peak reached during proving
+MacBook Air M4,Epoch Fast,4,3,204.400291,22.763749999999998,94828,203.113024,203.424344,macOS peak reached during proving
+MacBook Air M4,Epoch Fast,6,3,193.358083,19.712041,95052,213.041776,213.582424,macOS peak reached during proving
+MacBook Air M4,Epoch Fast,8,3,183.714083,15.752167000000002,94860,221.823576,226.443864,macOS peak reached during proving
+MacBook Air M4,Epoch Fast,10,3,175.810959,14.76775,94924,231.277168,233.390704,macOS peak reached during proving
+MacBook Air M4,Epoch Compact,1,3,838.3695,68.16620800000001,71948,212.97624,213.025368,macOS peak reached during proving
+MacBook Air M4,Epoch Compact,4,3,304.64000000000004,22.097459,71692,216.51516,218.169944,macOS peak reached during proving
+MacBook Air M4,Epoch Compact,6,3,267.71054100000003,18.307042,71852,223.838832,225.9196,macOS peak reached during proving
+MacBook Air M4,Epoch Compact,8,3,251.723709,15.953499999999998,71916,235.045488,235.66808,macOS peak reached during proving
+MacBook Air M4,Epoch Compact,10,3,246.35875,14.964417000000001,71916,243.61432,244.417136,macOS peak reached during proving
+MacBook Air M4,Epoch Default,1,3,606.47075,66.572542,79852,209.97792,215.007832,macOS peak reached during proving
+MacBook Air M4,Epoch Default,4,3,233.124208,21.415667,80140,212.9926,215.20444,macOS peak reached during proving
+MacBook Air M4,Epoch Default,6,3,212.15158300000002,18.232166,79500,220.627568,222.184048,macOS peak reached during proving
+MacBook Air M4,Epoch Default,8,3,193.289292,15.404124999999999,79532,233.112176,233.980528,macOS peak reached during proving
+MacBook Air M4,Epoch Default,10,3,187.88970799999998,14.590417,80012,239.010392,239.68216,macOS peak reached during proving
+MacBook Air M4,Hinoki,1,3,301.12025,71.428541,63054,553.51828,564.020448,macOS interval peak in separate proving runs
+MacBook Air M4,Hinoki,4,3,216.611459,70.963125,62766,556.123336,567.67408,macOS interval peak in separate proving runs
+MacBook Air M4,Hinoki,6,3,232.070833,77.174541,62606,554.927328,556.2872,macOS interval peak in separate proving runs
+MacBook Air M4,Hinoki,8,3,208.61029200000002,71.031708,62958,555.79568,556.074208,macOS interval peak in separate proving runs
+MacBook Air M4,Hinoki,10,3,236.145375,72.800958,62894,557.450488,561.612,macOS interval peak in separate proving runs

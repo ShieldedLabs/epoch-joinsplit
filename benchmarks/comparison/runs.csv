@@ -1,0 +1,113 @@
+device,profile,workers,run,series,prove_ms,verify_ms,proof_bytes,proving_peak_bytes
+iPhone 16,Epoch Compact,1,first,timing and memory,1035.723666,81.025917,71820,208799536
+iPhone 16,Epoch Compact,10,first,timing and memory,411.035500,27.876459,71756,247187296
+iPhone 16,Epoch Compact,4,first,timing and memory,469.955375,36.142750,71756,221136712
+iPhone 16,Epoch Compact,6,first,timing and memory,445.190583,27.878834,71756,230541128
+iPhone 16,Epoch Compact,8,first,timing and memory,445.965708,26.591583,72140,238765968
+iPhone 16,Epoch Fast,1,first,timing and memory,527.792792,69.274500,95180,198887192
+iPhone 16,Epoch Fast,10,first,timing and memory,254.010792,25.878708,95468,239650704
+iPhone 16,Epoch Fast,4,first,timing and memory,276.242959,30.724708,95180,212567880
+iPhone 16,Epoch Fast,6,first,timing and memory,266.450959,24.446416,95276,221562696
+iPhone 16,Epoch Fast,8,first,timing and memory,267.323958,27.797416,95308,230033224
+iPhone 16,Hinoki,1,first,timing and memory,317.394917,77.596708,62702,356174096
+iPhone 16,Hinoki,10,first,timing and memory,253.836167,76.050000,62830,356862416
+iPhone 16,Hinoki,4,first,timing and memory,234.909792,73.965167,62894,354748760
+iPhone 16,Hinoki,6,first,timing and memory,235.829667,73.948667,62990,356682072
+iPhone 16,Hinoki,8,first,timing and memory,241.580959,76.551750,63022,355912024
+iPhone 16,Epoch Default,1,first,timing and memory,750.649166,80.271458,79052,206899016
+iPhone 16,Epoch Default,10,first,timing and memory,314.979833,29.412417,79756,243713864
+iPhone 16,Epoch Default,4,first,timing and memory,364.954375,33.923708,79596,213321592
+iPhone 16,Epoch Default,6,first,timing and memory,326.151542,37.560458,80012,226674504
+iPhone 16,Epoch Default,8,first,timing and memory,361.573166,29.744500,80524,235407176
+iPhone 16,Epoch Fast,6,second,timing and memory,252.904542,25.061417,94540,222512968
+iPhone 16,Epoch Fast,8,second,timing and memory,253.078500,24.664625,95628,230573920
+iPhone 16,Hinoki,6,second,timing and memory,236.508667,76.919292,62734,356682072
+iPhone 16,Hinoki,8,second,timing and memory,233.603792,77.391625,62766,356895064
+iPhone 16,Epoch Default,6,second,timing and memory,311.702333,27.755417,79372,225888096
+iPhone 16,Epoch Default,8,second,timing and memory,311.880125,26.544250,79020,235194232
+iPhone 16,Epoch Fast,6,third,timing and memory,253.264083,24.575625,95020,221366088
+iPhone 16,Epoch Fast,8,third,timing and memory,257.898875,25.438291,95244,229984072
+iPhone 16,Hinoki,6,third,timing and memory,239.776250,77.247792,63278,355240208
+iPhone 16,Hinoki,8,third,timing and memory,235.849791,79.778167,62766,356714840
+iPhone 16,Epoch Default,6,third,timing and memory,316.348084,26.540167,80204,226346824
+iPhone 16,Epoch Default,8,third,timing and memory,318.627833,27.222458,80044,229771080
+MacBook Air M4,Epoch Fast,1,1,timing and memory,501.752125,67.860375,94508,202850880
+MacBook Air M4,Hinoki,1,1,timing,312.390875,73.620500,63054,
+MacBook Air M4,Epoch Compact,1,1,timing and memory,835.114167,68.166208,71692,213025368
+MacBook Air M4,Hinoki,4,1,timing,233.561666,71.777792,62766,
+MacBook Air M4,Epoch Compact,4,1,timing and memory,304.110459,22.451875,72076,216515160
+MacBook Air M4,Epoch Fast,4,1,timing and memory,201.768292,22.996875,93708,202736216
+MacBook Air M4,Epoch Compact,6,1,timing and memory,264.447292,18.307042,71724,223838832
+MacBook Air M4,Epoch Fast,6,1,timing and memory,224.587209,20.856792,95052,211157592
+MacBook Air M4,Hinoki,6,1,timing,232.070833,77.174541,62670,
+MacBook Air M4,Epoch Fast,8,1,timing and memory,200.765709,17.841792,94860,226443864
+MacBook Air M4,Hinoki,8,1,timing,213.287709,75.090666,62542,
+MacBook Air M4,Epoch Compact,8,1,timing and memory,272.712583,17.177958,71916,235045488
+MacBook Air M4,Hinoki,10,1,timing,257.677042,75.882291,62894,
+MacBook Air M4,Epoch Compact,10,1,timing and memory,258.386584,14.964417,71916,244417136
+MacBook Air M4,Epoch Fast,10,1,timing and memory,175.810959,14.767750,95500,231277168
+MacBook Air M4,Epoch Compact,10,2,timing and memory,246.358750,15.690667,71596,243139184
+MacBook Air M4,Epoch Fast,10,2,timing and memory,179.655500,14.606500,94412,231277168
+MacBook Air M4,Hinoki,10,2,timing,236.145375,72.800958,62990,
+MacBook Air M4,Epoch Fast,6,2,timing and memory,193.358083,19.712041,94316,213041776
+MacBook Air M4,Hinoki,6,2,timing,278.571500,79.648500,62606,
+MacBook Air M4,Epoch Compact,6,2,timing and memory,287.147833,18.955542,71852,225919600
+MacBook Air M4,Hinoki,1,2,timing,297.170083,71.428541,62734,
+MacBook Air M4,Epoch Compact,1,2,timing and memory,845.224167,66.846250,71948,212419160
+MacBook Air M4,Epoch Fast,1,2,timing and memory,491.580291,67.286625,95180,202408512
+MacBook Air M4,Hinoki,8,2,timing,208.610292,70.232750,62958,
+MacBook Air M4,Epoch Compact,8,2,timing and memory,251.723709,15.953500,71916,235668080
+MacBook Air M4,Epoch Fast,8,2,timing and memory,170.860208,15.698459,94412,221823576
+MacBook Air M4,Epoch Compact,4,2,timing and memory,317.880000,21.792958,71692,215482968
+MacBook Air M4,Epoch Fast,4,2,timing and memory,206.012750,21.146042,96044,203424344
+MacBook Air M4,Hinoki,4,2,timing,211.445875,70.617583,62798,
+MacBook Air M4,Epoch Compact,8,3,timing and memory,237.687167,15.008458,71564,232915568
+MacBook Air M4,Epoch Fast,8,3,timing and memory,183.714083,15.752167,95532,221495896
+MacBook Air M4,Hinoki,8,3,timing,206.772667,71.031708,63630,
+MacBook Air M4,Epoch Fast,4,3,timing and memory,204.400291,22.763750,94828,203113024
+MacBook Air M4,Hinoki,4,3,timing,216.611459,70.963125,62446,
+MacBook Air M4,Epoch Compact,4,3,timing and memory,304.640000,22.097459,71436,218169944
+MacBook Air M4,Epoch Fast,10,3,timing and memory,167.000209,14.779000,94924,233390704
+MacBook Air M4,Hinoki,10,3,timing,210.870417,71.147084,62414,
+MacBook Air M4,Epoch Compact,10,3,timing and memory,226.208583,13.869375,72556,243614320
+MacBook Air M4,Epoch Compact,1,3,timing and memory,838.369500,68.291333,72044,212976240
+MacBook Air M4,Epoch Fast,1,3,timing and memory,491.798833,66.786959,95308,204423744
+MacBook Air M4,Hinoki,1,3,timing,301.120250,70.701750,63310,
+MacBook Air M4,Hinoki,6,3,timing,219.793292,73.562334,62606,
+MacBook Air M4,Epoch Compact,6,3,timing and memory,267.710541,17.401291,72076,223543920
+MacBook Air M4,Epoch Fast,6,3,timing and memory,188.518709,19.295375,95820,213582424
+MacBook Air M4,Epoch Default,1,1,timing and memory,606.470750,66.740708,79916,215007832
+MacBook Air M4,Epoch Default,4,1,timing and memory,234.759042,21.415667,80140,212992600
+MacBook Air M4,Epoch Default,6,1,timing and memory,214.998666,18.289625,79500,220627568
+MacBook Air M4,Epoch Default,8,1,timing and memory,194.118542,15.404125,79436,233112176
+MacBook Air M4,Epoch Default,10,1,timing and memory,187.889708,14.590417,79788,238256776
+MacBook Air M4,Epoch Default,10,2,timing and memory,186.032125,13.423958,80492,239682160
+MacBook Air M4,Epoch Default,6,2,timing and memory,211.422709,18.007667,79788,220594800
+MacBook Air M4,Epoch Default,1,2,timing and memory,605.474666,66.572542,79564,209977920
+MacBook Air M4,Epoch Default,8,2,timing and memory,193.289292,15.317834,79532,231260784
+MacBook Air M4,Epoch Default,4,2,timing and memory,232.005959,22.006083,80332,215204440
+MacBook Air M4,Epoch Default,8,3,timing and memory,191.513500,16.085708,79724,233980528
+MacBook Air M4,Epoch Default,4,3,timing and memory,233.124208,21.154167,80012,211681880
+MacBook Air M4,Epoch Default,10,3,timing and memory,203.375958,14.695250,80012,239010392
+MacBook Air M4,Epoch Default,1,3,timing and memory,641.585459,66.548375,79852,209830488
+MacBook Air M4,Epoch Default,6,3,timing and memory,212.151583,18.232166,79500,222184048
+MacBook Air M4,Hinoki,8,1,memory,,,,555795680
+MacBook Air M4,Hinoki,1,1,memory,,,,553518280
+MacBook Air M4,Hinoki,4,1,memory,,,,554353864
+MacBook Air M4,Hinoki,6,1,memory,,,,554927328
+MacBook Air M4,Hinoki,10,1,memory,,,,561612000
+MacBook Air M4,Hinoki,10,2,memory,,,,556385528
+MacBook Air M4,Hinoki,6,2,memory,,,,553993416
+MacBook Air M4,Hinoki,1,2,memory,,,,550765792
+MacBook Air M4,Hinoki,8,2,memory,,,,555582688
+MacBook Air M4,Hinoki,4,2,memory,,,,567674080
+MacBook Air M4,Hinoki,8,3,memory,,,,556074208
+MacBook Air M4,Hinoki,4,3,memory,,,,556123336
+MacBook Air M4,Hinoki,10,3,memory,,,,557450488
+MacBook Air M4,Hinoki,1,3,memory,,,,564020448
+MacBook Air M4,Hinoki,6,3,memory,,,,556287200
+MacBook Air M4,Hinoki,8,3,excluded memory block,,,,555844832
+MacBook Air M4,Hinoki,4,3,excluded memory block,,,,556156128
+MacBook Air M4,Hinoki,10,3,excluded memory block,,,,556860640
+MacBook Air M4,Hinoki,1,3,excluded memory block,,,,575538400
+MacBook Air M4,Hinoki,6,3,excluded memory block,,,,617596176

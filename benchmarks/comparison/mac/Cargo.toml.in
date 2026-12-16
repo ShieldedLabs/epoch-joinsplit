@@ -1,0 +1,15 @@
+[package]
+name = "hinoki-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+libc = "0.2"
+rayon = "1"
+orchard = { path = "orchard", features = ["recovery-circuit", "multicore"] }
+
+[patch."https://github.com/zcash/halo2.git"]
+halo2_proofs = { path = "pinned/halo2_proofs" }
+halo2_gadgets = { path = "pinned/halo2_gadgets" }
+halo2_poseidon = { path = "pinned/halo2_poseidon" }

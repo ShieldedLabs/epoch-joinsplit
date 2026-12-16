@@ -32,7 +32,7 @@ parser.add_argument(
 )
 args = parser.parse_args()
 profile = args.cases[0].split("@")[0].split("/")[0]
-if profile != "rsm1" or any(
+if profile not in {"rsm1", "fast", "compact", "hinoki"} or any(
     key.split("@")[0].split("/")[0] != profile for key in args.cases
 ):
     parser.error("select one profile per launch group")

@@ -1,0 +1,9 @@
+Device,Profile,Launches across all worker counts,Median proof bytes,Highest recorded footprint during proving MB,Workers at peak
+iPhone 16,Epoch Fast,9,95244,239.650704,10
+iPhone 16,Epoch Compact,5,71756,247.187296,10
+iPhone 16,Epoch Default,9,79756,243.713864,10
+iPhone 16,Hinoki,9,62830,356.895064,8
+MacBook Air M4,Epoch Fast,15,94924,233.390704,10
+MacBook Air M4,Epoch Compact,15,71916,244.417136,10
+MacBook Air M4,Epoch Default,15,79788,239.68216,10
+MacBook Air M4,Hinoki,15,62766,567.67408,4

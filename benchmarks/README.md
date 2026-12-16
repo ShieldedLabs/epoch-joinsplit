@@ -4,6 +4,14 @@ Run `./check prepare` once to generate the public parameter tables and circuit
 file. The file is part of the deployed input. Every fresh prover process
 still pays for loading it, checking its digest and compiling the operands.
 
+## Epoch and Hinoki
+
+[View all six comparison slides](comparison/Epoch-benchmarks.pdf) or
+[reproduce the measurements](comparison/README.md). The comparison runs one
+transaction per process on an iPhone 16 and a MacBook Air M4. It measures
+proving after preparation, verification, serialized proof size and the highest
+memory use during proving. The commands below run the standalone Epoch example.
+
 ## Desktop
 
 ```sh
@@ -25,7 +33,7 @@ at 1. A larger value measures additional proofs with the same prepared circuit.
 
 Memory figures on macOS are process-wide physical footprint in bytes.
 Keep the kernel digest, wire tag, build, CPU and worker counts with each
-measurement. No timing captures are included.
+measurement.
 
 ## iPhone
 

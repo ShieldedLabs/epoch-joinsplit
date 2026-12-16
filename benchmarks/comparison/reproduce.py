@@ -1,0 +1,257 @@
+"""Run one system at a time, without changing the repository's prover or fixtures."""
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+PHONE = HERE.parent / "joinsplit_phone"
+TARGET = ROOT / "target"
+PINS = {
+    "orchard": "b1914ed266ba738fe560aa1ad8272015daef4d0f",
+    "halo2": "687299c0d0002c7cc9521eb68eef061ad8ff9f05",
+}
+# Wire tag, first two log lengths, query counts, work bits, maximum bytes.
+VARIANTS = {
+    "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
+    "compact": ("RSC1", (21, 19), (45, 32), 18, 74060),
+}
+
+
+def upstream(name, dest):
+    cache = TARGET / "benchmark-sources" / name
+    pin = PINS[name]
+    if not cache.exists():
+        subprocess.run(["git", "init", "-q", cache], check=True)
+    git = ["git", "-C", cache]
+    if subprocess.run(
+        [*git, "cat-file", "-e", pin + "^{commit}"], capture_output=True
+    ).returncode:
+        subprocess.run(
+            [*git, "fetch", "--depth=1", f"https://github.com/zcash/{name}.git", pin],
+            check=True,
+        )
+    dest.mkdir()
+    archive = dest.with_suffix(".tar")
+    subprocess.run([*git, "archive", "-o", archive, pin], check=True)
+    subprocess.run(["tar", "-xf", archive, "-C", dest], check=True)
+    archive.unlink()
+
+
+def replace(path, old, new, count=1):
+    text = path.read_text()
+    if text.count(old) != count:
+        raise ValueError(f"unexpected source in {path} for {old!r}")
+    path.write_text(text.replace(old, new))
+
+
+def stage_epoch(dest, profile):
+    dest.mkdir()
+    for name in ("src", "fixtures"):
+        shutil.copytree(ROOT / name, dest / name)
+    for name in ("Cargo.toml", "Cargo.lock"):
+        shutil.copyfile(ROOT / name, dest / name)
+    if profile == "default":
+        return
+    tag, lengths, queries, work, size = VARIANTS[profile]
+    outer = dest / "src/outer/mod.rs"
+    domain = f"benchmark/{tag}/rs/" + ("draw96/" if profile == "fast" else "") + "v1"
+    text, n = re.subn(
+        r'(pub const PROTOCOL_DOMAIN: &str = )"[^"]+";',
+        rf'\1"{domain}";',
+        outer.read_text(),
+    )
+    assert n == 1
+    for field, pair in (
+        ("log_n", lengths),
+        ("queries", queries),
+        ("query_bits", (work, work)),
+    ):
+        values = iter(pair)
+        text, n = re.subn(
+            rf"        {field}: [0-9]+,",
+            lambda _: f"        {field}: {next(values)},",
+            text,
+            count=2,
+        )
+        assert n == 2
+    outer.write_text(text)
+    recovery = dest / "src/composition/recovery.rs"
+    replace(recovery, "82_636", str(size))
+    replace(recovery, "RSM1", tag, 6)
+    if profile == "fast":
+        replace(
+            dest / "src/transcript.rs",
+            "positions_oracle(log_n, count, 64,",
+            "positions_oracle(log_n, count, 96,",
+            2,
+        )
+
+
+def stage_hinoki(dest, platform):
+    dest.mkdir()
+    upstream("orchard", dest / "orchard")
+    shutil.copyfile(HERE / platform / "Cargo.toml.in", dest / "Cargo.toml")
+    shutil.copyfile(HERE / platform / "Cargo.lock", dest / "Cargo.lock")
+    if platform == "mac":
+        upstream("halo2", dest / "pinned")
+        shutil.copyfile(ROOT / "fixtures/recovery/public.bin", dest / "public.bin")
+        # Check public input equality during fixture construction, outside timing.
+        anchor = "        let circuit = circuit.with_blake2b::<true>();"
+        replace(
+            dest / "orchard/src/circuit/recovery/testing.rs",
+            anchor,
+            (HERE / "mac/check_public.inc").read_text() + anchor,
+        )
+    else:
+        shutil.copyfile(HERE / "iphone/hinoki.rs", dest / "lib.rs")
+
+
+def mac(work, profile, workers, repeats):
+    hinoki = profile == "hinoki"
+    crate = work / profile
+    if hinoki:
+        stage_hinoki(crate, "mac")
+    else:
+        stage_epoch(crate, profile)
+    src = crate / ("src" if hinoki else "examples")
+    src.mkdir(exist_ok=True)
+    shutil.copyfile(
+        HERE / "mac/driver.rs", src / ("main.rs" if hinoki else "session.rs")
+    )
+    shutil.copyfile(
+        HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs"), src / "case.rs"
+    )
+    build = ["cargo", "build", "--release", "--locked"]
+    if not hinoki:
+        build += ["--example", "session"]
+    target = TARGET / "benchmark-build" / profile
+    env = dict(
+        os.environ,
+        CARGO_TARGET_DIR=str(target),
+        RUSTFLAGS="-C target-cpu=native",
+        CARGO_PROFILE_RELEASE_LTO="thin",
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1",
+    )
+    subprocess.run(build, cwd=crate, env=env, check=True)
+    binary = target / "release" / ("hinoki-bench" if hinoki else "examples/session")
+    print("profile,workers,run,prove_ms,verify_ms,proof_bytes,proving_peak_bytes")
+    for run in range(1, repeats + 1):
+        for w in workers:
+            line = subprocess.check_output(
+                [binary, str(w)],
+                cwd=ROOT,
+                env=dict(os.environ, RAYON_NUM_THREADS=str(w)),
+                text=True,
+            )
+            print(f"{profile},{w},{run},{line.strip()}", flush=True)
+
+
+def iphone(work, args):
+    profile = args.profile
+    name = "rsm1" if profile == "default" else profile
+    app = work / name
+    if profile == "hinoki":
+        stage_hinoki(app, "iphone")
+    else:
+        stage_epoch(work / "epoch", profile)
+        app.mkdir()
+        for f in ("Cargo.toml", "Cargo.lock", "lib.rs"):
+            shutil.copyfile(PHONE / f, app / f)
+        replace(app / "Cargo.toml", 'path = "../.."', 'path = "../epoch"')
+        lib = app / "lib.rs"
+        replace(lib, ".num_threads(1)", ".num_threads(workers)")
+        replace(lib, '"verify_workers":1', '"verify_workers":workers')
+        if profile != "default":
+            replace(lib, "if case != wire.to_ascii_lowercase()", f'if case != "{name}"')
+    fixture = app / "Fixture"
+    fixture.mkdir()
+    if profile != "hinoki":
+        for file in ("public.bin", "private.bin"):
+            shutil.copyfile(ROOT / "fixtures/recovery" / file, fixture / file)
+        shutil.copyfile(ROOT / "circuits/recovery.iwk", fixture / "recovery.iwk")
+    project = app / "JoinSplitBench.xcodeproj"
+    shutil.copytree(PHONE / project.name, project)
+    if profile == "hinoki":
+        replace(project / "project.pbxproj", "libphone_rsm1.a", "libphone_hinoki.a")
+    shutil.copyfile(PHONE / "Main.m", app / "Main.m")
+    replace(
+        app / "Main.m",
+        'setenv("RAYON_NUM_THREADS", "1", 1);',
+        'setenv("RAYON_NUM_THREADS", [[NSString stringWithFormat:@"%lu", (unsigned long)workers] UTF8String], 1);',
+    )
+    sdk = subprocess.check_output(
+        ["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True
+    ).strip()
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked", "--target", "aarch64-apple-ios"],
+        cwd=app,
+        check=True,
+        env=dict(
+            os.environ,
+            CARGO_TARGET_DIR=str(app / "target"),
+            SDKROOT=sdk,
+            IPHONEOS_DEPLOYMENT_TARGET="18.0",
+            RUSTFLAGS="-C target-cpu=apple-a17",
+        ),
+    )
+    blocks = [args.workers] * (args.repeats or 1)
+    if args.workers == [1, 4, 6, 8, 10] and args.repeats is None:
+        blocks = (
+            [[1, 6, 8, 4, 10]]
+            if profile == "compact"
+            else [[6, 1, 8, 4, 10], [8, 6], [6, 8]]
+        )
+    for i, counts in enumerate(blocks):
+        subprocess.run(
+            [
+                sys.executable,
+                PHONE / "device.py",
+                *[f"{name}@1/{w}" for w in counts],
+                "--work",
+                work,
+                "--output",
+                work / "results" / str(i + 1),
+                "--cool",
+                "--device",
+                args.device,
+                "--bundle",
+                args.bundle,
+                "--team",
+                args.team,
+                *([] if i == 0 else ["--skip-install"]),
+            ],
+            check=True,
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=["mac", "iphone"])
+    parser.add_argument("profile", choices=["default", "fast", "compact", "hinoki"])
+    parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
+    parser.add_argument("--repeats", type=int)
+    for key in ("device", "bundle", "team"):
+        parser.add_argument("--" + key)
+    args = parser.parse_args()
+    if (args.repeats is not None and args.repeats < 1) or min(args.workers) < 1:
+        parser.error("workers and repeats must be positive")
+    if args.platform == "iphone" and not all((args.device, args.bundle, args.team)):
+        parser.error("iPhone runs require --device, --bundle and --team")
+    TARGET.mkdir(exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="comparison-", dir=TARGET))
+    print(f"Benchmark directory: {work}", file=sys.stderr)
+    if args.platform == "mac":
+        mac(work, args.profile, args.workers, args.repeats or 3)
+    else:
+        iphone(work, args)
+
+
+if __name__ == "__main__":
+    main()
