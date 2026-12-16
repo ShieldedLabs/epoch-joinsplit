@@ -34,6 +34,19 @@ to compare all 200 public input bytes with [Epoch's fixture](../../fixtures/reco
 The iPhone uses the same Orchard revision without that assertion. Neither
 wrapper changes the proving or verification algorithms.
 
+## Hinoki preparation
+
+The charts start after preparation. At the pins above Hinoki builds its key
+in about 7.2 s on a MacBook Pro M4 Pro. Five commits on
+[suyash67/halo2 `hinoki-prep-time`](https://github.com/suyash67/halo2/tree/hinoki-prep-time),
+at [`110f6b5c533398ec4c11e130b372286dd5a31852`](https://github.com/suyash67/halo2/commit/110f6b5c533398ec4c11e130b372286dd5a31852),
+shorten this to about 1.6 s with 4 or 8 workers. The key keeps its pinned digest.
+
+The branch sits on the head of [Hinoki's pull request](https://github.com/zcash/halo2/pull/1021),
+[`15752abd`](https://github.com/zcash/halo2/commit/15752abd5e2a10f52499d444040a9e2409a43609),
+which lacks the BLAKE2b gadgets that the Orchard fixture uses. To reproduce,
+cherry-pick `15752abd..110f6b5c` onto the pinned Halo 2 commit.
+
 ## Run on a Mac
 
 Use Git, Python 3.10 or newer, Xcode command line tools and rustup. The
