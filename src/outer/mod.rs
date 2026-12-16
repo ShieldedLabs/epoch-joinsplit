@@ -1,4 +1,4 @@
-//! The three fixed stages of the RSM1 outer protocol.
+//! The three fixed stages of the RSM2 outer protocol.
 mod claim;
 pub(crate) mod encoder;
 pub(crate) mod exchange;
@@ -7,13 +7,14 @@ mod leaf;
 mod opening;
 mod probes;
 pub(crate) mod protocol;
+mod rank;
 mod terminal;
 use encoder::Encoder;
 pub(crate) use layout::{FoldedClaim, LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-ironwood/RSM1/rs/v1";
+pub const PROTOCOL_DOMAIN: &str = "epoch-ironwood/RSM2/rs/v1";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -63,8 +64,8 @@ pub const STAGES: [Stage; 3] = [
     Stage {
         k: 65536,
         log_n: 20,
-        anchors: 0,
-        fresh: &[1; 4],
+        anchors: 2,
+        fresh: &[4; 4],
         queries: 56,
         fold_bits: 12,
         query_bits: 18,
@@ -73,7 +74,7 @@ pub const STAGES: [Stage; 3] = [
         k: 4096,
         log_n: 18,
         anchors: 2,
-        fresh: &[1; 4],
+        fresh: &[4; 4],
         queries: 38,
         fold_bits: 12,
         query_bits: 18,
@@ -140,7 +141,7 @@ fn write_stage_metadata(out: &mut [u8; METADATA_BYTES], pos: &mut usize, s: Stag
     let reserve = stage_reserve(s);
     write_u64_le(out, pos, s.k);
     write_u64_le(out, pos, s.log_n);
-    // RSM1 reserves three zero words in each stage descriptor.
+    // RSM2 reserves three zero words in each stage descriptor.
     write_slice_u64_le(out, pos, &[0; 3]);
     write_u64_le(out, pos, s.anchors);
     write_u64_le(out, pos, s.fresh.len());
@@ -236,7 +237,7 @@ fn schedule_matches_search() {
 fn privacy_mask_prefixes() {
     let masks = MaskSchedule::build(WORD_LOG, &mask_specs()).unwrap();
 
-    let counts = [470, 237, 121, 64, 401, 201, 101, 51, 817, 409, 205, 103, 54];
+    let counts = [534, 269, 137, 72, 457, 229, 115, 58, 823, 412, 206, 103, 54];
 
     assert_eq!(masks.total_masks, TERMINAL + counts.iter().sum::<usize>());
     assert_eq!(masks.total_folds, counts.len());

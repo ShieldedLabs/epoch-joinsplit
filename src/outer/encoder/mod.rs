@@ -75,6 +75,37 @@ impl Encoder {
         butterfly::descend(&self.domain, width, pos, self.block().ilog2() as usize, out);
     }
 
+    fn encode_block(&self, msg: &[F128], pos: usize, buf: &mut [F128]) {
+        if self.block() <= 64 {
+            self.subtree(msg, pos, buf);
+        } else {
+            self.quarter(msg, pos, buf);
+        }
+    }
+
+    // Stream the commitment blocks again without hashing or retaining the tree.
+    #[cfg(feature = "rs-privacy-trial")]
+    pub(in crate::outer) fn check_leaves(
+        &self,
+        msg: &[F128],
+        positions: &[usize],
+        hidden: bool,
+    ) -> bool {
+        let width = self.shape.width();
+        let block = self.block().max(64);
+        let mut buf = vec![F128::ZERO; block * width];
+        for pos in (0..self.shape.n()).step_by(block) {
+            self.encode_block(msg, pos, &mut buf);
+            for (i, leaf) in buf.chunks_exact(width).enumerate() {
+                let opened = positions.binary_search(&(pos + i)).is_ok();
+                if (opened || hidden) && opened != leaf.iter().all(|&x| x == F128::ZERO) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     pub fn commit(&self, msg: &[F128]) -> Commitment {
         let width = self.shape.width();
         assert_eq!(msg.len(), width * self.shape.k);
@@ -89,11 +120,7 @@ impl Encoder {
                 || vec![F128::ZERO; block * width],
                 |buf, (i, out)| {
                     let pos = i * block;
-                    if block == 64 {
-                        self.subtree(msg, pos, buf);
-                    } else {
-                        self.quarter(msg, pos, buf);
-                    }
+                    self.encode_block(msg, pos, buf);
                     H::hash_encoded_caps(self.id, pos as u64, width, 6, buf, out);
                 },
             );

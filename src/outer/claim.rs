@@ -30,6 +30,7 @@ struct Link<'a> {
 }
 
 pub(super) struct Running<'a> {
+    pub(super) audit: Option<super::rank::Audit>,
     app: Application<'a>,
     target: F128,
     alpha: F128,
@@ -56,6 +57,7 @@ impl<'a> Running<'a> {
             Application::Verify(c) => c.target,
         };
         Ok(Self {
+            audit: matches!(app, Application::Prove(_)).then(Default::default),
             app,
             target: target.xor(mu.mul(alpha)),
             alpha,
@@ -64,6 +66,22 @@ impl<'a> Running<'a> {
             probes: vec![],
             links: vec![],
         })
+    }
+
+    pub fn record(
+        &mut self,
+        masks: &MaskSchedule,
+        anchors: &[Evaluation],
+        fresh: &[Vec<F128>],
+        r: F128,
+        lanes: usize,
+    ) -> Result<(), String> {
+        if let (Some(audit), Application::Prove(c)) = (&mut self.audit, &self.app) {
+            #[cfg(feature = "rs-privacy-trial")]
+            audit.capture(&c.q, anchors, fresh, r);
+            audit.record(masks, &c.q, anchors, fresh, r, lanes)?;
+        }
+        Ok(())
     }
 
     pub fn polynomial(&self, word: &[F128]) -> Vec<F128> {
@@ -121,6 +139,10 @@ impl<'a> Running<'a> {
     }
 
     pub fn finish(self, h: &[F128]) -> Result<(), String> {
+        #[cfg(feature = "rs-privacy-trial")]
+        if let Some(audit) = self.audit {
+            audit.replay(&self.masks)?;
+        }
         let actual = match self.app {
             Application::Prove(c) => dot(&c.q, h),
             Application::Verify(c) => {

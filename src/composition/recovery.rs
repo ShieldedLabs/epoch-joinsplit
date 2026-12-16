@@ -1,4 +1,4 @@
-//! RSM1 proof generation, transcript replay and verification for Recovery JoinSplit.
+//! RSM2 proof generation, transcript replay and verification for Recovery JoinSplit.
 use super::{CompositionLayout, ProofTimings, Responses, bridge, wire};
 use crate::{
     F128,
@@ -11,10 +11,10 @@ use crate::{
 };
 use std::time::Instant;
 
-pub const MAGIC: &[u8; 4] = b"RSM1";
+pub const MAGIC: &[u8; 4] = b"RSM2";
 
 /// Fixed Recovery wire plus the maximum number of distinct Merkle siblings.
-pub const MAX_PROOF_BYTES: usize = 82_636;
+pub const MAX_PROOF_BYTES: usize = 83_564;
 
 const INNER: InnerPowConfig = InnerPowConfig {
     init_pow_bits: 5,
@@ -51,7 +51,7 @@ fn read_prefix(
 ) -> Result<(InnerProof, Responses), &'static str> {
     let magic: &[u8] = MAGIC;
     if reader.take(4)? != magic {
-        return Err("expected RSM1 proof");
+        return Err("expected RSM2 proof");
     }
     wire::read_inner(reader, packet_log, INNER)
 }
@@ -59,7 +59,7 @@ fn read_prefix(
 // The pinned inner prefix, first digest and its entry answers, mask evaluation
 // and mask nonce must all fit before the verifier can start the channel.
 
-const TAIL_START: usize = 1922 + 32 + 16 + 2;
+const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
 
 #[allow(dead_code)]
 fn begin<'a>(
@@ -75,7 +75,7 @@ fn begin<'a>(
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
     {
-        return Err("invalid RSM1 length");
+        return Err("invalid RSM2 length");
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
@@ -109,7 +109,7 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
     {
-        return Err("invalid RSM1 length");
+        return Err("invalid RSM2 length");
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
@@ -121,7 +121,7 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     Ok((reader, channel, inner, responses))
 }
 
-/// RSM1 has no public setup bytes.
+/// RSM2 has no public setup bytes.
 pub fn generate_setup() -> Result<Vec<u8>, String> {
     Ok(Vec::new())
 }
@@ -389,7 +389,7 @@ mod tests {
     use super::*;
     use crate::recovery::parse_public_words;
 
-    const VECTOR: &str = include_str!("../../fixtures/recovery/rsm1.txt");
+    const VECTOR: &str = include_str!("../../fixtures/recovery/rsm2.txt");
 
     #[test]
     fn domain_seed_matches_fixture() {
@@ -593,7 +593,7 @@ mod tests {
                 2
             }] += 1;
         }
-        let expected = [1651, 117, 2759];
+        let expected = [1661, 117, 2749];
         assert_eq!(kinds, expected);
         for i in 0..n {
             if !active[i] && !extras[i] && !masks.is_marked(i) {
@@ -624,7 +624,7 @@ mod tests {
         let kernel = RecoveryCircuit::compile(kernel)?;
         assert!(RecoveryKey::new(&kernel, &[0u8; 1]).is_err());
         let key = RecoveryKey::new(&kernel, &setup)?;
-        assert_eq!(key.outer.masks.total_masks, 3362);
+        assert_eq!(key.outer.masks.total_masks, 3597);
         assert_eq!(key.outer.masks.terminal_len(), outer::TERMINAL);
         let masks = key.outer.masks;
         let prefix = 2 * masks.block_size();
@@ -637,10 +637,10 @@ mod tests {
         let outside = (prefix..masks.word_len())
             .filter(|&i| masks.is_marked(i))
             .count();
-        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 1652));
+        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 1662));
         assert_eq!(
             masks.word_len() - prefix - outside - private_count - 114 - key.layout.helpers.len(),
-            48_519
+            48_509
         );
         let prover = key.prover(8)?;
         let (mut proof, _) = prover
@@ -656,7 +656,7 @@ mod tests {
         assert_eq!(vector, VECTOR);
         key.verify(&public, &proof)?;
         crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
-        for tag in [b"BAD1", b"BAD0"] {
+        for tag in [b"RSM1", b"BAD0"] {
             let mut wrong_tag = proof.clone();
             wrong_tag[..4].copy_from_slice(tag);
             assert!(key.verify(&public, &wrong_tag).is_err());
@@ -715,3 +715,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(all(test, feature = "merkle-bench"))]
+mod merkle_bench;

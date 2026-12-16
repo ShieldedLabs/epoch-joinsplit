@@ -5,7 +5,10 @@
 On 16 December 2026 we measured one Recovery JoinSplit per fresh process
 on an iPhone 16 and a MacBook Air M4. The slides compare Epoch Fast and
 Compact with Hinoki, with the two devices together for each profile.
-The runner and CSVs also retain the published parameters as `default`.
+The runner and CSVs retain the measured RSM1 parameters as `default`.
+Reproducing `default`, `fast` and `compact` requires [the measured source](https://github.com/ShieldedLabs/epoch-joinsplit/tree/621562a2937939814017682dd7b204318a342828)
+in local Git history. Use `rsm2` for the current checkout. The historical
+measurements and the RSM2 proof apply to different schedules.
 The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
 cover proving and verification after preparation.
 
