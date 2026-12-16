@@ -36,34 +36,16 @@ wrapper changes the proving or verification algorithms.
 
 ## Hinoki preparation
 
-The charts start after preparation, and the pins above produced them. At
-those pins Hinoki builds its key in about 7.2 s on a MacBook Pro M4 Pro, on
-one thread. Five commits on a fork of Halo 2 shorten this to about 1.6 s with
-4 or 8 workers and 1.9 s with one. The key keeps its pinned digest.
+The charts start after preparation. At the pins above Hinoki builds its key
+in about 7.2 s on a MacBook Pro M4 Pro. Five commits on
+[suyash67/halo2 `hinoki-prep-time`](https://github.com/suyash67/halo2/tree/hinoki-prep-time),
+at [`110f6b5c533398ec4c11e130b372286dd5a31852`](https://github.com/suyash67/halo2/commit/110f6b5c533398ec4c11e130b372286dd5a31852),
+shorten this to about 1.6 s with 4 or 8 workers. The key keeps its pinned digest.
 
-| Fork | Branch | Commit | Base |
-| --- | --- | --- | --- |
-| [suyash67/halo2](https://github.com/suyash67/halo2) | [`hinoki-prep-time`](https://github.com/suyash67/halo2/tree/hinoki-prep-time) | [`110f6b5c533398ec4c11e130b372286dd5a31852`](https://github.com/suyash67/halo2/commit/110f6b5c533398ec4c11e130b372286dd5a31852) | [`15752abd5e2a10f52499d444040a9e2409a43609`](https://github.com/zcash/halo2/commit/15752abd5e2a10f52499d444040a9e2409a43609) |
-
-The base was the head of [Hinoki's pull request](https://github.com/zcash/halo2/pull/1021)
-on 17 December 2026. It lacks the BLAKE2b gadgets that the Orchard fixture
-uses, so the branch cannot build the fixture by itself. We measured the same
-five commits on the pinned Halo 2 commit:
-
-```sh
-git clone https://github.com/zcash/halo2.git
-cd halo2
-git checkout 687299c0d0002c7cc9521eb68eef061ad8ff9f05
-git fetch https://github.com/suyash67/halo2.git hinoki-prep-time
-git cherry-pick 15752abd5e2a10f52499d444040a9e2409a43609..110f6b5c533398ec4c11e130b372286dd5a31852
-```
-
-Point Orchard's three Halo 2 dependencies at that checkout, as the
-[Mac manifest](mac/Cargo.toml.in) does, and build Orchard's `recovery` bench
-with the `recovery-circuit` and `multicore` features. We timed from process
-launch to its `rss-key-ready` line and took the median of five fresh
-processes at 1, 4 and 8 workers. The [runner](reproduce.py) does not time
-preparation and still uses the pins above.
+The branch sits on the head of [Hinoki's pull request](https://github.com/zcash/halo2/pull/1021),
+[`15752abd`](https://github.com/zcash/halo2/commit/15752abd5e2a10f52499d444040a9e2409a43609),
+which lacks the BLAKE2b gadgets that the Orchard fixture uses. To reproduce,
+cherry-pick `15752abd..110f6b5c` onto the pinned Halo 2 commit.
 
 ## Run on a Mac
 
