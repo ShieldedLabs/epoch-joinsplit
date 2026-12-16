@@ -63,16 +63,20 @@ to generate the circuit. From the repository root, try Hinoki alone first.
 python3 benchmarks/comparison/reproduce.py mac hinoki --workers 8 --repeats 1
 ```
 
-To run all profiles, prepare Epoch once, then run the four commands sequentially.
+To compare the current RSM2 checkout with the optimized Hinoki fork, prepare
+Epoch once, then run the two profiles sequentially.
 The script writes CSV to standard output and build messages to standard error.
 
 ```sh
 ./check prepare
 mkdir -p target/results
-for profile in fast hinoki compact default; do
+for profile in rsm2 hinoki; do
   python3 benchmarks/comparison/reproduce.py mac "$profile" > "target/results/$profile.csv"
 done
 ```
+
+For the historical comparison on either device, use `fast`, `compact` and
+`default` for Epoch and run `hinoki` separately with `--halo2 upstream`.
 
 The Mac sweep runs five launches per worker count for Epoch and three
 for Hinoki at 1, 4, 6, 8 and 10 workers. For a quicker check, add
@@ -92,7 +96,7 @@ previous benchmark app with that identifier.
 
 ```sh
 rustup target add aarch64-apple-ios
-for profile in fast hinoki compact default; do
+for profile in rsm2 hinoki; do
   python3 benchmarks/comparison/reproduce.py iphone "$profile" \
     --device "$DEVICE" --bundle "$BUNDLE" --team "$TEAM"
 done

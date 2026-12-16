@@ -10,8 +10,10 @@ still pays for loading it, checking its digest and compiling the operands.
 [inspect the data and run the benchmarks](comparison/README.md).
 The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16 and
 a MacBook Air M4. They separate preparation, proving and verification, then
-break down the prover and verifier costs in milliseconds. The comparison
-runner also supports the published Epoch parameters via `default`.
+break down the prover and verifier costs in milliseconds. The slides and
+CSVs cover RSM1 and upstream Hinoki. The comparison runner retains
+`fast`, `compact` and `default` for those historical Epoch measurements.
+Use `rsm2` for the current checkout and `hinoki` for the optimized fork.
 
 ## Desktop
 
