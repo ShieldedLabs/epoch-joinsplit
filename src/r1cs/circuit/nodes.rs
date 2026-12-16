@@ -17,7 +17,7 @@ pub(in crate::r1cs) struct FrameNode<'a> {
 }
 
 impl Invocations {
-    pub(super) fn read(r: &mut Reader) -> Result<Self, String> {
+    pub(super) fn read(r: &mut Reader<'_>) -> Result<Self, String> {
         let n = r.u32()? as usize;
         let mut headers = Vec::with_capacity(n);
         let mut children = Vec::new();

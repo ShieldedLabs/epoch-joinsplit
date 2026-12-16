@@ -1,4 +1,4 @@
-//! Decode the IWK1 stream, hashing the exact bytes as the program is read.
+//! Decode the IWK1 file from a mapping, hashing its bytes on other threads.
 //! The step planner joins independent operations within a frame.
 
 use super::{
@@ -7,105 +7,183 @@ use super::{
 };
 use crate::r1cs::stored_matrix::{SideJobs, StoredBody};
 use std::fs;
-use std::io::Read;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver, Sender};
 
-const CHUNK_BYTES: usize = 1 << 20;
-
-/// The producer hashes exactly the buffers consumed by the decoder.
-/// Two queued buffers bound read-ahead. The empty final buffer signals EOF.
-pub(in crate::r1cs) struct Reader {
-    chunk: Vec<u8>,
+pub(in crate::r1cs) struct Reader<'a> {
+    bytes: &'a [u8],
     pos: usize,
-    full: Receiver<Vec<u8>>,
-    free: Sender<Vec<u8>>,
     pub(in crate::r1cs) remaining: usize,
 }
-impl Reader {
-    fn decode<T>(
-        mut file: impl Read + Send,
-        len: usize,
-        parse: impl FnOnce(Reader) -> Result<T, String>,
-    ) -> Result<(T, [u8; 32]), String> {
-        let (full_tx, full) = mpsc::sync_channel(2);
-        let (free, free_rx) = mpsc::channel::<Vec<u8>>();
-        std::thread::scope(|scope| {
-            let producer = scope.spawn(move || -> Result<_, String> {
-                let mut hash = blake3::Hasher::new();
-                loop {
-                    let mut chunk = free_rx.try_recv().unwrap_or_default();
-                    chunk.resize(CHUNK_BYTES, 0);
-                    let mut filled = 0;
-                    while filled < chunk.len() {
-                        match file.read(&mut chunk[filled..]) {
-                            Ok(0) => break,
-                            Ok(n) => filled += n,
-                            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                            Err(e) => return Err(e.to_string()),
-                        }
-                    }
-                    chunk.truncate(filled);
-                    hash.update(&chunk);
-                    if full_tx.send(chunk).is_err() || filled == 0 {
-                        break;
-                    }
-                }
-                Ok(*hash.finalize().as_bytes())
-            });
-            // Drop the receiver before joining, including on parse errors.
-            let decoded = parse(Reader {
-                chunk: Vec::new(),
-                pos: 0,
-                remaining: len,
-                full,
-                free,
-            });
-            let digest = producer.join().map_err(|_| "circuit reader panicked")??;
-            Ok((decoded?, digest))
-        })
+
+/// Steps over one chip definition without decoding it. It walks the layout that
+/// `CircuitLayout::read_def` decodes; a definition that `read_def` does not consume
+/// exactly is rejected there.
+struct DefSpan<'r, 'a> {
+    r: &'r mut Reader<'a>,
+}
+
+impl DefSpan<'_, '_> {
+    fn u8(&mut self) -> Result<u8, String> {
+        self.r.u8()
     }
-    /// The unread bytes of the current chunk, after fetching a new chunk if it is spent.
-    /// Empty only at the end of the input.
-    fn available(&mut self) -> Result<&[u8], String> {
-        if self.pos == self.chunk.len() {
-            let spent = std::mem::take(&mut self.chunk);
-            let _ = self.free.send(spent);
-            self.chunk = self.full.recv().map_err(|_| "circuit reader stopped")?;
-            self.pos = 0;
-        }
-        Ok(&self.chunk[self.pos..])
+    fn u32(&mut self) -> Result<u32, String> {
+        self.r.u32()
     }
-    #[inline]
-    fn read(&mut self, out: &mut [u8]) -> Result<(), String> {
-        self.remaining = self
-            .remaining
-            .checked_sub(out.len())
-            .ok_or("truncated circuit")?;
-        if let Some(bytes) = self.chunk.get(self.pos..self.pos + out.len()) {
-            out.copy_from_slice(bytes);
-            self.pos += out.len();
-            return Ok(());
-        }
-        self.read_across(out)
+    fn u32s(&mut self, n: usize) -> Result<(), String> {
+        self.r.take(n.checked_mul(4).ok_or("truncated circuit")?)?;
+        Ok(())
     }
-    #[cold]
-    fn read_across(&mut self, mut out: &mut [u8]) -> Result<(), String> {
-        while !out.is_empty() {
-            let bytes = self.available()?;
-            if bytes.is_empty() {
-                return Err("truncated circuit".into());
-            }
-            let n = bytes.len().min(out.len());
-            out[..n].copy_from_slice(&bytes[..n]);
-            self.pos += n;
-            out = &mut out[n..];
+    /// A length-prefixed run of `u32`s: a form, a modulus or one bus entry.
+    fn vec(&mut self) -> Result<(), String> {
+        let n = self.u32()? as usize;
+        self.u32s(n)
+    }
+    fn bus(&mut self) -> Result<(), String> {
+        for _ in 0..self.u32()? {
+            self.vec()?;
         }
         Ok(())
     }
-    /// Both the declared length and the underlying stream must end here.
+    fn def(&mut self) -> Result<(), String> {
+        let name = self.u32()? as usize;
+        self.r.take(name)?;
+        self.u32s(6)?;
+        // Offsets and pins of the A, B and C sides.
+        for _ in 0..6 {
+            self.vec()?;
+        }
+        self.bus()?;
+        for _ in 0..self.u32()? {
+            self.u32s(3)?;
+            for _ in 0..self.u32()? {
+                match self.u8()? {
+                    0 | 1 => self.u32s(1)?,
+                    2 => self.u32s(2)?,
+                    3 | 4 => self.u32s(3)?,
+                    5 => self.vec()?,
+                    tag => return Err(format!("unknown ArgSpan tag {tag}")),
+                }
+            }
+            self.bus()?;
+        }
+        for _ in 0..self.u32()? {
+            self.step()?;
+        }
+        Ok(())
+    }
+    fn step(&mut self) -> Result<(), String> {
+        match self.u8()? {
+            0 => {
+                self.u32s(2)?;
+                self.u8()?;
+            }
+            1 => {
+                self.u32s(1)?;
+                self.vec()?;
+                self.vec()?;
+            }
+            2 => {
+                self.u32s(1)?;
+                self.vec()?;
+                self.bus()?;
+                self.bus()?;
+            }
+            3 => {
+                self.u32s(1)?;
+                self.bus()?;
+            }
+            4 => {
+                self.u32s(1)?;
+                self.bus()?;
+                self.bus()?;
+                self.bus()?;
+            }
+            5 => {
+                self.u32s(1)?;
+                self.bus()?;
+                self.bus()?;
+            }
+            8 => {
+                self.u32s(1)?;
+                self.vec()?;
+                self.bus()?;
+            }
+            9 => self.u32s(1)?,
+            10 => {
+                self.u32s(3)?;
+                self.vec()?;
+                self.bus()?;
+            }
+            11 | 16 => {
+                self.u32s(2)?;
+                self.vec()?;
+                self.bus()?;
+                self.bus()?;
+            }
+            12 => {
+                self.u32s(3)?;
+                self.vec()?;
+                self.bus()?;
+                self.bus()?;
+            }
+            13 => self.u32s(4)?,
+            14 => {
+                self.u32s(2)?;
+                for _ in 0..4 {
+                    self.vec()?;
+                }
+                self.bus()?;
+            }
+            15 => {
+                self.u32s(2)?;
+                for _ in 0..3 {
+                    self.vec()?;
+                }
+                self.bus()?;
+            }
+            tag @ (17 | 20) => {
+                self.u32s(3)?;
+                self.vec()?;
+                if tag == 20 {
+                    self.bus()?;
+                    self.bus()?;
+                }
+                for _ in 0..self.u32()? {
+                    self.vec()?;
+                    self.bus()?;
+                }
+            }
+            18 | 19 => {}
+            tag => return Err(format!("unknown Step tag {tag}")),
+        }
+        Ok(())
+    }
+}
+
+impl<'a> Reader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self {
+            bytes,
+            pos: 0,
+            remaining: bytes.len(),
+        }
+    }
+    /// The next `n` bytes.
+    #[inline]
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        self.remaining = self.remaining.checked_sub(n).ok_or("truncated circuit")?;
+        let bytes = &self.bytes[self.pos..self.pos + n];
+        self.pos += n;
+        Ok(bytes)
+    }
+    #[inline]
+    fn read(&mut self, out: &mut [u8]) -> Result<(), String> {
+        out.copy_from_slice(self.take(out.len())?);
+        Ok(())
+    }
+    /// Whether every byte has been read.
     fn at_end(&mut self) -> Result<bool, String> {
-        Ok(self.remaining == 0 && self.available()?.is_empty())
+        Ok(self.remaining == 0)
     }
     fn array<const N: usize>(&mut self) -> Result<[u8; N], String> {
         let mut b = [0; N];
@@ -142,27 +220,9 @@ impl Reader {
         n: usize,
         mut emit: impl FnMut(u32),
     ) -> Result<(), String> {
-        if n > self.remaining / 4 {
-            return Err("truncated circuit".into());
-        }
-        let mut left = n;
-        while left > 0 {
-            let bytes = self.available()?;
-            let whole = (bytes.len() / 4).min(left);
-            if whole == 0 {
-                // A value split between two chunks.
-                let mut b = [0; 4];
-                self.read(&mut b)?;
-                emit(u32::from_le_bytes(b));
-                left -= 1;
-                continue;
-            }
-            for b in bytes[..4 * whole].as_chunks::<4>().0 {
-                emit(u32::from_le_bytes(*b));
-            }
-            self.remaining -= 4 * whole;
-            self.pos += 4 * whole;
-            left -= whole;
+        let bytes = self.take(n.checked_mul(4).ok_or("truncated circuit")?)?;
+        for b in bytes.as_chunks::<4>().0 {
+            emit(u32::from_le_bytes(*b));
         }
         Ok(())
     }
@@ -599,29 +659,32 @@ pub struct KernelCircuit {
 }
 
 impl KernelCircuit {
-    /// Read and hash the kernel once, compiling its operand programs in the
+    /// Decode and hash the kernel once, compiling its operand programs in the
     /// current Rayon pool. No circuit-dependent work is deferred to first use
     /// of the forward evaluator.
+    ///
+    /// The file is mapped rather than read. While it is decoded, one helper thread
+    /// hashes it in 4 MiB subtrees; the decoding workers hash whatever is left when they
+    /// finish, and the subtrees are merged into the file's BLAKE3 digest.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
         let file = fs::File::open(path).map_err(|e| e.to_string())?;
-        let len = usize::try_from(file.metadata().map_err(|e| e.to_string())?.len())
-            .map_err(|e| e.to_string())?;
-        let (layout, digest) = Reader::decode(file, len, |mut r| {
-            if &r.array::<4>()? != b"IWK1" {
-                return Err("expected standalone IWK1 circuit".into());
-            }
-            let pending = std::sync::atomic::AtomicUsize::new(0);
-            rayon::scope(|scope| {
-                CircuitLayout::read(
-                    r,
-                    &SideJobs {
-                        scope,
-                        pending: &pending,
-                    },
-                )
-            })
+        // SAFETY: the mapping is read-only and dropped before this returns. A circuit
+        // file changed while it loads may decode to a circuit other than its digest's,
+        // as reading it concurrently with a writer would.
+        let map = unsafe { memmap2::Mmap::map(&file) }.map_err(|e| e.to_string())?;
+        let bytes: &[u8] = &map;
+        let digest = SubtreeDigest::new(bytes);
+        let layout = std::thread::scope(|threads| {
+            threads.spawn(|| digest.hash_until_done());
+            let decoded = CircuitLayout::decode(bytes);
+            digest.help();
+            decoded
+            // The helper may still be hashing its last leaf until the scope joins it.
         })?;
-        Ok(Self { layout, digest })
+        Ok(Self {
+            layout,
+            digest: digest.finish(),
+        })
     }
     pub(crate) fn into_layout(self) -> CircuitLayout {
         self.layout
@@ -640,7 +703,165 @@ impl CircuitLayout {
         Ok(KernelCircuit::load(path)?.layout)
     }
 
-    fn read(mut r: Reader, jobs: &SideJobs<'_, '_>) -> Result<Self, String> {
+    /// The layout of an IWK1 circuit held in memory.
+    fn decode(bytes: &[u8]) -> Result<Self, String> {
+        let mut r = Reader::new(bytes);
+        if &r.array::<4>()? != b"IWK1" {
+            return Err("expected standalone IWK1 circuit".into());
+        }
+        let pending = std::sync::atomic::AtomicUsize::new(0);
+        rayon::scope(|scope| {
+            Self::read(
+                r,
+                &SideJobs {
+                    scope,
+                    pending: &pending,
+                },
+            )
+        })
+    }
+
+    /// Chip definitions hold nearly all of the circuit's bytes. With more than one
+    /// worker, this thread only finds where each one ends and the pool decodes them.
+    fn read_defs(
+        r: &mut Reader<'_>,
+        num_defs: usize,
+        jobs: &SideJobs<'_, '_>,
+    ) -> Result<Vec<ChipDef>, String> {
+        if num_defs > r.remaining {
+            return Err("truncated circuit".into());
+        }
+        if rayon::current_num_threads() == 1 {
+            return (0..num_defs).map(|_| Self::read_def(r, jobs)).collect();
+        }
+        let slots: Vec<std::sync::OnceLock<Result<ChipDef, String>>> =
+            (0..num_defs).map(|_| Default::default()).collect();
+        rayon::in_place_scope(|scope| {
+            for slot in &slots {
+                let start = r.pos;
+                DefSpan { r: &mut *r }.def()?;
+                let bytes = &r.bytes[start..r.pos];
+                // A definition is self-delimiting, so one that decodes from exactly
+                // these bytes is the one a sequential decoder would have read here.
+                scope.spawn(move |_| {
+                    let mut d = Reader::new(bytes);
+                    let def = Self::read_def(&mut d, jobs).and_then(|def| {
+                        if d.at_end()? {
+                            Ok(def)
+                        } else {
+                            Err("chip definition has trailing bytes".to_string())
+                        }
+                    });
+                    let _ = slot.set(def);
+                });
+            }
+            Ok::<(), String>(())
+        })?;
+        slots
+            .into_iter()
+            .map(|slot| {
+                slot.into_inner()
+                    .unwrap_or(Err("chip definition not decoded".into()))
+            })
+            .collect()
+    }
+
+    fn read_def(r: &mut Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<ChipDef, String> {
+        let name = r.string()?;
+        let is_blake3 = name == "blake3Compress";
+        let is_blake3_xof = name == "blake3CompressXof";
+        let used_words = r.u32()? as usize;
+        let word_stride_log = r.u32()?;
+        let chip_packet_log = r.u32()?;
+        let input_bits = r.u32()? as usize;
+        let local_bits = r.u32()? as usize;
+        let priv_slots = r.u32()? as usize;
+        let rows = 64usize
+            .checked_shl(chip_packet_log)
+            .filter(|&n| n != 0)
+            .ok_or("packet domain too large")?;
+        let local_a = jobs.read(r, rows)?;
+        let local_b = jobs.read(r, rows)?;
+        let local_c = jobs.read(r, rows)?;
+        let structured = StoredBody::new(&local_a, &local_b, &local_c);
+        let output = r.bus()?;
+        let output_start_pin = output.contiguous();
+        let output_pins = output.leading_pins();
+
+        let num_calls = r.u32()? as usize;
+        let mut calls = Vec::with_capacity(num_calls);
+        let mut priv_slot_bits = vec![0usize; priv_slots];
+        for _ in 0..num_calls {
+            let callee_idx = r.u32()?;
+            let ret_pin = r.u32()?;
+            let ret_bits = r.u32()?;
+            let num_spans = r.u32()? as usize;
+            let mut arg_spans = Vec::with_capacity(num_spans);
+            for _ in 0..num_spans {
+                let sp = r.arg_span()?;
+                if let ArgSpan::Priv {
+                    slot,
+                    start_bit,
+                    len,
+                } = sp
+                {
+                    let s = slot as usize;
+                    priv_slot_bits[s] = priv_slot_bits[s].max((start_bit + len) as usize);
+                }
+                arg_spans.push(sp);
+            }
+            let expected = r.bus()?;
+            calls.push(CallSite {
+                callee_idx,
+                ret_pin,
+                ret_bits,
+                arg_runs: ArgRun::plan(&arg_spans),
+                arg_spans,
+                expected,
+            });
+        }
+
+        let num_steps = r.u32()? as usize;
+        let steps = r.steps(num_steps)?;
+        let mut open = false;
+        for step in &steps {
+            let begin = matches!(step, Step::LateBegin);
+            if (begin && open) || (matches!(step, Step::LateEnd) && !open) {
+                return Err("unbalanced late steps".into());
+            }
+            open = (open || begin) && !matches!(step, Step::LateEnd);
+        }
+        if open {
+            return Err("unbalanced late steps".into());
+        }
+
+        let mut def = ChipDef {
+            name,
+            is_blake3,
+            is_blake3_xof,
+            blake2: None,
+            used_words,
+            word_stride_log,
+            packet_log: chip_packet_log,
+            input_bits,
+            local_bits,
+            priv_slots,
+            priv_slot_bits,
+            output_start_pin,
+            output_pins,
+            local_a,
+            local_b,
+            local_c,
+            structured,
+            output,
+            calls,
+            steps,
+        };
+        def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
+        Ok(def)
+    }
+
+    fn read(mut r: Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<Self, String> {
         let public_words = r.u32()? as usize;
         let word_log = r.u32()?;
         let packet_log = r.u32()?;
@@ -650,101 +871,7 @@ impl CircuitLayout {
         let scalar_copy_eq = r.u32()? as usize;
 
         let num_defs = r.u32()? as usize;
-        let mut defs = Vec::with_capacity(num_defs);
-        for _ in 0..num_defs {
-            let name = r.string()?;
-            let is_blake3 = name == "blake3Compress";
-            let is_blake3_xof = name == "blake3CompressXof";
-            let used_words = r.u32()? as usize;
-            let word_stride_log = r.u32()?;
-            let chip_packet_log = r.u32()?;
-            let input_bits = r.u32()? as usize;
-            let local_bits = r.u32()? as usize;
-            let priv_slots = r.u32()? as usize;
-            let rows = 64usize
-                .checked_shl(chip_packet_log)
-                .filter(|&n| n != 0)
-                .ok_or("packet domain too large")?;
-            let local_a = jobs.read(&mut r, rows)?;
-            let local_b = jobs.read(&mut r, rows)?;
-            let local_c = jobs.read(&mut r, rows)?;
-            let structured = StoredBody::new(&local_a, &local_b, &local_c);
-            let output = r.bus()?;
-            let output_start_pin = output.contiguous();
-            let output_pins = output.leading_pins();
-
-            let num_calls = r.u32()? as usize;
-            let mut calls = Vec::with_capacity(num_calls);
-            let mut priv_slot_bits = vec![0usize; priv_slots];
-            for _ in 0..num_calls {
-                let callee_idx = r.u32()?;
-                let ret_pin = r.u32()?;
-                let ret_bits = r.u32()?;
-                let num_spans = r.u32()? as usize;
-                let mut arg_spans = Vec::with_capacity(num_spans);
-                for _ in 0..num_spans {
-                    let sp = r.arg_span()?;
-                    if let ArgSpan::Priv {
-                        slot,
-                        start_bit,
-                        len,
-                    } = sp
-                    {
-                        let s = slot as usize;
-                        priv_slot_bits[s] = priv_slot_bits[s].max((start_bit + len) as usize);
-                    }
-                    arg_spans.push(sp);
-                }
-                let expected = r.bus()?;
-                calls.push(CallSite {
-                    callee_idx,
-                    ret_pin,
-                    ret_bits,
-                    arg_runs: ArgRun::plan(&arg_spans),
-                    arg_spans,
-                    expected,
-                });
-            }
-
-            let num_steps = r.u32()? as usize;
-            let steps = r.steps(num_steps)?;
-            let mut open = false;
-            for step in &steps {
-                let begin = matches!(step, Step::LateBegin);
-                if (begin && open) || (matches!(step, Step::LateEnd) && !open) {
-                    return Err("unbalanced late steps".into());
-                }
-                open = (open || begin) && !matches!(step, Step::LateEnd);
-            }
-            if open {
-                return Err("unbalanced late steps".into());
-            }
-
-            let mut def = ChipDef {
-                name,
-                is_blake3,
-                is_blake3_xof,
-                blake2: None,
-                used_words,
-                word_stride_log,
-                packet_log: chip_packet_log,
-                input_bits,
-                local_bits,
-                priv_slots,
-                priv_slot_bits,
-                output_start_pin,
-                output_pins,
-                local_a,
-                local_b,
-                local_c,
-                structured,
-                output,
-                calls,
-                steps,
-            };
-            def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
-            defs.push(def);
-        }
+        let defs = Self::read_defs(&mut r, num_defs, jobs)?;
 
         let group_map_len = r.u32()? as usize;
         let mut group_of_chip = Vec::with_capacity(group_map_len);
@@ -854,45 +981,154 @@ impl CircuitLayout {
         Ok(layout)
     }
 }
+/// BLAKE3 of a byte string, hashed as independent subtrees that any thread can claim.
+struct SubtreeDigest<'a> {
+    bytes: &'a [u8],
+    next: std::sync::atomic::AtomicUsize,
+    cvs: Vec<std::sync::OnceLock<blake3::hazmat::ChainingValue>>,
+}
+
+impl<'a> SubtreeDigest<'a> {
+    /// A power of two of BLAKE3 chunks, so that every leaf but the last is a whole subtree.
+    const LEAF: usize = 4 << 20;
+
+    fn new(bytes: &'a [u8]) -> Self {
+        let leaves = bytes.len().div_ceil(Self::LEAF);
+        Self {
+            bytes,
+            next: Default::default(),
+            cvs: (0..leaves).map(|_| Default::default()).collect(),
+        }
+    }
+
+    /// Hash leaves until none is left unclaimed.
+    fn hash_until_done(&self) {
+        use blake3::hazmat::HasherExt;
+        // A lone leaf is the root, which `finish` hashes itself.
+        if self.cvs.len() < 2 {
+            return;
+        }
+        loop {
+            let i = self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let Some(slot) = self.cvs.get(i) else { return };
+            let start = i * Self::LEAF;
+            let leaf = &self.bytes[start..self.bytes.len().min(start + Self::LEAF)];
+            let cv = blake3::Hasher::new()
+                .set_input_offset(start as u64)
+                .update(leaf)
+                .finalize_non_root();
+            let _ = slot.set(cv);
+        }
+    }
+
+    /// Hash the remaining leaves on every worker of the current pool.
+    fn help(&self) {
+        rayon::broadcast(|_| self.hash_until_done());
+    }
+
+    /// Merge the leaves along BLAKE3's tree. Every leaf must have been hashed.
+    fn finish(&self) -> [u8; 32] {
+        use blake3::hazmat::{Mode, merge_subtrees_root};
+        if self.cvs.len() < 2 {
+            return *blake3::hash(self.bytes).as_bytes();
+        }
+        let subtree = |start: usize, len: usize| self.subtree(start, len);
+        let left = blake3::hazmat::left_subtree_len(self.bytes.len() as u64) as usize;
+        *merge_subtrees_root(
+            &subtree(0, left),
+            &subtree(left, self.bytes.len() - left),
+            Mode::Hash,
+        )
+        .as_bytes()
+    }
+
+    fn subtree(&self, start: usize, len: usize) -> blake3::hazmat::ChainingValue {
+        use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_non_root};
+        if len <= Self::LEAF {
+            return *self.cvs[start / Self::LEAF].get().expect("leaf hashed");
+        }
+        let left = left_subtree_len(len as u64) as usize;
+        merge_subtrees_non_root(
+            &self.subtree(start, left),
+            &self.subtree(start + left, len - left),
+            Mode::Hash,
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn split_integers_and_digest_match_the_stream() {
-        let mut bytes = vec![0xab; CHUNK_BYTES - 1];
-        bytes.extend(
-            [0x12345678u32, 42, 91]
-                .into_iter()
-                .flat_map(u32::to_le_bytes),
-        );
-        let (values, digest) = Reader::decode(&bytes[..], bytes.len(), |mut r| {
-            r.read(&mut vec![0; CHUNK_BYTES - 1])?;
-            let mut values = Vec::new();
-            r.visit_u32s(3, |v| values.push(v))?;
-            assert!(r.at_end()?);
-            Ok(values)
-        })
-        .unwrap();
-        assert_eq!(values, [0x12345678, 42, 91]);
-        assert_eq!(&digest, blake3::hash(&bytes).as_bytes());
+    fn subtree_digest_is_blake3() {
+        const LEAF: usize = SubtreeDigest::LEAF;
+        let mut bytes = vec![0u8; 9 * LEAF + 3];
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        for b in &mut bytes {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            *b = x as u8;
+        }
+        for len in [
+            0,
+            1,
+            1024,
+            LEAF - 1,
+            LEAF,
+            LEAF + 1,
+            2 * LEAF,
+            3 * LEAF + 5,
+            4 * LEAF,
+            5 * LEAF - 1,
+            8 * LEAF,
+            9 * LEAF + 3,
+        ] {
+            let input = &bytes[..len];
+            let digest = SubtreeDigest::new(input);
+            std::thread::scope(|threads| {
+                threads.spawn(|| digest.hash_until_done());
+                digest.help();
+            });
+            assert_eq!(
+                digest.finish(),
+                *blake3::hash(input).as_bytes(),
+                "len {len}"
+            );
+        }
     }
 
     #[test]
-    fn length_mismatch_and_early_stop() {
-        let word = |mut r: Reader| {
+    fn integers_and_length_mismatch() {
+        let bytes: Vec<u8> = [0x12345678u32, 42, 91]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        let mut r = Reader::new(&bytes);
+        let mut values = Vec::new();
+        r.visit_u32s(3, |v| values.push(v)).unwrap();
+        assert_eq!(values, [0x12345678, 42, 91]);
+        assert!(r.at_end().unwrap());
+        assert!(r.u8().is_err());
+
+        let word = |bytes: &[u8]| {
+            let mut r = Reader::new(bytes);
             r.u32()?;
             if !r.at_end()? {
                 return Err("extra".to_string());
             }
             Ok(())
         };
-        assert!(Reader::decode(&[0; 3][..], 4, word).is_err());
-        assert!(Reader::decode(&[0; 5][..], 4, word).is_err());
-        assert!(Reader::decode(&[0; 4][..], 5, word).is_err());
-        // Exiting before the first chunk must unblock the producer.
-        let large = vec![0; 5 * CHUNK_BYTES];
-        assert!(Reader::decode(&large[..], large.len(), |_| Err::<(), _>("stop".into())).is_err());
+        assert!(word(&[0; 3]).is_err());
+        assert!(word(&[0; 5]).is_err());
+        assert!(word(&[0; 4]).is_ok());
+        assert!(Reader::new(&[0; 7]).visit_u32s(2, |_| ()).is_err());
+        assert!(
+            Reader::new(&[0; 8])
+                .visit_u32s(usize::MAX / 2, |_| ())
+                .is_err()
+        );
     }
 
     #[test]
@@ -907,14 +1143,14 @@ mod tests {
                     .flat_map(u32::to_le_bytes),
             );
         }
-        let read = |mut r: Reader| r.steps(3);
-        let (steps, _) = Reader::decode(&bytes[..], bytes.len(), read).unwrap();
+        let read = |bytes: &[u8]| Reader::new(bytes).steps(3);
+        let steps = read(&bytes).unwrap();
         assert!(matches!(&steps[..],
             [Step::MuxBits {out_pin:12,bits:a}, Step::MuxBits {out_pin:19,bits:b}]
                 if a.count == 2 && b.count == 1));
         let end = bytes.len();
         bytes[end - 12..end - 8].copy_from_slice(&0u32.to_le_bytes());
-        assert!(Reader::decode(&bytes[..], bytes.len(), read).is_err());
+        assert!(read(&bytes).is_err());
     }
 
     /// Joining products must not change what a frame computes. The programs here mix long
