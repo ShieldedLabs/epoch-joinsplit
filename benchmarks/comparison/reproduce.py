@@ -115,10 +115,14 @@ def stage_hinoki(dest, platform, fork=False):
         anchor,
         (HERE / "check_public.inc").read_text() + anchor,
     )
+    halo2 = FORK if fork else PINS["halo2"]
     if platform == "mac" or fork:
-        upstream("halo2", dest / "pinned", FORK if fork else None)
+        upstream("halo2", dest / "pinned", halo2)
     if platform == "iphone":
-        shutil.copyfile(HERE / "iphone/hinoki.rs", dest / "lib.rs")
+        lib = dest / "lib.rs"
+        shutil.copyfile(HERE / "iphone/hinoki.rs", lib)
+        replace(lib, "@HALO2_REV@", halo2[1])
+        replace(lib, "@ORCHARD_REV@", PINS["orchard"][1])
     if fork:
         # The fork hashes on the pool, so BLAKE3 gains one dependency.
         lock = dest / "Cargo.lock"

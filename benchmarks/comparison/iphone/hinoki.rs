@@ -67,7 +67,7 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
     }
     publish(
         &json!({"case":"hinoki","workers":workers,"verify_workers":workers,
-        "halo2":"687299c0d0002c7cc9521eb68eef061ad8ff9f05","orchard":"b1914ed266ba738fe560aa1ad8272015daef4d0f",
+        "halo2":"@HALO2_REV@","orchard":"@ORCHARD_REV@",
         "packed_words":fixture.packed_words(),"columns":fixture.opening_columns(),
         "prep_ms":prep_ms,"setup_ms":setup_ms,"setup_peak_bytes":setup_peak,"proof_sampled_bytes":proof_peak,"samples":samples}),
     )?;
