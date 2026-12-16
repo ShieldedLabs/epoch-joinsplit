@@ -38,12 +38,14 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Knowledge soundness](verification/Boundary/EndToEnd.lean) | For the Lean RSM2 byte verifier, Lean bounds the probability of acceptance without recovering a valid transfer from the completed random compression log. |
+| [Knowledge from a typed transcript](verification/Boundary/Typed.lean) | Lean checks backwards extraction against adaptive Fiat–Shamir trials and a separate random Merkle compression function. |
+| [Knowledge from proof bytes](verification/Boundary/EndToEnd.lean) | For the Lean RSM2 byte verifier, Lean bounds the probability of acceptance without recovering a valid transfer from the completed random compression log. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection in the ideal challenge and Merkle model. |
 
-Start with [the Lean review guide](verification/Review.lean) for the claim,
-extractor costs and implementation assumptions. The Rust prover checks rank
-before release. The optional `rs-privacy-trial` feature also replays the
+Start with [the typed theorem](verification/Boundary/Typed.lean) and its
+[Lean review guide](verification/AuditTyped.lean). For the additional
+argument from the streaming verifier, follow [the byte review](verification/Review.lean).
+The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
 [full randomized check](docs/verification/rs-rank.md).
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
@@ -55,7 +57,8 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
-| `./check rs-knowledge` | Checks the joint failure bound, verifier limits, extraction inventory and review guide. |
+| `./check rs-typed` | Checks typed knowledge soundness, the shared backwards extractor and its costs independently of the byte verifier. |
+| `./check rs-knowledge` | Checks the joint failure bound, verifier limits, extraction inventory and agreement with the typed proof. |
 | `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check rs-privacy` | Checks the ideal privacy theorem, rank tests and full trial on the fixture after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |

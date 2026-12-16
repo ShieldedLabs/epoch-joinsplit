@@ -24,7 +24,16 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-The [RSM2 theorem](verification/Boundary/EndToEnd.lean) starts with
+The [typed RSM2 theorem](verification/Boundary/Typed.lean) assumes
+separate random oracles for structured trials and Merkle compression.
+A rule binds the public input using the history before the first inner
+or bridge trial on its branch. An adversary can select a branch after
+seeing all answers. The verifier supplies its public transcript,
+including the states checked by replay. Merkle words are reconstructed
+from the final hash log. Using this result alone leaves the transcript
+encoding, challenge generation and separation of the oracles to review.
+
+The [byte-level RSM2 theorem](verification/Boundary/EndToEnd.lean) starts with
 arbitrary proof bytes and a 200-byte public input chosen by an adaptive
 adversary. It covers the streaming Lean verifier with a certified circuit,
 checked placement and fixed initial chaining value. In the random

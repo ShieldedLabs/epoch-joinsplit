@@ -1,9 +1,38 @@
 # RSM2 knowledge soundness
 
+## Start with the protocol
+
+Run `./check rs-typed` and open [Typed.lean](../../verification/Boundary/Typed.lean).
+The [Lean audit](../../verification/AuditTyped.lean) lists the definitions
+to read. This check is independent of byte replay and Rust extraction.
+
+For any adaptive run of at most *q* calls, the probability that **any**
+accepted transcript in its log fails to yield a valid opening is at most
+`q / 2^128 + 4 q (q + 1) / 2^256`. The budget covers the entire run,
+including verification. A structured trial can supply many field elements
+in one call. A Merkle compression costs one call. These units differ from
+the byte theorem below.
+
+The verifier checks a transcript relation, including replay under every
+interpretation of the masked inner messages. It already reconstructs the
+terminal column. Keep that result and the checked roots and fold paths.
+The [shared backward pass](../../verification/Boundary/BackwardPass.lean)
+then needs only the public statement and completed Merkle log. Its cost
+starts at step 3 below, plus indexing. No assumption grants access to a
+committed word or a valid decoding.
+
+## Add the streaming verifier
+
 Run `./check rs-knowledge` from the repository root. The
 [audit](../../verification/AuditRSKnowledge.lean) prints
 [`Ironwood.Boundary.RSM2.end_to_end`](../../verification/Boundary/EndToEnd.lean)
 and checks its dependencies. No Rust build or circuit artifact is needed.
+
+The [agreement audit](../../verification/AuditAgreement.lean) compares
+both experiments on a common probability space. For nontrivial budgets
+the byte view has exactly its original distribution. Except within the
+byte theorem’s error bound, acceptance gives a typed replay on the same
+statement and both extractors return the same valid transfer.
 
 ## What does acceptance imply?
 

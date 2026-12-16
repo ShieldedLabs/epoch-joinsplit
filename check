@@ -32,10 +32,21 @@ case "${1:-}" in
         lake --wfail build Ironwood.Outer.ReedSolomon Checks
         lake env lean -DwarningAsError=true AuditRS.lean
         ;;
+    rs-typed)
+        cd verification
+        lake --wfail build Boundary.Typed Checks
+        mkdir -p ../target
+        lake env lean -DwarningAsError=true AuditTyped.lean > ../target/typed-review.txt || {
+            cat ../target/typed-review.txt
+            exit 1
+        }
+        echo "Read verification/Boundary/Typed.lean and verification/AuditTyped.lean"
+        ;;
     rs-knowledge)
         cd verification
-        lake --wfail build Boundary.EndToEnd Boundary.Exhaustion Boundary.PrivacyPlacement Checks
+        lake --wfail build Boundary.EndToEnd Boundary.Typed Boundary.Exhaustion Boundary.PrivacyPlacement Checks
         lake env lean -DwarningAsError=true AuditRSKnowledge.lean
+        lake env lean -DwarningAsError=true AuditAgreement.lean
         mkdir -p ../target
         lake env lean -DwarningAsError=true Review.lean > ../target/review.txt || {
             cat ../target/review.txt
@@ -73,7 +84,7 @@ case "${1:-}" in
         lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
         lake --wfail build
-        for name in AuditCircuit AuditInner AuditRS AuditRSKnowledge AuditRSM2; do
+        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditRSKnowledge AuditAgreement AuditRSM2; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
         ;;
@@ -89,7 +100,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|arithmetic|rust|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-typed|rs-knowledge|rs-placement|rs-privacy|arithmetic|rust|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac
