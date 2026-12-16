@@ -1,6 +1,6 @@
 import Security.Verifier
 import Boundary.Verification
-import Boundary.Ideal
+import Boundary.Recovery
 import Boundary.Oracle
 import Mathlib.Tactic.Linarith
 

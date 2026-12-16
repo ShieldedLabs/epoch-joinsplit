@@ -1,3 +1,4 @@
+import Boundary.Layout
 import Boundary.RawLoops
 
 /-! The raw channel after the initial packet draw. The first nonce
@@ -10,10 +11,6 @@ open scoped Classical
 set_option maxHeartbeats 650000
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 6000
-
-def messages {A : Type} : (n : ℕ) → (Fin n → A) → Messages A n
-  | 0,_ => ()
-  | n+1,w => (w 0,messages n (Fin.tail w))
 
 abbrev Cipher := Fin 114 → Verifier.Recovery.Word
 abbrev Work := Fin 31 → UInt16

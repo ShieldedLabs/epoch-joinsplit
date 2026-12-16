@@ -1,4 +1,6 @@
-import Boundary.Recovery
+import Boundary.Circuit
+import Boundary.Setup
+import Ironwood.Online.Backward
 
 /-! Intermediate result. One log, any number of public statements, and the
 actual application relation. No efficiency or Fiat–Shamir premise is hidden
@@ -11,6 +13,15 @@ open scoped Classical
 abbrev Choose := Online.Log → Stamp → EntryPin → Security.Public × Layout
 
 variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate C)
+
+/-- Only successful backwards extractions on protected histories need
+to be reproduced. The guard is paid by the ideal account, and is never
+evaluated by the raw decoder. -/
+def extract (s : Setup) (x : Security.Public) (L : Layout) (h : Online.Log)
+    (t : Composition.Transcript) :=
+  if Commitment.Safe Commitment.LaneCodec.iv (raw h) ∧ hits h < 1 then
+    (t.extract s (binary d x) L h).bind (decode d cert x)
+  else none
 
 def policy (f : Choose) : Adaptive.Policy := fun h a p =>
   let z := f h a p
@@ -69,10 +80,10 @@ theorem spend {X : Type} (p : DriftLab.Algo Online.Oracle X) (h : Online.Log)
         intro x _
         exact (ih x _ (cap x)).trans (ceiling_mono (by simp; omega))
 
-theorem ideal {u : Security.Setup} (good : Ready u) (f : Choose) {X : Type}
+theorem ideal {s : Setup} (good : Valid s) (f : Choose) {X : Type}
     (p : DriftLab.Algo Online.Oracle X) {n : ℕ} (cap : Calls p n) :
-    p.prob (fun l _ => Failure d cert (setup u) f l) ≤ ceiling n := by
-  have le := extraction_bound d cert good.valid f p
+    p.prob (fun l _ => Failure d cert s f l) ≤ ceiling n := by
+  have le := extraction_bound d cert good f p
   have bound := spend p [] cap
   rw [List.length_nil,zero_add] at bound
   exact le.trans ((p.expect_mono _ _ _ (fun l _ => bound_le l)).trans bound)

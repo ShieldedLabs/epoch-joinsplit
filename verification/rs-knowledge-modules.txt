@@ -1,6 +1,7 @@
 Boundary.Accounting
 Boundary.Ancestry
 Boundary.Assignment
+Boundary.BackwardPass
 Boundary.BridgeFlow
 Boundary.BridgeFrames
 Boundary.BridgeGame
@@ -45,6 +46,7 @@ Boundary.ForwardLink
 Boundary.ForwardPlan
 Boundary.ForwardReplay
 Boundary.Front
+Boundary.HashLog
 Boundary.Header
 Boundary.Ideal
 Boundary.Index
@@ -59,6 +61,7 @@ Boundary.InnerRun
 Boundary.InnerSequence
 Boundary.Inventory
 Boundary.Later
+Boundary.Layout
 Boundary.Live
 Boundary.Loops
 Boundary.Lowering

@@ -1,3 +1,4 @@
+import Ironwood.Online.Backward
 import Boundary.Index
 
 /-! Reconstruct all positions together. The only input from the history
@@ -64,6 +65,19 @@ theorem within_bind {n m : ℕ} {p : Plan α} {f : α → Plan β}
     refine ⟨by omega,fun a => ?_⟩
     rw [show n+m-1 = n-1+m by omega]
     exact ih a (hp.2 a)
+
+variable (t : Tables)
+
+def measure : Plan α → α × ℕ
+  | .done x => (x,0)
+  | .ask d f =>
+    let (x,n) := measure (f (t.producer d))
+    (x,1+n)
+
+theorem measure_eq (p : Plan α) : measure t p = (p.run t,p.reads t) := by
+  induction p with
+  | done => rfl
+  | ask d f ih => simp only [measure,ih,run,reads]
 end Plan
 
 variable {α : Type} (s : Layout α)

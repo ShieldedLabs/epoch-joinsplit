@@ -1,4 +1,4 @@
-import Boundary.Recovery
+import Boundary.HashLog
 
 /-! A single pass over the original history builds both lookup directions.
 Count radix edges traversed during construction. -/

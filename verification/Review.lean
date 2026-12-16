@@ -93,6 +93,7 @@ tree probes. Include the cost of materializing the partial words.
 #print Index.add
 #print Inventory.Forward.read
 #print Inventory.Forward.measure
+#print Inventory.recover
 #print Index.trees
 #print Index.Plan.measure
 

@@ -71,13 +71,9 @@ def inspect (statementBytes : Public) (proof : Proof) (log : History) :
   match exit with
   | none => (none, ⟨index.edges, probes, solves, 0, [], 0⟩)
   | some finalState =>
-    let (words, reads) := (Index.trees finalState).measure index
-    let (table, stages) := Inventory.backward Online.Setup.standard finalState words
-    let witness := Composition.Layout.restore placement.layout.privateAt
-      (binary kernel.dimensions statementBytes) table
-    let (transfer, accesses) :=
-      Inventory.finish kernel.dimensions kernel.certificate statementBytes witness
-    (transfer, ⟨index.edges, probes, solves, reads, stages, accesses⟩)
+    let (value,w) := Inventory.recover kernel.dimensions kernel.certificate
+      placement.layout.privateAt statementBytes index finalState
+    (value,⟨index.edges,probes,solves,w.reverseProbes,w.stages,w.witnessReads⟩)
 
 def extract (statementBytes : Public) (proof : Proof) (log : History) : Option Transfer :=
   (inspect kernel placement seed statementBytes proof log).1

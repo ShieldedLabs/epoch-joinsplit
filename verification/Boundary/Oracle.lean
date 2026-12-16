@@ -1,5 +1,5 @@
 import Security.Verifier
-import Security.Verifier
+import Boundary.HashLog
 import library.FiatShamir.Blake3
 import library.Lemmas
 import Mathlib.Algebra.Order.BigOperators.Expect
@@ -18,8 +18,6 @@ variable {X : Type}
 def program : Game X → Algo O X
   | .done x => .done x
   | .ask k next => .query k fun a => program (next a)
-
-def history (l : Log O) : History := l.map fun e => (e.input,e.output)
 
 theorem same (l : Log O) (k : Key) : l.lookup k = lookup (history l) k := by
   induction l with

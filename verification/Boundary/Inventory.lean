@@ -1,30 +1,14 @@
 import Security.Verifier
 import Boundary.Placed
-import Boundary.DecodeInventory
+import Boundary.BackwardPass
 import Boundary.IndexedDecoder
 import Boundary.Encoding
 import Boundary.ForwardReplay
 import Boundary.TerminalSolve
-import Boundary.TransferInventory
 
 /-! A single extraction schedule and its operation counts. -/
 noncomputable section
 namespace Ironwood.Boundary
-
-namespace Index.Plan
-variable {α : Type} (t : Tables)
-
-def measure : Plan α → α × ℕ
-  | .done x => (x,0)
-  | .ask d f =>
-    let (x,n) := measure (f (t.producer d))
-    (x,1+n)
-
-theorem measure_eq (p : Plan α) : measure t p = (p.run t,p.reads t) := by
-  induction p with
-  | done => rfl
-  | ask d f ih => simp only [measure,ih,run,reads]
-end Index.Plan
 
 namespace Inventory
 open Online
@@ -73,10 +57,8 @@ def run : Option RecoveryJoinSplit.Transfer × Report :=
   match out with
   | none => (none,⟨t.edges,forward,solves,0,[],0⟩)
   | some z =>
-    let (words,reads) := (Index.trees z).measure t
-    let (table,stages) := backward (setup u) z words
-    let (value,n) := finish d cert x (Composition.Layout.restore addr (binary d x) table)
-    (value,⟨t.edges,forward,solves,reads,stages,n⟩)
+    let (value,w) := recover d cert addr x t z
+    (value,⟨t.edges,forward,solves,w.reverseProbes,w.stages,w.witnessReads⟩)
 
 /-- Projecting the public transcript preserves every success of the full
 reader. The extractor does not need to reproduce verifier rejections. -/
@@ -93,7 +75,7 @@ theorem result (layout : Public → Composition.Layout) (w : RecoveryJoinSplit.T
     (Forward.measured _ _).1.trans ((Forward.read_eq l (seed u) x π).trans read)
   dsimp only [run]
   rw [eq,terminal,Square.correct p ok]
-  simp only [Index.Plan.measure_eq,finish_eq,backward_eq,Index.trees_eq]
+  rw [recover_eq]
   exact value
 
 theorem counts : (run d cert addr seed u x π l).2.Valid l.length
@@ -105,9 +87,8 @@ theorem counts : (run d cert addr seed u x π l).2.Valid l.length
   cases hit : (terminal (replay seed u x π (Index.build l)).1).1 with
   | none => exact ⟨Index.edges l,cap,solve,Nat.zero_le _,Or.inl ⟨rfl,rfl,rfl,rfl⟩⟩
   | some z =>
-    simp only [Index.Plan.measure_eq,finish_eq]
-    exact ⟨Index.edges l,cap,solve,Index.read_bound l z,
-      Or.inr ⟨full (by rw [hit]; simp),backward_count ..,rfl⟩⟩
+    obtain ⟨reads,stages,words⟩ := recover_cost d cert addr x (Index.build l) z
+    exact ⟨Index.edges l,cap,solve,reads,Or.inr ⟨full (by rw [hit]; simp),stages,words⟩⟩
 
 end Inventory
 

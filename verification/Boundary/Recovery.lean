@@ -1,9 +1,6 @@
-import Boundary.Circuit
-import Boundary.Setup
+import Boundary.Ideal
 import Boundary.Oracle
 import Boundary.Extraction
-import Ironwood.Online.Backward
-import Ironwood.Commitment.TreeLog
 
 /-! The first commitment, its entry points and answers, and the private
 word addresses suffice to recover the transfer from the final raw log.
@@ -45,25 +42,6 @@ theorem final_table {t : Composition.Transcript} {s : Setup} {I : Circuit} {L : 
 variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate C)
 
 abbrev Addresses := Fin N → Option Slot
-
-/-- Only successful backwards extractions on protected histories need
-to be reproduced. The guard is paid by the ideal account, and is never
-evaluated by the raw decoder. -/
-def extract (s : Setup) (x : Security.Public) (L : Layout) (h : Online.Log)
-    (t : Composition.Transcript) :=
-  if Commitment.Safe Commitment.LaneCodec.iv (raw h) ∧ hits h < 1 then
-    (t.extract s (binary d x) L h).bind (decode d cert x)
-  else none
-
-def Raw.entries (l : Security.History) : Commitment.History :=
-  l.map fun e => ⟨e.1,e.2⟩
-
-@[simp] theorem Raw.entries_history (l : Commitment.History) : Raw.entries (Raw.history l) = l := by
-  simp [Raw.entries,Raw.history,Function.comp_def]
-
-/-- The entry and exit readers see the entire history. The commitment
-inverse only sees flags 0 through 4, excluding transcript flags 16 and 24. -/
-def Raw.treeCalls (l : Security.History) := Commitment.treeLog (Raw.entries l)
 
 private theorem projected_word {α : Type} {h : Online.Log} {l : Security.History}
     (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h))

@@ -1,4 +1,4 @@
-import Boundary.Placed
+import Boundary.Layout
 import Privacy.Placement
 import Mathlib.Tactic.FinCases
 
