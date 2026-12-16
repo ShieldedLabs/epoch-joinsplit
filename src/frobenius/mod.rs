@@ -13,11 +13,10 @@ use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
 use crate::r1cs::circuit::{CircuitLayout, Port};
 use algebra::{
-    FrobTables, encode_omega, slice_6bit, subset_sum_6b_pairs, switch_basis, tower_poly_mul,
-    tower_poly_mul_adj,
+    FrobTables, encode_omega, subset_sum_6b_pairs, switch_basis, tower_poly_mul, tower_poly_mul_adj,
 };
 use factored::prepare_factored_slice;
-use profile::{LaneContext, with_tile_scratch};
+use profile::{LaneContext, TileScratch};
 use rayon::prelude::*;
 
 #[derive(Clone, Debug)]
@@ -308,111 +307,99 @@ pub(crate) fn prepare_frobenius(
     let mut factored_groups = Vec::new();
     let mut h_tiles = Vec::new();
 
-    with_tile_scratch(circuit, |scratch| {
-        for g in &circuit.groups {
-            let chip = &circuit.defs[g.chip_idx];
-            let base_m = g.word_base / 2;
-            let stride_m = chip.word_stride() / 2;
-            let m_invs = g.invocations;
+    // Each group can transpose and consume its local operands independently.
+    // The indexed collection preserves circuit order for the shared channels.
+    const FACTORED_MIN: usize = 6;
+    let groups: Vec<_> = circuit
+        .groups
+        .par_iter()
+        .map_init(
+            || {
+                let mut scratch = TileScratch::new();
+                scratch.ensure_circuit(circuit);
+                scratch
+            },
+            |scratch, g| {
+                let chip = &circuit.defs[g.chip_idx];
+                let base_m = g.word_base / 2;
+                let stride_m = chip.word_stride() / 2;
+                let m_invs = g.invocations;
 
-            let cp_log = chip.packet_log as usize;
-            let x_loc = eq_table(&func.pkt_point[..cp_log]);
-            let high_base = g.packet_base >> cp_log;
-            let alpha = eq_range(&func.pkt_point[cp_log..], high_base, m_invs);
+                let cp_log = chip.packet_log as usize;
+                let x_loc = eq_table(&func.pkt_point[..cp_log]);
+                let high_base = g.packet_base >> cp_log;
+                let alpha = eq_range(&func.pkt_point[cp_log..], high_base, m_invs);
 
-            let prof = lane_ctx.transpose(chip, &x_loc, scratch);
-            if prof.d_pin0 != F128::ZERO {
-                let sum_a = alpha.iter().fold(F128::ZERO, |a, &x| a.xor(x));
-                d_pin0 = d_pin0.xor(sum_a.mul(prof.d_pin0));
-            }
+                let prof = lane_ctx.transpose(chip, &x_loc, scratch);
+                let active_words = scratch.active_words();
 
-            if !prof.whole64_words.is_empty() {
-                for f in 0..m_invs {
-                    let af = alpha[f];
-                    let w_off = g.word_base + f * chip.word_stride();
-                    for &(lw, w_sc) in &prof.whole64_words {
-                        let gw = w_off + lw;
-                        ch_accums[gw & 1].add(gw >> 1, af.mul(w_sc));
-                    }
-                }
-            }
-
-            if !prof.lo32_words.is_empty() {
-                for f in 0..m_invs {
-                    let af = alpha[f];
-                    let w_off = g.word_base + f * chip.word_stride();
-                    for &(lw, w_sc) in &prof.lo32_words {
-                        let gw = w_off + lw;
-                        let q = (gw & 1) << 1;
-                        ch_accums[2 + 2 * q].add(gw >> 1, af.mul(w_sc));
-                    }
-                }
-            }
-
-            let active_words = scratch.active_words();
-            if active_words.is_empty() {
-                continue;
-            }
-
-            // A repeated profile retains one local tile. For very short
-            // groups it is cheaper to apply the scales here and retain one
-            // tile per invocation. Both write straight into phase storage.
-            let factored = m_invs >= 6;
-            let width = if factored { 1 } else { m_invs };
-            let mut tiles = PhaseBuffer::filled(active_words.len() * width, EMPTY_TILE);
-            let alpha_6b: Vec<_> = if m_invs >= 24 {
-                alpha.iter().copied().map(slice_6bit).collect()
-            } else {
-                Vec::new()
-            };
-            let pair = |f: usize, p: usize| witness.values[base_m + f * stride_m + p];
-            let prepare = |(words, out): (&[Tile], &mut [Tile])| {
-                if factored {
-                    return prepare_factored_slice(ft, pair, &alpha, &alpha_6b, words, out);
-                }
-                let mut acc = [UnredAcc::default(); 128];
-                for (&(p, ref lanes), dest) in words.iter().zip(out.chunks_exact_mut(width)) {
-                    for (f, (&a, tile)) in alpha.iter().zip(dest).enumerate() {
-                        let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
-                        *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
-                        let w = pair(f, p);
-                        if w != F128::ZERO {
-                            for (sum, &v) in acc.iter_mut().zip(&tile.1) {
-                                sum.mac(w, v);
+                // A repeated profile retains one local tile. For very short
+                // groups it is cheaper to apply the scales here and retain one
+                // tile per invocation. Both write straight into phase storage.
+                let factored = m_invs >= FACTORED_MIN;
+                let width = if factored { 1 } else { m_invs };
+                let mut tiles = PhaseBuffer::filled(active_words.len() * width, EMPTY_TILE);
+                let pair = |f: usize, p: usize| witness.values[base_m + f * stride_m + p];
+                let part = if factored {
+                    prepare_factored_slice(ft, pair, &alpha, active_words, &mut tiles)
+                } else {
+                    let mut acc = [UnredAcc::default(); 128];
+                    for (&(p, ref lanes), dest) in
+                        active_words.iter().zip(tiles.chunks_exact_mut(width))
+                    {
+                        for (f, (&a, tile)) in alpha.iter().zip(dest).enumerate() {
+                            let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
+                            *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
+                            let w = pair(f, p);
+                            if w != F128::ZERO {
+                                for (sum, &v) in acc.iter_mut().zip(&tile.1) {
+                                    sum.mac(w, v);
+                                }
                             }
                         }
                     }
-                }
-                acc.map(|a| a.reduce())
-            };
-            let mut merge = |part: [F128; 128]| {
-                for (sum, x) in h_global.iter_mut().zip(part) {
-                    *sum = sum.xor(x);
-                }
-            };
-            if parallel && active_words.len() >= 8 {
-                let chunk = active_words.len().div_ceil(8).max(4);
-                let parts: Vec<_> = active_words
-                    .par_chunks(chunk)
-                    .zip(tiles.par_chunks_mut(chunk * width))
-                    .map(prepare)
-                    .collect();
-                parts.into_iter().for_each(merge);
-            } else {
-                merge(prepare((active_words, &mut tiles)));
+                    acc.map(|a| a.reduce())
+                };
+                (prof, alpha, part, tiles)
+            },
+        )
+        .collect();
+    for (g, (prof, alpha, part, tiles)) in circuit.groups.iter().zip(groups) {
+        let chip = &circuit.defs[g.chip_idx];
+        let m_invs = g.invocations;
+        if prof.d_pin0 != F128::ZERO {
+            let sum_a = alpha.iter().fold(F128::ZERO, |a, &x| a.xor(x));
+            d_pin0 = d_pin0.xor(sum_a.mul(prof.d_pin0));
+        }
+
+        for (f, &af) in alpha.iter().enumerate() {
+            let offset = g.word_base + f * chip.word_stride();
+            for &(word, scale) in &prof.whole64_words {
+                let w = offset + word;
+                ch_accums[w & 1].add(w >> 1, af.mul(scale));
             }
-            if factored {
-                factored_groups.push(FactoredGroupPrep {
-                    base_m,
-                    stride_m,
-                    alpha,
-                    active_p_hloc: tiles,
-                });
-            } else {
-                h_tiles.push(tiles);
+            for &(word, scale) in &prof.lo32_words {
+                let w = offset + word;
+                ch_accums[2 + 4 * (w & 1)].add(w >> 1, af.mul(scale));
             }
         }
-    });
+        if tiles.is_empty() {
+            continue;
+        }
+        for (sum, x) in h_global.iter_mut().zip(part) {
+            *sum = sum.xor(x);
+        }
+        if m_invs >= FACTORED_MIN {
+            factored_groups.push(FactoredGroupPrep {
+                base_m: g.word_base / 2,
+                stride_m: chip.word_stride() / 2,
+                alpha,
+                active_p_hloc: tiles,
+            });
+        } else {
+            h_tiles.push(tiles);
+        }
+    }
 
     sparse_tiles[0][0].1[0] = d_pin0;
 
