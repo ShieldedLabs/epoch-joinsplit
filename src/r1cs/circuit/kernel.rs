@@ -849,15 +849,21 @@ impl KernelCircuit {
     /// reader once nothing uses them. With one or two, the helper hashes each buffer
     /// and this thread decodes it in place. The digest covers exactly the bytes decoded.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
+        let file = fs::File::open(path).map_err(|e| e.to_string())?;
+        let len = usize::try_from(file.metadata().map_err(|e| e.to_string())?.len())
+            .map_err(|e| e.to_string())?;
+        Self::read_from(file, len, LeafDigest::LEAF)
+    }
+
+    /// Decode `len` bytes of `file`, read into buffers of `leaf` bytes. An input of any
+    /// other length is rejected.
+    fn read_from(mut file: impl Read + Send, len: usize, leaf: usize) -> Result<Self, String> {
         use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
         /// Buffers waiting to be hashed. Past this, this thread hashes the next one.
         const MAX_HASHING: usize = 4;
-        let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
-        let len = usize::try_from(file.metadata().map_err(|e| e.to_string())?.len())
-            .map_err(|e| e.to_string())?;
         // Two workers are both busy decoding and compiling matrices.
         let pool_hashes = rayon::current_num_threads() > 2;
-        let digest = LeafDigest::new(len);
+        let digest = LeafDigest::new(len, leaf);
         let digest = &digest;
         let hashing = AtomicUsize::new(0);
         let (full_tx, full_rx) = std::sync::mpsc::sync_channel::<Leaf>(2);
@@ -867,7 +873,7 @@ impl KernelCircuit {
                 let reader = threads.spawn(move || -> Result<(), String> {
                     for index in 0.. {
                         let mut bytes = free_rx.try_recv().unwrap_or_default();
-                        bytes.resize(LeafDigest::LEAF, 0);
+                        bytes.resize(leaf, 0);
                         let mut filled = 0;
                         while filled < bytes.len() {
                             match file.read(&mut bytes[filled..]) {
@@ -1347,20 +1353,24 @@ impl CircuitLayout {
         ))
     }
 }
-/// BLAKE3 of a `len`-byte input, hashed as one subtree per 1 MiB leaf in any order.
+/// BLAKE3 of a `len`-byte input, hashed as one subtree per leaf in any order.
 struct LeafDigest {
     len: usize,
+    /// A power of two of BLAKE3 chunks, so that every leaf but the last is a whole subtree.
+    leaf: usize,
     cvs: Vec<std::sync::OnceLock<[u8; 32]>>,
 }
 
 impl LeafDigest {
-    /// A power of two of BLAKE3 chunks, so that every leaf but the last is a whole subtree.
+    /// The leaf that the loader reads at a time.
     const LEAF: usize = 1 << 20;
 
-    fn new(len: usize) -> Self {
+    fn new(len: usize, leaf: usize) -> Self {
+        assert!(leaf.is_power_of_two() && leaf >= 1024);
         Self {
             len,
-            cvs: (0..len.div_ceil(Self::LEAF))
+            leaf,
+            cvs: (0..len.div_ceil(leaf))
                 .map(|_| Default::default())
                 .collect(),
         }
@@ -1376,7 +1386,7 @@ impl LeafDigest {
             *blake3::hash(bytes).as_bytes()
         } else {
             blake3::Hasher::new()
-                .set_input_offset((index * Self::LEAF) as u64)
+                .set_input_offset((index * self.leaf) as u64)
                 .update(bytes)
                 .finalize_non_root()
         };
@@ -1388,7 +1398,7 @@ impl LeafDigest {
         use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_root};
         match self.cvs.len() {
             0 => return Ok(*blake3::hash(&[]).as_bytes()),
-            1 => return self.leaf(0),
+            1 => return self.cv(0),
             _ => {}
         }
         let left = left_subtree_len(self.len as u64) as usize;
@@ -1400,7 +1410,7 @@ impl LeafDigest {
         Ok(*root.as_bytes())
     }
 
-    fn leaf(&self, index: usize) -> Result<[u8; 32], String> {
+    fn cv(&self, index: usize) -> Result<[u8; 32], String> {
         self.cvs[index]
             .get()
             .copied()
@@ -1409,8 +1419,8 @@ impl LeafDigest {
 
     fn subtree(&self, start: usize, len: usize) -> Result<[u8; 32], String> {
         use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_non_root};
-        if len <= Self::LEAF {
-            return self.leaf(start / Self::LEAF);
+        if len <= self.leaf {
+            return self.cv(start / self.leaf);
         }
         let left = left_subtree_len(len as u64) as usize;
         Ok(merge_subtrees_non_root(
@@ -1439,38 +1449,132 @@ mod tests {
 
     #[test]
     fn leaf_digest_is_blake3() {
-        const LEAF: usize = LeafDigest::LEAF;
-        let bytes = sample_bytes(9 * LEAF + 3);
-        for len in [
-            0,
-            1,
-            1024,
-            LEAF - 1,
-            LEAF,
-            LEAF + 1,
-            2 * LEAF,
-            3 * LEAF + 5,
-            4 * LEAF,
-            5 * LEAF - 1,
-            8 * LEAF,
-            9 * LEAF + 3,
-        ] {
-            let input = &bytes[..len];
-            let digest = LeafDigest::new(len);
-            // In reverse, as the pool may finish them.
-            for (i, leaf) in input.chunks(LEAF).enumerate().rev() {
-                digest.hash_leaf(i, leaf);
+        for leaf in [1024, LeafDigest::LEAF] {
+            let bytes = sample_bytes(9 * leaf + 3);
+            for len in [
+                0,
+                1,
+                1024,
+                leaf - 1,
+                leaf,
+                leaf + 1,
+                2 * leaf,
+                3 * leaf + 5,
+                4 * leaf,
+                5 * leaf - 1,
+                8 * leaf,
+                9 * leaf + 3,
+            ] {
+                let input = &bytes[..len];
+                let digest = LeafDigest::new(len, leaf);
+                // In reverse, as the pool may finish them.
+                for (i, block) in input.chunks(leaf).enumerate().rev() {
+                    digest.hash_leaf(i, block);
+                }
+                assert_eq!(
+                    digest.finish().unwrap(),
+                    *blake3::hash(input).as_bytes(),
+                    "leaf {leaf} len {len}"
+                );
             }
-            assert_eq!(
-                digest.finish().unwrap(),
-                *blake3::hash(input).as_bytes(),
-                "len {len}"
-            );
+            // A leaf that was never hashed is an error, not a digest of something else.
+            let digest = LeafDigest::new(2 * leaf, leaf);
+            digest.hash_leaf(0, &bytes[..leaf]);
+            assert!(digest.finish().is_err());
         }
-        // A leaf that was never hashed is an error, not a digest of something else.
-        let digest = LeafDigest::new(2 * LEAF);
-        digest.hash_leaf(0, &bytes[..LEAF]);
-        assert!(digest.finish().is_err());
+    }
+
+    const BATCH: &[u8] = include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/batch.iwk"
+    ));
+
+    /// Loads `len` bytes of `bytes` in `leaf`-byte buffers on a pool of `workers`. A
+    /// load that never returns fails the test instead of hanging it.
+    fn load(
+        bytes: &[u8],
+        len: usize,
+        leaf: usize,
+        workers: usize,
+    ) -> Result<KernelCircuit, String> {
+        let bytes = bytes.to_vec();
+        let (done, result) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(workers)
+                .build()
+                .unwrap();
+            let _ = done.send(pool.install(|| KernelCircuit::read_from(&bytes[..], len, leaf)));
+        });
+        result
+            .recv_timeout(std::time::Duration::from_secs(120))
+            .expect("the loader stopped")
+    }
+
+    /// Small buffers put the fixture's definitions across many of them, as the Recovery
+    /// circuit's are across 1 MiB ones.
+    #[test]
+    fn buffered_load_is_the_same_at_every_buffer_size_and_worker_count() {
+        let whole = load(BATCH, BATCH.len(), LeafDigest::LEAF, 1).unwrap();
+        assert_eq!(whole.digest(), blake3::hash(BATCH).as_bytes());
+        let expected = format!("{:?}", whole.layout());
+        for leaf in [1024, 4096, LeafDigest::LEAF] {
+            for workers in [1, 2, 3, 8] {
+                let kernel = load(BATCH, BATCH.len(), leaf, workers).unwrap();
+                assert_eq!(kernel.digest(), whole.digest(), "{leaf} {workers}");
+                assert_eq!(
+                    format!("{:?}", kernel.layout()),
+                    expected,
+                    "{leaf} {workers}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn reject_input_of_another_length_or_content() {
+        let n = BATCH.len();
+        let mut longer = BATCH.to_vec();
+        longer.push(0);
+        let mut altered = BATCH.to_vec();
+        altered[0] ^= 1;
+        for leaf in [1024, LeafDigest::LEAF] {
+            for workers in [1, 2, 8] {
+                let rejected = |bytes: &[u8], len: usize, case: &str| {
+                    assert!(
+                        load(bytes, len, leaf, workers).is_err(),
+                        "{case} {leaf} {workers}"
+                    );
+                };
+                rejected(&[], 0, "empty");
+                rejected(&altered, n, "not IWK1");
+                rejected(&BATCH[..n - 1], n - 1, "one byte short");
+                rejected(&BATCH[..n / 2], n / 2, "half");
+                rejected(&longer, n + 1, "a trailing byte");
+                rejected(&longer, n, "a byte past the declared length");
+                // The file changed length after its size was taken.
+                rejected(BATCH, n - 1, "longer than declared");
+                rejected(BATCH, n + 1, "shorter than declared");
+                rejected(&BATCH[..n / 2], n, "half of what was declared");
+            }
+        }
+    }
+
+    /// The reader fills buffers ahead of the decoder. When the decoder stops with input
+    /// left over, the reader must stop too.
+    #[test]
+    fn stopping_early_releases_the_reader() {
+        const LEAF: usize = LeafDigest::LEAF;
+        let mut not_a_circuit = vec![0; 8 * LEAF];
+        not_a_circuit[..4].copy_from_slice(b"IWC2");
+        let mut trailing = BATCH.to_vec();
+        trailing.resize(8 * LEAF, 0);
+        for workers in [1, 2, 8] {
+            for leaf in [1024, LEAF] {
+                assert!(load(&not_a_circuit, 8 * LEAF, leaf, workers).is_err());
+                assert!(load(&trailing, 8 * LEAF, leaf, workers).is_err());
+            }
+        }
     }
 
     #[test]
