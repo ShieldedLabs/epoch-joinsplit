@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -30,6 +31,9 @@ VARIANTS = {
     "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
     "compact": ("RSC1", (21, 19), (45, 32), 18, 74060),
 }
+PHONE_DIR = "/data/local/tmp/epoch-comparison"
+# LLVM's cortex-x3 omits the crypto extensions. Qualcomm kernels do not expose SVE.
+ANDROID_CPU = "-C target-cpu=cortex-x3 -C target-feature=+aes,+sha2,+sha3,-sve,-sve2"
 
 
 def upstream(name, dest, source=None):
@@ -133,7 +137,8 @@ def stage_hinoki(dest, platform, fork=False):
             replace(lock, git, "", 3)
 
 
-def mac(work, profile, workers, repeats, fork):
+def stage_cli(work, profile, platform, fork):
+    """Stage one profile as a command-line crate with the platform's driver."""
     hinoki = profile == "hinoki"
     crate = work / profile
     if hinoki:
@@ -143,7 +148,7 @@ def mac(work, profile, workers, repeats, fork):
     src = crate / ("src" if hinoki else "examples")
     src.mkdir(exist_ok=True)
     shutil.copyfile(
-        HERE / "mac/driver.rs", src / ("main.rs" if hinoki else "session.rs")
+        HERE / platform / "driver.rs", src / ("main.rs" if hinoki else "session.rs")
     )
     shutil.copyfile(
         HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs"), src / "case.rs"
@@ -151,6 +156,17 @@ def mac(work, profile, workers, repeats, fork):
     build = ["cargo", "build", "--release", "--locked"]
     if not hinoki:
         build += ["--example", "session"]
+    return crate, build, "hinoki-bench" if hinoki else "examples/session"
+
+
+COLUMNS = (
+    "profile,workers,run,prep_ms,prove_ms,verify_ms,proof_bytes,"
+    "proving_peak_bytes,through_proof_peak_bytes"
+)
+
+
+def mac(work, profile, workers, repeats, fork):
+    crate, build, name = stage_cli(work, profile, "mac", fork)
     target = TARGET / "benchmark-build" / profile
     env = dict(
         os.environ,
@@ -160,11 +176,8 @@ def mac(work, profile, workers, repeats, fork):
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1",
     )
     subprocess.run(build, cwd=crate, env=env, check=True)
-    binary = target / "release" / ("hinoki-bench" if hinoki else "examples/session")
-    print(
-        "profile,workers,run,prep_ms,prove_ms,verify_ms,proof_bytes,"
-        "proving_peak_bytes,through_proof_peak_bytes"
-    )
+    binary = target / "release" / name
+    print(COLUMNS)
     for run in range(1, repeats + 1):
         for w in workers:
             line = subprocess.check_output(
@@ -174,6 +187,68 @@ def mac(work, profile, workers, repeats, fork):
                 text=True,
             )
             print(f"{profile},{w},{run},{line.strip()}", flush=True)
+
+
+def adb(*command):
+    return subprocess.check_output(["adb", *command], text=True).strip()
+
+
+def thermal():
+    """Android's thermal status, and whether the kernel has lowered a frequency limit."""
+    status = re.search(r"Thermal Status: (\d+)", adb("shell", "dumpsys thermalservice"))
+    cpus = "/sys/devices/system/cpu/cpu*/cpufreq/"
+    limits = adb("shell", f"cat {cpus}scaling_max_freq {cpus}cpuinfo_max_freq").split()
+    half = len(limits) // 2
+    return int(status[1]), limits[:half] != limits[half:]
+
+
+def android(work, profile, workers, repeats, fork):
+    if "ANDROID_NDK_HOME" not in os.environ:
+        sys.exit("Set ANDROID_NDK_HOME to an Android NDK")
+    ndk = next(
+        Path(os.environ["ANDROID_NDK_HOME"]).glob("toolchains/llvm/prebuilt/*/bin")
+    )
+    clang = str(ndk / "aarch64-linux-android30-clang")
+    crate, build, name = stage_cli(work, profile, "android", fork)
+    target = TARGET / "benchmark-build-android" / profile
+    env = dict(
+        os.environ,
+        CARGO_TARGET_DIR=str(target),
+        RUSTFLAGS=ANDROID_CPU,
+        CARGO_PROFILE_RELEASE_LTO="thin",
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1",
+        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=clang,
+        CC_aarch64_linux_android=clang,
+        AR_aarch64_linux_android=str(ndk / "llvm-ar"),
+    )
+    subprocess.run(
+        [*build, "--target", "aarch64-linux-android"], cwd=crate, env=env, check=True
+    )
+    adb("shell", f"mkdir -p {PHONE_DIR}/circuits")
+    adb(
+        "push",
+        str(target / "aarch64-linux-android/release" / name),
+        f"{PHONE_DIR}/{profile}",
+    )
+    circuit = ROOT / "circuits/recovery.iwk"
+    size = f"stat -c %s {PHONE_DIR}/circuits/recovery.iwk 2>/dev/null || true"
+    if profile != "hinoki" and adb("shell", size) != str(circuit.stat().st_size):
+        adb("push", str(circuit), f"{PHONE_DIR}/circuits/recovery.iwk")
+    print(COLUMNS + ",thermal_before,thermal_after")
+    for run in range(1, repeats + 1):
+        for w in workers:
+            # Wait up to 90 seconds for the phone to stop throttling.
+            for _ in range(9):
+                before, limited = thermal()
+                if not before and not limited:
+                    break
+                time.sleep(10)
+            else:
+                print(f"Run {run} at {w} workers starts throttled", file=sys.stderr)
+            line = adb(
+                "shell", f"cd {PHONE_DIR} && RAYON_NUM_THREADS={w} ./{profile} {w}"
+            )
+            print(f"{profile},{w},{run},{line},{before},{thermal()[0]}", flush=True)
 
 
 def iphone(work, args):
@@ -256,7 +331,7 @@ def iphone(work, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=["mac", "iphone"])
+    parser.add_argument("platform", choices=["mac", "iphone", "android"])
     parser.add_argument("profile", choices=["default", "fast", "compact", "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
@@ -273,11 +348,12 @@ def main():
     TARGET.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="comparison-", dir=TARGET))
     print(f"Benchmark directory: {work}", file=sys.stderr)
-    if args.platform == "mac":
-        repeats = args.repeats or (3 if args.profile == "hinoki" else 5)
-        mac(work, args.profile, args.workers, repeats, args.halo2 == "fork")
-    else:
+    if args.platform == "iphone":
         iphone(work, args)
+    else:
+        repeats = args.repeats or (3 if args.profile == "hinoki" else 5)
+        run = mac if args.platform == "mac" else android
+        run(work, args.profile, args.workers, repeats, args.halo2 == "fork")
 
 
 if __name__ == "__main__":
