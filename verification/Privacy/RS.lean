@@ -90,8 +90,7 @@ def idealAt (x : Word) :=
 
 theorem same (x z : Word) (e : p.view x = p.view z) :
     p.idealAt l D x = p.idealAt l D z := by
-  unfold idealAt Forest.simulate forest Stage.tree
-  simp only [e]
+  simp only [idealAt,Forest.simulate,Forest.chain,MerkleChain.toSim,forest,Stage.tree,e]
 
 theorem line (x v : Word) (hv : p.view v = 0)
     (h₁ : p.first.Moves v) (h₂ : p.middle.Moves v) (h₃ : p.last.Moves v)

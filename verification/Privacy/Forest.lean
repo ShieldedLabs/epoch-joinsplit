@@ -29,15 +29,6 @@ def chain (r : Ω) : MerkleChain (hash F) Unit View :=
   (.cons (spec F) 17 t.third.opened (t.third.real r) t.third.publicLeaf
     (fun ab c => pure (ab.1,ab.2,c)) .nil))
 
-def simulate : SimAlgo (Oracle F) View := do
-  let a ← SimAlgo.ofPAlgo (simCommitTree (spec F) (Draw.uniform Digest)
-    20 t.first.opened t.first.publicLeaf)
-  let b ← SimAlgo.ofPAlgo (simCommitTree (spec F) (Draw.uniform Digest)
-    18 t.second.opened t.second.publicLeaf)
-  let c ← SimAlgo.ofPAlgo (simCommitTree (spec F) (Draw.uniform Digest)
-    17 t.third.opened t.third.publicLeaf)
-  pure (a,b,c)
-
 theorem valid (r : Ω) : (t.chain r).Valid (fun _ => False) BinaryIdx.node := by
   have sep : BinaryIdx.leaf ≠ BinaryIdx.node := by intro e; cases e
   have ab := t.first.disjoint t.second (by decide) r
@@ -98,22 +89,20 @@ theorem guessing {draw : Draw Ω} (safe : t.Safe draw) (i : (Oracle F).Idx)
     · exact False.elim (b (t.second.secret_label h))
     · exact h
 
-def nodes : ℕ := (2^20 - 1) + ((2^18 - 1) + ((2^17 - 1) + 0))
+variable [Zero Ω]
 
-def rate (F : Type) [Fintype F] (i : (Oracle F).Idx) :=
-  leafRate F i + if i = BinaryIdx.node then (nodes : ℝ) * (hash F).pMax else 0
+/-- Drift derives the simulator and both cost terms from the same tree
+schedule. The index 0 only selects a representative. The simulator
+uses public leaves, and the cost depends only on the three depths. -/
+def simulate := (t.chain 0).toSim (Draw.uniform Digest) ()
 
-def statistical (F : Type) :=
-  let err d := treeCleanErr (hash F) 2 d
-  let cost d (rest : ℕ) := (2 * err d + hop1Err (hash F) 2 d) +
-    3 * ((2 ^ d - 1 : ℕ) : ℝ) * rest * (hash F).pMax
-  (cost 20 ((2^18-1)+((2^17-1)+0)) + (cost 18 ((2^17-1)+0) + (cost 17 0 + 0))) +
-    (err 20 + (err 18 + (err 17 + 0)))
+def rate (i : (Oracle F).Idx) :=
+  leafRate F i + if i = BinaryIdx.node then ((t.chain 0).totalNodes : ℝ) * (hash F).pMax else 0
 
 def error (l : Log (Oracle F)) (D : Observer F) :=
-  statistical F + totalWork (rate F) l +
+  (t.chain 0).chainStatErr 2 + totalWork t.rate l +
     evalSimMean t.simulate l (fun pub fin => evalMean (D fin) pub fun post _ =>
-      totalWork (rate F) post - totalWork (rate F) pub)
+      totalWork t.rate post - totalWork t.rate pub)
 
 theorem hide {draw : Draw Ω} (safe : t.Safe draw)
     (l : Log (Oracle F)) (D : Observer F) :
@@ -125,7 +114,7 @@ theorem hide {draw : Draw Ω} (safe : t.Safe draw)
   MerkleChain.merkle_chain_hiding (H := hash F) (digestDraw := Draw.uniform Digest)
     ⟨fun _ _ _ _ => rfl⟩ (binaryHash_hMax Digest (Leaf F))
     (IsAuxIdx := fun _ => False) (nodeIdx := BinaryIdx.node) id draw t.chain t.simulate ()
-    (εStat := statistical F) (N := nodes) (leafRate F)
+    (εStat := (t.chain 0).chainStatErr 2) (N := (t.chain 0).totalNodes) (leafRate F)
     (fun r _ => t.valid r) (fun _ _ => rfl) (fun _ _ => le_rfl) (fun _ _ => rfl)
     (t.guessing safe) l D
 
