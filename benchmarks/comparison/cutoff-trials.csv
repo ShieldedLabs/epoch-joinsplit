@@ -1,0 +1,61 @@
+device,workers,block,order,base_ms,inline_ms,parallel_ms,thermal_before,thermal_after
+MacBook Air M4,1,1,base inline,575.314459,675.733541,,,
+MacBook Air M4,1,2,inline base,584.384958,608.71525,,,
+MacBook Air M4,1,3,base inline,543.06625,523.917667,,,
+MacBook Air M4,1,4,inline base,594.832917,537.491375,,,
+MacBook Air M4,1,5,base inline,507.007292,516.464042,,,
+MacBook Air M4,1,6,inline base,511.716917,536.847791,,,
+MacBook Air M4,2,1,base inline parallel,436.27875,447.947875,554.585375,,
+MacBook Air M4,2,2,parallel inline base,398.257417,408.199292,414.651083,,
+MacBook Air M4,2,3,inline parallel base,511.458875,618.543417,791.979333,,
+MacBook Air M4,2,4,base parallel inline,397.5575,432.707458,517.292125,,
+MacBook Air M4,2,5,parallel base inline,350.701542,389.72875,413.985417,,
+MacBook Air M4,2,6,inline base parallel,701.641125,521.533125,899.458125,,
+MacBook Air M4,3,1,base inline parallel,255.690125,262.477,281.434583,,
+MacBook Air M4,3,2,parallel inline base,495.3215,388.14275,305.2625,,
+MacBook Air M4,3,3,inline parallel base,386.562084,362.242958,361.013209,,
+MacBook Air M4,3,4,base parallel inline,280.091042,303.479542,254.201167,,
+MacBook Air M4,3,5,parallel base inline,274.705625,326.330833,270.607333,,
+MacBook Air M4,3,6,inline base parallel,388.435125,421.493209,398.158459,,
+MacBook Air M4,3,7,base inline parallel,281.778333,261.449667,301.987417,,
+MacBook Air M4,3,8,parallel inline base,369.689459,317.42375,290.070291,,
+MacBook Air M4,3,9,inline parallel base,504.458042,362.479542,429.77225,,
+MacBook Air M4,3,10,base parallel inline,466.980833,497.359291,474.748375,,
+MacBook Air M4,3,11,parallel base inline,388.409875,402.947042,375.078375,,
+MacBook Air M4,3,12,inline base parallel,356.088792,352.110167,384.115709,,
+MacBook Air M4,4,1,base inline parallel,511.82175,611.395292,511.201458,,
+MacBook Air M4,4,2,parallel inline base,389.786708,352.408667,253.049291,,
+MacBook Air M4,4,3,inline parallel base,359.156417,314.967417,262.070167,,
+MacBook Air M4,4,4,base parallel inline,389.179125,473.948709,378.808084,,
+MacBook Air M4,4,5,parallel base inline,360.045292,392.350042,260.569208,,
+MacBook Air M4,4,6,inline base parallel,311.030542,321.533125,298.761,,
+iPhone 16,1,1,base inline,462.724541,456.703584,,0,0
+iPhone 16,1,2,inline base,480.815042,492.384458,,0,0
+iPhone 16,1,3,base inline,496.188167,502.688625,,0,0
+iPhone 16,1,4,inline base,495.942625,501.756708,,0,0
+iPhone 16,1,5,base inline,520.365125,522.970167,,0,0
+iPhone 16,1,6,inline base,511.202,516.833875,,0,0
+iPhone 16,2,1,base inline parallel,311.534584,306.056167,361.897833,0,0
+iPhone 16,2,2,parallel inline base,303.823333,305.44775,372.764709,0,0
+iPhone 16,2,3,inline parallel base,318.372375,327.165833,379.218792,0,0
+iPhone 16,2,4,base parallel inline,328.500083,325.153041,389.757667,0,0
+iPhone 16,2,5,parallel base inline,321.163583,330.04375,397.778708,0,0
+iPhone 16,2,6,inline base parallel,331.693083,346.290166,408.078042,0,0
+iPhone 16,3,1,base inline parallel,287.388041,283.759625,286.547458,0,0
+iPhone 16,3,2,parallel inline base,290.65875,300.094166,320.360417,0,0
+iPhone 16,3,3,inline parallel base,294.100917,310.006375,308.915375,0,0
+iPhone 16,3,4,base parallel inline,305.002833,305.119875,313.581417,0,0
+iPhone 16,3,5,parallel base inline,311.205792,308.762167,321.176208,0,0
+iPhone 16,3,6,inline base parallel,311.056125,330.742125,321.810958,0,0
+iPhone 16,3,7,base inline parallel,314.659875,308.208875,322.142916,0,0
+iPhone 16,3,8,parallel inline base,303.888875,317.51175,323.175459,0,0
+iPhone 16,3,9,inline parallel base,310.268917,327.421791,322.8575,0,0
+iPhone 16,3,10,base parallel inline,322.963375,310.927,321.766958,0,0
+iPhone 16,3,11,parallel base inline,308.731,312.858083,324.745208,0,0
+iPhone 16,3,12,inline base parallel,313.144333,328.707542,325.035875,0,0
+iPhone 16,4,1,base inline parallel,290.332125,284.6405,252.920333,0,0
+iPhone 16,4,2,parallel inline base,275.229042,285.348833,267.474459,0,0
+iPhone 16,4,3,inline parallel base,293.409,311.126083,269.2425,0,0
+iPhone 16,4,4,base parallel inline,305.71775,300.619542,269.792041,0,0
+iPhone 16,4,5,parallel base inline,299.605,297.412041,276.840333,0,0
+iPhone 16,4,6,inline base parallel,310.376417,320.478041,274.28,0,0

@@ -4,7 +4,7 @@ use epoch_joinsplit::{
     recovery::parse_public_words,
 };
 
-fn run(workers: usize) {
+fn run(preparing: Instant, workers: usize) {
     let kernel = build_qos_pool(workers)
         .install(|| KernelCircuit::load("circuits/recovery.iwk"))
         .unwrap();
@@ -18,6 +18,7 @@ fn run(workers: usize) {
     let key = RecoveryKey::new(&compiled, &[]).unwrap();
     let prover = key.prover(workers).unwrap();
     measure(
+        preparing,
         || prover.prove_with_timings(&public, private).unwrap().0,
         |bytes| key.verify(&public, bytes).unwrap(),
     );

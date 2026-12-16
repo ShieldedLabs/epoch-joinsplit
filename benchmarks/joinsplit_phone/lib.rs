@@ -57,6 +57,7 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
     // Include fixture I/O in load-to-first-proof, and public parsing in every sample.
     let statement = std::fs::read(assets.join("public.bin")).map_err(|e| e.to_string())?;
     let private = std::fs::read(assets.join("private.bin")).map_err(|e| e.to_string())?;
+    let prep_ms = start.elapsed().as_secs_f64() * 1000.;
     let mut first_proof_ms = 0.;
     let mut proof_peak = None;
     let mut samples = Vec::new();
@@ -97,7 +98,7 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
         "setup":if setup_bytes.is_empty() { "none" } else { "fresh_per_launch" },
         "case":case,"kernel":file,"digest":kernel.kernel_digest().iter().map(|b|format!("{b:02x}")).collect::<String>(),
         "blowups":blowups,"workers":workers,"verify_workers":1,
-        "load_ms":load_ms,"setup_ms":setup_ms,"load_to_first_proof_ms":first_proof_ms,
+        "prep_ms":prep_ms,"load_ms":load_ms,"setup_ms":setup_ms,"load_to_first_proof_ms":first_proof_ms,
         "programs_in_load":true,"programs_ms":0.0,
         "proof_sampled_bytes":proof_peak,"setup_peak_bytes":setup_peak,"samples":samples});
     publish(&report)?;

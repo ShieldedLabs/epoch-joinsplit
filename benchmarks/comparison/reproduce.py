@@ -99,16 +99,16 @@ def stage_hinoki(dest, platform):
     upstream("orchard", dest / "orchard")
     shutil.copyfile(HERE / platform / "Cargo.toml.in", dest / "Cargo.toml")
     shutil.copyfile(HERE / platform / "Cargo.lock", dest / "Cargo.lock")
+    # Both wrappers check the public input while preparing the fixture.
+    shutil.copyfile(ROOT / "fixtures/recovery/public.bin", dest / "public.bin")
+    anchor = "        let circuit = circuit.with_blake2b::<true>();"
+    replace(
+        dest / "orchard/src/circuit/recovery/testing.rs",
+        anchor,
+        (HERE / "check_public.inc").read_text() + anchor,
+    )
     if platform == "mac":
         upstream("halo2", dest / "pinned")
-        shutil.copyfile(ROOT / "fixtures/recovery/public.bin", dest / "public.bin")
-        # Check public input equality during fixture construction, outside timing.
-        anchor = "        let circuit = circuit.with_blake2b::<true>();"
-        replace(
-            dest / "orchard/src/circuit/recovery/testing.rs",
-            anchor,
-            (HERE / "mac/check_public.inc").read_text() + anchor,
-        )
     else:
         shutil.copyfile(HERE / "iphone/hinoki.rs", dest / "lib.rs")
 
@@ -141,7 +141,10 @@ def mac(work, profile, workers, repeats):
     )
     subprocess.run(build, cwd=crate, env=env, check=True)
     binary = target / "release" / ("hinoki-bench" if hinoki else "examples/session")
-    print("profile,workers,run,prove_ms,verify_ms,proof_bytes,proving_peak_bytes")
+    print(
+        "profile,workers,run,prep_ms,prove_ms,verify_ms,proof_bytes,"
+        "proving_peak_bytes,through_proof_peak_bytes"
+    )
     for run in range(1, repeats + 1):
         for w in workers:
             line = subprocess.check_output(
@@ -201,14 +204,14 @@ def iphone(work, args):
             RUSTFLAGS="-C target-cpu=apple-a17",
         ),
     )
-    blocks = [args.workers] * (args.repeats or 1)
     if args.workers == [1, 4, 6, 8, 10] and args.repeats is None:
-        blocks = (
-            [[1, 6, 8, 4, 10]]
-            if profile == "compact"
-            else [[6, 1, 8, 4, 10], [8, 6], [6, 8]]
-        )
-    for i, counts in enumerate(blocks):
+        blocks = [[6, 1, 8, 4, 10], [10, 4, 6, 8, 1], [8, 10, 1, 6, 4], [6], [6]]
+    else:
+        blocks = [args.workers] * (args.repeats or 1)
+    launches = [(str(i), counts) for i, counts in enumerate(blocks, 1)]
+    if profile != "hinoki" and args.repeats is None:
+        launches.insert(0, ("warmup", [blocks[0][0]]))
+    for i, (name_of_block, counts) in enumerate(launches):
         subprocess.run(
             [
                 sys.executable,
@@ -217,7 +220,7 @@ def iphone(work, args):
                 "--work",
                 work,
                 "--output",
-                work / "results" / str(i + 1),
+                work / "results" / name_of_block,
                 "--cool",
                 "--device",
                 args.device,
@@ -248,7 +251,8 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="comparison-", dir=TARGET))
     print(f"Benchmark directory: {work}", file=sys.stderr)
     if args.platform == "mac":
-        mac(work, args.profile, args.workers, args.repeats or 3)
+        repeats = args.repeats or (3 if args.profile == "hinoki" else 5)
+        mac(work, args.profile, args.workers, repeats)
     else:
         iphone(work, args)
 

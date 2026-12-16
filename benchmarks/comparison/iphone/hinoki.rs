@@ -22,6 +22,7 @@ fn publish(report: &serde_json::Value) -> Result<(), String> {
 
 fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), String> {
     let count: usize = name.strip_prefix("hinoki@").unwrap().parse().unwrap();
+    let start = Instant::now();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(workers)
         .build()
@@ -33,6 +34,7 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
     let setup = Instant::now();
     let fixture = pool.install(RecoveryBenchmarkFixture::build);
     let setup_ms = setup.elapsed().as_secs_f64() * 1000.;
+    let prep_ms = start.elapsed().as_secs_f64() * 1000.;
     let setup_peak = benchmark_peak();
     let mut samples = Vec::new();
     let mut last = (0., 0., 0);
@@ -67,7 +69,7 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
         &json!({"case":"hinoki","workers":workers,"verify_workers":workers,
         "halo2":"687299c0d0002c7cc9521eb68eef061ad8ff9f05","orchard":"b1914ed266ba738fe560aa1ad8272015daef4d0f",
         "packed_words":fixture.packed_words(),"columns":fixture.opening_columns(),
-        "setup_ms":setup_ms,"setup_peak_bytes":setup_peak,"proof_sampled_bytes":proof_peak,"samples":samples}),
+        "prep_ms":prep_ms,"setup_ms":setup_ms,"setup_peak_bytes":setup_peak,"proof_sampled_bytes":proof_peak,"samples":samples}),
     )?;
     Ok(last)
 }

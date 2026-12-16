@@ -6,11 +6,12 @@ still pays for loading it, checking its digest and compiling the operands.
 
 ## Epoch and Hinoki
 
-[View all six comparison slides](comparison/Epoch-benchmarks.pdf) or
-[reproduce the measurements](comparison/README.md). The comparison runs one
-transaction per process on an iPhone 16 and a MacBook Air M4. It measures
-proving after preparation, verification, serialized proof size and the highest
-memory use during proving. The commands below run the standalone Epoch example.
+[View the 12-slide comparison](comparison/Epoch-benchmarks.pdf) or
+[inspect the data and run the benchmarks](comparison/README.md).
+The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16 and
+a MacBook Air M4. They separate preparation, proving and verification, then
+break down the prover and verifier costs in milliseconds. The comparison
+runner also supports the published Epoch parameters via `default`.
 
 ## Desktop
 
