@@ -18,14 +18,16 @@ and do not establish equivalent security guarantees. See the
 ## Getting Hinoki
 
 The runner fetches the public [Orchard benchmark fixture](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery/testing.rs)
-and [Halo 2](https://github.com/zcash/halo2/tree/687299c0d0002c7cc9521eb68eef061ad8ff9f05)
-from Zcash. This repository carries the benchmark wrappers and dependency
+from Zcash. It takes Halo 2 from a fork by default, or from
+[Zcash](https://github.com/zcash/halo2/tree/687299c0d0002c7cc9521eb68eef061ad8ff9f05)
+with `--halo2 upstream`. This repository carries the benchmark wrappers and dependency
 locks. Git and Cargo cache the upstream sources outside the tracked files.
 
 | Upstream repository | Commit |
 | --- | --- |
 | [zcash/orchard](https://github.com/zcash/orchard) | `b1914ed266ba738fe560aa1ad8272015daef4d0f` |
-| [zcash/halo2](https://github.com/zcash/halo2) | `687299c0d0002c7cc9521eb68eef061ad8ff9f05` |
+| [suyash67/halo2](https://github.com/suyash67/halo2), the default | `f5845a3629684da9c42d12d90ed76ec8c0e817de` |
+| [zcash/halo2](https://github.com/zcash/halo2), with `--halo2 upstream` | `687299c0d0002c7cc9521eb68eef061ad8ff9f05` |
 
 Both wrappers build `RecoveryBenchmarkFixture` during preparation. The
 [fixture check](check_public.inc) compares all 200 public input bytes with
@@ -34,22 +36,14 @@ The wrappers call `prove()`, `to_bytes()` and `decode_and_verify()` upstream.
 
 ## Hinoki preparation
 
-The slides include preparation using upstream Halo 2 at the pin above.
-The runner does not apply the five changes described in
-[PR #3](https://github.com/ShieldedLabs/epoch-joinsplit/pull/3).
+The default Halo 2 is [suyash67/halo2 `hinoki-prep-time-bench`](https://github.com/suyash67/halo2/tree/hinoki-prep-time-bench)
+at [`f5845a36`](https://github.com/suyash67/halo2/commit/f5845a3629684da9c42d12d90ed76ec8c0e817de).
+It adds five commits to the Zcash pin that shorten key construction and keep
+the key digest. On a MacBook Pro M4 Pro at eight workers the runner reports
+about 6.9 s of preparation with the Zcash pin and 1.6 s with the fork.
 
-In a separate MacBook Pro M4 Pro experiment, Suyash Bagad reported that
-the five commits on
-[suyash67/halo2 `hinoki-prep-time`](https://github.com/suyash67/halo2/tree/hinoki-prep-time)
-through [`110f6b5c`](https://github.com/suyash67/halo2/commit/110f6b5c533398ec4c11e130b372286dd5a31852)
-reduced Hinoki key construction from about 7.2 s to 1.6 s at four or
-eight workers while preserving the key digest. The MacBook Air and
-iPhone results in the slides use the upstream implementation.
-
-The branch sits on the head of [Hinoki's pull request](https://github.com/zcash/halo2/pull/1021),
-[`15752abd`](https://github.com/zcash/halo2/commit/15752abd5e2a10f52499d444040a9e2409a43609),
-which lacks the BLAKE2b gadgets that the Orchard fixture uses. To reproduce,
-cherry-pick `15752abd..110f6b5c` onto the pinned Halo 2 commit.
+The slides and CSVs used the Zcash pin on the MacBook Air and iPhone. Add
+`--halo2 upstream` to a `hinoki` command to reproduce them.
 
 ## Run on a Mac
 

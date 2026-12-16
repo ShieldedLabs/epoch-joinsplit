@@ -14,9 +14,17 @@ ROOT = HERE.parents[1]
 PHONE = HERE.parent / "joinsplit_phone"
 TARGET = ROOT / "target"
 PINS = {
-    "orchard": "b1914ed266ba738fe560aa1ad8272015daef4d0f",
-    "halo2": "687299c0d0002c7cc9521eb68eef061ad8ff9f05",
+    "orchard": ("zcash", "b1914ed266ba738fe560aa1ad8272015daef4d0f"),
+    "halo2": ("zcash", "687299c0d0002c7cc9521eb68eef061ad8ff9f05"),
 }
+# The Halo 2 pin above with five commits that shorten Hinoki's preparation.
+FORK = ("suyash67", "f5845a3629684da9c42d12d90ed76ec8c0e817de")
+HALO2_PATCH = """
+[patch."https://github.com/zcash/halo2.git"]
+halo2_proofs = { path = "pinned/halo2_proofs" }
+halo2_gadgets = { path = "pinned/halo2_gadgets" }
+halo2_poseidon = { path = "pinned/halo2_poseidon" }
+"""
 # Wire tag, first two log lengths, query counts, work bits, maximum bytes.
 VARIANTS = {
     "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
@@ -24,9 +32,9 @@ VARIANTS = {
 }
 
 
-def upstream(name, dest):
+def upstream(name, dest, source=None):
     cache = TARGET / "benchmark-sources" / name
-    pin = PINS[name]
+    owner, pin = source or PINS[name]
     if not cache.exists():
         subprocess.run(["git", "init", "-q", cache], check=True)
     git = ["git", "-C", cache]
@@ -34,7 +42,7 @@ def upstream(name, dest):
         [*git, "cat-file", "-e", pin + "^{commit}"], capture_output=True
     ).returncode:
         subprocess.run(
-            [*git, "fetch", "--depth=1", f"https://github.com/zcash/{name}.git", pin],
+            [*git, "fetch", "--depth=1", f"https://github.com/{owner}/{name}.git", pin],
             check=True,
         )
     dest.mkdir()
@@ -94,7 +102,7 @@ def stage_epoch(dest, profile):
         )
 
 
-def stage_hinoki(dest, platform):
+def stage_hinoki(dest, platform, fork=False):
     dest.mkdir()
     upstream("orchard", dest / "orchard")
     shutil.copyfile(HERE / platform / "Cargo.toml.in", dest / "Cargo.toml")
@@ -107,17 +115,29 @@ def stage_hinoki(dest, platform):
         anchor,
         (HERE / "check_public.inc").read_text() + anchor,
     )
-    if platform == "mac":
-        upstream("halo2", dest / "pinned")
-    else:
+    if platform == "mac" or fork:
+        upstream("halo2", dest / "pinned", FORK if fork else None)
+    if platform == "iphone":
         shutil.copyfile(HERE / "iphone/hinoki.rs", dest / "lib.rs")
+    if fork:
+        # The fork hashes on the pool, so BLAKE3 gains one dependency.
+        lock = dest / "Cargo.lock"
+        used = ' "constant_time_eq 0.6.2",\n "cpufeatures",\n'
+        replace(lock, used + "]", used + ' "rayon-core",\n]')
+        if platform == "iphone":
+            # The Mac manifest already takes Halo 2 from the staged copy.
+            with open(dest / "Cargo.toml", "a") as manifest:
+                manifest.write(HALO2_PATCH)
+            pin = PINS["halo2"][1]
+            git = f'source = "git+https://github.com/zcash/halo2.git?rev={pin}#{pin}"\n'
+            replace(lock, git, "", 3)
 
 
-def mac(work, profile, workers, repeats):
+def mac(work, profile, workers, repeats, fork):
     hinoki = profile == "hinoki"
     crate = work / profile
     if hinoki:
-        stage_hinoki(crate, "mac")
+        stage_hinoki(crate, "mac", fork)
     else:
         stage_epoch(crate, profile)
     src = crate / ("src" if hinoki else "examples")
@@ -161,7 +181,7 @@ def iphone(work, args):
     name = "rsm1" if profile == "default" else profile
     app = work / name
     if profile == "hinoki":
-        stage_hinoki(app, "iphone")
+        stage_hinoki(app, "iphone", args.halo2 == "fork")
     else:
         stage_epoch(work / "epoch", profile)
         app.mkdir()
@@ -240,11 +260,14 @@ def main():
     parser.add_argument("profile", choices=["default", "fast", "compact", "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
+    parser.add_argument("--halo2", choices=["fork", "upstream"], default="fork")
     for key in ("device", "bundle", "team"):
         parser.add_argument("--" + key)
     args = parser.parse_args()
     if (args.repeats is not None and args.repeats < 1) or min(args.workers) < 1:
         parser.error("workers and repeats must be positive")
+    if args.halo2 == "upstream" and args.profile != "hinoki":
+        parser.error("--halo2 applies to the hinoki profile")
     if args.platform == "iphone" and not all((args.device, args.bundle, args.team)):
         parser.error("iPhone runs require --device, --bundle and --team")
     TARGET.mkdir(exist_ok=True)
@@ -252,7 +275,7 @@ def main():
     print(f"Benchmark directory: {work}", file=sys.stderr)
     if args.platform == "mac":
         repeats = args.repeats or (3 if args.profile == "hinoki" else 5)
-        mac(work, args.profile, args.workers, repeats)
+        mac(work, args.profile, args.workers, repeats, args.halo2 == "fork")
     else:
         iphone(work, args)
 
