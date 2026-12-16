@@ -539,6 +539,33 @@ impl ChipDef {
     }
 }
 
+/// A chip definition without its matrices and steps: what places and wires its frames.
+pub(super) struct DefHead {
+    name: String,
+    is_blake3: bool,
+    is_blake3_xof: bool,
+    pub used_words: usize,
+    pub word_stride_log: u32,
+    packet_log: u32,
+    pub input_bits: usize,
+    pub local_bits: usize,
+    priv_slots: usize,
+    priv_slot_bits: Vec<usize>,
+    output_start_pin: Option<u32>,
+    output_pins: (u32, usize),
+    pub output: Bus,
+    pub calls: Vec<CallSite>,
+}
+
+/// What the copy walk reads of a circuit, available before its matrices and steps.
+pub(super) struct CopyShape<'a> {
+    pub defs: &'a [DefHead],
+    pub nodes: &'a Invocations,
+    pub groups: &'a [ChipGroup],
+    pub group_of_chip: &'a [Option<usize>],
+    pub whole_ports: usize,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ChipGroup {
     pub chip_idx: usize,

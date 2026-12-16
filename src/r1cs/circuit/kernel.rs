@@ -3,9 +3,10 @@
 
 use super::{
     AddChunk, AddWord, ArgRun, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout,
-    FastAffineTable, FlatPorts, Form, Invocations, MuxBits, Step, index_copy_shapes,
+    CopyShape, DefHead, FastAffineTable, FlatPorts, Form, Invocations, MuxBits, PortTable, Step,
+    index_copy_shapes,
 };
-use crate::r1cs::stored_matrix::{SideJobs, StoredBody};
+use crate::r1cs::stored_matrix::{SideJobs, StoredBody, StoredCsr};
 use std::fs;
 use std::path::Path;
 
@@ -15,9 +16,27 @@ pub(in crate::r1cs) struct Reader<'a> {
     pub(in crate::r1cs) remaining: usize,
 }
 
-/// Steps over one chip definition without decoding it. It walks the layout that
-/// `CircuitLayout::read_def` decodes; a definition that `read_def` does not consume
-/// exactly is rejected there.
+/// A definition's matrices and steps, or where they are for another thread to decode.
+enum BodySource<'a> {
+    Decoded(DefBody),
+    Bytes {
+        matrices: &'a [u8],
+        steps: &'a [u8],
+        rows: usize,
+    },
+}
+
+struct DefBody {
+    local_a: StoredCsr,
+    local_b: StoredCsr,
+    local_c: StoredCsr,
+    structured: StoredBody,
+    steps: Vec<Step>,
+}
+
+/// Steps over a chip definition's matrices or steps without decoding them. It walks
+/// the layout that `CircuitLayout::read_def_body` decodes, which rejects bytes it does
+/// not consume exactly.
 struct DefSpan<'r, 'a> {
     r: &'r mut Reader<'a>,
 }
@@ -44,28 +63,14 @@ impl DefSpan<'_, '_> {
         }
         Ok(())
     }
-    fn def(&mut self) -> Result<(), String> {
-        let name = self.u32()? as usize;
-        self.r.take(name)?;
-        self.u32s(6)?;
-        // Offsets and pins of the A, B and C sides.
+    /// Offsets and pins of the A, B and C sides.
+    fn matrices(&mut self) -> Result<(), String> {
         for _ in 0..6 {
             self.vec()?;
         }
-        self.bus()?;
-        for _ in 0..self.u32()? {
-            self.u32s(3)?;
-            for _ in 0..self.u32()? {
-                match self.u8()? {
-                    0 | 1 => self.u32s(1)?,
-                    2 => self.u32s(2)?,
-                    3 | 4 => self.u32s(3)?,
-                    5 => self.vec()?,
-                    tag => return Err(format!("unknown ArgSpan tag {tag}")),
-                }
-            }
-            self.bus()?;
-        }
+        Ok(())
+    }
+    fn steps(&mut self) -> Result<(), String> {
         for _ in 0..self.u32()? {
             self.step()?;
         }
@@ -362,6 +367,23 @@ impl<'a> Reader<'a> {
             }
         }
         steps.shrink_to_fit();
+        Ok(steps)
+    }
+    /// A definition's counted steps, with its late sections balanced.
+    fn def_steps(&mut self) -> Result<Vec<Step>, String> {
+        let num_steps = self.u32()? as usize;
+        let steps = self.steps(num_steps)?;
+        let mut open = false;
+        for step in &steps {
+            let begin = matches!(step, Step::LateBegin);
+            if (begin && open) || (matches!(step, Step::LateEnd) && !open) {
+                return Err("unbalanced late steps".into());
+            }
+            open = (open || begin) && !matches!(step, Step::LateEnd);
+        }
+        if open {
+            return Err("unbalanced late steps".into());
+        }
         Ok(steps)
     }
     fn step(&mut self, tag: u8) -> Result<Step, String> {
@@ -721,69 +743,40 @@ impl CircuitLayout {
         })
     }
 
-    /// Chip definitions hold nearly all of the circuit's bytes. With more than one
-    /// worker, this thread only finds where each one ends and the pool decodes them.
-    fn read_defs(
-        r: &mut Reader<'_>,
-        num_defs: usize,
-        jobs: &SideJobs<'_, '_>,
-    ) -> Result<Vec<ChipDef>, String> {
-        if num_defs > r.remaining {
-            return Err("truncated circuit".into());
-        }
-        if rayon::current_num_threads() == 1 {
-            return (0..num_defs).map(|_| Self::read_def(r, jobs)).collect();
-        }
-        let slots: Vec<std::sync::OnceLock<Result<ChipDef, String>>> =
-            (0..num_defs).map(|_| Default::default()).collect();
-        rayon::in_place_scope(|scope| {
-            for slot in &slots {
-                let start = r.pos;
-                DefSpan { r: &mut *r }.def()?;
-                let bytes = &r.bytes[start..r.pos];
-                // A definition is self-delimiting, so one that decodes from exactly
-                // these bytes is the one a sequential decoder would have read here.
-                scope.spawn(move |_| {
-                    let mut d = Reader::new(bytes);
-                    let def = Self::read_def(&mut d, jobs).and_then(|def| {
-                        if d.at_end()? {
-                            Ok(def)
-                        } else {
-                            Err("chip definition has trailing bytes".to_string())
-                        }
-                    });
-                    let _ = slot.set(def);
-                });
-            }
-            Ok::<(), String>(())
-        })?;
-        slots
-            .into_iter()
-            .map(|slot| {
-                slot.into_inner()
-                    .unwrap_or(Err("chip definition not decoded".into()))
-            })
-            .collect()
-    }
-
-    fn read_def(r: &mut Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<ChipDef, String> {
+    /// Everything in a chip definition but its matrices and steps. Without `jobs`,
+    /// those are returned as the bytes they occupy, along with the matrices' row count,
+    /// for another thread to decode; with `jobs`, they are decoded here.
+    fn read_def_head<'a>(
+        r: &mut Reader<'a>,
+        jobs: Option<&SideJobs<'_, '_>>,
+    ) -> Result<(DefHead, BodySource<'a>), String> {
         let name = r.string()?;
         let is_blake3 = name == "blake3Compress";
         let is_blake3_xof = name == "blake3CompressXof";
         let used_words = r.u32()? as usize;
         let word_stride_log = r.u32()?;
-        let chip_packet_log = r.u32()?;
+        let packet_log = r.u32()?;
         let input_bits = r.u32()? as usize;
         let local_bits = r.u32()? as usize;
         let priv_slots = r.u32()? as usize;
         let rows = 64usize
-            .checked_shl(chip_packet_log)
+            .checked_shl(packet_log)
             .filter(|&n| n != 0)
             .ok_or("packet domain too large")?;
-        let local_a = jobs.read(r, rows)?;
-        let local_b = jobs.read(r, rows)?;
-        let local_c = jobs.read(r, rows)?;
-        let structured = StoredBody::new(&local_a, &local_b, &local_c);
+        let start = r.pos;
+        let decoded = match jobs {
+            Some(jobs) => {
+                let local_a = jobs.read(r, rows)?;
+                let local_b = jobs.read(r, rows)?;
+                let local_c = jobs.read(r, rows)?;
+                Some((local_a, local_b, local_c))
+            }
+            None => {
+                DefSpan { r: &mut *r }.matrices()?;
+                None
+            }
+        };
+        let matrices = &r.bytes[start..r.pos];
         let output = r.bus()?;
         let output_start_pin = output.contiguous();
         let output_pins = output.leading_pins();
@@ -820,45 +813,75 @@ impl CircuitLayout {
                 expected,
             });
         }
-
-        let num_steps = r.u32()? as usize;
-        let steps = r.steps(num_steps)?;
-        let mut open = false;
-        for step in &steps {
-            let begin = matches!(step, Step::LateBegin);
-            if (begin && open) || (matches!(step, Step::LateEnd) && !open) {
-                return Err("unbalanced late steps".into());
+        let body = match decoded {
+            Some((local_a, local_b, local_c)) => {
+                let structured = StoredBody::new(&local_a, &local_b, &local_c);
+                BodySource::Decoded(DefBody {
+                    local_a,
+                    local_b,
+                    local_c,
+                    structured,
+                    steps: r.def_steps()?,
+                })
             }
-            open = (open || begin) && !matches!(step, Step::LateEnd);
-        }
-        if open {
-            return Err("unbalanced late steps".into());
-        }
-
-        let mut def = ChipDef {
+            None => {
+                let start = r.pos;
+                DefSpan { r: &mut *r }.steps()?;
+                BodySource::Bytes {
+                    matrices,
+                    steps: &r.bytes[start..r.pos],
+                    rows,
+                }
+            }
+        };
+        let head = DefHead {
             name,
             is_blake3,
             is_blake3_xof,
-            blake2: None,
             used_words,
             word_stride_log,
-            packet_log: chip_packet_log,
+            packet_log,
             input_bits,
             local_bits,
             priv_slots,
             priv_slot_bits,
             output_start_pin,
             output_pins,
+            output,
+            calls,
+        };
+        Ok((head, body))
+    }
+
+    /// Decode a definition's matrices and steps from exactly the bytes its head found.
+    /// Each part is self-delimiting, so decoding it to the last byte reads what a
+    /// sequential decoder would have.
+    fn read_def_body(
+        matrices: &[u8],
+        steps: &[u8],
+        rows: usize,
+        jobs: &SideJobs<'_, '_>,
+    ) -> Result<DefBody, String> {
+        let mut r = Reader::new(matrices);
+        let local_a = jobs.read(&mut r, rows)?;
+        let local_b = jobs.read(&mut r, rows)?;
+        let local_c = jobs.read(&mut r, rows)?;
+        if !r.at_end()? {
+            return Err("chip matrices have trailing bytes".into());
+        }
+        let structured = StoredBody::new(&local_a, &local_b, &local_c);
+        let mut r = Reader::new(steps);
+        let steps = r.def_steps()?;
+        if !r.at_end()? {
+            return Err("chip steps have trailing bytes".into());
+        }
+        Ok(DefBody {
             local_a,
             local_b,
             local_c,
             structured,
-            output,
-            calls,
             steps,
-        };
-        def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
-        Ok(def)
+        })
     }
 
     fn read(mut r: Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<Self, String> {
@@ -870,9 +893,104 @@ impl CircuitLayout {
         let run_ports = r.u32()? as usize;
         let scalar_copy_eq = r.u32()? as usize;
 
+        // Matrices and steps hold nearly all of the circuit's bytes. With more than one
+        // worker, this thread decodes only the rest of each definition and the pool
+        // decodes those parts, while this thread goes on to place and wire the frames.
         let num_defs = r.u32()? as usize;
-        let defs = Self::read_defs(&mut r, num_defs, jobs)?;
+        if num_defs > r.remaining {
+            return Err("truncated circuit".into());
+        }
+        let bodies: Vec<std::sync::OnceLock<Result<DefBody, String>>> =
+            (0..num_defs).map(|_| Default::default()).collect();
+        let (heads, group_of_chip, groups, nodes, ports, extra_copy_shapes) =
+            rayon::in_place_scope(|scope| {
+                let mut heads = Vec::with_capacity(num_defs);
+                let inline = (rayon::current_num_threads() == 1).then_some(jobs);
+                for slot in &bodies {
+                    let (head, body) = Self::read_def_head(&mut r, inline)?;
+                    match body {
+                        BodySource::Decoded(body) => {
+                            let _ = slot.set(Ok(body));
+                        }
+                        BodySource::Bytes {
+                            matrices,
+                            steps,
+                            rows,
+                        } => scope.spawn(move |_| {
+                            let _ = slot.set(Self::read_def_body(matrices, steps, rows, jobs));
+                        }),
+                    }
+                    heads.push(head);
+                }
+                Self::read_tail(&mut r, heads, whole_ports)
+            })?;
+        let defs = heads
+            .into_iter()
+            .zip(bodies)
+            .map(|(head, body)| {
+                let body = body
+                    .into_inner()
+                    .unwrap_or(Err("chip definition not decoded".into()))?;
+                let mut def = ChipDef {
+                    name: head.name,
+                    is_blake3: head.is_blake3,
+                    is_blake3_xof: head.is_blake3_xof,
+                    blake2: None,
+                    used_words: head.used_words,
+                    word_stride_log: head.word_stride_log,
+                    packet_log: head.packet_log,
+                    input_bits: head.input_bits,
+                    local_bits: head.local_bits,
+                    priv_slots: head.priv_slots,
+                    priv_slot_bits: head.priv_slot_bits,
+                    output_start_pin: head.output_start_pin,
+                    output_pins: head.output_pins,
+                    local_a: body.local_a,
+                    local_b: body.local_b,
+                    local_c: body.local_c,
+                    structured: body.structured,
+                    output: head.output,
+                    calls: head.calls,
+                    steps: body.steps,
+                };
+                def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
+                Ok(def)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Self {
+            extra_copy_shapes,
+            public_words,
+            word_log,
+            packet_log,
+            port_log,
+            whole_ports,
+            run_ports,
+            scalar_copy_eq,
+            defs,
+            group_of_chip,
+            groups,
+            nodes,
+            ports,
+        })
+    }
 
+    /// The frame placement, call graph and copy ports that follow the definitions.
+    #[allow(clippy::type_complexity)]
+    fn read_tail(
+        r: &mut Reader<'_>,
+        heads: Vec<DefHead>,
+        whole_ports: usize,
+    ) -> Result<
+        (
+            Vec<DefHead>,
+            Vec<Option<usize>>,
+            Vec<ChipGroup>,
+            Invocations,
+            PortTable,
+            Vec<[u8; 3]>,
+        ),
+        String,
+    > {
         let group_map_len = r.u32()? as usize;
         let mut group_of_chip = Vec::with_capacity(group_map_len);
         for _ in 0..group_map_len {
@@ -895,25 +1013,17 @@ impl CircuitLayout {
             });
         }
 
-        let nodes = Invocations::read(&mut r)?;
+        let nodes = Invocations::read(r)?;
 
         let num_ports = r.u32()? as usize;
-        let mut layout = Self {
-            extra_copy_shapes: Vec::new(),
-            public_words,
-            word_log,
-            packet_log,
-            port_log,
+        let shape = CopyShape {
+            defs: &heads,
+            nodes: &nodes,
+            groups: &groups,
+            group_of_chip: &group_of_chip,
             whole_ports,
-            run_ports,
-            scalar_copy_eq,
-            defs,
-            group_of_chip,
-            groups,
-            nodes,
-            ports: Default::default(),
         };
-        let mut generated = crate::r1cs::copy_walk::compile(&layout, num_ports);
+        let mut generated = crate::r1cs::copy_walk::compile(&shape, num_ports);
         let mut flat = FlatPorts::default();
         let mut words = Vec::new();
         let mut runs = Vec::new();
@@ -973,12 +1083,19 @@ impl CircuitLayout {
             return Err("trailing circuit bytes".into());
         }
 
-        layout.ports = generated.unwrap_or_else(|| flat.finish());
-        layout.extra_copy_shapes = index_copy_shapes(&mut layout.ports);
-        if let Some(walk) = &mut layout.ports.walk {
-            walk.build_columns(&layout.ports.patterns);
+        let mut ports = generated.unwrap_or_else(|| flat.finish());
+        let extra_copy_shapes = index_copy_shapes(&mut ports);
+        if let Some(walk) = &mut ports.walk {
+            walk.build_columns(&ports.patterns);
         }
-        Ok(layout)
+        Ok((
+            heads,
+            group_of_chip,
+            groups,
+            nodes,
+            ports,
+            extra_copy_shapes,
+        ))
     }
 }
 /// BLAKE3 of a byte string, hashed as independent subtrees that any thread can claim.
