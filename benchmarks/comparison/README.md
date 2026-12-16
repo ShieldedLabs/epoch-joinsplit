@@ -9,6 +9,10 @@ The runner and CSVs also retain the published parameters as `default`.
 The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
 cover proving and verification after preparation.
 
+On 17 December 2026 we added a MacBook Pro M4 Pro and a Galaxy S23, measured
+with the same runner at [`7d9a586`](https://github.com/ShieldedLabs/epoch-joinsplit/tree/7d9a586f).
+Their rows are in the three CSVs. The slides do not include them.
+
 Fast and Compact are experimental parameter choices for the same circuit.
 The [runner](reproduce.py) stages each profile under `target/`, with separate
 proof identifiers and transcript domains. The results compare implementations
@@ -48,7 +52,8 @@ M4 Pro at eight workers, preparation took about 6.9 s with the Zcash pin
 and 1.6 s with that earlier fork revision.
 
 The slides and CSVs used the Zcash pin on the MacBook Air and iPhone. Add
-`--halo2 upstream` to a `hinoki` command to reproduce them.
+`--halo2 upstream` to a `hinoki` command to reproduce them. The MacBook Pro
+and Galaxy S23 rows use the fork.
 
 ## Run on a Mac
 
@@ -102,6 +107,36 @@ launch after installation in `results/warmup/`. Exclude it from the medians.
 An explicit `--repeats` uses the requested number of launches per count
 without a warmup. The release build targets `apple-a17` and iOS 18 or newer.
 
+## Run on an Android phone
+
+Prepare the circuit as above. Install the Android NDK and platform tools,
+enable USB debugging and connect the phone. Turn off battery saving, which
+lowers the CPU frequency limits.
+
+```sh
+rustup target add aarch64-linux-android
+export ANDROID_NDK_HOME=/path/to/ndk
+mkdir -p target/results
+for profile in fast hinoki compact default; do
+  python3 benchmarks/comparison/reproduce.py android "$profile" > "target/results/$profile.csv"
+done
+```
+
+The runner cross-compiles the Mac command-line wrappers with an
+[Android driver](android/driver.rs), pushes them and the circuit to
+`/data/local/tmp/epoch-comparison` and launches them through `adb shell`.
+The sweep matches the Mac. Before each launch the runner waits up to 90
+seconds for a thermal status of none and for the kernel to restore every
+CPU frequency limit, and warns on standard error if the launch then starts
+throttled. The last two columns record the thermal status before and after
+the launch.
+
+The binaries run as the shell user. Android may schedule them differently
+from a foreground app. The release build targets `cortex-x3` with AES, SHA-2
+and SHA-3 and without SVE, which suits the Snapdragon 8 Gen 2 in the
+Galaxy S23. Change `ANDROID_CPU` in the runner for another phone. Afterwards,
+`adb shell rm -r /data/local/tmp/epoch-comparison` frees about 400 MB.
+
 ## Timing boundaries
 
 - **Preparation** starts before worker pool creation. Epoch loads and checks
@@ -119,7 +154,9 @@ without a warmup. The release build targets `apple-a17` and iOS 18 or newer.
   We report the median proof length and maximum proving footprint, including
   resident prepared state. iPhone samples every 2 ms and can miss short
   peaks. The [Mac driver](mac/driver.rs) resets the interval peak after
-  preparation and reads it before verification. One MB is 1,000,000 bytes.
+  preparation and reads it before verification. The Android driver does
+  the same with the peak resident set size, which also counts file-backed
+  pages and is not a physical footprint. One MB is 1,000,000 bytes.
 
 ## Phase timings and loader experiments
 
