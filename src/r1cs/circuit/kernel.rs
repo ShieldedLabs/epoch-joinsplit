@@ -1,4 +1,4 @@
-//! Decode the IWK1 file from a mapping, hashing its bytes on other threads.
+//! Decode the IWK1 file from reused buffers, hashing the bytes that are decoded.
 //! The step planner joins independent operations within a frame.
 
 use super::{
@@ -8,20 +8,65 @@ use super::{
 };
 use crate::r1cs::stored_matrix::{SideJobs, StoredBody, StoredCsr};
 use std::fs;
+use std::io::Read;
 use std::path::Path;
 
+/// One block of a circuit file being loaded. Its buffer goes back to the thread that
+/// reads the file once nothing decodes from it any more.
+struct Leaf {
+    index: usize,
+    bytes: Vec<u8>,
+    recycle: std::sync::mpsc::Sender<Vec<u8>>,
+}
+
+impl Drop for Leaf {
+    fn drop(&mut self) {
+        let _ = self.recycle.send(std::mem::take(&mut self.bytes));
+    }
+}
+
+#[derive(Clone)]
+enum Source<'a> {
+    Borrowed(&'a [u8]),
+    Leaf(std::sync::Arc<Leaf>),
+}
+
+/// The bytes `source[start..end]` of the input.
+#[derive(Clone)]
+struct Piece<'a> {
+    source: Source<'a>,
+    start: usize,
+    end: usize,
+}
+
+impl Piece<'_> {
+    const EMPTY: Self = Piece {
+        source: Source::Borrowed(&[]),
+        start: 0,
+        end: 0,
+    };
+}
+
+/// The pieces after the current one. `None` ends the input.
+type NextPiece<'a> = Box<dyn FnMut() -> Result<Option<Piece<'a>>, String> + 'a>;
+
 pub(in crate::r1cs) struct Reader<'a> {
-    bytes: &'a [u8],
+    piece: Piece<'a>,
+    /// Position in the current piece's source, from `piece.start` to `piece.end`.
     pos: usize,
+    next: NextPiece<'a>,
     pub(in crate::r1cs) remaining: usize,
+    /// While a span is captured: the pieces it has left behind, and where it began in
+    /// the current piece.
+    capture: Option<(Vec<Piece<'a>>, usize)>,
 }
 
 /// A definition's matrices and steps, or where they are for another thread to decode.
 enum BodySource<'a> {
     Decoded(DefBody),
     Bytes {
-        matrices: &'a [u8],
-        steps: &'a [u8],
+        matrices: Vec<Piece<'a>>,
+        steps: Vec<Piece<'a>>,
         rows: usize,
     },
 }
@@ -49,8 +94,7 @@ impl DefSpan<'_, '_> {
         self.r.u32()
     }
     fn u32s(&mut self, n: usize) -> Result<(), String> {
-        self.r.take(n.checked_mul(4).ok_or("truncated circuit")?)?;
-        Ok(())
+        self.r.skip(n.checked_mul(4).ok_or("truncated circuit")?)
     }
     /// A length-prefixed run of `u32`s: a form, a modulus or one bus entry.
     fn vec(&mut self) -> Result<(), String> {
@@ -166,29 +210,121 @@ impl DefSpan<'_, '_> {
 }
 
 impl<'a> Reader<'a> {
+    #[cfg(test)]
     fn new(bytes: &'a [u8]) -> Self {
+        let piece = Piece {
+            source: Source::Borrowed(bytes),
+            start: 0,
+            end: bytes.len(),
+        };
+        Self::from_parts(piece, Box::new(|| Ok(None)), bytes.len())
+    }
+    /// The input that `next` hands out, `remaining` bytes in all.
+    fn from_stream(next: NextPiece<'a>, remaining: usize) -> Self {
+        Self::from_parts(Piece::EMPTY, next, remaining)
+    }
+    fn from_pieces(pieces: Vec<Piece<'a>>) -> Self {
+        let remaining = pieces.iter().map(|p| p.end - p.start).sum();
+        let mut pieces = pieces.into_iter();
+        Self::from_stream(Box::new(move || Ok(pieces.next())), remaining)
+    }
+    fn from_parts(piece: Piece<'a>, next: NextPiece<'a>, remaining: usize) -> Self {
         Self {
-            bytes,
-            pos: 0,
-            remaining: bytes.len(),
+            pos: piece.start,
+            piece,
+            next,
+            remaining,
+            capture: None,
         }
     }
-    /// The next `n` bytes.
     #[inline]
-    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
-        self.remaining = self.remaining.checked_sub(n).ok_or("truncated circuit")?;
-        let bytes = &self.bytes[self.pos..self.pos + n];
-        self.pos += n;
-        Ok(bytes)
+    fn source(&self) -> &[u8] {
+        match &self.piece.source {
+            Source::Borrowed(bytes) => bytes,
+            Source::Leaf(leaf) => &leaf.bytes,
+        }
+    }
+    /// The unread bytes of the current piece, after moving to the next piece if it is
+    /// spent. Empty only at the end of the input.
+    fn available(&mut self) -> Result<&[u8], String> {
+        while self.pos == self.piece.end {
+            let Some(next) = (self.next)()? else { break };
+            if let Some((passed, begin)) = &mut self.capture {
+                if *begin < self.piece.end {
+                    passed.push(Piece {
+                        source: self.piece.source.clone(),
+                        start: *begin,
+                        end: self.piece.end,
+                    });
+                }
+                *begin = next.start;
+            }
+            self.pos = next.start;
+            self.piece = next;
+        }
+        let end = self.piece.end;
+        Ok(&self.source()[self.pos..end])
     }
     #[inline]
     fn read(&mut self, out: &mut [u8]) -> Result<(), String> {
-        out.copy_from_slice(self.take(out.len())?);
+        self.remaining = self
+            .remaining
+            .checked_sub(out.len())
+            .ok_or("truncated circuit")?;
+        let end = self.pos + out.len();
+        if end <= self.piece.end {
+            out.copy_from_slice(&self.source()[self.pos..end]);
+            self.pos = end;
+            return Ok(());
+        }
+        self.read_across(out)
+    }
+    #[cold]
+    fn read_across(&mut self, mut out: &mut [u8]) -> Result<(), String> {
+        while !out.is_empty() {
+            let bytes = self.available()?;
+            if bytes.is_empty() {
+                return Err("truncated circuit".into());
+            }
+            let n = bytes.len().min(out.len());
+            out[..n].copy_from_slice(&bytes[..n]);
+            self.pos += n;
+            out = &mut out[n..];
+        }
         Ok(())
+    }
+    fn skip(&mut self, mut n: usize) -> Result<(), String> {
+        self.remaining = self.remaining.checked_sub(n).ok_or("truncated circuit")?;
+        while n > 0 {
+            let available = self.available()?.len();
+            if available == 0 {
+                return Err("truncated circuit".into());
+            }
+            let step = available.min(n);
+            self.pos += step;
+            n -= step;
+        }
+        Ok(())
+    }
+    /// Start recording the bytes read from here on.
+    fn begin_capture(&mut self) {
+        self.capture = Some((Vec::new(), self.pos));
+    }
+    /// The pieces read since `begin_capture`, sharing their buffers.
+    fn end_capture(&mut self) -> Vec<Piece<'a>> {
+        let (mut pieces, begin) = self.capture.take().unwrap_or_default();
+        if begin < self.pos {
+            pieces.push(Piece {
+                source: self.piece.source.clone(),
+                start: begin,
+                end: self.pos,
+            });
+        }
+        pieces
     }
     /// Whether every byte has been read.
     fn at_end(&mut self) -> Result<bool, String> {
-        Ok(self.remaining == 0)
+        Ok(self.remaining == 0 && self.available()?.is_empty())
     }
     fn array<const N: usize>(&mut self) -> Result<[u8; N], String> {
         let mut b = [0; N];
@@ -225,9 +361,31 @@ impl<'a> Reader<'a> {
         n: usize,
         mut emit: impl FnMut(u32),
     ) -> Result<(), String> {
-        let bytes = self.take(n.checked_mul(4).ok_or("truncated circuit")?)?;
-        for b in bytes.as_chunks::<4>().0 {
-            emit(u32::from_le_bytes(*b));
+        self.remaining = self
+            .remaining
+            .checked_sub(n.checked_mul(4).ok_or("truncated circuit")?)
+            .ok_or("truncated circuit")?;
+        let mut left = n;
+        while left > 0 {
+            let bytes = self.available()?;
+            if bytes.is_empty() {
+                return Err("truncated circuit".into());
+            }
+            let whole = (bytes.len() / 4).min(left);
+            if whole == 0 {
+                // A value split between two pieces.
+                let mut b = [0; 4];
+                self.remaining += 4;
+                self.read(&mut b)?;
+                emit(u32::from_le_bytes(b));
+                left -= 1;
+                continue;
+            }
+            for b in bytes[..4 * whole].as_chunks::<4>().0 {
+                emit(u32::from_le_bytes(*b));
+            }
+            self.pos += 4 * whole;
+            left -= whole;
         }
         Ok(())
     }
@@ -685,27 +843,100 @@ impl KernelCircuit {
     /// current Rayon pool. No circuit-dependent work is deferred to first use
     /// of the forward evaluator.
     ///
-    /// The file is mapped rather than read. While it is decoded, one helper thread
-    /// hashes it in 4 MiB subtrees; the decoding workers hash whatever is left when they
-    /// finish, and the subtrees are merged into the file's BLAKE3 digest.
+    /// One helper thread reads the file into 1 MiB buffers while this thread decodes.
+    /// With more than two workers, the pool hashes each buffer as a BLAKE3 subtree and
+    /// decodes chip matrices and steps straight from the buffers, which return to the
+    /// reader once nothing uses them. With one or two, the helper hashes each buffer
+    /// and this thread decodes it in place. The digest covers exactly the bytes decoded.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
-        let file = fs::File::open(path).map_err(|e| e.to_string())?;
-        // SAFETY: the mapping is read-only and dropped before this returns. A circuit
-        // file changed while it loads may decode to a circuit other than its digest's,
-        // as reading it concurrently with a writer would.
-        let map = unsafe { memmap2::Mmap::map(&file) }.map_err(|e| e.to_string())?;
-        let bytes: &[u8] = &map;
-        let digest = SubtreeDigest::new(bytes);
-        let layout = std::thread::scope(|threads| {
-            threads.spawn(|| digest.hash_until_done());
-            let decoded = CircuitLayout::decode(bytes);
-            digest.help();
-            decoded
-            // The helper may still be hashing its last leaf until the scope joins it.
-        })?;
+        use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+        /// Buffers waiting to be hashed. Past this, this thread hashes the next one.
+        const MAX_HASHING: usize = 4;
+        let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
+        let len = usize::try_from(file.metadata().map_err(|e| e.to_string())?.len())
+            .map_err(|e| e.to_string())?;
+        // Two workers are both busy decoding and compiling matrices.
+        let pool_hashes = rayon::current_num_threads() > 2;
+        let digest = LeafDigest::new(len);
+        let digest = &digest;
+        let hashing = AtomicUsize::new(0);
+        let (full_tx, full_rx) = std::sync::mpsc::sync_channel::<Leaf>(2);
+        let (free_tx, free_rx) = std::sync::mpsc::channel::<Vec<u8>>();
+        let (decoded, read) = rayon::in_place_scope(|hashes| {
+            std::thread::scope(|threads| {
+                let reader = threads.spawn(move || -> Result<(), String> {
+                    for index in 0.. {
+                        let mut bytes = free_rx.try_recv().unwrap_or_default();
+                        bytes.resize(LeafDigest::LEAF, 0);
+                        let mut filled = 0;
+                        while filled < bytes.len() {
+                            match file.read(&mut bytes[filled..]) {
+                                Ok(0) => break,
+                                Ok(n) => filled += n,
+                                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                                Err(e) => return Err(e.to_string()),
+                            }
+                        }
+                        if filled == 0 {
+                            break;
+                        }
+                        bytes.truncate(filled);
+                        if !pool_hashes {
+                            digest.hash_leaf(index, &bytes);
+                        }
+                        let recycle = free_tx.clone();
+                        // The decoder stops taking buffers once it fails or has the input.
+                        if full_tx
+                            .send(Leaf {
+                                index,
+                                bytes,
+                                recycle,
+                            })
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Ok(())
+                });
+                let hashing = &hashing;
+                let next = move || -> Result<Option<Piece<'_>>, String> {
+                    let Ok(leaf) = full_rx.recv() else {
+                        return Ok(None);
+                    };
+                    let leaf = std::sync::Arc::new(leaf);
+                    if pool_hashes {
+                        if hashing.load(Relaxed) < MAX_HASHING {
+                            hashing.fetch_add(1, Relaxed);
+                            let leaf = std::sync::Arc::clone(&leaf);
+                            hashes.spawn(move |_| {
+                                digest.hash_leaf(leaf.index, &leaf.bytes);
+                                hashing.fetch_sub(1, Relaxed);
+                            });
+                        } else {
+                            digest.hash_leaf(leaf.index, &leaf.bytes);
+                        }
+                    }
+                    let end = leaf.bytes.len();
+                    Ok(Some(Piece {
+                        source: Source::Leaf(leaf),
+                        start: 0,
+                        end,
+                    }))
+                };
+                let decoded = CircuitLayout::decode(Reader::from_stream(Box::new(next), len));
+                let read = reader
+                    .join()
+                    .map_err(|_| "circuit reader panicked".to_string())
+                    .and_then(|read| read);
+                (decoded, read)
+            })
+        });
+        // A read error explains a decoder that ran out of input.
+        read?;
         Ok(Self {
-            layout,
-            digest: digest.finish(),
+            layout: decoded?,
+            digest: digest.finish()?,
         })
     }
     pub(crate) fn into_layout(self) -> CircuitLayout {
@@ -725,14 +956,13 @@ impl CircuitLayout {
         Ok(KernelCircuit::load(path)?.layout)
     }
 
-    /// The layout of an IWK1 circuit held in memory.
-    fn decode(bytes: &[u8]) -> Result<Self, String> {
-        let mut r = Reader::new(bytes);
+    /// The layout of the IWK1 circuit that `r` reads.
+    fn decode(mut r: Reader<'_>) -> Result<Self, String> {
         if &r.array::<4>()? != b"IWK1" {
             return Err("expected standalone IWK1 circuit".into());
         }
         let pending = std::sync::atomic::AtomicUsize::new(0);
-        rayon::scope(|scope| {
+        rayon::in_place_scope(|scope| {
             Self::read(
                 r,
                 &SideJobs {
@@ -744,8 +974,8 @@ impl CircuitLayout {
     }
 
     /// Everything in a chip definition but its matrices and steps. Without `jobs`,
-    /// those are returned as the bytes they occupy, along with the matrices' row count,
-    /// for another thread to decode; with `jobs`, they are decoded here.
+    /// those are returned as the pieces of input they occupy, along with the matrices'
+    /// row count, for another thread to decode; with `jobs`, they are decoded here.
     fn read_def_head<'a>(
         r: &mut Reader<'a>,
         jobs: Option<&SideJobs<'_, '_>>,
@@ -763,7 +993,6 @@ impl CircuitLayout {
             .checked_shl(packet_log)
             .filter(|&n| n != 0)
             .ok_or("packet domain too large")?;
-        let start = r.pos;
         let decoded = match jobs {
             Some(jobs) => {
                 let local_a = jobs.read(r, rows)?;
@@ -772,11 +1001,12 @@ impl CircuitLayout {
                 Some((local_a, local_b, local_c))
             }
             None => {
+                r.begin_capture();
                 DefSpan { r: &mut *r }.matrices()?;
                 None
             }
         };
-        let matrices = &r.bytes[start..r.pos];
+        let matrices = r.end_capture();
         let output = r.bus()?;
         let output_start_pin = output.contiguous();
         let output_pins = output.leading_pins();
@@ -825,11 +1055,11 @@ impl CircuitLayout {
                 })
             }
             None => {
-                let start = r.pos;
+                r.begin_capture();
                 DefSpan { r: &mut *r }.steps()?;
                 BodySource::Bytes {
                     matrices,
-                    steps: &r.bytes[start..r.pos],
+                    steps: r.end_capture(),
                     rows,
                 }
             }
@@ -857,12 +1087,12 @@ impl CircuitLayout {
     /// Each part is self-delimiting, so decoding it to the last byte reads what a
     /// sequential decoder would have.
     fn read_def_body(
-        matrices: &[u8],
-        steps: &[u8],
+        matrices: Vec<Piece<'_>>,
+        steps: Vec<Piece<'_>>,
         rows: usize,
         jobs: &SideJobs<'_, '_>,
     ) -> Result<DefBody, String> {
-        let mut r = Reader::new(matrices);
+        let mut r = Reader::from_pieces(matrices);
         let local_a = jobs.read(&mut r, rows)?;
         let local_b = jobs.read(&mut r, rows)?;
         let local_c = jobs.read(&mut r, rows)?;
@@ -870,7 +1100,7 @@ impl CircuitLayout {
             return Err("chip matrices have trailing bytes".into());
         }
         let structured = StoredBody::new(&local_a, &local_b, &local_c);
-        let mut r = Reader::new(steps);
+        let mut r = Reader::from_pieces(steps);
         let steps = r.def_steps()?;
         if !r.at_end()? {
             return Err("chip steps have trailing bytes".into());
@@ -893,8 +1123,8 @@ impl CircuitLayout {
         let run_ports = r.u32()? as usize;
         let scalar_copy_eq = r.u32()? as usize;
 
-        // Matrices and steps hold nearly all of the circuit's bytes. With more than one
-        // worker, this thread decodes only the rest of each definition and the pool
+        // Matrices and steps hold nearly all of the circuit's bytes. With more than two
+        // workers, this thread decodes only the rest of each definition and the pool
         // decodes those parts, while this thread goes on to place and wire the frames.
         let num_defs = r.u32()? as usize;
         if num_defs > r.remaining {
@@ -902,10 +1132,14 @@ impl CircuitLayout {
         }
         let bodies: Vec<std::sync::OnceLock<Result<DefBody, String>>> =
             (0..num_defs).map(|_| Default::default()).collect();
+        // Bytes of definitions waiting for a worker. Each keeps the buffers it was read
+        // into, so past this bound this thread decodes the next one itself.
+        const MAX_QUEUED: usize = 32 << 20;
+        let queued = std::sync::atomic::AtomicUsize::new(0);
         let (heads, group_of_chip, groups, nodes, ports, extra_copy_shapes) =
             rayon::in_place_scope(|scope| {
                 let mut heads = Vec::with_capacity(num_defs);
-                let inline = (rayon::current_num_threads() == 1).then_some(jobs);
+                let inline = (rayon::current_num_threads() <= 2).then_some(jobs);
                 for slot in &bodies {
                     let (head, body) = Self::read_def_head(&mut r, inline)?;
                     match body {
@@ -916,9 +1150,24 @@ impl CircuitLayout {
                             matrices,
                             steps,
                             rows,
-                        } => scope.spawn(move |_| {
-                            let _ = slot.set(Self::read_def_body(matrices, steps, rows, jobs));
-                        }),
+                        } => {
+                            use std::sync::atomic::Ordering::Relaxed;
+                            let len: usize =
+                                matrices.iter().chain(&steps).map(|p| p.end - p.start).sum();
+                            let decode = move || {
+                                let _ = slot.set(Self::read_def_body(matrices, steps, rows, jobs));
+                            };
+                            if queued.load(Relaxed) + len > MAX_QUEUED {
+                                decode();
+                            } else {
+                                queued.fetch_add(len, Relaxed);
+                                let queued = &queued;
+                                scope.spawn(move |_| {
+                                    decode();
+                                    queued.fetch_sub(len, Relaxed);
+                                });
+                            }
+                        }
                     }
                     heads.push(head);
                 }
@@ -1098,78 +1347,77 @@ impl CircuitLayout {
         ))
     }
 }
-/// BLAKE3 of a byte string, hashed as independent subtrees that any thread can claim.
-struct SubtreeDigest<'a> {
-    bytes: &'a [u8],
-    next: std::sync::atomic::AtomicUsize,
-    cvs: Vec<std::sync::OnceLock<blake3::hazmat::ChainingValue>>,
+/// BLAKE3 of a `len`-byte input, hashed as one subtree per 1 MiB leaf in any order.
+struct LeafDigest {
+    len: usize,
+    cvs: Vec<std::sync::OnceLock<[u8; 32]>>,
 }
 
-impl<'a> SubtreeDigest<'a> {
+impl LeafDigest {
     /// A power of two of BLAKE3 chunks, so that every leaf but the last is a whole subtree.
-    const LEAF: usize = 4 << 20;
+    const LEAF: usize = 1 << 20;
 
-    fn new(bytes: &'a [u8]) -> Self {
-        let leaves = bytes.len().div_ceil(Self::LEAF);
+    fn new(len: usize) -> Self {
         Self {
-            bytes,
-            next: Default::default(),
-            cvs: (0..leaves).map(|_| Default::default()).collect(),
+            len,
+            cvs: (0..len.div_ceil(Self::LEAF))
+                .map(|_| Default::default())
+                .collect(),
         }
     }
 
-    /// Hash leaves until none is left unclaimed.
-    fn hash_until_done(&self) {
+    /// Hash the leaf at `index`. A lone leaf is the whole input, hashed as the root.
+    fn hash_leaf(&self, index: usize, bytes: &[u8]) {
         use blake3::hazmat::HasherExt;
-        // A lone leaf is the root, which `finish` hashes itself.
-        if self.cvs.len() < 2 {
+        let Some(slot) = self.cvs.get(index) else {
             return;
-        }
-        loop {
-            let i = self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let Some(slot) = self.cvs.get(i) else { return };
-            let start = i * Self::LEAF;
-            let leaf = &self.bytes[start..self.bytes.len().min(start + Self::LEAF)];
-            let cv = blake3::Hasher::new()
-                .set_input_offset(start as u64)
-                .update(leaf)
-                .finalize_non_root();
-            let _ = slot.set(cv);
-        }
+        };
+        let cv = if self.cvs.len() == 1 {
+            *blake3::hash(bytes).as_bytes()
+        } else {
+            blake3::Hasher::new()
+                .set_input_offset((index * Self::LEAF) as u64)
+                .update(bytes)
+                .finalize_non_root()
+        };
+        let _ = slot.set(cv);
     }
 
-    /// Hash the remaining leaves on every worker of the current pool.
-    fn help(&self) {
-        rayon::broadcast(|_| self.hash_until_done());
-    }
-
-    /// Merge the leaves along BLAKE3's tree. Every leaf must have been hashed.
-    fn finish(&self) -> [u8; 32] {
-        use blake3::hazmat::{Mode, merge_subtrees_root};
-        if self.cvs.len() < 2 {
-            return *blake3::hash(self.bytes).as_bytes();
+    /// Merge the leaves along BLAKE3's tree.
+    fn finish(&self) -> Result<[u8; 32], String> {
+        use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_root};
+        match self.cvs.len() {
+            0 => return Ok(*blake3::hash(&[]).as_bytes()),
+            1 => return self.leaf(0),
+            _ => {}
         }
-        let subtree = |start: usize, len: usize| self.subtree(start, len);
-        let left = blake3::hazmat::left_subtree_len(self.bytes.len() as u64) as usize;
-        *merge_subtrees_root(
-            &subtree(0, left),
-            &subtree(left, self.bytes.len() - left),
+        let left = left_subtree_len(self.len as u64) as usize;
+        let root = merge_subtrees_root(
+            &self.subtree(0, left)?,
+            &self.subtree(left, self.len - left)?,
             Mode::Hash,
-        )
-        .as_bytes()
+        );
+        Ok(*root.as_bytes())
     }
 
-    fn subtree(&self, start: usize, len: usize) -> blake3::hazmat::ChainingValue {
+    fn leaf(&self, index: usize) -> Result<[u8; 32], String> {
+        self.cvs[index]
+            .get()
+            .copied()
+            .ok_or("circuit not fully hashed".into())
+    }
+
+    fn subtree(&self, start: usize, len: usize) -> Result<[u8; 32], String> {
         use blake3::hazmat::{Mode, left_subtree_len, merge_subtrees_non_root};
         if len <= Self::LEAF {
-            return *self.cvs[start / Self::LEAF].get().expect("leaf hashed");
+            return self.leaf(start / Self::LEAF);
         }
         let left = left_subtree_len(len as u64) as usize;
-        merge_subtrees_non_root(
-            &self.subtree(start, left),
-            &self.subtree(start + left, len - left),
+        Ok(merge_subtrees_non_root(
+            &self.subtree(start, left)?,
+            &self.subtree(start + left, len - left)?,
             Mode::Hash,
-        )
+        ))
     }
 }
 
@@ -1177,17 +1425,22 @@ impl<'a> SubtreeDigest<'a> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn subtree_digest_is_blake3() {
-        const LEAF: usize = SubtreeDigest::LEAF;
-        let mut bytes = vec![0u8; 9 * LEAF + 3];
+    fn sample_bytes(len: usize) -> Vec<u8> {
         let mut x = 0x9e37_79b9_7f4a_7c15u64;
-        for b in &mut bytes {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            *b = x as u8;
-        }
+        (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                x as u8
+            })
+            .collect()
+    }
+
+    #[test]
+    fn leaf_digest_is_blake3() {
+        const LEAF: usize = LeafDigest::LEAF;
+        let bytes = sample_bytes(9 * LEAF + 3);
         for len in [
             0,
             1,
@@ -1203,16 +1456,71 @@ mod tests {
             9 * LEAF + 3,
         ] {
             let input = &bytes[..len];
-            let digest = SubtreeDigest::new(input);
-            std::thread::scope(|threads| {
-                threads.spawn(|| digest.hash_until_done());
-                digest.help();
-            });
+            let digest = LeafDigest::new(len);
+            // In reverse, as the pool may finish them.
+            for (i, leaf) in input.chunks(LEAF).enumerate().rev() {
+                digest.hash_leaf(i, leaf);
+            }
             assert_eq!(
-                digest.finish(),
+                digest.finish().unwrap(),
                 *blake3::hash(input).as_bytes(),
                 "len {len}"
             );
+        }
+        // A leaf that was never hashed is an error, not a digest of something else.
+        let digest = LeafDigest::new(2 * LEAF);
+        digest.hash_leaf(0, &bytes[..LEAF]);
+        assert!(digest.finish().is_err());
+    }
+
+    #[test]
+    fn reader_crosses_and_captures_pieces() {
+        let bytes = sample_bytes(4000);
+        let pieces = |cuts: &[usize]| {
+            let mut ends = cuts.to_vec();
+            ends.push(bytes.len());
+            let mut start = 0;
+            ends.into_iter()
+                .map(|end| {
+                    let p = Piece {
+                        source: Source::Borrowed(&bytes),
+                        start,
+                        end,
+                    };
+                    start = end;
+                    p
+                })
+                .collect::<Vec<_>>()
+        };
+        // After a u32 and 6 skipped bytes: 400 captured values, 597 more, 2 bytes left.
+        let tail: Vec<u32> = (10..3998)
+            .step_by(4)
+            .map(|i| u32::from_le_bytes(bytes[i..i + 4].try_into().unwrap()))
+            .collect();
+        let first = u32::from_le_bytes(bytes[..4].try_into().unwrap());
+        for cuts in [
+            vec![],
+            vec![1, 2, 3],
+            vec![5, 6, 7, 1001, 1003, 2047],
+            vec![4, 8, 3999],
+        ] {
+            let mut r = Reader::from_pieces(pieces(&cuts));
+            assert_eq!(r.u32().unwrap(), first);
+            r.skip(6).unwrap();
+            r.begin_capture();
+            let mut got = Vec::new();
+            r.visit_u32s(400, |v| got.push(v)).unwrap();
+            let mut captured = Reader::from_pieces(r.end_capture());
+            let mut again = Vec::new();
+            captured.visit_u32s(400, |v| again.push(v)).unwrap();
+            assert!(captured.at_end().unwrap());
+            let mut rest = Vec::new();
+            r.visit_u32s(597, |v| rest.push(v)).unwrap();
+            r.skip(2).unwrap();
+            assert!(r.at_end().unwrap());
+            assert_eq!(got, tail[..400]);
+            assert_eq!(again, tail[..400]);
+            assert_eq!(rest, tail[400..]);
         }
     }
 
