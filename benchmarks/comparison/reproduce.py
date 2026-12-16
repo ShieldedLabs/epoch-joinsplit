@@ -17,8 +17,8 @@ PINS = {
     "orchard": ("zcash", "b1914ed266ba738fe560aa1ad8272015daef4d0f"),
     "halo2": ("zcash", "687299c0d0002c7cc9521eb68eef061ad8ff9f05"),
 }
-# The Halo 2 pin above with five commits that shorten Hinoki's preparation.
-FORK = ("suyash67", "f5845a3629684da9c42d12d90ed76ec8c0e817de")
+# The Zcash pin with faster key construction and parallel binary projection.
+FORK = ("suyash67", "9a210b2287e187a3700e2582fe8e87203807939c")
 HALO2_PATCH = """
 [patch."https://github.com/zcash/halo2.git"]
 halo2_proofs = { path = "pinned/halo2_proofs" }

@@ -26,7 +26,7 @@ locks. Git and Cargo cache the upstream sources outside the tracked files.
 | Upstream repository | Commit |
 | --- | --- |
 | [zcash/orchard](https://github.com/zcash/orchard) | `b1914ed266ba738fe560aa1ad8272015daef4d0f` |
-| [suyash67/halo2](https://github.com/suyash67/halo2), the default | `f5845a3629684da9c42d12d90ed76ec8c0e817de` |
+| [suyash67/halo2](https://github.com/suyash67/halo2), the default | `9a210b2287e187a3700e2582fe8e87203807939c` |
 | [zcash/halo2](https://github.com/zcash/halo2), with `--halo2 upstream` | `687299c0d0002c7cc9521eb68eef061ad8ff9f05` |
 
 Both wrappers build `RecoveryBenchmarkFixture` during preparation. The
@@ -34,13 +34,18 @@ Both wrappers build `RecoveryBenchmarkFixture` during preparation. The
 [Epoch's fixture](../../fixtures/recovery/README.md) on both platforms.
 The wrappers call `prove()`, `to_bytes()` and `decode_and_verify()` upstream.
 
-## Hinoki preparation
+## Hinoki preparation and binary projection
 
 The default Halo 2 is [suyash67/halo2 `hinoki-prep-time-bench`](https://github.com/suyash67/halo2/tree/hinoki-prep-time-bench)
-at [`f5845a36`](https://github.com/suyash67/halo2/commit/f5845a3629684da9c42d12d90ed76ec8c0e817de).
-It adds five commits to the Zcash pin that shorten key construction and keep
-the key digest. On a MacBook Pro M4 Pro at eight workers the runner reports
-about 6.9 s of preparation with the Zcash pin and 1.6 s with the fork.
+at [`9a210b22`](https://github.com/suyash67/halo2/commit/9a210b2287e187a3700e2582fe8e87203807939c).
+It includes [parallel binary projection](https://github.com/suyash67/halo2/pull/1)
+in both proving and verification. The Mac and iPhone runners use this revision
+by default.
+
+The earlier revision [`f5845a36`](https://github.com/suyash67/halo2/commit/f5845a3629684da9c42d12d90ed76ec8c0e817de)
+shortened key construction while preserving the key digest. On a MacBook Pro
+M4 Pro at eight workers, preparation took about 6.9 s with the Zcash pin
+and 1.6 s with that earlier fork revision.
 
 The slides and CSVs used the Zcash pin on the MacBook Air and iPhone. Add
 `--halo2 upstream` to a `hinoki` command to reproduce them.
