@@ -321,26 +321,6 @@ pub(crate) fn verify_crossing(
     })
 }
 
-pub(crate) fn eval_circuit_terminal(
-    circuit: &CircuitLayout,
-    log_block_size: usize,
-    public: &[F128],
-    func: &crate::frobenius::PublicFunctional,
-    rho: &[F128; 7],
-    h: &[F128],
-    eq: &[F128],
-) -> F128 {
-    let e = log_block_size;
-    let mask = (1 << e) - 1;
-    crate::frobenius::evaluate::contract(circuit, func, rho, |m| {
-        if m < public.len() {
-            eq[mask].mul(public[m])
-        } else {
-            folded_at(h, eq, e, mask, m)
-        }
-    })
-}
-
 pub(crate) fn eval_linear_terminal(
     circuit: &CircuitLayout,
     layout: &CompositionLayout,
@@ -350,13 +330,11 @@ pub(crate) fn eval_linear_terminal(
     eq: &[F128],
 ) -> F128 {
     let sum = batch.eval_pads_and_helpers(layout, h, eq);
-    // The public offset picks up the product of all fold challenges.
-    let term = eval_circuit_terminal(
+    let term = crate::frobenius::evaluate::contract(
         circuit,
-        layout.log_block_size,
-        public,
         &batch.base.func,
         &batch.base.rho,
+        public,
         h,
         eq,
     );
