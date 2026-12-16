@@ -3,7 +3,7 @@
 //! the bases preserves the exporter's global pin ordering during XOR and packing.
 use std::collections::HashMap;
 
-use super::circuit::{ArgSpan, CircuitLayout, Port, PortRuns, RunShape};
+use super::circuit::{ArgSpan, CopyShape, Port, PortRuns, RunShape};
 
 const BATCH_BITS: usize = 2048;
 const FRAME_SHIFT: u32 = 16;
@@ -464,7 +464,7 @@ struct Site {
 
 // Compute addresses using the same fixed frame calls used by the witness writer.
 struct Frames<'a> {
-    circuit: &'a CircuitLayout,
+    circuit: &'a CopyShape<'a>,
     bases: Vec<u32>,
 }
 impl Frames<'_> {
@@ -643,7 +643,7 @@ impl Compiler<'_> {
     }
 }
 
-pub(super) fn compile(c: &CircuitLayout, num_ports: usize) -> Option<super::circuit::PortTable> {
+pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<super::circuit::PortTable> {
     // Small kernels keep the direct index. IWK1 also permits custom public
     // bindings and other port orders; an exact-match failure keeps that index.
     if num_ports < 4096
@@ -655,7 +655,7 @@ pub(super) fn compile(c: &CircuitLayout, num_ports: usize) -> Option<super::circ
         return None;
     }
     let mut counts = Vec::new();
-    for chip in &c.defs {
+    for chip in c.defs {
         if chip.used_words > 1 << 16 || chip.local_bits > 1 << 22 {
             return None;
         }

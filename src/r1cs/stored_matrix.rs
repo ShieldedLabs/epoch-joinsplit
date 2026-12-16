@@ -172,7 +172,7 @@ pub(super) struct SideJobs<'a, 's> {
 impl SideJobs<'_, '_> {
     pub(super) fn read(
         &self,
-        r: &mut super::circuit::Reader,
+        r: &mut super::circuit::Reader<'_>,
         num_rows: usize,
     ) -> Result<StoredCsr, String> {
         let n = r.vector_len()?;
