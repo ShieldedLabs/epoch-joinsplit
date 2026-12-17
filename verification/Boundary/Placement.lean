@@ -9,11 +9,13 @@ absent). The rest are the 114 pads and three helpers in allocation order. -/
 namespace Ironwood.Boundary.Placement
 open Ironwood.Composition Ironwood.Privacy
 
+variable (z : Mask.Profile)
+
 def reserved : ℕ → ℕ → Bool
   | 0, _ => true
-  | k+1, j => decide (j/2 < Mask.count k) || (j%2 == 0 && reserved k (j/2))
+  | k+1, j => decide (j/2 < Mask.count z k) || (j%2 == 0 && reserved k (j/2))
 
-theorem reserved_iff (k j : ℕ) : reserved k j = true ↔ Mask.marked k j := by
+theorem reserved_iff (k j : ℕ) : reserved z k j = true ↔ Mask.marked z k j := by
   induction k generalizing j with
   | zero => simp [reserved, Mask.marked]
   | succ k ih => simp [reserved, Mask.marked, ih]
@@ -28,24 +30,24 @@ private def owners (a : Array ℕ) : Array ℕ := Id.run do
 
 private def valid (inv : Array ℕ) (i j : ℕ) : Bool :=
   if j = N then decide (i < N)
-  else decide (13 ≤ i ∧ 16384 ≤ j ∧ j < N) && !reserved 13 j && inv[j]? == some i
+  else decide (13 ≤ i ∧ 16384 ≤ j ∧ j < N) && !reserved z 13 j && inv[j]? == some i
 
 def check (a : Array ℕ) : Bool :=
   a.size == size &&
     let inv := owners a
-    (Array.range size).all fun i => valid inv i (a.getD i N)
+    (Array.range size).all fun i => valid z inv i (a.getD i N)
 
-structure Checked where
+structure Checked (profile : Mask.Profile) where
   data : Array ℕ
-  ok : check data
+  ok : check profile data
 
 namespace Checked
-variable (p : Checked)
+variable {z : Mask.Profile} (p : Checked z)
 
 def entry (i : ℕ) := p.data.getD i N
 
 private theorem at_entry (i : ℕ) (h : i < size) :
-    valid (owners p.data) i (p.entry i) := by
+    valid z (owners p.data) i (p.entry i) := by
   have ok := p.ok
   simp only [check,Bool.and_eq_true,Array.all_eq_true] at ok
   have all := ok.2
@@ -61,7 +63,7 @@ theorem required (i : ℕ) (lo : N ≤ i) (hi : i < size) : p.entry i ≠ N := b
 
 theorem occupied {i : ℕ} (hi : i < size) (used : p.entry i ≠ N) :
     (13 ≤ i ∧ 16384 ≤ p.entry i ∧ p.entry i < N) ∧
-      ¬Mask.marked 13 (p.entry i) ∧ (owners p.data)[p.entry i]? = some i := by
+      ¬Mask.marked z 13 (p.entry i) ∧ (owners p.data)[p.entry i]? = some i := by
   have ok := p.at_entry i hi
   simpa only [valid,ite_eq_right used,Bool.and_eq_true,decide_eq_true_eq,
     Bool.not_eq_true',beq_iff_eq,← reserved_iff,Bool.not_eq_true,and_assoc] using ok

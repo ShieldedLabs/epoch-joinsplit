@@ -59,14 +59,14 @@ def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × 
   let response : Response := ⟨plan,u,m.first,m.second⟩
   let mix ← ask (O := Composition.Answer) (.mix response)
   let weights ← ask (O := Composition.Answer) (.weights m.weightId)
-  let word : Word := Privacy.Mask.scatter (fun i : Privacy.Mask.Addresses 16 4 13 =>
-    weights (Privacy.Mask.Weights.slot i))
+  let word : Word := Privacy.Mask.scatter .standard (fun i : Privacy.Mask.Addresses .standard 16 4 13 =>
+    weights (Privacy.Mask.Weights.slot .standard i))
   let batch : Batch := ⟨response,mix.1,mix.2,word,m.mu⟩
   let challenge ← ask (O := Composition.Answer) (.mask batch m.nonce)
   require (challenge.1 = 0 ∧ challenge.2 ≠ 0)
   pure (batch,challenge.2)
 
-variable {C : R1CS.ChipCircuit} (kernel : Certified C) (p : Placement.Checked)
+variable {C : R1CS.ChipCircuit} (kernel : Certified C) (p : Placement.Checked .standard)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
 three fold paths and the reconstructed terminal column. -/

@@ -1,16 +1,15 @@
 import Privacy.Leaves
 
-/-! Apply Drift's multi-tree hiding theorem once, on the joint residual
-draw. The leaf query itself identifies one stage and one position. -/
+/-! One scalar randomizes all three trees. A query names one stage and
+one position, so the guessing rate stays at one over the field size. -/
 noncomputable section
 namespace Ironwood.Privacy.Trees
-open Drift.Core Drift.Core.Merkle Finset
+open Drift.Core Finset
 open scoped Classical
-attribute [-instance] Drift.Core.Merkle.instDecidableEqBinaryIdx in
-section
 variable {F Ω : Type}
 
 structure Forest (F Ω : Type) where
+  parent : Parent
   first : Tree F Ω 0 20
   second : Tree F Ω 1 18
   third : Tree F Ω 2 17
@@ -21,24 +20,38 @@ abbrev Observer (F : Type) := View → PAlgo (Oracle F) Bool
 namespace Forest
 variable (t : Forest F Ω)
 
-def chain (r : Ω) : MerkleChain (hash F) Unit View :=
-  .cons (spec F) 20 t.first.opened (t.first.real r) t.first.publicLeaf
-    (fun _ a => pure a)
-  (.cons (spec F) 18 t.second.opened (t.second.real r) t.second.publicLeaf
-    (fun a b => pure (a,b))
-  (.cons (spec F) 17 t.third.opened (t.third.real r) t.third.publicLeaf
-    (fun ab c => pure (ab.1,ab.2,c)) .nil))
+def commit (r : Ω) : PAlgo (Oracle F) View := do
+  let x ← t.first.commit t.parent r
+  let y ← t.second.commit t.parent r
+  let z ← t.third.commit t.parent r
+  pure (x,y,z)
 
-theorem valid (r : Ω) : (t.chain r).Valid (fun _ => False) BinaryIdx.node := by
-  have sep : BinaryIdx.leaf ≠ BinaryIdx.node := by intro e; cases e
-  have ab := t.first.disjoint t.second (by decide) r
-  have ac := t.first.disjoint t.third (by decide) r
-  have bc := t.second.disjoint t.third (by decide) r
-  simp only [chain,MerkleChain.Valid,MerkleChain.allLeafKeys,union_empty]
-  exact ⟨rfl,id,sep,disjoint_union_right.mpr ⟨ab,ac⟩,t.first.agrees r,t.first.distinct r,
-    fun _ _ => trivial,rfl,id,sep,bc,t.second.agrees r,t.second.distinct r,
-    fun _ _ => trivial,rfl,id,sep,disjoint_empty_right _,t.third.agrees r,t.third.distinct r,
-    fun _ _ => trivial,trivial⟩
+def simulate : PAlgo (Oracle F) View := do
+  let x ← t.first.simulate t.parent
+  let y ← t.second.simulate t.parent
+  let z ← t.third.simulate t.parent
+  pure (x,y,z)
+
+def secret (r : Ω) := t.first.secret r ∪ (t.second.secret r ∪ t.third.secret r)
+
+private theorem scope (k : Oracles.Key (Oracle F)) (r : Ω) :
+    (k.2.1 = 0 → (k ∈ t.secret r ↔ k ∈ t.first.secret r)) ∧
+    (k.2.1 = 1 → (k ∈ t.secret r ↔ k ∈ t.second.secret r)) ∧
+    (k.2.1 ≠ 0 → k.2.1 ≠ 1 → (k ∈ t.secret r ↔ k ∈ t.third.secret r)) := by
+  have a := t.first.label (r := r) (k := k)
+  have b := t.second.label (r := r) (k := k)
+  have c := t.third.label (r := r) (k := k)
+  simp only [secret,mem_union]
+  grind
+
+theorem hides (r : Ω) : HidesP (t.secret r) (t.secret r) (t.commit r) t.simulate := by
+  have a := t.first.hides t.parent r (fun k => (t.scope k r).1)
+  have b := t.second.hides t.parent r (fun k => (t.scope k r).2.1)
+  have c := t.third.hides t.parent r (fun k h => (t.scope k r).2.2 (by omega) (by omega))
+  refine HidesP.bind a (fun x => ?_) (subset_union_right) (disjoint_union_right.mpr
+    ⟨t.first.disjoint t.second (by decide) r,t.first.disjoint t.third (by decide) r⟩)
+  exact HidesP.bind b (fun y => HidesP.map c (fun z => (x,y,z)))
+    (Subset.trans subset_union_right subset_union_right) (t.second.disjoint t.third (by decide) r)
 
 variable [Fintype F]
 
@@ -47,77 +60,30 @@ structure Safe (draw : Draw Ω) : Prop where
   second : t.second.Rare draw
   third : t.third.Rare draw
 
-def leafRate (F : Type) [Fintype F] : (Oracle F).Idx → ℝ
-  | .leaf => 1 / Fintype.card F
-  | BinaryIdx.node => 0
+def rate (_ : (Oracle F).Idx) : ℝ := 1 / Fintype.card F
 
 theorem guessing {draw : Draw Ω} (safe : t.Safe draw) (i : (Oracle F).Idx)
     (x : (Oracle F).In i) :
-    draw.prob (fun r => (⟨i,x⟩ : Oracles.Key (Oracle F)) ∈ (t.chain r).allUnopenedKeys) ≤
-      leafRate F i := by
+    draw.prob (fun r => (⟨i,x⟩ : Oracles.Key (Oracle F)) ∈ t.secret r) ≤ rate (F := F) i := by
   let k : Oracles.Key (Oracle F) := ⟨i,x⟩
-  have cases' (r : Ω) : k ∈ (t.chain r).allUnopenedKeys →
-      k ∈ t.first.secret r ∨ k ∈ t.second.secret r ∨ k ∈ t.third.secret r := by
-    simp only [chain,MerkleChain.allUnopenedKeys,union_empty,mem_union,Tree.secret,imp_self]
-  cases i with
-  | node =>
-    refine le_trans (draw.prob_mono (Q := fun _ => False) ?_) (by simp [leafRate])
-    intro r _ h
-    rcases cases' r h with a|b|c
-    · exact t.first.secret_label a
-    · exact t.second.secret_label b
-    · exact t.third.secret_label c
-  | leaf =>
-    by_cases a : x.1 = 0
-    · refine le_trans (draw.prob_mono ?_) (safe.first k)
-      intro r _ h
-      rcases cases' r h with h|h|h
-      · exact h
-      · exact False.elim (Nat.zero_ne_one (a.symm.trans (t.second.secret_label h)))
-      · exact False.elim ((by decide : 0 ≠ 2) (a.symm.trans (t.third.secret_label h)))
-    by_cases b : x.1 = 1
-    · refine le_trans (draw.prob_mono ?_) (safe.second k)
-      intro r _ h
-      rcases cases' r h with h|h|h
-      · exact False.elim (a (t.first.secret_label h))
-      · exact h
-      · exact False.elim ((by decide : 1 ≠ 2) (b.symm.trans (t.third.secret_label h)))
-    refine le_trans (draw.prob_mono ?_) (safe.third k)
-    intro r _ h
-    rcases cases' r h with h|h|h
-    · exact False.elim (a (t.first.secret_label h))
-    · exact False.elim (b (t.second.secret_label h))
-    · exact h
-
-variable [Zero Ω]
-
-/-- Drift derives the simulator and both cost terms from the same tree
-schedule. The index 0 only selects a representative. The simulator
-uses public leaves, and the cost depends only on the three depths. -/
-def simulate := (t.chain 0).toSim (Draw.uniform Digest) ()
-
-def rate (i : (Oracle F).Idx) :=
-  leafRate F i + if i = BinaryIdx.node then ((t.chain 0).totalNodes : ℝ) * (hash F).pMax else 0
+  by_cases a : k.2.1 = 0
+  · exact (draw.prob_mono fun r _ => ((t.scope k r).1 a).mp).trans (safe.first k)
+  by_cases b : k.2.1 = 1
+  · exact (draw.prob_mono fun r _ => ((t.scope k r).2.1 b).mp).trans (safe.second k)
+  exact (draw.prob_mono fun r _ => ((t.scope k r).2.2 a b).mp).trans (safe.third k)
 
 def error (l : Log (Oracle F)) (D : Observer F) :=
-  (t.chain 0).chainStatErr 2 + totalWork t.rate l +
-    evalSimMean t.simulate l (fun pub fin => evalMean (D fin) pub fun post _ =>
-      totalWork t.rate post - totalWork t.rate pub)
+  totalWork rate l + evalMean t.simulate l (fun pub fin => evalMean (D fin) pub fun post _ =>
+    totalWork rate post - totalWork rate pub)
 
 theorem hide {draw : Draw Ω} (safe : t.Safe draw)
     (l : Log (Oracle F)) (D : Observer F) :
-    |draw.mean (fun r =>
-      evalSimProb ((t.chain r).toReal () >>= fun fin => SimAlgo.ofPAlgo (D fin)) l
-        (fun _ b => b = true)) -
-      evalSimProb (t.simulate >>= fun fin => SimAlgo.ofPAlgo (D fin)) l (fun _ b => b = true)| ≤
-      t.error l D :=
-  MerkleChain.merkle_chain_hiding (H := hash F) (digestDraw := Draw.uniform Digest)
-    ⟨fun _ _ _ _ => rfl⟩ (binaryHash_hMax Digest (Leaf F))
-    (IsAuxIdx := fun _ => False) (nodeIdx := BinaryIdx.node) id draw t.chain t.simulate ()
-    (εStat := (t.chain 0).chainStatErr 2) (N := (t.chain 0).totalNodes) (leafRate F)
-    (fun r _ => t.valid r) (fun _ _ => rfl) (fun _ _ => le_rfl) (fun _ _ => rfl)
-    (t.guessing safe) l D
+    |draw.mean (fun r => evalProb (t.commit r >>= D) l (fun _ b => b = true)) -
+      evalProb (t.simulate >>= D) l (fun _ b => b = true)| ≤ t.error l D := by
+  simpa only [← SimAlgo.ofPAlgo_bind, evalSimProb_ofPAlgo, evalSimMean.ofPAlgo_eq, error] using
+    Hides.average draw t.secret (fun r => SimAlgo.ofPAlgo (t.commit r))
+      (SimAlgo.ofPAlgo t.simulate) (fun r _ => t.hides r) rate (t.guessing safe) l
+      (fun a => SimAlgo.ofPAlgo (D a))
 
 end Forest
-end
 end Ironwood.Privacy.Trees

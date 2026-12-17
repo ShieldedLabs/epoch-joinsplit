@@ -11,7 +11,7 @@ set_option maxRecDepth 4096
 
 private theorem sparse {X Y : Type} [AddCommGroup X] [Module F X] [Fintype X]
     [Nonempty X] [AddCommGroup Y] [Module F Y] (A : X →ₗ[F] Y)
-    (B : Masks →ₗ[F] Y) (accept : X → Prop) (solve : X → Masks)
+    (B : Masks .standard →ₗ[F] Y) (accept : X → Prop) (solve : X → Masks .standard)
     (sound : ∀ x, accept x → B (solve x) = A x)
     (miss : ¬ LinearMap.range A ≤ LinearMap.range B) :
     (Draw.uniform X).prob accept ≤ 1 / (2:ℝ)^128 := by
@@ -42,20 +42,20 @@ private theorem sparse {X Y : Type} [AddCommGroup X] [Module F X] [Fintype X]
   rw [Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat] at h
   simpa using h
 
-abbrev Solver := Word → Masks × Masks
+abbrev Solver := Word → Masks .standard × Masks .standard
 namespace Plan
-variable (p : Plan) (c : Claim) (solve : Solver)
+variable (p : Plan .standard) (c : Claim) (solve : Solver)
 
 def trial (d : LinearMap.ker c.form) : Prop :=
   let (r,u) := solve d.val
-  let v := scatter u
-  p.view (scatter r) = p.view d.val ∧ p.view v = 0 ∧
+  let v := scatter .standard u
+  p.view (scatter .standard r) = p.view d.val ∧ p.view v = 0 ∧
     p.tape.first.Moves v ∧ p.tape.middle.Moves v ∧ p.tape.last.Moves v
 
 theorem false_accept (bad : ¬p.pass c) :
     (Draw.uniform (LinearMap.ker c.form)).prob (p.trial c solve) ≤ 1 / (2:ℝ)^128 := by
   by_cases move : p.tape.Protected
-  · exact sparse _ (p.view.comp scatter) _ (fun d => (solve d.val).1)
+  · exact sparse _ (p.view.comp (scatter .standard)) _ (fun d => (solve d.val).1)
       (fun _ h => h.1) (fun cover => bad ⟨cover,move⟩)
   · have no (d) : ¬ p.trial c solve d := fun h => move ⟨(solve d.val).2,h.2⟩
     simp only [Draw.prob,no,ite_false,Draw.mean_const]
@@ -77,7 +77,8 @@ theorem private_release (test : Option Solver) (x : Word) (hx : c.form x = c.tar
   have reject : |abort - abort| ≤ (1 + (a : ℝ) + b) / 2^128 := by
     rw [sub_self,abs_zero]; positivity
   by_cases good : p.pass c
-  · have safe := p.privacy c good l D x hx prior cap
+  · have safe := (p.privacy c good l D x hx prior cap).trans
+      (show ((a:ℝ) + b) / 2^128 ≤ (1 + a + b) / 2^128 by linarith)
     cases test with
     | none => simpa only [release,good,ite_true] using safe
     | some solver =>
@@ -93,9 +94,9 @@ theorem private_release (test : Option Solver) (x : Word) (hx : c.form x = c.tar
     have unit : |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ 1 := by
       rw [Tape.real,Tape.simulateFrom,← Draw.mean_sub]
       refine le_trans (Draw.abs_mean_le _ _) ?_
-      refine le_trans ?_ (Draw.mean_const (Draw.uniform Masks) _).le
+      refine le_trans ?_ (Draw.mean_const (Draw.uniform (Masks .standard)) _).le
       refine Draw.mean_mono _ fun _ _ => abs_sub_le_iff.mpr ?_
-      constructor <;> exact (sub_le_self _ (evalSimProb_nonneg ..)).trans (evalSimProb_le_one ..)
+      constructor <;> exact (sub_le_self _ (evalProb_nonneg ..)).trans (evalProb_le_one ..)
     rw [← Draw.mean_sub]
     refine le_trans (Draw.abs_mean_le _ _) (le_trans ?_
       ((p.false_accept c solver good).trans (div_le_div_of_nonneg_right ?_ (by positivity))))

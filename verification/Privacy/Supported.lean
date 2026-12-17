@@ -7,7 +7,7 @@ noncomputable section
 namespace Ironwood.Boundary.Placement.Checked
 open Ironwood.Composition Ironwood.Privacy Ironwood.Inner DriftLab
 
-variable (p : Checked)
+variable {z : Ironwood.Privacy.Mask.Profile} (p : Checked z)
 
 theorem supported {n : ℕ} (w : Ironwood.R1CS.Witness n) :
     Bridge.Supported p.layout (Frobenius.pack gf128TraceBasis (unpackWords (trim p.data w))) := by

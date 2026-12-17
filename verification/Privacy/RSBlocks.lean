@@ -1,3 +1,4 @@
+import Drift.Core.Merkle
 import Mathlib.LinearAlgebra.Matrix.Rank
 import Privacy.RS
 
@@ -51,25 +52,25 @@ abbrev Vec (n : ℕ) := Fin n → F
 
 /-- The precise split of incoming equations depends on sibling pairs.
 The terminal block is included so the induction has no external base case. -/
-structure Blocks (p : Tape Y) where
+structure Blocks (p : Tape .standard Y) where
   direct : Block → ℕ
   side : Block → ℕ
   view : Word →ₗ[F] ((i : Block) → Vec (direct i) × Vec (side i))
 
 namespace Blocks
-variable {p : Tape Y} (c : Blocks p)
+variable {p : Tape .standard Y} (c : Blocks p)
 abbrev Coordinates := (i : Block) → Vec (c.direct i) × Vec (c.side i)
 def read := c.view.comp p.scatter
 
-def Fixed (p : Tape Y) (i : ℕ) (r : Masks) :=
+def Fixed (p : Tape .standard Y) (i : ℕ) (r : Masks .standard) :=
   (5 < i → p.last.encode (p.scatter r) = 0) ∧
   (9 < i → p.middle.encode (p.scatter r) = 0) ∧
   (13 < i → p.first.encode (p.scatter r) = 0)
 
-def Free (i : Block) (r : Masks) :=
+def Free (i : Block) (r : Masks .standard) :=
   Fixed p i.val r ∧ ∀ j : Block, j < i → c.read r j = 0
 
-def Shift (p : Tape Y) (i : ℕ) (r : Masks) :=
+def Shift (p : Tape .standard Y) (i : ℕ) (r : Masks .standard) :=
   (i = 5 → p.last.Moves (p.scatter r)) ∧
   (i = 9 → p.middle.Moves (p.scatter r)) ∧
   (i = 13 → p.first.Moves (p.scatter r))
@@ -79,7 +80,7 @@ on the direct openings. The others are the columns selected by the rank
 test, followed by one reserved slope (zero away from stage entries). -/
 structure Directions (i : Block) where
   cols : ℕ
-  lift : (Vec (c.direct i) × Vec cols × F) →ₗ[F] Masks
+  lift : (Vec (c.direct i) × Vec cols × F) →ₗ[F] Masks .standard
   free : ∀ w, c.Free i (lift w)
   pivot : ∀ x, (c.read (lift (x,0)) i).1 = x
 
@@ -144,12 +145,12 @@ theorem solve {i : Block} (b : c.Reduced i)
   have eq : (u,z) = (u,(0:F)) + (0,z) := by simp
   rw [b.read_adjust,eq,map_add,h,sub_add_cancel,add_sub_cancel]
 
-def Moved (p : Tape Y) (i : ℕ) (r : Masks) :=
+def Moved (p : Tape .standard Y) (i : ℕ) (r : Masks .standard) :=
   (5 < i → p.last.Moves (p.scatter r)) ∧
   (9 < i → p.middle.Moves (p.scatter r)) ∧
   (13 < i → p.first.Moves (p.scatter r))
 
-theorem extend {i : Block} {r v : Masks} (prev : Moved p i.val r)
+theorem extend {i : Block} {r v : Masks .standard} (prev : Moved p i.val r)
     (fv : Fixed p i.val v) (hv : Shift p i.val v) :
     ∃ a : F, Moved p (i.val + 1) (r + a • v) := by
   have old (a : F) : Moved p i.val (r + a • v) := by
@@ -183,7 +184,7 @@ theorem fill (b : ∀ i, c.Reduced i) (target : c.Coordinates) :
     | succ n ih =>
       let i : Block := ⟨n,hn⟩
       obtain ⟨r,moved,prev⟩ := ih (by omega)
-      have keep (x v : Masks) (m : Moved p n x) (f : c.Free i v) : Moved p n (x+v) := by
+      have keep (x v : Masks .standard) (m : Moved p n x) (f : c.Free i v) : Moved p n (x+v) := by
         rw [Moved,map_add]
         exact ⟨fun h => p.last.keep (m.1 h) (f.1.1 h),
           fun h => p.middle.keep (m.2.1 h) (f.1.2.1 h),
