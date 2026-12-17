@@ -37,8 +37,8 @@ def stamp (x : Public) (id : CommitmentId) : Stamp :=
   ⟨fun i => x[i].toFin,id.state,id.root⟩
 
 structure BridgeProof where
-  first : GF128
-  second : GF128
+  responseX : GF128
+  responseY : GF128
   weightId : Attempts.Label
   mu : GF128
   nonce : UInt32
@@ -56,15 +56,15 @@ on the 3,597 reserved addresses in increasing flat order. -/
 def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × GF128) := do
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)
-  let response : Response := ⟨plan,u,m.first,m.second⟩
-  let mix ← ask (O := Composition.Answer) (.mix response)
+  let response : Response := ⟨plan,u,m.responseX,m.responseY⟩
+  let (a,d) ← ask (O := Composition.Answer) (.mix response)
   let weights ← ask (O := Composition.Answer) (.weights m.weightId)
   let word : Word := Privacy.Mask.scatter (fun i : Privacy.Mask.Addresses 16 4 13 =>
     weights (Privacy.Mask.Weights.slot i))
-  let batch : Batch := ⟨response,mix.1,mix.2,word,m.mu⟩
-  let challenge ← ask (O := Composition.Answer) (.mask batch m.nonce)
-  require (challenge.1 = 0 ∧ challenge.2 ≠ 0)
-  pure (batch,challenge.2)
+  let batch : Batch := ⟨response,a,d,word,m.mu⟩
+  let (tag,alpha) ← ask (O := Composition.Answer) (.mask batch m.nonce)
+  require (tag = 0 ∧ alpha ≠ 0)
+  pure (batch,alpha)
 
 variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
   (groups : R1CS.Circuit.JoinSplit.RootGroups)
@@ -76,7 +76,8 @@ def verify (x : Public) (proof : Proof) : RSM2.Game Exits := do
   let circuit := binary dims x
   let a := stamp x proof.first
   let points ← atKey (.first a) (ask (O := Online.Reply (.first a)) .entry)
-  let pin : EntryPin := ⟨points,proof.stages.first.1⟩
+  -- Bind the same entry values here and in the first fold.
+  let pin : EntryPin := ⟨points,proof.stages.entryValues⟩
   let plan ← atKey (.inner a pin) (verifyInner circuit proof.inner)
   let (batch,alpha) ← atKey (.bridge a pin) (bridge plan proof.bridge)
   let claim := layout.claim circuit batch alpha
@@ -158,7 +159,8 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
     (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
     (saved : (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z)
     (ok : t.Recovered Setup.standard (binary kernel.dimensions x) layout h) :
-    ∃ w, extract kernel.certificate.root.groups layout.privateAt x z (raw h) = some w ∧ Security.Opens x w := by
+    ∃ w, extract kernel.certificate.root.groups layout.privateAt x z (raw h) = some w ∧
+      Security.Opens x w := by
   obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
   obtain ⟨packed,found,sol⟩ := ok
   obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
