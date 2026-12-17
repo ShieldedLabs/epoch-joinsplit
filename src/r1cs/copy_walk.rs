@@ -1,9 +1,10 @@
 //! Replay the standalone Lean call-site packer. A reusable batch program addresses
 //! local words relative to a sorted list of participating frame bases. Sorting
 //! the bases preserves the exporter's global pin ordering during XOR and packing.
+use rayon::prelude::*;
 use std::collections::HashMap;
 
-use super::circuit::{ArgSpan, CopyShape, Port, PortRuns, RunShape};
+use super::circuit::{ArgSpan, CopyShape, PatternIds, Port, PortRuns, PortTable, RunShape};
 
 const BATCH_BITS: usize = 2048;
 const FRAME_SHIFT: u32 = 16;
@@ -22,7 +23,7 @@ struct Instruction {
     pattern: u32,
     constant: u64,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 struct Batch {
     bases: Box<[u32]>,
     program: usize,
@@ -389,7 +390,7 @@ impl Equation {
 }
 #[derive(Default)]
 struct Packed {
-    addresses: Vec<u32>,
+    addresses: smallvec::SmallVec<[u32; 2]>,
     runs: Vec<[u8; 3]>,
     constant: u64,
     used: u8,
@@ -488,11 +489,11 @@ impl Frames<'_> {
             }
         }
     }
-    fn equations(&self, sites: &[Site], public: bool, bases: &[u32]) -> Vec<Equation> {
+    fn equations(&self, template: &Template, bases: &[u32]) -> Vec<Equation> {
         let c = self.circuit;
         let slot = |n| bases.binary_search(&self.base(n)).unwrap() as u32;
-        let mut eqs = Vec::new();
-        if public {
+        let mut eqs = Vec::with_capacity(template.bits);
+        if template.batch == 0 {
             let root = slot(0);
             let pub_slot = bases.binary_search(&0).unwrap() as u32;
             for bit in 0..c.defs[0].input_bits as u32 {
@@ -502,7 +503,7 @@ impl Frames<'_> {
                 eqs.push(e);
             }
         }
-        for &s in sites {
+        for &s in &template.sites {
             let node = c.nodes.frame(s.node);
             let site = &c.defs[node.chip_idx].calls[s.index];
             let parent = slot(s.node);
@@ -580,16 +581,23 @@ fn span_len(s: &ArgSpan) -> u32 {
         | ArgSpan::ChildOut { len, .. } => *len,
     }
 }
+
+// One representative batch per distinct relative layout. Only the first
+// batch includes the public bindings.
+struct Template {
+    batch: usize,
+    sites: Vec<Site>,
+    bits: usize,
+}
 struct Compiler<'a> {
     frames: Frames<'a>,
     cache: HashMap<Vec<u32>, usize>,
-    walk: CopyWalk,
-    next_whole: usize,
-    next_run: usize,
-    patterns: super::circuit::PatternIds,
+    templates: Vec<Template>,
+    batches: Vec<Batch>,
 }
 impl Compiler<'_> {
-    fn batch(&mut self, sites: &[Site], public: bool) -> Option<()> {
+    fn batch(&mut self, sites: &[Site], bits: usize) -> Option<()> {
+        let public = self.batches.is_empty();
         let c = self.frames.circuit;
         let mut bases = Vec::new();
         if public {
@@ -610,16 +618,42 @@ impl Compiler<'_> {
             self.frames
                 .visit_bases(s, |b| key.push(bases.binary_search(&b).unwrap() as u32));
         }
-        let id = if let Some(&id) = self.cache.get(&key) {
+        let program = *self.cache.entry(key).or_insert_with(|| {
+            let id = self.templates.len();
+            self.templates.push(Template {
+                batch: self.batches.len(),
+                sites: sites.to_vec(),
+                bits,
+            });
             id
-        } else {
-            let (whole, runs) = pack(self.frames.equations(sites, public, &bases));
+        });
+        self.batches.push(Batch {
+            bases: bases.into_boxed_slice(),
+            program,
+            ..Default::default()
+        });
+        Some(())
+    }
+
+    fn finish(mut self, num_ports: usize) -> Option<PortTable> {
+        drop(self.cache);
+        // Pack independent templates in parallel. Collect in first-use order
+        // so pattern IDs and port offsets are independent of scheduling.
+        let packed: Vec<_> = self
+            .templates
+            .into_par_iter()
+            .map(|t| pack(self.frames.equations(&t, &self.batches[t.batch].bases)))
+            .collect();
+        let mut patterns = PatternIds::default();
+        let mut programs = Vec::with_capacity(packed.len());
+        for (whole, runs) in packed {
             let mut prog = Program {
                 whole: whole.len(),
-                ..Default::default()
+                ports: Vec::with_capacity(whole.len() + runs.len()),
+                addresses: Vec::new(),
             };
             for op in whole.iter().chain(&runs) {
-                let pat = self.patterns.intern(&op.runs);
+                let pat = patterns.intern(&op.runs);
                 prog.ports.push(Instruction {
                     start: prog.addresses.len().try_into().ok()?,
                     pattern: pat,
@@ -627,26 +661,33 @@ impl Compiler<'_> {
                 });
                 prog.addresses.extend_from_slice(&op.addresses);
             }
-            let id = self.walk.programs.len();
-            self.walk.programs.push(prog);
-            self.cache.insert(key, id);
-            id
+            programs.push(prog);
+        }
+        let whole_ports = self.frames.circuit.whole_ports;
+        let mut whole = 0;
+        let mut run = whole_ports;
+        for batch in &mut self.batches {
+            batch.whole_start = whole;
+            batch.run_start = run;
+            let p = &programs[batch.program];
+            whole += p.whole;
+            run += p.ports.len() - p.whole;
+        }
+        if whole != whole_ports || run != num_ports {
+            return None;
+        }
+        let walk = CopyWalk {
+            programs,
+            batches: self.batches,
+            whole,
+            len: num_ports,
+            columns: None,
         };
-        let prog = &self.walk.programs[id];
-        self.walk.batches.push(Batch {
-            bases: bases.into_boxed_slice(),
-            program: id,
-            whole_start: self.next_whole,
-            run_start: self.next_run,
-            absolute_words: Default::default(),
-        });
-        self.next_whole += prog.whole;
-        self.next_run += prog.ports.len() - prog.whole;
-        Some(())
+        Some(PortTable::generated(walk, patterns.finish()))
     }
 }
 
-pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<super::circuit::PortTable> {
+pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> {
     // Small kernels keep the direct index. IWK1 also permits custom public
     // bindings and other port orders; an exact-match failure keeps that index.
     if num_ports < 4096
@@ -752,18 +793,11 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<super::circ
     let mut compiler = Compiler {
         frames: Frames { circuit: c, bases },
         cache: HashMap::new(),
-        walk: CopyWalk {
-            whole: c.whole_ports,
-            len: num_ports,
-            ..Default::default()
-        },
-        next_whole: 0,
-        next_run: c.whole_ports,
-        patterns: Default::default(),
+        templates: Vec::new(),
+        batches: Vec::new(),
     };
     let mut pending = Vec::new();
     let mut size = c.defs[0].input_bits;
-    let mut public = true;
     for (n, node) in c.nodes.frames().enumerate() {
         for (i, &count) in counts[node.chip_idx].iter().enumerate() {
             if count != 0 {
@@ -771,21 +805,14 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<super::circ
             }
             size += count;
             if size >= BATCH_BITS {
-                compiler.batch(&pending, public)?;
-                public = false;
+                compiler.batch(&pending, size)?;
                 pending.clear();
                 size = 0
             }
         }
     }
-    if !pending.is_empty() || public {
-        compiler.batch(&pending, public)?
+    if !pending.is_empty() || compiler.batches.is_empty() {
+        compiler.batch(&pending, size)?
     }
-    if compiler.next_whole != c.whole_ports || compiler.next_run != num_ports {
-        return None;
-    }
-    Some(super::circuit::PortTable::generated(
-        compiler.walk,
-        compiler.patterns.finish(),
-    ))
+    compiler.finish(num_ports)
 }
