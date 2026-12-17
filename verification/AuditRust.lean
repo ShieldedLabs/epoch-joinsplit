@@ -45,6 +45,15 @@ open Ironwood.Verifier.Rust
 #check Driver.rounds
 #check Driver.frob
 #check InnerReplay.transcript_eq
+#print BridgeProof.Represents
+#check Native.mac
+#check Native.finish
+#check Native.dot_eq
+#check InnerAlgebraic.replay_inner_algebraic_eq
+#check InnerAlgebraic.bridge_expand_eq
+#check BridgeDraw.weights
+#check BridgeDraw.alpha
+#check BridgeProof.crossing
 #print accepts
 #print Corresponds
 #check knowledge_bound
@@ -59,4 +68,7 @@ run_cmd auditAxioms [
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
   ``Driver.rounds, ``Driver.frob, ``InnerReplay.transcript_eq,
+  ``Native.mac, ``Native.finish, ``Native.dot_eq,
+  ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
+  ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,
   ``CompressionWords.encoded, ``Framing.read_encode, ``refines, ``knowledge_bound]

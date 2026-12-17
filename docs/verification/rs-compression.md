@@ -3,7 +3,7 @@
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Knowledge.lean) still requires
-`Corresponds` for the production verifier from the bridge through the terminal equation.
+`Corresponds` for the production verifier from the outer stages through the terminal equation.
 
 ## Read the claim first
 
@@ -84,7 +84,19 @@ point. It follows the 21 sumcheck rounds, the three mixing coefficients
 and the seven Frobenius rounds. Each successful Rust filter applies to
 the value used in the game. The proof relates the returned challenges
 and the final chaining value to the inputs of `Crossing.game`.
-The algebraic replay of those challenges happens inside the bridge.
+
+[InnerAlgebraic.lean](../../verification/Rust/InnerAlgebraic.lean)
+proves the inner algebraic replay and bridge expansion, including the
+skip and sumcheck weights, Frobenius target, helper coefficients and
+the public functional. [Crossing.lean](../../verification/Rust/Crossing.lean)
+then checks `verify_crossing` at port log 17. The proof ties the returned
+batch to the plan for the exact statement, the two responses and the
+mask value. It checks the nonzero response challenge, the two mixing
+coefficients, the 2,248 weights, the 16-bit nonce and the work and
+nonzero tests on the mask coefficient. It proves the target equation
+and tracks all four draws in the same history. This uses the key's mask
+count. The correspondence between each weight and the address visited
+in the terminal evaluation is still to be proved.
 
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
@@ -102,14 +114,16 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
 ### Outstanding obligations
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
-  with the part of `verify_with_oracle` from `verify_crossing`
-  through the terminal equation.
-  Connect the inner algebraic replay, bridge draws and equations, RS
-  reductions, authentication paths, terminal equality and final reader
-  state to the game. A successful call to a sampler alone
+  with the part of `verify_with_oracle` from `verify_stages` through
+  the terminal equation. Connect the RS reductions, authentication paths,
+  terminal reconstruction, linear evaluation, final equality and reader
+  state to the game. The existing proof composes successful calls.
+  Translating the top-level function must also justify that decomposition.
+  A successful call to a sampler alone
   does not show that the verifier passed it the right arguments.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
-  to the fixed Lean parameters. The placement and circuit checks provide
+  to the fixed Lean parameters. This includes the first-stage shape
+  and the key's mask schedule. The placement and circuit checks provide
   evidence for one artifact. The theorem starts with canonical
   `public_words` input and makes no promise for arbitrary limb slices.
 * Review Charon and Aeneas translation and the external definitions for

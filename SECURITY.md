@@ -54,8 +54,8 @@ time bound for that computation.
 
 The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
 **conditional on suffix correspondence**. The production frame reader,
-public absorption, first entry binding, inner transcript verification and
-final length check are connected. Successful execution from the bridge
+public absorption, first entry binding, inner transcript, algebraic replay,
+bridge and final length check are connected. Successful execution from the outer stages
 through the terminal equation must match the Lean continuation and its
 history. The [review guide](docs/verification/rs-compression.md)
 lists the unproved call sites and representation assumptions. This does

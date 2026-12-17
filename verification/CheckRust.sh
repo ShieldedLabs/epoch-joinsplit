@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extract the production frame reader, public packing and transcript draws.
+# Extract the production verifier through the bridge and selected outer operations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tools="${AENEAS_HOME:-$HOME/.local/share/aeneas-tools/aeneas}"
@@ -43,6 +43,12 @@ roots=(
     --include crate::field::gf8::phi8_byte
     --include crate::field::gf8::friendly_coords
     --start-from crate::inner::replay::verify_inner_transcript
+    --start-from crate::composition::bridge::verify_crossing
+    --include crate::field::gf128::dot
+    --include crate::field::gf128::UnredAcc
+    --include 'crate::field::gf128::_::default'
+    --include 'crate::field::gf128::_::mac'
+    --include 'crate::field::gf128::_::reduce'
     --start-from 'crate::field::gf128::_::sq'
     --start-from crate::composition::recovery::begin_with_oracle
     --start-from 'crate::transcript::_::verify_fields'
@@ -78,7 +84,8 @@ done
 lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lean"
 for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Anchors First \
-    InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay Knowledge; do
+    InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
+    Accumulator InnerAlgebraic BridgeDraw Crossing Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

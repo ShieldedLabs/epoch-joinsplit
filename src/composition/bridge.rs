@@ -303,12 +303,22 @@ pub(crate) fn verify_crossing<'a>(
     ch: &mut impl VerifierChannel,
 ) -> Result<VerifiedCrossing<'a>, &'static str> {
     let batch = verify_batch(port_log, chals, cts, responses, ch)?;
-    let mask_weights = MaskWeights::draw(masks, ch).map_err(channel_error_msg)?;
+    let mask_weights = match MaskWeights::draw(masks, ch) {
+        Ok(weights) => weights,
+        Err(e) => return Err(channel_error_msg(e)),
+    };
     let mu = mask.value;
     ch.observe_slice(&[mu]);
-    let alpha_vec = ch
-        .verify_and_sample_filtered_vec(u64::from(mask.nonce), MASK_BITS, 1u64 << 16, 1, |_| true)
-        .map_err(channel_error_msg)?;
+    let alpha_vec = match ch.verify_and_sample_filtered_vec(
+        u64::from(mask.nonce),
+        MASK_BITS,
+        1u64 << 16,
+        1,
+        |_| true,
+    ) {
+        Ok(values) => values,
+        Err(e) => return Err(channel_error_msg(e)),
+    };
     let alpha = alpha_vec[0];
     if alpha == F128::ZERO {
         return Err("zero mask coefficient");
