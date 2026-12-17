@@ -61,16 +61,16 @@ private def terms64 (w : alloc.vec.Vec U64) (x : Slice F128) :=
 running evaluation. They are reduced only once, after the last term. -/
 theorem terminal_loop (w : alloc.vec.Vec U64) (x : Slice F128)
     (same : w.val.length = x.val.length) (s : UnredGf64) (start : Pending s 0) :
-    Domain.terminal_value_loop x w s 0#usize ⦃ out =>
+    Domain.evaluate_loop x w s 0#usize ⦃ out =>
       Pending out (List.zipWith (fun t a => embed t * a) w.val x.val).sum ⦄ := by
   have len : (terms64 w x).length = x.val.length := by simp [terms64,same]
-  change Domain.terminal_value_loop x w s 0#usize ⦃ out => Pending out (terms64 w x).sum ⦄
-  unfold Domain.terminal_value_loop
+  change Domain.evaluate_loop x w s 0#usize ⦃ out => Pending out (terms64 w x).sum ⦄
+  unfold Domain.evaluate_loop
   apply loop.spec_decr_nat (fun p => x.val.length - p.2.val)
     (fun p => p.2.val ≤ x.val.length ∧ Pending p.1 ((terms64 w x).take p.2.val).sum)
   · rintro ⟨acc,i⟩ ⟨le,inv⟩
     dsimp only at le inv
-    simp only [Domain.terminal_value_loop.body]
+    simp only [Domain.evaluate_loop.body]
     split
     · rename_i lt
       have index : i.val < x.val.length := lt

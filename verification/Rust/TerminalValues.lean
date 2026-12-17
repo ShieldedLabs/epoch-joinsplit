@@ -8,14 +8,12 @@ open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.encoder.domain
 set_option maxHeartbeats 750000
 
-theorem terminal_value (domain : Domain) (x : Slice F128) (i : Usize)
-    (coords w : alloc.vec.Vec U64)
-    (read : domain.coords i 0#usize domain.tw.len = ok coords)
-    (weights : eq.monomial_weights_gf64 coords.deref = ok w)
+theorem eval_weights (x : Slice F128) (coords : Slice U64) (w : alloc.vec.Vec U64)
+    (weights : eq.monomial_weights_gf64 coords = ok w)
     (same : w.val.length = x.val.length) :
-    domain.terminal_value x i ⦃ z =>
+    Domain.evaluate x coords ⦃ z =>
       z = (List.zipWith (fun t a => embed t * a) w.val x.val).sum ⦄ := by
-  simp only [Domain.terminal_value,read,bind_ok,weights,twiddle_new,reducer_new]
+  simp only [Domain.evaluate,bind_ok,weights,twiddle_new,reducer_new]
   apply spec_bind (show F128.ZERO ⦃ z => z = 0 ⦄ from (spec_ok _).mpr rfl)
   rintro _ rfl
   apply spec_bind (mul_unred _ _)
@@ -24,6 +22,16 @@ theorem terminal_value (domain : Domain) (x : Slice F128) (i : Usize)
   apply spec_bind (terminal_loop w x same acc start)
   intro result h
   exact reduce_gf64 h
+
+theorem terminal_value (domain : Domain) (x : Slice F128) (i : Usize)
+    (coords w : alloc.vec.Vec U64)
+    (read : domain.coords i 0#usize domain.tw.len = ok coords)
+    (weights : eq.monomial_weights_gf64 coords.deref = ok w)
+    (same : w.val.length = x.val.length) :
+    domain.terminal_value x i ⦃ z =>
+      z = (List.zipWith (fun t a => embed t * a) w.val x.val).sum ⦄ := by
+  rw [Domain.terminal_value,read,bind_ok]
+  exact eval_weights x _ w weights same
 
 theorem terminal_values (domain : Domain) (x : Slice F128) (positions : Slice Usize)
     (eval : Usize → F128)

@@ -44,6 +44,29 @@ private theorem success {α : Type} {m : Result α} {P : α → Prop} (h : m ⦃
   | vis e k => simp at h
   | div => simp at h
 
+theorem monomial_dot {m : ℕ} (cs : Slice U64) (x : ℕ → GF64)
+    (length : cs.val.length = m) (small : cs.val.length < 32)
+    (values : ∀ j (hj : j < cs.val.length), word cs.val[j] = x j)
+    (v : Slice F128) (a : Cube m F128)
+    (data : v.val = List.ofFn (a ∘ (Coding.index m).symm)) :
+    Domain.evaluate v cs ⦃ z => z =
+      ∑ b, (∏ j, if b j then algebraMap GF64 GF128 (x j.val) else 1) * a b ⦄ := by
+  obtain ⟨ws,make,wlen,coefficient⟩ := success (weights cs x small values)
+  rw [length] at wlen coefficient
+  apply spec_mono (eval_weights v cs ws make (by rw [wlen,data,List.length_ofFn]))
+  intro out eq
+  rw [eq,data,← (Coding.index m).symm.sum_comp,← List.sum_ofFn]
+  congr 1
+  apply List.ext_getElem
+  · simp [wlen]
+  intro i hi hj
+  rw [List.getElem_zipWith,List.getElem_ofFn,List.getElem_ofFn,embed,coefficient]
+  have bound : i < 2^m := by simpa using hj
+  have product := Monomials.product x ((Coding.index m).symm ⟨i,bound⟩)
+  rw [Equiv.apply_symm_apply] at product
+  dsimp only at product
+  simp only [product,map_prod,apply_ite (algebraMap GF64 GF128),map_one,Function.comp_apply]
+
 theorem weighted {d : Domain} {pos : Usize} {x : ℕ → GF64}
     (table : Coordinates d pos x) {m : ℕ} (depth : d.tw.val.length = m)
     (v : Slice F128) (a : Cube m F128)
@@ -58,21 +81,8 @@ theorem weighted {d : Domain} {pos : Usize} {x : ℕ → GF64}
     intro i hi
     simpa [alloc.vec.Vec.deref] using entries i (by simpa [alloc.vec.Vec.deref] using hi)
   have small : cs.deref.val.length < 32 := by rw [length,← depth]; exact table.depth
-  obtain ⟨ws,make,wlen,coefficient⟩ := success (weights cs.deref x small values)
-  rw [length] at wlen coefficient
-  apply spec_mono (terminal_value d v pos cs ws read make (by rw [wlen,data,List.length_ofFn]))
-  intro out eq
-  rw [eq,data,← (Coding.index m).symm.sum_comp,← List.sum_ofFn]
-  congr 1
-  apply List.ext_getElem
-  · simp [wlen]
-  intro i hi hj
-  rw [List.getElem_zipWith,List.getElem_ofFn,List.getElem_ofFn,embed,coefficient]
-  have bound : i < 2^m := by simpa using hj
-  have product := Monomials.product x ((Coding.index m).symm ⟨i,bound⟩)
-  rw [Equiv.apply_symm_apply] at product
-  dsimp only at product
-  simp only [product,map_prod,apply_ite (algebraMap GF64 GF128),map_one,Function.comp_apply]
+  rw [Domain.terminal_value,read,bind_ok]
+  exact monomial_dot cs.deref x length small values v a data
 
 open Polynomial
 theorem evaluation {s : Outer.Schedule} (points : s.Position ↪ GF128)

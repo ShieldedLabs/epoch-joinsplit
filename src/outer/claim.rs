@@ -72,7 +72,7 @@ impl Running {
 
     pub fn link(&mut self, code: &Encoder, positions: &[usize], values: &[F128], weights: &[F128]) {
         self.claim.target = self.claim.target.xor(dot(values, weights));
-        accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights, &[]);
+        accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights);
     }
 
     pub fn finish(self, h: &[F128]) -> Result<(), String> {
@@ -88,6 +88,17 @@ struct Link {
     weights: Vec<F128>,
     split: usize,
     depth: usize,
+}
+
+impl Link {
+    fn value(&self, code: &Encoder, h: &[F128], folds: &[F128]) -> F128 {
+        code.domain.folded_sum(
+            h,
+            &self.positions,
+            &self.weights[self.split..],
+            &folds[self.depth..],
+        )
+    }
 }
 
 /// The verifier defers each contribution until it knows the remaining folds.
@@ -147,16 +158,11 @@ impl Deferred {
         });
     }
 
-    pub(crate) fn terminal(
-        &self,
-        encoders: &[Encoder; super::STAGES.len()],
-        mask_weights: &MaskWeights<'_>,
-        alpha: F128,
-        h: &[F128],
-        eq: &[F128],
-    ) -> F128 {
-        let mut y = alpha.mul(mask_weights.terminal(h, eq));
-        for (e, w) in &self.probes {
+    fn probes_value(&self, h: &[F128]) -> F128 {
+        let mut y = F128::ZERO;
+        let mut i = 0;
+        while i < self.probes.len() {
+            let (e, w) = &self.probes[i];
             let (prefix, suffix) = e
                 .point
                 .split_at(e.point.len() - super::floor_log2(TERMINAL));
@@ -165,18 +171,26 @@ impl Deferred {
                 w.mul(eq_eval(prefix, rem))
                     .mul(dot(h, &eq_table_boolean(suffix))),
             );
+            i += 1;
         }
-        let mut coeffs = [F128::ZERO; TERMINAL];
-        // Each nonterminal stage appends one link in encoder order.
-        for (i, link) in self.links.iter().enumerate() {
-            accumulate_transpose(
-                &mut coeffs,
-                &encoders[i].domain,
-                &link.positions,
-                &link.weights[link.split..],
-                &self.folds[link.depth..],
-            );
-        }
-        y.xor(dot(h, &coeffs))
+        y
+    }
+
+    pub(crate) fn terminal(
+        &self,
+        encoders: &[Encoder; super::STAGES.len()],
+        mask_weights: &MaskWeights<'_>,
+        alpha: F128,
+        h: &[F128],
+        eq: &[F128],
+    ) -> F128 {
+        // Match the two transitions in Key::verify_stages.
+        let [first, second, _] = encoders;
+        assert_eq!(self.links.len(), 2);
+        alpha
+            .mul(mask_weights.terminal(h, eq))
+            .xor(self.probes_value(h))
+            .xor(self.links[0].value(first, h, &self.folds))
+            .xor(self.links[1].value(second, h, &self.folds))
     }
 }

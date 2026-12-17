@@ -55,6 +55,7 @@ roots=(
     --start-from 'crate::outer::layout::_::build'
     --start-from 'crate::outer::layout::_::terminal'
     --start-from 'crate::outer::_::verify_stages'
+    --start-from 'crate::outer::claim::_::terminal'
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
     --include 'crate::field::gf128::_::default'
@@ -97,7 +98,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
     Anchors First ProbeDraw FoldValue Fresh OuterFields OuterDraw Opening History \
     FoldDraw FoldMessage FoldTranscript FoldCalls Mix FoldStep FoldRound Ordered Resume \
-    Subfield Monomials TerminalValues Coordinates Evaluation Basis Layer Domain \
+    Subfield Monomials TerminalValues Coordinates Evaluation Scale FoldedValue FoldedSum Basis Layer Domain \
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \

@@ -81,7 +81,41 @@ impl Domain {
 
     fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
         let coords = self.coords(pos, 0, self.tw.len());
-        let weights = crate::eq::monomial_weights_gf64(&coords);
+        Self::evaluate(word, &coords)
+    }
+
+    pub(crate) fn folded_sum(
+        &self,
+        word: &[F128],
+        positions: &[usize],
+        weights: &[F128],
+        folds: &[F128],
+    ) -> F128 {
+        let mut y = F128::ZERO;
+        let mut i = 0;
+        while i < positions.len() {
+            y = y.xor(self.folded_value(word, positions[i], folds, weights[i]));
+            i += 1;
+        }
+        y
+    }
+
+    // Each fold contracts one monomial factor (1, x) against (1+r, r).
+    // Evaluate the remaining factors on the same terminal word.
+    fn folded_value(&self, word: &[F128], pos: usize, folds: &[F128], weight: F128) -> F128 {
+        let coords = self.coords(pos, 0, self.tw.len());
+        let (prefix, suffix) = coords.split_at(folds.len());
+        let mut scale = weight;
+        let mut i = 0;
+        while i < folds.len() {
+            scale = scale.mul(F128::ONE.xor(folds[i].mul_gf64(1 ^ prefix[i])));
+            i += 1;
+        }
+        scale.mul(Self::evaluate(word, suffix))
+    }
+
+    fn evaluate(word: &[F128], coords: &[u64]) -> F128 {
+        let weights = crate::eq::monomial_weights_gf64(coords);
         let mut acc = crate::field::PrecompGf64::new(0).mul_unred(F128::ZERO);
         let mut i = 0usize;
         while i < word.len() {

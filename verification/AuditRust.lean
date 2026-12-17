@@ -10,11 +10,17 @@ import Rust.Transition
 import Rust.Back
 import Rust.Pipeline
 import Rust.FriendlyPoint
+import Rust.FoldedSum
 
 open Ironwood.Verifier.Rust
 #check Native.xor_eq
 #check Native.compare_eq
 #check Native.mul_ok
+#check Native.scale
+#check Native.equality
+#check Native.folded
+#check Native.folded_sum
+#check Native.link_value
 #check Native.inv_eq
 #check Native.sq_ok
 #check Native.skip_domain_eq
@@ -157,6 +163,7 @@ run_cmd auditAxioms [
   ``MaskRuns.evaluate, ``MaskRuns.bridge,
   ``Native.precompute, ``Native.Equality.basis_eq, ``Native.Equality.table, ``MaskRuns.fromFolds,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
+  ``Native.mul_base, ``Native.scale, ``Native.equality, ``Native.folded, ``Native.folded_sum, ``Native.link_value,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.drawWeights, ``Wire.sample, ``Stage.last,
   ``Wire.foldDraw, ``Fold.target, ``Fold.project, ``Fold.fresh, ``Fold.mix, ``Wire.foldTranscript, ``Fold.round, ``Fold.reduce,
   ``Fold.offset, ``Fold.factor, ``Fold.init, ``Fold.firstReady, ``Fold.successor, ``Fold.combine, ``Fold.handoff,

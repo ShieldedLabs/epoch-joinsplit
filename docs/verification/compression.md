@@ -232,8 +232,16 @@ Given the schedule, path, root, prior message and aligned input,
   The translated `Deferred::combine` adds the weighted probes and
   authenticated values to the target, preserving the public correction.
   The retained link stores the split index and reuses the draw allocation.
-  No prefix is moved or copied. The terminal transpose must use the suffix
-  starting at that index.
+  No prefix is moved or copied. [FoldedSum.lean](../../verification/Rust/FoldedSum.lean)
+  verifies `Link::value` on the weight suffix and the challenges drawn
+  after the link was recorded. For a normalized code coordinate `x`,
+  a binary fold at `r` gives the factor `1 + r * (1 + x)`.
+  [Scale.lean](../../verification/Rust/Scale.lean) checks the product over
+  these factors. [FoldedValue.lean](../../verification/Rust/FoldedValue.lean)
+  proves the remaining factors evaluate the terminal word, using the
+  same native evaluator as the final opening. This allows the verifier
+  to sum the 94 weighted values directly. Only the prover needs the
+  dense transpose.
 * [Stages.lean](../../verification/Rust/Stages.lean) decomposes a successful
   translated `Key::verify_stages` call on a configured key. The driver
   uses encoders 0, 1 and 2 in order, with two transitions and a final
@@ -308,10 +316,8 @@ function so the translation exposes its arithmetic and slice updates.
   identify the Rust linear evaluation with the remaining ordinary test
   in `Fold.pipeline`. The existing proof composes successful calls.
   Translating the top-level function must also justify that decomposition.
-  In particular, each nonterminal stage appends one link. The terminal
-  loop retrieves encoders by insertion order to avoid carrying borrowed
-  encoders through the fold. The terminal proof must match
-  each index to the encoder used for the opening in the driver.
+  In particular, each nonterminal stage appends one link. Rust evaluates these
+  links with encoders 0 and 1 in the same order as the driver.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
