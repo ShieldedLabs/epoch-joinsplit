@@ -109,7 +109,7 @@ pub fn prove_inner(
     };
 
     // Packet columns have been released. Transpose once for all seven challenges.
-    let (u_init, prep) = prepare_frobenius(circuit, witness, &func, parallel);
+    let (u_init, prep) = prepare_frobenius(circuit, witness, &func);
     let ft = FrobTables::global();
 
     let mut ct_frob = [F128::ZERO; FROB_ROUNDS];
@@ -124,7 +124,7 @@ pub fn prove_inner(
         rho_i
     });
 
-    let q_full = prep.finish(&rho, parallel);
+    let q_full = prep.finish(&rho);
     let cts = InnerCts {
         skip: ct_skip,
         sumcheck: ct_sumcheck,

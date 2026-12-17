@@ -55,16 +55,6 @@ impl<T: Copy> PhaseBuffer<T> {
         }
     }
 
-    pub(crate) fn resize(&mut self, len: usize, value: T) {
-        if len <= self.len() {
-            self.truncate(len);
-        } else {
-            let mut next = Self::filled(len, value);
-            next[..self.len()].copy_from_slice(self);
-            *self = next;
-        }
-    }
-
     pub(crate) fn truncate(&mut self, len: usize) {
         match &mut self.0 {
             Storage::Heap(v) => {
