@@ -42,6 +42,14 @@ case "${1:-}" in
         }
         echo "Read verification/Boundary/Reference.lean and verification/AuditTyped.lean"
         ;;
+    rs-compression)
+        cd verification
+        lake --wfail build Boundary.Compression.Implementation Checks
+        lake env lean -DwarningAsError=true AuditCompression.lean
+        ;;
+    rs-rust)
+        bash verification/CheckRust.sh
+        ;;
     rs-placement)
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
@@ -71,7 +79,7 @@ case "${1:-}" in
         lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
         lake --wfail build
-        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditRSM2; do
+        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditCompression AuditRSM2; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
         ;;
@@ -87,7 +95,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-compression|rs-rust|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac
