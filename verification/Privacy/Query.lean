@@ -1,5 +1,6 @@
 import Privacy.Coverage
 import Privacy.Backwards
+import Privacy.Folds
 
 /-!
 # A local rank test for each fold
@@ -54,28 +55,30 @@ private theorem output_size (keep : Finset Index) :
     Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
   output_size_aux F ↥keep
 
-/-- The local coordinates must be jointly uniform before any refusals.
-Only the marginal law of each individual fold is used. -/
-structure Block (n : ℕ) where
-  size : ℕ
-  small : size ≤ 512
-  inputs : (Fin n → F) → Crossing.Input size
+/-- The positions determine the compensating coefficients. The protocol
+must identify the local coins and their pivots before any refusals.
+The fold dimensions, functionals and minors are derived below. -/
+structure Block (n : ℕ) (i : Fin 13) where
+  corrections : (Fold.recovery i).Corrections
+  inputs : Crossing.Input n → Crossing.Input (Fold.recovery i).size
   pivots : Pivots inputs
-  forms : ℕ
-  free : ℕ
-  system : Crossing.Family size forms free
-  check : Crossing.Pencils system
 
-def Block.bad (b : Block n) := Crossing.deficient b.system
+def Block.system {i} (b : Block n i) := Fold.matrix i b.corrections
+def Block.bad {i} (b : Block n i) := Crossing.deficient b.system
+
+theorem Block.failure {i} (b : Block n i) :
+    (Draw.uniform (Fin n → F)).prob (fun z => b.bad (b.inputs z)) ≤ (2:ℝ)^19 / 2^256 := by
+  rw [b.pivots.uniform b.bad]
+  exact Fold.rankLoss i b.corrections
 
 structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) → Bool) (c : Claim) where
   encoders : ∀ z, Encoders (plan z)
   keep : Finset Index
   links : ∀ z, release z = true → Links (plan z) keep
   equations : ∀ z, release z = true → Equations (plan z) c
-  fold : Fin 13 → Block n
+  fold : ∀ i : Fin 13, Block n i
   steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (plan z) keep)
-    (r := fun i => (fold i).forms) (d := fun i => (fold i).free)
+    (r := fun i => (Fold.recovery i).forms) (d := fun i => (Fold.recovery i).free)
     (fun i => (fold i).system ((fold i).inputs z)))
 
 theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool}
@@ -94,8 +97,9 @@ theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → 
 /-!
 ## Human review · constructing the thirteen blocks
 
-Check the identities in Steps, Pivots and Pencils against the sender.
-Lean derives Fill and the failure bound from these local checks.
+Check the corrections, Pivots and Steps against the sender. Lean constructs
+the local matrices and proves the required minors and probability bound.
+No rank or nonvanishing assumption is needed for the OOD or sumcheck forms.
 
 ### What does Steps.read count?
 
@@ -175,7 +179,7 @@ and other e_k by v_p e_k + v_k e_p. This parametrizes the kernel exactly.
 Each transfer fits the pivot's capacity. Evaluation at remaining points
 gives the determinant updates in independent. Rejection is conservative.
 
-### Remaining free space W · benchmarks/offline-privacy/check.py
+### Remaining free space W · Fold.recovery
 
 Use each higher slot in a free lane as a leading index. First compensate
 using the t low coefficients for the openings, then the h degrees above
@@ -216,37 +220,17 @@ choice depends only on the other scalar draws. That is Pivots.recover
 on the entire tape before any refusal.
 Neither independence across folds nor uniformity after release is used.
 
-### Why each doubled minor exists
+### Where the human rank argument ends
 
-Block.bad means dependence of the OOD and sumcheck forms on W. The
-offline check verifies one spare dimension and both bit values among
-the leading indices for every retained coordinate. Each OOD form is
-multiaffine. Its Boolean specializations read individual coefficients
-at the leading indices. Thus we can set the other forms to different
-coordinate vectors, leaving two columns free (Crossing.Isolated).
+Supply only the coefficients below Fold.cutoff that compensate the
+direct readings. They can depend on positions, but not on field coins.
+Fold.directions inserts the prescribed leading ones and proves that no
+correction can touch another pivot.
 
-For a chosen OOD bit replace its form by both endpoint evaluations.
-Take two basis vectors with leading indices u,v differing in that bit.
-In odds coordinates the evaluation is a sum of squarefree monomials
-indexed by the coefficients. Split it as A + X_i B. In the two-by-two
-determinant of A,B the term from u,v has weight u+v−2^i when variable j
-has weight 2^j. Every other term weighs less. Thus the endpoint forms
-are generically independent. Clearing the common odds factors preserves
-nonvanishing. For a sumcheck coordinate the two endpoints differ by a
-coordinate vector, and another free coordinate gives independence.
-Use the slope and one endpoint instead of the two endpoints. This
-preserves their determinant up to sign. The two-by-two polynomial has
-degree below the field size, so some specialization makes it nonzero.
-Lean proves that these isolated pairs give all required full minors.
-
-A bad value on a line containing a good value is unique by affinity of
-one ordinary minor that is nonzero at the good value. Both endpoints
-together with the unchanged forms must be dependent at a crossing,
-since the bad form is an affine combination of the two endpoints.
-The doubled minor ignores the varied coordinate. Lean checks these
-steps in Crossing.Pencils.certificate with the slope as the extra form.
-Full local ranks now solve every remaining right hand side, which gives
-Certificate.solve.
+Lean checks the thirteen lists of leading indices from the schedule
+and proves a nonzero doubled minor exists for each scalar. See Fold.valid,
+Leading.independent and Fold.rankLoss. Block.failure uses the pivot identities to
+transport the bound to actual field draws.
 -/
 
 private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.shape.depth}
@@ -308,9 +292,8 @@ theorem Certificate.exception (cert : Certificate plan release c) :
       13 * ((2:ℝ)^19 / 2^256) := by
   let d := Draw.uniform (Fin n → F)
   let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs z)
-  have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 := by
-    rw [(cert.fold i).pivots.uniform (cert.fold i).bad]
-    exact Crossing.squared _ (cert.fold i).check.certificate (cert.fold i).small
+  have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=
+    (cert.fold i).failure
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
   by_contra! no

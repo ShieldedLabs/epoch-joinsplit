@@ -66,9 +66,11 @@ not prove security for the concrete BLAKE3 function or compiled machine code.
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
 and an ideal oracle for indexed leaves. The parent hash may be any public
-deterministic function. Given a [rank certificate](verification/Privacy/Query.lean)
-for each accepted public branch, including the requirement that released
-draws satisfy the replay equations, distinguishing advantage including
+deterministic function. Lean proves the [local rank bounds](verification/Privacy/Folds.lean).
+It still assumes a [certificate](verification/Privacy/Query.lean) relating
+the sender to those matrices for each accepted public branch. This includes
+the coin pivots, the effect of mask changes and the replay equations.
+Under these hypotheses, distinguishing advantage including
 rejection is at most `(a + b) / 2^384 + 13 * 2^19 / 2^256`. Here `a`
 bounds prior leaf queries and `b` bounds subsequent ones. With at most
 `2^128` total leaf queries this is below `2^-233` per attempt. The field term

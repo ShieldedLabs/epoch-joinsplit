@@ -41,7 +41,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
-| [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the public rank certificate, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
+| [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the sender identities in `Query.Certificate`, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
 
 For a human review, run `./check review` after preparation and open
 `target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
@@ -54,9 +54,10 @@ and the production correspondence, see the [single-oracle guide](docs/verificati
 The [privacy audit](verification/AuditPrivacy.lean) starts with the two
 experiments and identifies the human assumptions. The prover uses 2,696
 masks and checks only [query positions](src/outer/query.rs) for rank.
-The [offline calculation](benchmarks/offline-privacy/check.py) checks the
-dimensions and leading indices of the other equations. The [argument joining them](verification/Privacy/Query.lean)
-requires human review. The optional [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
+Lean [constructs the local matrices](verification/Privacy/Folds.lean)
+and proves their rank bounds for all thirteen folds. Matching the sender
+to [the required identities](verification/Privacy/Query.lean) still needs
+human review. The optional [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
 checks the field disclosures and hidden leaves on individual challenge tapes.
 Knowledge and privacy use the same placement.
 

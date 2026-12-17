@@ -54,15 +54,27 @@ The independent copy is only a proof device.
 
 ## Audit and reproduction
 
-The mathematical construction of [Query.Certificate](../../verification/Privacy/Query.lean)
-is human reviewed. For each fold check the coin pivots, an isolated
-two-by-two determinant and the local equations for changing mask
-coefficients. [Backwards.lean](../../verification/Privacy/Backwards.lean)
-derives uniformity and the global solution from those equations.
-[Minor.lean](../../verification/Privacy/Minor.lean) derives the ordinary
-and doubled minors. The [offline calculation](../../benchmarks/offline-privacy/README.md)
-checks dimensions and leading indices deterministically. The bound above
-uses no empirical rank estimate.
+[Fold.recovery](../../verification/Privacy/Folds.lean) derives the dimensions
+and leading indices from the schedule and mask prefixes. Lean checks that
+each bit takes both values and at least one column is spare. It accepts
+arbitrary corrections below the leading indices, fixed by the positions.
+
+[Leading.independent](../../verification/Privacy/Isolation.lean) proves that
+varying one OOD coordinate can give two independent readings. In odds
+coordinates the substitution `Xᵢ = T^(2^i)` assigns a distinct degree to
+every Boolean monomial. Clearing the chosen bit drops one leading term
+and preserves the other. [Form.pencils](../../verification/Privacy/Pencils.lean)
+uses distinct unit vectors for the other readings. This proves existence
+of the required minors without a supplied determinant or a sampled tape.
+
+**Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
+still needs the corrections that preserve the direct readings, the
+recovery of fresh input coins, and the local effect of each mask change.
+[Backwards.lean](../../verification/Privacy/Backwards.lean) derives
+uniformity and the global solution from those identities. The sender
+must also match the encoders and replay equations. The
+[offline calculation](../../benchmarks/offline-privacy/README.md) gives
+an independent numerical check.
 
 The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
 terminal reconstruction and [query positions](../../src/outer/query.rs).

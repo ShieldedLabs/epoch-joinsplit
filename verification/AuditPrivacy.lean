@@ -98,29 +98,26 @@ from the next fold. All these decisions use public data alone.
 #print independent
 
 /-!
-**Fold certificates.** Read the argument next to Query.Certificate.
-For each position pattern accepted by src/outer/query.rs, check the
-encoder identities, pairing updates and the local linear systems.
-For each omitted reading check Covered on the two RS encoders and
-the sampled positions. Lean proves replay through both links for
-every word and all allowed fold challenges. Check three facts per fold.
+**What the sender still has to establish.** Fix an accepted query
+pattern. Check the three encoders, the replay equations and the local
+RS identity Covered for every omitted link. At each fold check that
 
-* Pivots.recover identifies one fresh coin per input coordinate.
-* Pencils.isolate leaves a nonzero two-by-two determinant after
-  specializing all other forms to coordinate vectors.
-* Steps.agrees, diagonal and later describe each change to the mask
-  word and its effect on this fold and all subsequent folds.
+* the low coefficients in Block.corrections preserve the direct readings,
+* Pivots.recover recovers a fresh coin for every normalized input,
+  including the specified fallback on degenerate field draws, and
+* Steps.agrees, diagonal and later match the actual effect of each
+  adjustment to the mask word.
 
-The offline script checks dimensions and leading indices for
-all thirteen folds. Lean does not certify the script, the Rust code or
-the construction of a certificate from their results.
+See Query.Certificate for the exact obligations and the proposed
+construction. These identities still need a proof for the sender.
+The local rank argument below is independent of the low coefficients.
 -/
 #print PublicTape.Audited
 #print Query.Certificate
 #print Query.Block
+#print Query.Fold.recovery
+#print Query.Fold.Corrections
 #print Query.Pivots
-#print Crossing.Pencils
-#print Crossing.Isolated
 #print Query.Steps
 #print Query.output
 #print Crossing.deficient
@@ -133,6 +130,12 @@ the construction of a certificate from their results.
 /-!
 ## 3. How does the proof fit together?
 
+Lean constructs the local matrix for each of the thirteen folds.
+The leading indices are distinct, each retained bit takes both
+values, and one column is spare. This lets Lean isolate one varying
+form on two columns and assign all other forms distinct unit vectors.
+No determinant witness is required from the sender.
+
 Lean bounds each fold's rank loss by 2^(-237), using a second draw
 only in the proof. On good draws a translation of the 2,696 masks
 matches the retained wire fields. Replay recovers the rest of the
@@ -144,7 +147,13 @@ after conditioning on the fields. The same triple serves all trees.
 For Recovery, the inner permutation gives a uniform response and
 checked placement supplies the required bridge equation.
 -/
+#check Query.Fold.valid
+#check Query.Fold.directions
+#check Crossing.Leading.independent
+#check Query.Fold.pencils
+#check Query.Fold.rankLoss
 #check Query.Pivots.uniform
+#check Query.Block.failure
 #check Crossing.Isolated.nonzero
 #check Crossing.Pencils.doubled
 #check Crossing.Pencils.certificate
@@ -181,7 +190,8 @@ run_cmd auditAxioms [
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
   ``Stage.opened_known, ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
-  ``Query.Pivots.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
+  ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Pivots.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

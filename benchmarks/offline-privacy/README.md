@@ -16,7 +16,9 @@ fold and compensating the inherited readings. It verifies the following.
   ordinary or doubled minor fit the 512 limits in
   [Crossing.lean](../../verification/Privacy/Crossing.lean).
 
-These checks are exact. They establish the numerical premises of the
-reviewed rank argument. The script does not certify Rust correspondence
-or test a claim about the probability of a random matrix being invertible.
+[Fold.valid](../../verification/Privacy/Folds.lean) checks the pivot and
+dimension conditions in Lean. The proof constructs the minors for
+arbitrary lower corrections without invoking this script. The script
+provides a separate calculation and checks selected Rust parameters.
+It does not certify Rust correspondence or measure failure probabilities.
 The [sender](../../src/outer/query.rs) checks the position-dependent part.
