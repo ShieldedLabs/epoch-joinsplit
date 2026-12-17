@@ -1,26 +1,22 @@
 //! Terminal disclosure. The 27 projected entry answers and five projected
 //! fresh answers are 32 linear equations. Send coordinates 32..128 only.
 use super::{
-    TERMINAL,
     exchange::Exchange,
     probes::{Evaluation, dot},
 };
 use crate::{F128, eq::eq_table_boolean, field::PrecompR};
 
 pub(super) fn exchange(
-    io: &mut Exchange<'_>,
+    io: &mut Exchange,
     pending: &[Evaluation],
-    word: Option<&[F128]>,
-) -> Result<Vec<F128>, String> {
-    let count = pending.len();
-    let tail = io.fields(TERMINAL - count, word.map(|w| w[count..].to_vec()))?;
-    let h = reconstruct(pending, &tail).map_err(String::from)?;
-    if let Some(w) = word
-        && h != w
-    {
+    word: &[F128],
+) -> Result<(), String> {
+    let tail = &word[pending.len()..];
+    io.fields(tail);
+    if reconstruct(pending, tail)? != word {
         return Err("terminal reconstruction mismatch".into());
     }
-    Ok(h)
+    Ok(())
 }
 
 fn build_augmented_matrix(eqs: &[Evaluation], tail: &[F128]) -> Vec<F128> {

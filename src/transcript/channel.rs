@@ -152,7 +152,7 @@ impl ChainedChannel {
         Ok((cv, block))
     }
 
-    #[inline]
+    #[cfg(test)]
     pub(super) fn verify<T>(
         &mut self,
         nonce: u64,

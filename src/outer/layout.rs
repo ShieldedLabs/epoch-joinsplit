@@ -158,12 +158,6 @@ pub struct LinearClaim {
     pub target: F128,
 }
 
-/// Terminal evaluation includes the contribution of the public prefix.
-pub struct FoldedClaim<'a> {
-    pub eval_linear_terminal: Box<dyn Fn(&[F128], &[F128]) -> F128 + 'a>,
-    pub target: F128,
-}
-
 /// One fresh public field per marked address, including possible zeros.
 /// The same draw determines μ, the prover coefficients and the terminal check.
 pub(crate) struct MaskWeights<'a> {

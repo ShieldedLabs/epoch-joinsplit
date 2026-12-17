@@ -13,7 +13,7 @@ use crate::inner::{
 };
 use crate::outer::exchange::{channel_error_msg, read_and_draw_bounded, read_and_observe_field};
 use crate::outer::layout::MaskWeights;
-use crate::outer::{FoldedClaim, LinearClaim, MASK_BITS, MaskSchedule};
+use crate::outer::{LinearClaim, MASK_BITS, MaskSchedule};
 use crate::r1cs::CircuitLayout;
 use crate::transcript::{ProverChannel, VerifierChannel};
 
@@ -333,42 +333,6 @@ pub(crate) fn eval_linear_terminal(
         eq,
     );
     sum.xor(term)
-}
-
-#[allow(dead_code)]
-pub(crate) fn finish_folded_claim<'a>(
-    circuit: &'a CircuitLayout,
-    layout: &'a CompositionLayout,
-    public: &'a [F128],
-    batch: Batched,
-) -> FoldedClaim<'a> {
-    let target = batch.target();
-    let eval_linear_terminal = Box::new(move |h: &[F128], eq: &[F128]| {
-        eval_linear_terminal(circuit, layout, public, &batch, h, eq)
-    });
-    FoldedClaim {
-        eval_linear_terminal,
-        target,
-    }
-}
-
-#[allow(dead_code)]
-pub(super) fn verify<'a>(
-    circuit: &'a CircuitLayout,
-    layout: &'a CompositionLayout,
-    public: &'a [F128],
-    wire: &InnerWire<'_>,
-    responses: &Responses,
-    ch: &mut impl VerifierChannel,
-) -> Result<FoldedClaim<'a>, &'static str> {
-    let batch = verify_batch(
-        circuit.port_log as usize,
-        wire.chals,
-        wire.cts,
-        responses,
-        ch,
-    )?;
-    Ok(finish_folded_claim(circuit, layout, public, batch))
 }
 
 #[cfg(test)]

@@ -1,10 +1,10 @@
 //! The only order of moves. A stage opens its original word after committing
 //! the next word and binding all of the next entry answers.
 use super::{
-    Key, LINK_BITS, MASK_BITS, Stage, TERMINAL,
-    claim::{Application, Deferred, Running},
+    Key, LINK_BITS, LinearClaim, MASK_BITS, Stage, TERMINAL,
+    claim::{Deferred, Running},
     encoder::{Commitment, Encoder},
-    exchange::{self, Exchange, Wire},
+    exchange::{self, Exchange},
     probes::{self, Anchors, Evaluation, dot},
     terminal,
 };
@@ -21,51 +21,42 @@ use crate::{
 };
 
 struct Entry {
-    root: Digest,
+    word: PhaseBuffer<F128>,
+    commitment: Commitment,
     anchors: Anchors,
-    local: Option<(PhaseBuffer<F128>, Commitment)>,
 }
 
 impl Entry {
-    fn bind(
-        io: &mut Exchange<'_>,
-        code: &Encoder,
-        word: Option<PhaseBuffer<F128>>,
-    ) -> Result<Self, String> {
-        let local = word.map(|w| {
-            let c = code.commit(&w);
-            (w, c)
-        });
-        let root = io.digest(local.as_ref().map(|(_, c)| c.root()))?;
-        let anchors = Anchors::enter(io, code.shape, local.as_ref().map(|(w, _)| &w[..]))?;
-        Ok(Self {
-            root,
+    fn bind(io: &mut Exchange, code: &Encoder, word: PhaseBuffer<F128>) -> Self {
+        let commitment = code.commit(&word);
+        io.digest(commitment.root());
+        let anchors = Anchors::enter(io, code.shape, &word);
+        Self {
+            word,
+            commitment,
             anchors,
-            local,
-        })
-    }
-
-    fn word(&self) -> Option<&[F128]> {
-        self.local.as_ref().map(|(v, _)| &v[..])
+        }
     }
 
     // The original table remains available for sparse Merkle opening.
     fn reduce(
         &mut self,
-        io: &mut Exchange<'_>,
+        io: &mut Exchange,
         code: &Encoder,
         claim: &mut Running<'_>,
-        masks: &super::MaskSchedule,
     ) -> Result<Exit, String> {
         let s = code.shape;
-        let mut folded = None;
+        let mut folded = PhaseBuffer::default();
         let mut challenges = Vec::with_capacity(s.fresh.len());
         for (i, &z) in s.fresh.iter().enumerate() {
-            let word = folded.as_deref().or_else(|| self.word());
-            let poly = io.fields(2, word.map(|w| claim.polynomial(w)))?;
-            let slopes = io.fields(s.anchors, self.anchors.slopes())?;
+            let word = if i == 0 { &self.word } else { &folded };
+            let poly = claim.polynomial(word);
+            io.fields(&poly);
+            let slopes = self.anchors.slopes();
+            io.fields(&slopes);
             let points = io.points(z, s.dim() - 1 - i);
-            let pairs = io.fields(2 * z, word.map(|w| probes::endpoints(w, &points)))?;
+            let pairs = probes::endpoints(word, &points);
+            io.fields(&pairs);
             let last = i + 1 == s.fresh.len();
             let coins = io.fold_coins(s, if last { 1 } else { 1 + z })?;
             let r = coins[0];
@@ -73,16 +64,15 @@ impl Entry {
                 return Err("singular leaf projection".into());
             }
 
-            claim.record(masks, &self.anchors.live, &points, r, s.width() >> (i + 1))?;
+            claim.record(&self.anchors.live, &points, r, s.width() >> (i + 1))?;
             challenges.push(r);
             self.anchors.project(r, &slopes);
-            claim.fold(&poly, r);
-            if let Some(v) = &mut folded {
-                super::fold(v, r);
-            } else if let Some(w) = self.word() {
-                let mut dst = PhaseBuffer::zeroed_field(w.len() / 2);
-                fold_layer_into(w, &mut dst, r, true);
-                folded = Some(dst);
+            claim.fold(poly, r);
+            if i == 0 {
+                folded = PhaseBuffer::zeroed_field(self.word.len() / 2);
+                fold_layer_into(&self.word, &mut folded, r, true);
+            } else {
+                super::fold(&mut folded, r);
             }
             let fresh = probes::fresh(points, &pairs, r);
             if last {
@@ -102,75 +92,35 @@ impl Entry {
 
     fn open(
         self,
-        io: &mut Exchange<'_>,
+        io: &mut Exchange,
         code: &Encoder,
-        folds: &[F128],
-        terminal: Option<&[F128]>,
+        folds: Option<&[F128]>,
     ) -> Result<(Vec<usize>, Vec<F128>), String> {
         let s = code.shape;
-        let width = s.width();
         let positions = io.positions(s)?;
-        if matches!(io.wire, Wire::Read(_))
-            && (positions.len() != s.queries || !check_sorted_positions(s.log_n, &positions))
-        {
-            return Err("invalid outer query positions".into());
+        let (leaves, path) = self.commitment.open(code, &self.word, &positions);
+        // Terminal values are reconstructed by the verifier and never sent.
+        let mut values = Vec::new();
+        if let Some(folds) = folds {
+            let eq = eq_table(folds);
+            values = leaves
+                .chunks_exact(s.width())
+                .map(|leaf| dot(leaf, &eq))
+                .collect();
+            io.fields(&values);
         }
-        let opened = self.local.map(|(w, c)| c.open(code, &w, &positions));
-        let values = if let Some(h) = terminal {
-            positions
-                .iter()
-                .map(|&i| code.terminal_value(h, i))
-                .collect()
-        } else {
-            let local = opened.as_ref().map(|(leaves, _)| {
-                let eq = eq_table(folds);
-                leaves
-                    .chunks_exact(width)
-                    .map(|leaf| dot(leaf, &eq))
-                    .collect()
-            });
-            io.fields(s.queries, local)?
-        };
-        let fronts = io.fields(
-            (width - 1) * s.queries,
-            opened.as_ref().map(|(leaves, _)| {
-                leaves
-                    .chunks_exact(width)
-                    .flat_map(|v| v[1..].iter().copied())
-                    .collect()
-            }),
-        )?;
-        match (opened, &mut io.wire) {
-            (Some((_, path)), Wire::Write(_)) => {
-                for d in path {
-                    io.digest(Some(d))?;
-                }
-            }
-            (None, Wire::Read(reader)) => {
-                let siblings = super::opening::authenticate(
-                    reader,
-                    &mut crate::compression::Blake3Compression,
-                    code.id,
-                    s.log_n,
-                    folds,
-                    &positions,
-                    &values,
-                    &fronts,
-                    &self.root,
-                )
-                .ok_or("outer authentication failed")?;
-                for d in siblings {
-                    io.channel.observe_digest(d);
-                }
-            }
-            _ => unreachable!("opening role must match the wire"),
+        for leaf in leaves.chunks_exact(s.width()) {
+            io.fields(&leaf[1..]);
+        }
+        for d in path {
+            io.digest(d);
         }
         Ok((positions, values))
     }
 }
 
 struct Exit {
-    folded: Option<PhaseBuffer<F128>>,
+    folded: PhaseBuffer<F128>,
     pending: Vec<Evaluation>,
     challenges: Vec<F128>,
 }
@@ -210,14 +160,8 @@ impl Deferred<'_> {
             let points = exchange::sample_points(channel, z, s.dim() - 1 - i)?;
             let pairs = exchange::read_and_observe_fields(reader, channel, 2 * z)?;
             let last = i + 1 == s.fresh.len();
-            let coins = exchange::read_and_draw_bounded(
-                reader,
-                channel,
-                s.fold_bits,
-                if last { 1 } else { 1 + z },
-                4,
-                1u64 << (s.fold_bits + 7),
-            )?;
+            let coins =
+                exchange::read_fold_coins(reader, channel, s, if last { 1 } else { 1 + z })?;
             let r = coins[0];
             if r == F128::ONE {
                 return Err("singular leaf projection");
@@ -246,8 +190,7 @@ fn verify_open_stage<O: CompressionOracle>(
     terminal: Option<&[F128]>,
 ) -> Result<(Vec<usize>, Vec<F128>), &'static str> {
     let s = code.shape;
-    let positions =
-        exchange::read_and_verify_positions(reader, channel, s.query_bits, s.log_n, s.queries)?;
+    let positions = exchange::read_and_verify_positions(reader, channel, s)?;
     if positions.len() != s.queries || !check_sorted_positions(s.log_n, &positions) {
         return Err("invalid outer query positions");
     }
@@ -327,52 +270,40 @@ impl Key<'_> {
         unreachable!("fixed nonempty schedule")
     }
 
-    pub(crate) fn execute<'a>(
-        &'a self,
-        io: &mut Exchange<'_>,
-        word: Option<PhaseBuffer<F128>>,
-        app: impl FnOnce(&mut ChainedChannel, Option<&[F128]>) -> Result<Application<'a>, String>,
+    pub(crate) fn execute(
+        &self,
+        io: &mut Exchange,
+        word: PhaseBuffer<F128>,
+        app: impl FnOnce(&mut ChainedChannel, &[F128]) -> Result<LinearClaim, String>,
     ) -> Result<(), String> {
-        let entry = Entry::bind(io, &self.encoders[0], word)?;
-        let application = app(&mut io.channel, entry.word())?;
+        let mut entry = Entry::bind(io, &self.encoders[0], word);
+        let application = app(&mut io.channel, &entry.word)?;
         let weights = MaskWeights::draw(self.masks, &mut io.channel)
             .map_err(|e| String::from(super::exchange::channel_error_msg(e)))?;
-        let mu = io.fields(1, entry.word().map(|w| vec![weights.evaluate(|i| w[i])]))?[0];
+        let mu = weights.evaluate(|i| entry.word[i]);
+        io.fields(&[mu]);
         let alpha = io.draw(MASK_BITS, 1)?[0];
-        let claim = Running::start(application, weights, mu, alpha)?;
-        self.finish_stages(io, entry, claim)
-    }
+        let mut claim = Running::start(application, weights, mu, alpha)?;
 
-    fn finish_stages<'a>(
-        &'a self,
-        io: &mut Exchange<'_>,
-        mut entry: Entry,
-        mut claim: Running<'a>,
-    ) -> Result<(), String> {
         for (i, code) in self.encoders.iter().enumerate() {
-            let exit = entry.reduce(io, code, &mut claim, self.masks)?;
+            let exit = entry.reduce(io, code, &mut claim)?;
             if let Some(next) = self.encoders.get(i + 1) {
-                let next_entry = Entry::bind(io, next, exit.folded)?;
-                let (positions, values) = entry.open(io, code, &exit.challenges, None)?;
+                let next_entry = Entry::bind(io, next, exit.folded);
+                let (positions, values) = entry.open(io, code, Some(&exit.challenges))?;
 
-                if let Some(audit) = &mut claim.audit {
-                    audit.open(code, &positions)?;
-                }
+                claim.audit.open(code, &positions)?;
                 // A fresh simultaneous link draw binds the new root and
                 // anchors, every old exit equation, and authenticated values.
                 let weights = io.draw(LINK_BITS, exit.pending.len() + positions.len())?;
                 let (ood, leaves) = weights.split_at(exit.pending.len());
                 claim.mix(exit.pending, ood);
-                claim.link(code, positions, &values, leaves);
+                claim.link(code, &positions, &values, leaves);
                 entry = next_entry;
             } else {
-                let h = terminal::exchange(io, &exit.pending, exit.folded.as_deref())?;
-                let (positions, _) = entry.open(io, code, &exit.challenges, Some(&h))?;
-
-                if let Some(audit) = &mut claim.audit {
-                    audit.open(code, &positions)?;
-                }
-                return claim.finish(&h);
+                terminal::exchange(io, &exit.pending, &exit.folded)?;
+                let (positions, _) = entry.open(io, code, None)?;
+                claim.audit.open(code, &positions)?;
+                return claim.finish(&exit.folded);
             }
         }
         unreachable!("fixed nonempty schedule")

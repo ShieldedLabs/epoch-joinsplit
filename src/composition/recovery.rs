@@ -4,7 +4,7 @@ use crate::{
     F128,
     codec::WireReader,
     inner::{InnerPads, InnerPowConfig, InnerProof, prove_inner},
-    outer::{self, Application, Exchange, Wire},
+    outer::{self, Exchange},
     phase_buffer::PhaseBuffer,
     r1cs::{CircuitLayout, KernelCircuit, WitnessView, pack_witness_f128, witness::write_private},
     transcript::ChainedChannel,
@@ -61,34 +61,7 @@ fn read_prefix(
 
 const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
 
-#[allow(dead_code)]
-fn begin<'a>(
-    seed: [u8; 32],
-    expected: usize,
-    public: &[u64],
-    bytes: &'a [u8],
-    packet_log: usize,
-    compress: &mut impl FnMut(&[u32; 8], &[u32; 16], u64, u32, u32) -> [u32; 8],
-) -> Result<(Exchange<'a>, InnerProof, Responses), &'static str> {
-    // The only variable-length part is a whole number of 32-byte siblings.
-    if bytes.len() < TAIL_START
-        || bytes.len() > MAX_PROOF_BYTES
-        || bytes.len() % 32 != MAX_PROOF_BYTES % 32
-    {
-        return Err("invalid RSM2 length");
-    }
-    let mut reader = WireReader::new(bytes);
-    let (inner, responses) = read_prefix(&mut reader, packet_log)?;
-    let Some(channel) = ChainedChannel::from_public(seed, expected, public, compress) else {
-        return Err("invalid public statement");
-    };
-    let io = Exchange {
-        channel,
-        wire: Wire::Read(reader),
-    };
-    Ok((io, inner, responses))
-}
-
+// The only variable-length part is a whole number of 32-byte siblings.
 pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     seed: [u8; 32],
     expected: usize,
@@ -320,7 +293,7 @@ impl RecoveryKey<'_> {
         let log = self.circuit.packet_log as usize;
         let mut io = Exchange {
             channel: self.channel(public)?,
-            wire: Wire::Write(Vec::with_capacity(MAX_PROOF_BYTES)),
+            wire: Vec::with_capacity(MAX_PROOF_BYTES),
         };
 
         let mut word = PhaseBuffer::zeroed_field(outer::WORD_LEN);
@@ -334,8 +307,8 @@ impl RecoveryKey<'_> {
         let mut inner_bridge_ms = 0.;
         let mut proof = Vec::with_capacity(MAX_PROOF_BYTES);
         proof.extend_from_slice(MAGIC);
-        self.outer.execute(&mut io, Some(word), |channel, word| {
-            let witness = WitnessView::committed(word.expect("committed word"), &packed);
+        self.outer.execute(&mut io, word, |channel, word| {
+            let witness = WitnessView::committed(word, &packed);
             let t = Instant::now();
             let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
             let (claim, responses) = bridge::prove(
@@ -350,12 +323,9 @@ impl RecoveryKey<'_> {
             )?;
             wire::write_inner(&mut proof, log, INNER, &inner.proof, &responses)?;
             inner_bridge_ms = t.elapsed().as_secs_f64() * 1000.;
-            Ok(Application::Prove(claim))
+            Ok(claim)
         })?;
-        let Wire::Write(outer) = io.wire else {
-            unreachable!()
-        };
-        proof.extend_from_slice(&outer);
+        proof.extend_from_slice(&io.wire);
         let total_ms = start.elapsed().as_secs_f64() * 1000.;
         Ok((
             proof,
@@ -395,13 +365,39 @@ mod tests {
         const LEN: usize = TAIL_START + (MAX_PROOF_BYTES - TAIL_START) % 32;
         let mut bytes = [0u8; LEN];
         let public = [1u64; 26];
+        struct PrefixOracle<'a>(&'a mut usize);
+        impl crate::compression::CompressionOracle for PrefixOracle<'_> {
+            fn compress_cv(
+                &mut self,
+                _: &[u32; 8],
+                block: &[u32; 16],
+                i: u64,
+                n: u32,
+                f: u32,
+            ) -> [u32; 8] {
+                assert_eq!((i, n, f), (0, 64, crate::transcript::FLAGS_FS_ABSORB));
+                assert!(block.chunks_exact(2).all(|v| v == [1, 0]));
+                *self.0 += 1;
+                [0; 8]
+            }
+
+            fn compress_xof(
+                &mut self,
+                _: &[u32; 8],
+                _: &[u32; 16],
+                _: u64,
+                _: u32,
+                _: u32,
+            ) -> [u32; 16] {
+                panic!("unexpected XOF during public absorption")
+            }
+        }
         let reject = |ws: &[u64], proof: &[u8]| {
+            let mut calls = 0;
             assert!(
-                begin([0; 32], 26, ws, proof, 21, &mut |_, _, _, _, _| {
-                    panic!("compressed a rejected prefix")
-                })
-                .is_err()
+                begin_with_oracle([0; 32], 26, ws, proof, 21, PrefixOracle(&mut calls)).is_err()
             );
+            assert_eq!(calls, 0);
         };
         reject(&public, &bytes);
         bytes[..4].copy_from_slice(b"BAD0");
@@ -413,24 +409,9 @@ mod tests {
         reject(&[0; 26], &bytes);
         bytes[1922] = 42;
         let mut calls = 0;
-        let (io, _, _) = begin(
-            [0; 32],
-            26,
-            &public,
-            &bytes,
-            21,
-            &mut |_, block, i, n, f| {
-                assert_eq!((i, n, f), (0, 64, crate::transcript::FLAGS_FS_ABSORB));
-                assert!(block.chunks_exact(2).all(|v| v == [1, 0]));
-                calls += 1;
-                [0; 8]
-            },
-        )
-        .unwrap();
+        let (mut reader, _, _, _) =
+            begin_with_oracle([0; 32], 26, &public, &bytes, 21, PrefixOracle(&mut calls)).unwrap();
         assert_eq!(calls, 3);
-        let Wire::Read(mut reader) = io.wire else {
-            unreachable!()
-        };
         assert_eq!(reader.read_digest().unwrap()[0], 42);
     }
 
