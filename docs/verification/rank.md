@@ -87,12 +87,14 @@ the OOD points. [Propagation](../../verification/Privacy/Propagation.lean)
 follows the masks across both stage boundaries, proves that all 128
 terminal values can be set and checks that a local change leaves every
 later fold input fixed. [Backwards](../../verification/Privacy/Backwards.lean)
-combines individual changes into a global solution.
+chooses a prefix for each local target. If two choices give the same output,
+replay forces equal terminal words. At the last differing fold all later
+choices cancel, leaving a single fixed-exit change to check.
 
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
 still needs the sender's draw labels and inherited readings, the implication
-from the position checker to the low-degree test, and proof that the
-direct and OOD readings respond to the constructed changes as specified.
+from the position checker to the low-degree test, and proof that invisible
+fixed-exit changes have zero direct and OOD readings.
 The sender must also match the encoders and replay equations. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.

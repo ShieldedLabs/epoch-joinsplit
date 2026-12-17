@@ -1,6 +1,5 @@
-import Privacy.Direct
+import Privacy.Response
 import Privacy.Sumcheck
-import Privacy.Weights
 
 /-!
 # From local equations to a global solution
@@ -43,50 +42,23 @@ variable {n : ℕ} {keep : Finset Index}
   {blocks : ∀ i, Block n i} {p : Plan}
   {z : Draws n}
 
-abbrev Coordinates {i} (b : Block n i) := (b.Index → F) × (Fin (recovery i).forms → F)
-
-def move {i} (b : Block n i) (p : Plan) (j : Fin (recovery i).free) :=
-  Fold.change i p (direction i b.corrections j)
-
-abbrev Readings {i} (b : Block n i) := (b.Index → F) × (Fin (recovery i).probes → F)
-
-/-- It remains to identify the direct and OOD readings on the wire.
-The two sumcheck coordinates per fold are supplied by Fold.sums_change. -/
+/-- The only local question is about a difference invisible to the
+observer. If it reaches a fold as a fixed-exit change, which readings
+of its odd prefix must vanish? -/
 structure Steps (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan)
-    (z : Draws n) where
+    (z : Draws n) : Prop where
   count : 128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) =
     Fintype.card ↥keep + 126
-  localRead : ∀ i, (ℕ → F) →ₗ[F] Readings (blocks i)
   known : ∀ m, p.view (scatter m) = 0 → (output p keep m).2 = 0 →
-    ∀ i, localRead i (layerMap p i.val m) = 0
-  fixedExit : ∀ i v, localRead i (layerMap p i.val (Fold.change i p v)) =
-    ((blocks i).read v, (blocks i).probe z v)
+    ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
+      (blocks i).read v = 0 ∧ (blocks i).probe z v = 0
 
 variable {c : Claim}
 
-private def combine {i} (b : Block n i) (x : Readings b) (g : Fin 2 → F) : Coordinates b :=
-  (x.1, fun a => Sum.elim x.2 g (finSumFinEquiv.symm a))
-
-def Steps.effect (s : Steps keep blocks p z) (i : Fin 13) : Masks →ₗ[F] Coordinates (blocks i) where
-  toFun m := combine (blocks i) (s.localRead i (layerMap p i.val m)) (sums i z p m)
-  map_add' x y := by
-    simp only [map_add,combine]
-    refine Prod.ext ?_ ?_; · rfl
-    funext a
-    simp only [Prod.snd_add,Pi.add_apply]
-    cases finSumFinEquiv.symm a <;> rfl
-  map_smul' a x := by
-    simp only [map_smul,combine]
-    refine Prod.ext ?_ ?_; · rfl
-    funext j
-    simp only [Prod.smul_snd,Pi.smul_apply]
-    cases finSumFinEquiv.symm j <;> rfl
-
-/-- The existing replay theorem supplies the entire terminal word.
-No inverse for the 32 omitted coordinates is needed in the rank proof. -/
 private theorem Steps.detect (s : Steps keep blocks p z)
     (eq : Equations p c) (links : Links p keep) (m : Masks) (h : output p keep m = 0) :
-    terminalMap p m = 0 ∧ ∀ i, s.effect i m = 0 := by
+    terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
+      (blocks i).measure p z v = 0 := by
   have view := eq.replay links (scatter m) (eq.masks m) 0 (by
     rw [map_zero,sub_zero]; exact congrArg Prod.fst h)
   rw [map_zero,sub_zero] at view
@@ -95,29 +67,17 @@ private theorem Steps.detect (s : Steps keep blocks p z)
   · funext a
     exact congrFun (congrFun (congrArg (fun y : View => y.2.2.2.2) view)
       Fin.elim0) ((Ironwood.Coding.index 7).symm a)
-  intro i
-  have zero : sums i z p m = 0 := by
-    funext j
-    simp [sums,unpack,wire]
-  simp only [effect,LinearMap.coe_mk,AddHom.coe_mk,s.known m view (congrArg Prod.snd h),zero,combine]
-  refine Prod.ext ?_ ?_; · rfl
-  funext a
-  dsimp only
-  cases finSumFinEquiv.symm a <;> rfl
-
-private theorem Steps.fixed (s : Steps keep blocks p z) (eq : Equations p c) (i) (v) :
-    s.effect i (Fold.change i p v) = ((blocks i).read v, (blocks i).residual z p v) := by
-  simp only [effect,LinearMap.coe_mk,AddHom.coe_mk,s.fixedExit,funext (sums_change i z eq v)]
-  rfl
-
-private theorem Steps.later (s : Steps keep blocks p z) (eq : Equations p c)
-    (i j : Fin 13) (lt : i < j) (v) : s.effect j (Fold.change i p v) = 0 := by
-  simp only [effect,LinearMap.coe_mk,AddHom.coe_mk,Fold.later i v eq j lt,map_zero,
-    sums_later i z eq v j lt,combine]
-  refine Prod.ext ?_ ?_; · rfl
-  funext a
-  dsimp only
-  cases finSumFinEquiv.symm a <;> rfl
+  intro i v layer
+  obtain ⟨direct,points⟩ := s.known m view (congrArg Prod.snd h) i v layer
+  refine Prod.ext direct ?_
+  funext j
+  change (blocks i).residual z p v j = 0
+  unfold Block.residual
+  cases finSumFinEquiv.symm j with
+  | inl a => exact congrFun points a
+  | inr a =>
+    have zero : sums i z p m a = 0 := by simp [sums,unpack,wire]
+    rwa [sums_congr i z layer,sums_change i z eq] at zero
 
 def Block.actual {i : Fin 13} (b : Block n i) (p : Plan) (z : Draws n) :
     Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F :=
@@ -129,20 +89,19 @@ theorem Block.actual_eq {i : Fin 13} (b : Block n i) (base : Crossing.Input n �
   ext j l
   exact congrFun (b.residual_direction z base alpha eq l) j
 
-private theorem Steps.diagonal (s : Steps keep blocks p z) (eq : Equations p c) (i)
+private theorem Block.diagonal {i} (b : Block n i) (p : Plan) (z : Draws n)
     (v : Fin (recovery i).free → F) :
-    s.effect i (∑ l, v l • move (blocks i) p l) = (0, (blocks i).actual p z *ᵥ v) := by
-  have zero (l) : (s.effect i (move (blocks i) p l)).1 = 0 :=
-    (congrArg Prod.fst (s.fixed eq i _)).trans ((blocks i).fixed l)
-  have column (l) : (s.effect i (move (blocks i) p l)).2 = fun j => (blocks i).actual p z j l :=
-    congrArg Prod.snd (s.fixed eq i _)
+    b.measure p z (∑ l, v l • direction i b.corrections l) = (0, b.actual p z *ᵥ v) := by
+  have zero (l) : (b.measure p z (direction i b.corrections l)).1 = 0 := b.fixed l
+  have column (l) : (b.measure p z (direction i b.corrections l)).2 =
+      fun j => b.actual p z j l := rfl
   rw [map_sum]
   apply Prod.ext
   · simp [Prod.fst_sum,zero]
   · funext j
     simp [Prod.snd_sum,column,Finset.sum_apply,mulVec,dotProduct,mul_comm]
 
-private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
+private theorem matrix_onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
     (good : ¬∀ cols, (M.submatrix id cols).det = 0) : Function.Surjective M.mulVec := by
   push Not at good
   obtain ⟨cols,h⟩ := good
@@ -154,58 +113,61 @@ private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
   funext i
   simp [Finset.sum_apply,mulVec_single,mulVec,dotProduct,mul_comm]
 
-private theorem transfer {X Y Z : Type} [Fintype Y] [Fintype Z] (f : X → Y) (g : X → Z)
-    (card : Fintype.card Z = Fintype.card Y) (reach : Function.Surjective g)
-    (detect : ∀ a b, f a = f b → g a = g b) : Function.Surjective f := by
-  obtain ⟨r,hr⟩ := reach.hasRightInverse
-  have inj : Function.Injective (f ∘ r) := fun a b h =>
-    (hr a).symm.trans ((detect _ _ h).trans (hr b))
-  exact Function.Surjective.of_comp ((Fintype.bijective_iff_injective_and_card _).2 ⟨inj,card⟩).2
+private theorem Block.ontoBoth {i} (b : Block n i)
+    (good : ¬∀ cols, ((b.actual p z).submatrix id cols).det = 0) :
+    Function.Surjective (b.measure p z) := by
+  intro y
+  obtain ⟨x,hx⟩ := b.onto y.1
+  obtain ⟨v,hv⟩ := matrix_onto (b.actual p z) good (y.2 - (b.measure p z x).2)
+  refine ⟨x + ∑ l, v l • direction i b.corrections l, ?_⟩
+  rw [map_add,b.diagonal,hv]
+  exact Prod.ext (by simp only [Prod.fst_add,add_zero]; exact hx) (by simp)
 
+abbrev Targets (blocks : ∀ i, Block n i) := (Fin 128 → F) × (∀ i, Coordinates (blocks i))
+
+/-- Choose one odd prefix per local target. Equal outputs force equal
+terminal words. Then consider the last fold where the targets differ.
+Earlier changes vanish there and later changes cancel, leaving just
+one fixed-exit difference. -/
 theorem Steps.solve (s : Steps keep blocks p z)
-    (eq : Offline.Equations p c) (links : Links p keep)
+    (eq : Equations p c) (links : Links p keep)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
     Function.Surjective (output p keep) := by
-  apply transfer (output p keep) (fun m => (terminalMap p m, fun i => s.effect i m))
-  · rw [output_size,Fintype.card_prod,Fintype.card_fun,Fintype.card_pi]
+  choose lift hit using fun i => (blocks i).ontoBoth (good i)
+  let part := fun (y : Targets blocks) i => Fold.change i p (lift i (y.2 i))
+  let make := fun (y : Targets blocks) => Fold.finish p y.1 + ∑ i, part y i
+  apply Function.Surjective.of_comp (g := make)
+  apply Function.Bijective.surjective
+  apply (Fintype.bijective_iff_injective_and_card _).2
+  refine ⟨?_,?_⟩
+  · intro x y h
+    change output p keep (make x) = output p keep (make y) at h
+    have diff : output p keep (make x - make y) = output p keep (make x) - output p keep (make y) := by
+      simp [output,lane]
+      exact ⟨rfl,rfl,rfl⟩
+    rw [h,sub_self] at diff
+    obtain ⟨ht,detect⟩ := s.detect eq links _ diff
+    have top (a) : terminalMap p (make a) = a.1 := by
+      simp [make,part,terminal_finish eq,terminal_change _ _ eq]
+    rw [map_sub,top,top,sub_eq_zero] at ht
+    refine Prod.ext ht (funext fun i => ?_)
+    induction i using (wellFounded_gt : WellFounded ((· > ·) : Fin 13 → Fin 13 → Prop)).induction with
+    | h i ih =>
+      have layer : layerMap p i.val (make x - make y) =
+          layerMap p i.val (Fold.change i p (lift i (x.2 i) - lift i (y.2 i))) := by
+        simp only [make,ht,add_sub_add_left_eq_sub,← Finset.sum_sub_distrib,map_sum]
+        rw [Finset.sum_eq_single i]
+        · rw [Fold.change_sub]
+        · intro j _ ne
+          rcases ne.lt_or_gt with lt|gt
+          · rw [map_sub,Fold.later j _ eq i lt,Fold.later j _ eq i lt,sub_zero]
+          · simp only [part,ih j gt,sub_self,map_zero]
+        · simp
+      have e := detect i _ layer
+      rwa [map_sub,hit,hit,sub_eq_zero] at e
+  · unfold Targets
+    rw [output_size,Fintype.card_prod,Fintype.card_fun,Fintype.card_pi]
     simp only [Coordinates,Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,
       ← pow_add,Finset.prod_pow_eq_pow_sum,s.count]
-  · rintro ⟨t,y⟩
-    have suffix (l : ℕ) (h : l ≤ 13) :
-        ∃ m, terminalMap p m = t ∧ ∀ j : Fin 13, 13 ≤ j.val + l → s.effect j m = y j := by
-      induction l with
-      | zero => exact ⟨Fold.finish p t,terminal_finish eq t,fun j _ => by omega⟩
-      | succ l ih =>
-        obtain ⟨m,ht,done⟩ := ih (by omega)
-        let i : Fin 13 := ⟨12-l,by omega⟩
-        let gap := y i - s.effect i m
-        obtain ⟨x,hx⟩ := (blocks i).onto gap.1
-        let a := Fold.change i p x
-        obtain ⟨v,hv⟩ := onto ((blocks i).actual p z) (good i) (gap.2 - (s.effect i a).2)
-        refine ⟨m + (a + ∑ l, v l • move (blocks i) p l),?_,?_⟩
-        · simp [a,move,ht,terminal_change _ _ eq]
-        intro j hj
-        rw [map_add]
-        by_cases e : i = j
-        · subst j
-          rw [map_add,s.diagonal eq,hv]
-          suffices h : s.effect i a + (0, gap.2 - (s.effect i a).2) = gap by
-            rw [h]; exact add_sub_cancel _ _
-          exact Prod.ext (by simp only [Prod.fst_add,add_zero]; exact (congrArg Prod.fst (s.fixed eq i x)).trans hx) (by simp)
-        have pos : i.val = 12-l := rfl
-        have lt : i < j := by omega
-        simp only [map_add,map_sum,map_smul,a,move,s.later eq i j lt,smul_zero,
-          Finset.sum_const_zero,add_zero]
-        exact done j (by omega)
-    obtain ⟨m,ht,hm⟩ := suffix 13 le_rfl
-    exact ⟨m,Prod.ext ht (funext fun i => hm i (by omega))⟩
-  intro x y h
-  have diff : output p keep (x-y) = output p keep x - output p keep y := by
-    simp [output,lane]
-    exact ⟨rfl,rfl,rfl⟩
-  rw [h,sub_self] at diff
-  obtain ⟨ht,he⟩ := s.detect eq links _ diff
-  simp only [map_sub,sub_eq_zero] at ht he
-  exact Prod.ext ht (funext he)
 
 end Ironwood.Privacy.RS.Query

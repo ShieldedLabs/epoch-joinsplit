@@ -86,27 +86,13 @@ def unpack (p : Plan) (g : Bool → F) (j : Fin 2) :=
   let r := (round i p).1
   (-(1-r)/r * g false + if j = 0 then 0 else (1-r) * g true) / (Draws.alpha z * gain i p)
 
-def sums (p : Plan) : Masks →ₗ[F] (Fin 2 → F) where
-  toFun m := unpack i z p (fun b => p.wire (scatter m) (message i b))
-  map_add' x y := by
-    funext j
-    simp only [unpack,map_add,Pi.add_apply]
-    split <;> ring
-  map_smul' a x := by
-    funext j
-    simp only [unpack,map_smul,Pi.smul_apply,smul_eq_mul,RingHom.id_apply]
-    split <;> ring
+def sums (p : Plan) (m : Masks) :=
+  unpack i z p fun b => p.wire (scatter m) (message i b)
 
-theorem sums_later (eq : Equations p c) (v) (j : Fin 13) (lt : i < j) :
-    sums j z p (change i p v) = 0 := by
-  funext a
-  have zero (b) : p.wire (scatter (change i p v)) (message j b) = 0 := by
-    rw [readWire]
-    apply Finset.sum_eq_zero
-    intro k _
-    simp [term,vanishes i v eq (show i.val < j.val from lt)]
-  change unpack j z p (fun b => p.wire (scatter (change i p v)) (message j b)) a = 0
-  simp [unpack,zero]
+theorem sums_congr {x y : Masks} (h : layerMap p i.val x = layerMap p i.val y) :
+    sums i z p x = sums i z p y := by
+  change state p x i.val = state p y i.val at h
+  simp only [sums,readWire,h]
 
 private theorem nonzero (eq : Equations p c) : (round i p).1 ≠ 0 := by
   unfold round

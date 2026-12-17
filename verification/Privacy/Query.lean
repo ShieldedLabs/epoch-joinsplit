@@ -42,13 +42,13 @@ structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → 
   alpha : ∀ z, release z = true → Draws.alpha z ≠ 0
   equations : ∀ z, release z = true → Equations (prepare base z) c
   fold : ∀ i : Fin 13, Block n i
-  steps : ∀ z, release z = true → Nonempty (Steps keep fold (prepare base z) z)
+  steps : ∀ z, release z = true → Steps keep fold (prepare base z) z
 
 theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
     {c : Claim} (cert : Certificate base release c) (z) (pass : release z = true)
     (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs (prepare base) z)) : Fill (prepare base z) cert.keep := by
   intro y a
-  obtain ⟨steps⟩ := cert.steps z pass
+  have steps := cert.steps z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
   have rank (i) : ¬∀ cols, (((cert.fold i).actual (prepare base z) z).submatrix id cols).det = 0 := by
     rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
@@ -77,10 +77,13 @@ and 128 terminal entries. The remaining 274 forms are the two sumcheck
 values per fold, anchor slopes, fresh differences and incoming projections.
 Before filtering, 2,099 + 274 = 2,247 + 126. Omitting k inherited
 readings subtracts k from both the direct count and the wire count.
-Steps.solve uses the equality to transfer surjectivity. On a scattered
-mask difference, replay already recovers the terminal word and all
-sumcheck messages. Steps.known asks only that a zero view and zero
-reserved tails also force all direct and OOD readings to vanish.
+Steps.solve chooses a prefix for each local target. Suppose two choices
+give the same output. Replay forces equal terminal words. At the last
+fold where the targets differ, later choices cancel and earlier changes
+have vanished. Only a fixed-exit change remains. Steps.known asks that
+its direct and OOD readings vanish. The sumcheck readings already vanish
+by replay. This contradicts a difference in the targets. Counting now
+gives surjectivity.
 
 ### Solve from the exit backwards
 
@@ -106,7 +109,7 @@ first. Fold.change then lifts each change through earlier folds using
 only their even slots, dividing by 1+r each time. Fold.terminal_finish
 and Fold.terminal_change verify the result at the terminal word.
 Fold.later proves that later fold inputs stay fixed. Check the local
-readings in Steps.fixedExit.
+readings in Steps.known.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
@@ -171,7 +174,7 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors. This gives the OOD part of Steps.fixedExit.
+by these factors. This gives the OOD part of Steps.known.
 
 ### Why the local inputs are uniform
 
@@ -190,8 +193,7 @@ plus Block.background evaluated with all selected weights erased.
 Lean proves distinctness of the marked addresses and uniformity of
 this translation on the entire tape. The OOD coordinates are unchanged.
 No conditioning on release or independence between folds is needed.
-Fold.change uses the same addresses for the private changes. Steps.fixedExit
-identifies their effect on direct and OOD readings. Fold.sums_change
+Fold.change uses the same addresses for the private changes. Fold.sums_change
 proves the sumcheck identity directly from the transmitted messages.
 
 ### Where the human rank argument ends

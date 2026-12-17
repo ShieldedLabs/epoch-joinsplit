@@ -109,10 +109,10 @@ RS identity Covered for every omitted link. At each fold check that
 * Fold.Positions.old gives the inherited readings and the position
   checker establishes Fold.PositionTest,
 * the OOD labels and base coefficients match the sender,
-* Steps.count matches the number of retained coordinates,
-* Steps.known makes direct and OOD readings vanish on a mask change
-  with zero view and zero reserved tails, and
-* Steps.fixedExit identifies those readings when the fold exit is fixed.
+* Steps.count matches the number of retained coordinates, and
+* Steps.known holds for a mask change with zero view and zero reserved
+  tails. Whenever it reaches a fold as a fixed-exit change, the direct
+  and OOD readings of its odd prefix must vanish.
 
 Replay recovers the terminal word. Fold.sums_change derives both
 normalized sumcheck readings from the two transmitted coefficients.
@@ -179,11 +179,12 @@ checked placement supplies the required bridge equation.
 #check Query.Fold.later
 #check Query.Fold.change_effect
 #check Query.Fold.sums_change
-#check Query.Fold.sums_later
+#check Query.Fold.sums_congr
 #check Query.uniform
 #check Query.Block.failure
 #check Query.Block.normalized
 #check Query.Block.actual_eq
+#print Query.Block.measure
 #check Crossing.Isolated.nonzero
 #check Crossing.Pencils.doubled
 #check Crossing.Pencils.certificate
@@ -223,7 +224,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
-  ``Query.Fold.sums_change, ``Query.Fold.sums_later,
+  ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
   ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
