@@ -735,42 +735,19 @@ def gf128QuadPowerBasis : PowerBasis GF64 GF128 :=
 def gf64Hom : GF64 →ₐ[ZMod 2] GF128 :=
   IsScalarTower.toAlgHom (ZMod 2) GF64 GF128
 
-/-- Explicit `ZMod 2`-linear isomorphism `GF128 ≃ₗ[ZMod 2] (Fin 128 → ZMod 2)` via `(1, Y)` over `GF64`
-and `(1, X, …, X^63)` over `ZMod 2`. -/
-def monbijouCoordEquiv : GF128 ≃ₗ[ZMod 2] (Fin 128 → ZMod 2) :=
-  let hdim64 : gf64PowerBasis.dim = 64 := by
-    rw [gf64PowerBasis, AdjoinRoot.powerBasis_dim, monbijouPoly64_monic_and_deg.2]
-  let hdim2 : gf128QuadPowerBasis.dim = 2 := by
-    rw [gf128QuadPowerBasis, AdjoinRoot.powerBasis_dim, monbijouQuadPoly_monic_and_deg.2]
-  let e2 : GF128 ≃ₗ[ZMod 2] (Fin 2 → GF64) :=
-    (gf128QuadPowerBasis.basis.equivFun.restrictScalars (ZMod 2)).trans
-      (LinearEquiv.piCongrLeft (ZMod 2) (fun _ => GF64) (finCongr hdim2))
-  let e64 : GF64 ≃ₗ[ZMod 2] (Fin 64 → ZMod 2) :=
-    gf64PowerBasis.basis.equivFun.trans
-      (LinearEquiv.piCongrLeft (ZMod 2) (fun _ => ZMod 2) (finCongr hdim64))
-  let eNested : (Fin 2 → GF64) ≃ₗ[ZMod 2] (Fin 2 → Fin 64 → ZMod 2) :=
-    LinearEquiv.piCongrRight (fun _ => e64)
-  let eFlat : (Fin 2 → Fin 64 → ZMod 2) ≃ₗ[ZMod 2] (Fin 128 → ZMod 2) :=
-    { toFun := fun f k => f ⟨k.val / 64, by have := k.isLt; omega⟩ ⟨k.val % 64, Nat.mod_lt _ (by decide)⟩
-      invFun := fun g t i => g ⟨i.val + 64 * t.val, by have := i.isLt; have := t.isLt; omega⟩
-      left_inv := fun f => by
-        funext t i
-        have hi := i.isLt
-        have ht := t.isLt
-        have hdiv : (i.val + 64 * t.val) / 64 = t.val := by omega
-        have hmod : (i.val + 64 * t.val) % 64 = i.val := by omega
-        exact congrArg₂ f (Fin.ext hdiv) (Fin.ext hmod)
-      right_inv := fun g => by
-        funext k
-        exact congrArg g (Fin.ext (by dsimp; omega))
-      map_add' := fun _ _ => rfl
-      map_smul' := fun _ _ => rfl }
-  e2.trans (eNested.trans eFlat)
+theorem dim64 : gf64PowerBasis.dim = 64 := by
+  rw [gf64PowerBasis, AdjoinRoot.powerBasis_dim, monbijouPoly64_monic_and_deg.2]
 
-/-- Explicit `Monbijou` `ZMod 2`-basis `{1, X, …, X^63, Y, Y X, …, Y X^63}` of `GF128`,
-matching `F128::basis(j)` in `src/field/gf128.rs` -/
+theorem dim2 : gf128QuadPowerBasis.dim = 2 := by
+  rw [gf128QuadPowerBasis, AdjoinRoot.powerBasis_dim, monbijouQuadPoly_monic_and_deg.2]
+
+/-- First the 64 powers of X, then the same powers multiplied by Y. -/
 def monbijouBasis : Module.Basis (Fin 128) (ZMod 2) GF128 :=
-  Module.Basis.ofEquivFun monbijouCoordEquiv
+  let order := ((finCongr dim64).prodCongr (finCongr dim2)).trans (Equiv.prodComm _ _)
+  (gf64PowerBasis.basis.smulTower gf128QuadPowerBasis.basis).reindex
+    (order.trans finProdFinEquiv)
+
+def monbijouCoordEquiv := monbijouBasis.equivFun
 
 noncomputable instance instFintypeGF128 : Fintype GF128 :=
   Fintype.ofEquiv (Fin 128 → ZMod 2) monbijouCoordEquiv.toEquiv.symm
@@ -896,17 +873,14 @@ theorem gf64FromU64_injective : Function.Injective gf64FromU64 := by
   rw [monbijouPoly64_monic_and_deg.2] at hdeg_ge
   omega
 
-/-- DriftLab trace pairing for the word basis `{X^k, Y X^k}`. -/
-def gf128TraceBasis : Frobenius.Basis GF128 := by
+def traceDual := (Algebra.traceForm (ZMod 2) GF128).dualBasis
+  (traceForm_nondegenerate (ZMod 2) GF128) monbijouBasis
+
+theorem traceDual_pairing (j ℓ : Fin 128) :
+    Frobenius.trace (traceDual j * monbijouBasis ℓ) = if j = ℓ then 1 else 0 := by
   let Bform := Algebra.traceForm (ZMod 2) GF128
   have hnondeg : Bform.Nondegenerate := traceForm_nondegenerate (ZMod 2) GF128
-  let bDual := Bform.dualBasis hnondeg monbijouBasis
-  refine
-    {
-      size := card_gf128
-      basis := monbijouBasis
-      dual := bDual
-      pairing := fun j ℓ => ?_ }
+  let bDual := traceDual
   have htr_alg : Frobenius.trace (bDual j * monbijouBasis ℓ) =
       algebraMap (ZMod 2) GF128 (Algebra.trace (ZMod 2) GF128 (bDual j * monbijouBasis ℓ)) := by
     rw [FiniteField.algebraMap_trace_eq_sum_pow (ZMod 2) GF128, finrank_gf128]
@@ -917,9 +891,13 @@ def gf128TraceBasis : Frobenius.Basis GF128 := by
   rw [htr_alg]
   have happ : Algebra.trace (ZMod 2) GF128 (bDual j * monbijouBasis ℓ) = if j = ℓ then 1 else 0 := by
     have hd := Bform.apply_dualBasis_left hnondeg monbijouBasis j ℓ
-    simpa [Bform, Algebra.traceForm_apply, eq_comm] using hd
+    simpa [Bform, bDual, traceDual, Algebra.traceForm_apply, eq_comm] using hd
   rw [happ]
   by_cases h : j = ℓ <;> simp [h]
+
+/-- DriftLab trace pairing for the word basis. -/
+def gf128TraceBasis : Frobenius.Basis GF128 :=
+  ⟨card_gf128,monbijouBasis,traceDual,traceDual_pairing⟩
 
 end ConcreteBinaryTower
 end Ironwood.Inner

@@ -3,7 +3,7 @@ import Boundary.InnerRounds
 /-! The adversary supplies masked scalars and 31 trial identifiers.
 Neither the coefficients nor any challenge is supplied. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3
+namespace Ironwood.Boundary
 open DriftLab Ironwood.Inner Ironwood.Composition Check InnerCheck
 open scoped Classical
 set_option maxHeartbeats 650000
@@ -19,6 +19,7 @@ variable (m : InnerProof)
 
 /-- Separate trial positions even when their nonce and history coincide. -/
 def label (i : Fin 31) : Label :=
+  -- Prefix the history with the step number so different steps have distinct keys.
   let id := m.trials[i]
   (UInt64.ofNat i.val :: id.1,id.2)
 
@@ -39,16 +40,17 @@ theorem distinct : m.labels.Nodup := by
 end InnerProof
 
 def startSum (h : High GF128 10 4) (z : Skip) (c : Pads) : State 21 :=
-  let point := full gf128FriendlyPrefix h
+  let point := packetPoint h
+  -- The skip polynomial at z gives the initial sumcheck target.
   Sumcheck.start (((),point),z.val) point
-    ((LaneSkip.proposed gf128Grid.nodes c.skip).eval z.val)
+    ((LaneSkip.proposed skipNodes c.skip).eval z.val)
 
 theorem start_point (h : High GF128 10 4) (z : Skip) (c d : Pads) :
     (startSum h z c).y = (startSum h z d).y := by
   simp only [startSum,Sumcheck.start]
 
 def startSwitch (I : Circuit) (x : State 0) (c : Pads) (r : R1CS.Mix GF128) :=
-  Frobenius.start gf128TraceBasis (R1CS.transpose I gf128Grid.nodes x (c.a,c.b) r)
+  Frobenius.start gf128TraceBasis (R1CS.transpose I skipNodes x (c.a,c.b) r)
 
 def verifyInner (I : Circuit) (m : InnerProof) : Check Draw Plan := do
   let c := m.cipher
@@ -102,4 +104,4 @@ theorem inner_ok {l : History} {m : InnerProof} {plan : Plan}
   exact first.bind (fun w y => (lastPart I).reduce y (c.unmask w).frob) finalPart
 
 end Proofs
-end Ironwood.Boundary.RSM3
+end Ironwood.Boundary

@@ -17,9 +17,7 @@ variable (s : Setup)
 /-- Public data needed in addition to the raw log. The terminal column
 includes the 32 coordinates solved by the verifier. -/
 structure Exits where
-  a : Digest
-  b : Digest
-  c : Digest
+  (a b c : Digest)
   first : Path GF128 First.shape.depth 0
   second : Path GF128 Second.shape.depth 0
   third : Path GF128 Third.shape.depth 0

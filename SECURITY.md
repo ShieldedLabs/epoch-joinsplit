@@ -24,7 +24,7 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-In the [RSM3 experiment](verification/Boundary/Reference.lean) an adaptive
+In the [typed knowledge experiment](verification/Boundary/Reference.lean) an adaptive
 adversary submits 200 public bytes and typed prover messages. The verifier
 draws challenges from the same oracle, checks the openings and computes
 the final column. Lean proves that success supplies the replays needed
@@ -41,8 +41,10 @@ and extraction, the probability of
 acceptance together with failure to recover a transfer opening those
 exact bytes is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count every
 oracle call, including retries and verification, in `q`. The
-[operation inventory](docs/verification/rs-knowledge.md) starts after
-verification and leaves solver costs to human review.
+[extractor bound](verification/Review/Knowledge.lean) is 2⁵⁴ abstract
+units under the [circuit model](verification/Review/Cost.lean), including
+decoder arithmetic. Verification and the one-time scan to index the
+compression log are separate. Each retained entry takes 256 trie edges.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
@@ -56,13 +58,14 @@ bounds prior leaf queries and `b` bounds subsequent ones. With at most
 averages over fresh draws and does not cover adversarially chosen tapes.
 The sender can detect a dependent query sample. It does not compute
 the local ranks on the realized field draws. Check the
-[rank argument](docs/verification/rs-rank.md) and implementation mapping
+[rank argument](docs/verification/rank.md) and implementation mapping
 before relying on this bound. The theorem does not bound honest rejection.
 
-Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
-boundary. Applying these results to Rust requires checking correspondence
-of the verifier, allocation and seed, as well as the concrete hash and
-randomness assumptions. The extra raw-compression privacy and completeness
+For the knowledge claim, run `./check review` after preparation and follow
+the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
+expands the internal construction for maintainers. Applying these results
+to Rust requires checking correspondence of the verifier, allocation and
+seed, as well as the concrete hash and randomness assumptions. The extra raw-compression privacy and completeness
 definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test

@@ -20,7 +20,7 @@ theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
 
 end Ironwood.Privacy.RS.Concrete.PublicTape
 
-namespace Ironwood.Boundary.RSM3
+namespace Ironwood.Boundary
 open Drift.Core Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 open Ironwood.Privacy.Bridge Ironwood.Composition
 open scoped Classical
@@ -46,4 +46,4 @@ theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certifi
       (fun _ seed => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
         (p.rsPlaced kernel x w coverage sat _) seed) prior (cap z)
 
-end Ironwood.Boundary.RSM3
+end Ironwood.Boundary

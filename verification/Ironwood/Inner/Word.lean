@@ -8,46 +8,14 @@ noncomputable section
 namespace Ironwood.Inner
 open DriftLab Polynomial
 
-theorem byte_power (i : Fin 8) : byteBasis i = monbijouX8 ^ i.val := by
-  rw [byteBasis,Module.Basis.reindex_apply,PowerBasis.basis_eq_pow]
-  rfl
-
 /-- Rust F128::basis uses bit i in the low half, then bit i in the high half. -/
 theorem basis_power (j : Fin 128) :
     gf128TraceBasis.basis j = gf64Hom (monbijouX64 ^ (j.val % 64)) *
       monbijouY128 ^ (j.val / 64) := by
-  have d : gf64PowerBasis.dim = 64 := by
-    rw [gf64PowerBasis,AdjoinRoot.powerBasis_dim,monbijouPoly64_monic_and_deg.2]
-  have e : gf128QuadPowerBasis.dim = 2 := by
-    rw [gf128QuadPowerBasis,AdjoinRoot.powerBasis_dim,monbijouQuadPoly_monic_and_deg.2]
-  let a (i : Fin 128) : Fin gf64PowerBasis.dim := ⟨i.val % 64, by omega⟩
-  let b (i : Fin 128) : Fin gf128QuadPowerBasis.dim := ⟨i.val / 64, by omega⟩
-  have coords (x : GF128) (i) : monbijouCoordEquiv x i =
-      gf64PowerBasis.basis.equivFun (gf128QuadPowerBasis.basis.equivFun x (b i)) (a i) := by
-    rfl
-  have h : gf64Hom (monbijouX64 ^ (j.val % 64)) * monbijouY128 ^ (j.val / 64) =
-      gf64PowerBasis.basis (a j) • gf128QuadPowerBasis.basis (b j) := by
-    rw [PowerBasis.basis_eq_pow,PowerBasis.basis_eq_pow,Algebra.smul_def]
-    rfl
-  rw [h]
-  apply monbijouCoordEquiv.injective
-  funext i
-  have g := monbijouBasis.equivFun_self j i
-  rw [monbijouBasis,Module.Basis.equivFun_ofEquivFun] at g
-  change monbijouCoordEquiv ((Module.Basis.ofEquivFun monbijouCoordEquiv) j) i = _
-  rw [g,coords,map_smul,Pi.smul_apply,Module.Basis.equivFun_self]
-  by_cases h : b j = b i
-  · have iff : a j = a i ↔ j = i := by
-      constructor
-      · intro h'
-        have u := congrArg Fin.val h
-        have v := congrArg Fin.val h'
-        simp only [a,b] at u v
-        omega
-      · exact fun eq => congrArg a eq
-    simp only [h,ite_true,smul_eq_mul,mul_one,Module.Basis.equivFun_self,iff]
-  · have ne : j ≠ i := fun e => h (congrArg b e)
-    simp [h,ne]
+  change monbijouBasis j = _
+  rw [monbijouBasis, Module.Basis.reindex_apply, Module.Basis.smulTower_apply,
+    PowerBasis.basis_eq_pow, PowerBasis.basis_eq_pow, Algebra.smul_def]
+  rfl
 
 def pair (lo hi : GF64) := gf64Hom lo + gf64Hom hi * monbijouY128
 

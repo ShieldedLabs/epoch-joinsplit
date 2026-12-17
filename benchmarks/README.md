@@ -6,14 +6,8 @@ still pays for loading it, checking its digest and compiling the operands.
 
 ## Epoch and Hinoki
 
-[View the current comparison](comparison/current/Epoch-vs-Hinoki.pdf) · [Measurements and methods](comparison/current/README.md)
-
-The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16
-and a MacBook Air M4.
-They separate preparation, proving and verification, then break down the
-prover and verifier costs in milliseconds. The [earlier Fast and Compact
-slides](comparison/Epoch-benchmarks.pdf) and [historical measurements](comparison/README.md#earlier-measurements)
-remain available.
+The [comparison runner](comparison/README.md) measures Epoch and Hinoki
+on the same public input. Use `epoch` for the code in this checkout.
 
 ## Desktop
 
@@ -60,14 +54,12 @@ checks each sample against the selected circuit digest and protocol.
 
 ## Proof size
 
-Run `./check pricing` to reproduce the [schedule](codes/rs-schedule.csv)
+Run `./check pricing` to reproduce the [schedule](codes/schedule.csv)
 and the calculated wire costs. The model predicts 80,847 bytes on average
-with an upper bound of 83,564 bytes. The [deterministic test proof](../fixtures/recovery/rsm3.txt)
+with an upper bound of 83,564 bytes. The [deterministic test proof](../fixtures/recovery/proof.txt)
 is 81,548 bytes. Shared authentication paths make the length vary by proof.
 
 ## Other experiments
 
 The [Merkle layout experiment](merkle/README.md) compares the placement of
-the conditional swaps in the circuit. The [shared RS comparison](common-outer/README.md)
-contains paired samples from a separate historical setup. Neither changes
-the current parameters.
+the conditional swaps in the circuit.

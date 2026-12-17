@@ -17,9 +17,7 @@ abbrev Claim := Binary.Sum GF128 16 4
 structure Layout where
   privateAt : Fin N → Option Slot
   pads : Scalars Slot 21
-  r : Slot
-  s : Slot
-  c : Slot
+  (r s c : Slot)
 
 def get (t : Word) (i : Slot) := t i.1 i.2
 

@@ -1,5 +1,6 @@
 module
 public import Ironwood.Inner.Tower
+public import Ironwood.Coding.Index
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
 import Mathlib.Algebra.CharP.Two
@@ -11,88 +12,17 @@ namespace Ironwood.Inner
 open Finset Polynomial DriftLab DriftLab.R1CS
 open scoped Classical
 set_option maxHeartbeats 4000000
-/-- LSB-first bijection `(Fin k → Bool) ≃ Fin (2 ^ k)` (`bit 0` = weight `2^0 = 1`, matching
-`Model.lean` `pack64` / `ChipGroup.laneForm` and Rust's contiguous memory & `eq_table` layout). -/
-def lsbEquiv : (k : ℕ) → ((Fin k → Bool) ≃ Fin (2 ^ k))
-  | 0 =>
-      { toFun := fun _ => ⟨0, by decide⟩
-        invFun := fun _ => Fin.elim0
-        left_inv := fun v => funext fun i => Fin.elim0 i
-        right_inv := fun ⟨n, hn⟩ => Fin.ext (by omega) }
-  | k + 1 =>
-      let ih := lsbEquiv k
-      have hdiv_lt : ∀ n : Fin (2 ^ (k + 1)), n.val / 2 < 2 ^ k := fun n => by
-        have := n.isLt
-        have hpow : 2 ^ (k + 1) = 2 * 2 ^ k := by ring
-        omega
-      { toFun := fun v =>
-          ⟨(if v 0 then 1 else 0) + 2 * (ih (fun j => v j.succ)).val, by
-            have := (ih (fun j => v j.succ)).isLt
-            have hpow : 2 ^ (k + 1) = 2 * 2 ^ k := by ring
-            cases v 0 <;> (simp only [Bool.false_eq_true, ↓reduceIte]; omega)⟩
-        invFun := fun n i =>
-          if h0 : i.val = 0 then decide (n.val % 2 = 1)
-          else ih.symm ⟨n.val / 2, hdiv_lt n⟩ ⟨i.val - 1, by omega⟩
-        left_inv := fun v => by
-          funext i
-          cases i using Fin.cases with
-          | zero =>
-              simp only [Fin.val_zero, ↓reduceDIte]
-              by_cases hv : v 0 = true
-              · have hm : ((if v 0 = true then 1 else 0) + 2 * (ih (fun j => v j.succ)).val) % 2 = 1 := by
-                  rw [ite_eq_left hv]; omega
-                rw [decide_eq_true hm, hv]
-              · have hm : ¬ (((if v 0 = true then 1 else 0) + 2 * (ih (fun j => v j.succ)).val) % 2 = 1) := by
-                  rw [ite_eq_right hv]; omega
-                rw [decide_eq_false hm, Bool.eq_false_of_ne_true hv]
-          | succ j =>
-              have hne : j.succ.val ≠ 0 := Fin.succ_ne_zero j |> Fin.val_ne_of_ne
-              simp only [hne, ↓reduceDIte]
-              have hdiv : ((if v 0 then 1 else 0) + 2 * (ih (fun j => v j.succ)).val) / 2 =
-                  (ih (fun j => v j.succ)).val := by
-                cases v 0 <;> (simp only [Bool.false_eq_true, ↓reduceIte]; omega)
-              have hfin : (⟨((if v 0 then 1 else 0) + 2 * (ih (fun j => v j.succ)).val) / 2, by
-                  have := (ih (fun j => v j.succ)).isLt; omega⟩ : Fin (2 ^ k)) =
-                  ih (fun j => v j.succ) :=
-                Fin.ext hdiv
-              have hj : (⟨j.succ.val - 1, by omega⟩ : Fin k) = j := by ext; simp
-              rw [hfin, hj, ih.symm_apply_apply]
-        right_inv := fun n => by
-          apply Fin.ext
-          have htail : (fun j : Fin k =>
-              if h0 : j.succ.val = 0 then decide (n.val % 2 = 1)
-              else ih.symm ⟨n.val / 2, hdiv_lt n⟩ ⟨j.succ.val - 1, by omega⟩) =
-              ih.symm ⟨n.val / 2, hdiv_lt n⟩ := by
-            funext j
-            have hne : j.succ.val ≠ 0 := Fin.succ_ne_zero j |> Fin.val_ne_of_ne
-            rw [dite_eq_right hne]
-            exact congrArg _ (Fin.ext (by simp))
-          change (if (if h0 : (0 : Fin (k + 1)).val = 0 then decide (n.val % 2 = 1)
-                else ih.symm ⟨n.val / 2, hdiv_lt n⟩ ⟨(0 : Fin (k + 1)).val - 1, _⟩) = true
-              then 1 else 0) +
-            2 * (ih (fun j : Fin k =>
-              if h0 : j.succ.val = 0 then decide (n.val % 2 = 1)
-              else ih.symm ⟨n.val / 2, hdiv_lt n⟩ ⟨j.succ.val - 1, by omega⟩)).val = n.val
-          rw [htail, ih.apply_symm_apply]
-          have h0_eq : (if h0 : (0 : Fin (k + 1)).val = 0 then decide (n.val % 2 = 1)
-              else ih.symm ⟨n.val / 2, hdiv_lt n⟩ ⟨(0 : Fin (k + 1)).val - 1, by omega⟩) =
-              decide (n.val % 2 = 1) := dite_eq_left rfl
-          rw [h0_eq]
-          dsimp only
-          by_cases hm : n.val % 2 = 1
-          · simp [hm]; omega
-          · simp [hm]; omega }
 
-theorem lsbEquiv_val :
-    ∀ (k : ℕ) (v : Fin k → Bool),
-      (lsbEquiv k v).val = ∑ i : Fin k, if v i then 2 ^ i.val else 0
-  | 0, _ => by simp [lsbEquiv]
-  | k + 1, v => by
-      change (if v 0 then 1 else 0) + 2 * (lsbEquiv k (fun j => v j.succ)).val = _
-      rw [Fin.sum_univ_succ, lsbEquiv_val k (fun j => v j.succ), Finset.mul_sum]
-      congr 1
-      refine sum_congr rfl fun j _ => ?_
-      cases v j.succ <;> simp [Fin.val_succ, pow_succ']
+/-- Use the same little-endian index for byte lanes, the RS basis and Merkle leaves. -/
+abbrev lsbEquiv := Ironwood.Coding.index
+
+theorem lsbEquiv_val (k : ℕ) (v : Fin k → Bool) :
+    (lsbEquiv k v).val = ∑ i : Fin k, if v i then 2 ^ i.val else 0 := by
+  change (finFunctionFinEquiv fun i => finTwoEquiv.symm (v i)).val = _
+  rw [finFunctionFinEquiv_apply]
+  apply Finset.sum_congr rfl
+  intro i _
+  cases v i <;> simp <;> rfl
 
 /-- LSB-first bijection `Fin (2 ^ m) ≃ (Fin m → Bool)` (`bit i` = `Nat.testBit r i`). -/
 def finTwoPowEquivBoolVecLsb (m : ℕ) : Fin (2 ^ m) ≃ (Fin m → Bool) :=
@@ -100,20 +30,26 @@ def finTwoPowEquivBoolVecLsb (m : ℕ) : Fin (2 ^ m) ≃ (Fin m → Bool) :=
 
 /-- Explicit `Monbijou` tower friendly generators
 `g = [alpha_8, alpha_8^2, alpha_8^4, X, X^2, X^4, Y]` (`src/field/gf8.rs` line 218). -/
-def monbijouFriendlyGen (i : Fin 7) : GF128 :=
-  match i.val with
-  | 0 => gf8Hom monbijouX8
-  | 1 => gf8Hom (monbijouX8 ^ 2)
-  | 2 => gf8Hom (monbijouX8 ^ 4)
-  | 3 => gf64Hom monbijouX64
-  | 4 => gf64Hom (monbijouX64 ^ 2)
-  | 5 => gf64Hom (monbijouX64 ^ 4)
-  | _ => monbijouY128
+def monbijouFriendlyGen : Fin 7 → GF128 :=
+  ![gf8Hom monbijouX8, gf8Hom (monbijouX8 ^ 2), gf8Hom (monbijouX8 ^ 4),
+    gf64Hom monbijouX64, gf64Hom (monbijouX64 ^ 2), gf64Hom (monbijouX64 ^ 4), monbijouY128]
 
-/-- Friendly boolean `EQ` coordinates `y_friendly[i] = g_i / (1 + g_i)` matching
-`Gf8Tower::y_friendly` in `src/field/gf8.rs` -/
+def byteGenerator := gf64Hom monbijouAlpha8
+
+theorem embedded_root : gf8Hom monbijouX8 = byteGenerator :=
+  by simp only [gf8Hom, AlgHom.comp_apply, gf8ToGf64_X8, byteGenerator]
+
+/-- The only byte constant needed by the verifier is the image of X. -/
 def monbijouFriendlyPt (i : Fin 7) : GF128 :=
-  monbijouFriendlyGen i / (1 + monbijouFriendlyGen i)
+  let x := gf64Hom monbijouX64
+  let a := byteGenerator
+  let g := ![a, a^2, a^4, x, x^2, x^4, monbijouY128] i
+  g / (1 + g)
+
+private theorem friendly_eq (i : Fin 7) :
+    monbijouFriendlyPt i = monbijouFriendlyGen i / (1 + monbijouFriendlyGen i) := by
+  unfold monbijouFriendlyGen monbijouFriendlyPt
+  simp only [map_pow,embedded_root]
 
 private theorem root_pow_ne_one_of_lt {R : Type*} [Field R]
     {p : R[X]} (_hm : p.Monic ∧ 0 < p.natDegree) {k : ℕ} (hk0 : 0 < k) (hk : k < p.natDegree) :
@@ -191,10 +127,10 @@ private theorem basis_product : ∀ m : Fin 7 → Bool,
   refine prod_congr rfl fun i _ => ?_
   have hne := generator_unit i
   cases m i
-  · simp only [Bool.false_eq_true, ↓reduceIte, monbijouFriendlyPt]
+  · simp only [Bool.false_eq_true, ↓reduceIte, friendly_eq]
     field_simp [hne]
     ring
-  · simp only [↓reduceIte, monbijouFriendlyPt]
+  · simp only [↓reduceIte, friendly_eq]
     field_simp [hne]
 
 def split7 : (Fin 8 × Fin 8 × Fin 2) ≃ (Fin 7 → Bool) :=
@@ -320,7 +256,7 @@ theorem block_weight (a b : Fin 8) (t : Fin 2) :
 theorem normalization : normalizer = ∏ i, (1 + monbijouFriendlyPt i) := by
   unfold normalizer
   refine prod_congr rfl fun i _ => ?_
-  rw [← CharTwo.sub_eq_add 1 (monbijouFriendlyPt i),monbijouFriendlyPt]
+  rw [← CharTwo.sub_eq_add 1 (monbijouFriendlyPt i),friendly_eq]
   have h := generator_unit i
   field_simp [h]
   ring

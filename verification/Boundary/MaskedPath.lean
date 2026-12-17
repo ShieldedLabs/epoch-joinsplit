@@ -6,7 +6,7 @@ import Mathlib.Data.List.Nodup
 the calls made by this execution, in their original log order. Failed
 and speculative trials cannot shadow them after unmasking. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.InnerCheck
+namespace Ironwood.Boundary.InnerCheck
 open DriftLab Ironwood.Inner Ironwood.Composition
 open scoped Classical
 set_option maxHeartbeats 1600000
@@ -119,4 +119,4 @@ theorem Follows.replays {I : Circuit} {cipher : Pads}
     same]
   exact ok w
 
-end Ironwood.Boundary.RSM3.InnerCheck
+end Ironwood.Boundary.InnerCheck

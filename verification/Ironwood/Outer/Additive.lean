@@ -93,14 +93,16 @@ theorem injective : Function.Injective (expand x fits) := by
       ((Coding.index _).injective.ne diff)
     rw [coeff_eq_zero_of_natDegree_lt ((degree x fits j).trans_lt lt),smul_zero]
 
+theorem bijective [Finite F] :
+    Function.Bijective ((expand x fits).codRestrict _ (mem x fits)) := by
+  let e := (Code.coefficients (s := s) x).basis
+  let _ := Fintype.ofFinite F
+  let _ := Fintype.ofEquiv _ e.toEquiv
+  exact (Fintype.bijective_iff_injective_and_card _).mpr
+    ⟨fun _ _ h => injective x fits (congrArg Subtype.val h),Fintype.card_congr e.toEquiv⟩
+
 def code [Finite F] : Code s F where
   points := x
-  basis := by
-    let e := (Code.coefficients (s := s) x).basis
-    letI := Fintype.ofFinite F
-    letI := Fintype.ofEquiv _ e.toEquiv
-    let g := (expand x fits).codRestrict _ (mem x fits)
-    exact LinearEquiv.ofBijective g ((Fintype.bijective_iff_injective_and_card _).mpr
-      ⟨fun _ _ h => injective x fits (congrArg Subtype.val h),Fintype.card_congr e.toEquiv⟩)
+  basis := LinearEquiv.ofBijective ((expand x fits).codRestrict _ (mem x fits)) (bijective x fits)
 
 end Ironwood.Outer.RS.Additive

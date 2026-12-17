@@ -2,7 +2,7 @@ import Checks
 import Privacy.RSEndToEnd
 
 /-!
-# Recovery privacy · RSM3
+# Recovery privacy
 
 Start at the theorem below. Use Go to Definition on each name in order.
 The first two sections are the review boundary. The third gives the
@@ -33,7 +33,7 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 #check Query.privacy
 #print Query.error
 #check Query.budget
-#check RSM3.privacy
+#check Ironwood.Boundary.privacy
 #print PublicTape.real
 #print PublicTape.simulate
 #print PublicTape.publish
@@ -163,7 +163,7 @@ run_cmd do
       throwError "Unexpected dependency in the ideal privacy proof: {n}"
 
 run_cmd auditAxioms [
-  ``RSM3.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
+  ``Ironwood.Boundary.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
   ``Stage.opened_known, ``Stage.visible_eq,
   ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,

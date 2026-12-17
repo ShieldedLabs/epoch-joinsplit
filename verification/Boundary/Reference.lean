@@ -19,9 +19,9 @@ Start with `knowledge_soundness` for the game and failure event. Follow
 work after acceptance.
 -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.Reference
+namespace Ironwood.Boundary.Reference
 open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
-open RecoveryJoinSplit Online RSM3.Check
+open RecoveryJoinSplit Online Check
 open DriftLab.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
@@ -30,41 +30,41 @@ set_option synthInstance.maxSize 5000
 
 /-- An opaque trial identifier and a Merkle root. -/
 structure CommitmentId where
-  state : Digest
-  root : Digest
+  (state root : Digest)
 
 def stamp (x : Public) (id : CommitmentId) : Stamp :=
   ⟨fun i => x[i].toFin,id.state,id.root⟩
 
 structure BridgeProof where
-  responseX : GF128
-  responseY : GF128
+  -- These are the two answers to u. The verifier derives u from the plan.
+  (responseX responseY : GF128)
   weightId : Attempts.Label
+  -- Claimed weighted sum of the masked table entries.
   mu : GF128
   nonce : UInt32
 
 structure Proof where
-  first : CommitmentId
-  second : CommitmentId
-  third : CommitmentId
+  (first second third : CommitmentId)
   inner : InnerProof
   bridge : BridgeProof
   stages : Stages
 
 /-- Compute the bridge equation from public answers. Draw its weights
 on the 2,696 reserved addresses in increasing flat order. -/
-def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × GF128) := do
+def bridge (plan : Plan) (m : BridgeProof) :
+    Check Composition.Answer ({b : Batch // b.response.plan = plan} × GF128) := do
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)
   let response : Response := ⟨plan,u,m.responseX,m.responseY⟩
+  -- Choose the two error weights only after X and Y are fixed.
   let (a,d) ← ask (O := Composition.Answer) (.mix response)
   let weights ← ask (O := Composition.Answer) (.weights m.weightId)
-  let word : Word := Privacy.Mask.scatter (fun i : Privacy.Mask.Addresses 16 4 13 =>
-    weights (Privacy.Mask.Weights.slot i))
+  let word := Privacy.Mask.Weights.place weights
   let batch : Batch := ⟨response,a,d,word,m.mu⟩
+  -- The last challenge binds the responses, weights and claimed sum.
   let (tag,alpha) ← ask (O := Composition.Answer) (.mask batch m.nonce)
   require (tag = 0 ∧ alpha ≠ 0)
-  pure (batch,alpha)
+  pure (⟨batch,rfl⟩,alpha)
 
 variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
   (groups : R1CS.Circuit.JoinSplit.RootGroups)
@@ -72,7 +72,7 @@ variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
 three fold paths and the reconstructed terminal column. -/
-def verify (x : Public) (proof : Proof) : RSM3.Game Exits := do
+def verify (x : Public) (proof : Proof) : Check Online.Oracle Exits := do
   let circuit := binary dims x
   let a := stamp x proof.first
   let points ← atKey (.first a) (ask (O := Online.Reply (.first a)) .entry)
@@ -80,7 +80,7 @@ def verify (x : Public) (proof : Proof) : RSM3.Game Exits := do
   let pin : EntryPin := ⟨points,proof.stages.entryValues⟩
   let plan ← atKey (.inner a pin) (verifyInner circuit proof.inner)
   let (batch,alpha) ← atKey (.bridge a pin) (bridge plan proof.bridge)
-  let claim := layout.claim circuit batch alpha
+  let claim := layout.claim circuit batch.val alpha
   verifyStages a (stamp x proof.second) (stamp x proof.third) points claim proof.stages
 
 /-- Use the folded child to select agreeing positions. The same
@@ -117,13 +117,13 @@ private theorem bound (x : Public) (id : CommitmentId) : statement (stamp x id) 
   simp [statement,stamp]
 
 theorem bridge_ok {l : Log Composition.Answer} {plan : Plan} {m : BridgeProof}
-    {b : Batch} {alpha : GF128} (ok : Pass l (bridge plan m) (b,alpha)) :
-    b.response.plan = plan ∧ Passed l b m.nonce alpha := by
+    {b : {b : Batch // b.response.plan = plan}} {alpha : GF128} (ok : Pass l (bridge plan m) (b,alpha)) :
+    Passed l b.val m.nonce alpha := by
   simp only [bridge,pass_bind,pass_ask,pass_require,pass_pure,Prod.mk.injEq] at ok
   obtain ⟨u,hu,_,nz,⟨a,d⟩,mix,w,_,⟨tag,r⟩,mask,_,⟨zero,active⟩,rfl,rfl⟩ := ok
   dsimp only at zero
   subst tag
-  exact ⟨rfl,hu,nz,mix,mask,active⟩
+  exact ⟨hu,nz,mix,mask,active⟩
 
 theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
     (ok : Pass log (verify dims layout x proof) z) :
@@ -133,13 +133,13 @@ theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
   simp only [verify,pass_bind,pass_key,pass_ask] at ok
   obtain ⟨points,entry,plan,hi,⟨b,alpha⟩,hb,outer⟩ := ok
   have replay := inner_ok _ hi
-  obtain ⟨same,passed⟩ := bridge_ok hb
-  rw [← same] at replay
+  have passed := bridge_ok hb
+  rw [← b.property] at replay
   obtain ⟨first,second,third,stages,saved⟩ := stages_ok entry outer
   let t : Composition.Transcript :=
     ⟨proof.stages.transcript (stamp x proof.first) (stamp x proof.second) (stamp x proof.third)
-      (layout.claim (binary dims x) b alpha) first second third,
-      points,proof.inner.labels,b,proof.bridge.nonce,alpha⟩
+      (layout.claim (binary dims x) b.val alpha) first second third,
+      points,proof.inner.labels,b.val,proof.bridge.nonce,alpha⟩
   exact ⟨t,bound x proof.first,⟨entry,replay,passed,rfl,stages⟩,saved⟩
 
 theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
@@ -221,4 +221,4 @@ theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
     work.witnessReads = 342 := by
   exact ⟨measured groups privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
 
-end Ironwood.Boundary.RSM3.Reference
+end Ironwood.Boundary.Reference

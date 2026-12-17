@@ -50,10 +50,10 @@ def links(path):
 
 
 def vector():
-    size = int(Path("fixtures/recovery/rsm3.txt").read_text().split()[1])
-    for file in ("docs/protocol/rs.md", "benchmarks/README.md"):
+    size = int(Path("fixtures/recovery/proof.txt").read_text().split()[1])
+    for file in ("docs/protocol/recovery.md", "benchmarks/README.md"):
         if f"{size:,} bytes" not in Path(file).read_text():
-            yield f"{file} does not report the pinned RSM3 vector size"
+            yield f"{file} does not report the pinned Recovery vector size"
 
 
 if __name__ == "__main__":

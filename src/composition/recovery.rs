@@ -1,4 +1,4 @@
-//! RSM3 proof generation, transcript replay and verification for Recovery JoinSplit.
+//! Proof generation, transcript replay and verification for Recovery JoinSplit.
 use super::{CompositionLayout, ProofTimings, Responses, bridge, wire};
 use crate::{
     F128,
@@ -94,7 +94,7 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     Ok((reader, channel, inner, responses))
 }
 
-/// RSM3 has no public setup bytes.
+/// Recovery has no public setup bytes.
 pub fn generate_setup() -> Result<Vec<u8>, String> {
     Ok(Vec::new())
 }
@@ -336,7 +336,7 @@ mod tests {
     use super::*;
     use crate::recovery::parse_public_words;
 
-    const VECTOR: &str = include_str!("../../fixtures/recovery/rsm3.txt");
+    const VECTOR: &str = include_str!("../../fixtures/recovery/proof.txt");
 
     #[test]
     fn domain_seed_matches_fixture() {
@@ -610,10 +610,16 @@ mod tests {
         assert_eq!(vector, VECTOR);
         key.verify(&public, &proof)?;
         crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
-        for tag in [b"RSM1", b"RSM2", b"BAD0"] {
-            let mut wrong_tag = proof.clone();
-            wrong_tag[..4].copy_from_slice(tag);
-            assert!(key.verify(&public, &wrong_tag).is_err());
+        // The verifier accepts exactly one format. Vary every byte of its tag.
+        let mut wrong_tag = proof.clone();
+        for (i, &expected) in MAGIC.iter().enumerate() {
+            for byte in u8::MIN..=u8::MAX {
+                if byte != expected {
+                    wrong_tag[i] = byte;
+                    assert!(key.verify(&public, &wrong_tag).is_err());
+                }
+            }
+            wrong_tag[i] = expected;
         }
         let mut padded = proof.clone();
         padded.extend([0; 32]);

@@ -10,12 +10,12 @@ open DriftLab Outer Outer.Family Inner Commitment Routes
 open scoped Classical
 
 structure Setup where
-  first : RS.Code RS.initial GF128
-  second : RS.Code RS.middle GF128
+  first : RS.Code First.schedule GF128
+  second : RS.Code Second.schedule GF128
 
 structure Valid (s : Setup) : Prop where
-  first : RS.initial.CodeBounds s.first.encode
-  second : RS.middle.CodeBounds s.second.encode
+  first : First.schedule.CodeBounds s.first.encode
+  second : Second.schedule.CodeBounds s.second.encode
 
 variable (s : Setup) (l : Log) (a b c : Stamp)
 

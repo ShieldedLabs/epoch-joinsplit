@@ -15,10 +15,10 @@ The slides compare Epoch Fast and Compact with the same Hinoki launches.
 Each profile contributes 25 measured launches per device. The CSVs also
 retain the 50 measurements of the standard configuration under `Epoch`.
 
-The [runner](../reproduce.py) stages both experimental schedules on the
+The [archived runner](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/reproduce.py) stages both experimental schedules on the
 measured revision 0065fe2. They keep its rank checks, entry answers and fresh
 points. Both keep the final stage unchanged. Each has its own wire tag and
-transcript domain. The [proof for the standard schedule](../../../docs/protocol/rs.md)
+transcript domain. The [proof for the standard schedule](https://github.com/ShieldedLabs/epoch-joinsplit/blob/0065fe2995c9fca7b3bbb6ea4d149451915d0143/docs/protocol/rs.md)
 does not establish security for either experimental schedule.
 
 | Profile | Runner option | First two expansion factors | Queries | Query work bits | Maximum bytes |

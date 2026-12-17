@@ -15,29 +15,10 @@ variable {F : Type} [Field F] [CharP F 2]
 private theorem twice (a b : F) : a + (a + b) = b := by
   rw [← add_assoc,CharTwo.add_self_eq_zero,zero_add]
 
-private theorem rounds (n : ℕ) (a b : SC.Coins F n) :
-    combinePairs n a (combinePairs n a b) = b := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨⟨_,_⟩,_⟩ := a
-    obtain ⟨⟨_,_⟩,_⟩ := b
-    simp only [combinePairs,twice,ih]
-    rfl
-
-private theorem switch (n : ℕ) (a b : Messages F n) :
-    combine n a (combine n a b) = b := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨_,_⟩ := a
-    obtain ⟨_,_⟩ := b
-    simp only [combine,twice,ih]
-    rfl
-
 theorem cancel {n : ℕ} (a b : Scalars F n) : a.unmask (a.unmask b) = b := by
   have skip : a.skip + (a.skip + b.skip) = b.skip := funext fun _ => twice ..
-  simp only [Scalars.unmask,rounds,switch,twice,skip]
+  have pair (x y : F × F) : x + (x + y) = y := Prod.ext (twice ..) (twice ..)
+  simp only [Scalars.unmask,combine_cancel pair,combine_cancel twice,twice,skip]
 
 @[instance_reducible] def messageSpace (A : Type) [Fintype A] : (n : ℕ) → Fintype (Messages A n)
   | 0 => inferInstanceAs (Fintype Unit)

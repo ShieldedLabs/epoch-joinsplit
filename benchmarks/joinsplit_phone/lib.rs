@@ -34,9 +34,8 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
     if !(1..=20).contains(&trials) || workers == 0 {
         return Err("expected 1 to 20 trials and a positive worker count".into());
     }
-    let wire = std::str::from_utf8(MAGIC).unwrap();
-    if case != wire.to_ascii_lowercase() {
-        return Err(format!("expected {}", wire.to_ascii_lowercase()));
+    if case != "epoch" {
+        return Err("expected epoch".into());
     }
     let start = Instant::now();
     build_qos_pool(workers).install(|| measure(assets, case, trials, start))

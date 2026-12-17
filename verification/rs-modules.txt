@@ -33,6 +33,6 @@ Ironwood/Outer/Sampling.lean
 Ironwood/Outer/Schedule.lean
 Ironwood/Outer/Soundness.lean
 Ironwood/Outer/Stage.lean
+Ironwood/Outer/Stages.lean
 Ironwood/Outer/Terminal.lean
-Ironwood/Outer/Third.lean
 Ironwood/Outer/Wire.lean
