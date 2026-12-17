@@ -185,46 +185,6 @@ pub struct RecoveryKey<'c> {
     outer: outer::Key<'c>,
     domain: [u8; 32],
 }
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn verify_recovery_with_oracle<O: crate::compression::CompressionOracle>(
-    domain: [u8; 32],
-    circuit: &CircuitLayout,
-    layout: &CompositionLayout,
-    s0_anchors: usize,
-    s0_dim: usize,
-    masks: &outer::MaskSchedule,
-    d0: &outer::encoder::domain::Domain,
-
-    d1: &outer::encoder::domain::Domain,
-
-    d2: &outer::encoder::domain::Domain,
-    public: &[u64],
-    bytes: &[u8],
-    oracle: O,
-) -> Result<(), &'static str> {
-    let (log, _, public_words) = circuit.verifier_dimensions();
-    let (mut reader, mut channel, inner_proof, responses) =
-        begin_with_oracle(domain, public_words, public, bytes, log, oracle)?;
-    let packed = pack_witness_f128(public);
-    outer::protocol::verify_key_with_oracle(
-        s0_anchors,
-        s0_dim,
-        masks,
-        d0,
-        d1,
-        d2,
-        &mut reader,
-        &mut channel,
-        circuit,
-        layout,
-        &packed,
-        &inner_proof,
-        INNER,
-        &responses,
-    )?;
-    reader.finish()
-}
-
 impl<'c> RecoveryKey<'c> {
     pub(crate) fn new_checked(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Option<Self> {
         let Some(key) = outer::Key::new(setup, &kernel.masks) else {
@@ -273,20 +233,41 @@ impl<'c> RecoveryKey<'c> {
         bytes: &[u8],
         oracle: O,
     ) -> Result<(), &'static str> {
-        verify_recovery_with_oracle(
-            self.domain,
+        let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
+        let (mut reader, mut channel, inner, responses) =
+            begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
+        let entry = self.outer.bind_first(&mut reader, &mut channel)?;
+        let chals = crate::inner::verify_inner_transcript(packet_log, &inner, INNER, &mut channel)
+            .map_err(|err| match err {
+                crate::inner::InnerError::Channel(e) => outer::exchange::channel_error_msg(e),
+                crate::inner::InnerError::LengthMismatch => "inner proof: length mismatch",
+            })?;
+        let crossing = bridge::verify_crossing(
+            port_log,
+            self.outer.masks,
+            &chals,
+            &inner.cts,
+            &responses,
+            &mut reader,
+            &mut channel,
+        )?;
+        let (claim, h) =
+            self.outer
+                .verify_stages(&mut reader, &mut channel, entry, crossing.target)?;
+        let eq = crate::eq::eq_table_boolean(&claim.folds);
+        let linear = bridge::eval_linear_terminal(
             self.circuit,
             self.layout,
-            self.outer.encoders[0].shape.anchors,
-            self.outer.encoders[0].shape.dim(),
-            self.outer.masks,
-            &self.outer.encoders[0].domain,
-            &self.outer.encoders[1].domain,
-            &self.outer.encoders[2].domain,
-            public,
-            bytes,
-            oracle,
-        )
+            &pack_witness_f128(public),
+            &crossing.batch,
+            &h,
+            &eq,
+        );
+        let outer = claim.terminal(&crossing.mask_weights, crossing.alpha, &h, &eq);
+        if linear.xor(outer) != claim.target {
+            return Err("outer final linear equation failed");
+        }
+        reader.finish()
     }
 
     pub(crate) fn verify_checked(&self, public: &[u64], bytes: &[u8]) -> Result<(), &'static str> {
