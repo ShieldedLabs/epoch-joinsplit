@@ -78,9 +78,9 @@ private def addPair32 (x0 y0 m0 x1 y1 m1 : Bus) : BuildM (Bus × Bus) := do
   let s1 ← BodyBuilder.addMasked x1 y1 m1 (aligned := false)
   return (s0, s1)
 
-private def compressChip (name : String) (fullOutput : Bool) : ChipDef :=
-  BodyBuilder.build name (minStrideLog := 8) do
-    let inp ← BodyBuilder.inputs 896
+/-- Emit the rounds on a 896-bit compression input, including affine message buses. -/
+def compressBody (inp : Bus) (fullOutput : Bool) : BuildM Bus := do
+    assert! inp.size == 896
     let word32 (k : Nat) : Bus := Bus.slice inp (32 * k) 32
     let mut state : Array Bus := Array.ofFn fun (i : Fin 16) =>
       if i.val < 8 then word32 i.val
@@ -110,6 +110,10 @@ private def compressChip (name : String) (fullOutput : Bool) : ChipDef :=
     let high := if fullOutput then (Array.range 8).foldl
       (fun acc i => acc ++ Bus.xor state[i + 8]! (word32 i)) #[] else #[]
     BodyBuilder.materialize (rawDigest ++ high) (aligned := true)
+
+private def compressChip (name : String) (fullOutput : Bool) : ChipDef :=
+  BodyBuilder.build name (minStrideLog := 8) do
+    compressBody (← BodyBuilder.inputs 896) fullOutput
 
 def blake3CompressChip : ChipDef := compressChip compressName false
 

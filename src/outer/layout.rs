@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn public_weights_match_dense_folds() {
         let schedule = MaskSchedule::build(WORD_LOG, &mask_specs()).unwrap();
-        check_weights(schedule, 3362);
+        check_weights(schedule, 3597);
     }
 
     fn check_weights(schedule: MaskSchedule, count: usize) {

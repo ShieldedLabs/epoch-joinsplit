@@ -66,7 +66,7 @@ inductive Key where
 abbrev Answer : Key → Type
   | .respond _ => GF128
   | .mix _ => GF128 × GF128
-  | .weights _ => Fin 3362 → GF128
+  | .weights _ => Fin 3597 → GF128
   | .mask .. => Fin 256 × GF128
 
 instance (k : Key) : Fintype (Answer k) := by cases k <;> simp only [Answer] <;> infer_instance

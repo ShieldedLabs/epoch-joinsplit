@@ -22,7 +22,7 @@ class Profile(NamedTuple):
     maximum: int
 
 
-RS = Profile("RSM1", "epoch-ironwood/RSM1/rs/v1", "none", 82636)
+RS = Profile("RSM2", "epoch-ironwood/RSM2/rs/v1", "none", 83564)
 
 
 def read(path, profile=RS):

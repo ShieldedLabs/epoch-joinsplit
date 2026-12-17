@@ -1,4 +1,4 @@
-"""Local budgets for RSM1 stages and shared Merkle paths."""
+"""Local budgets for RSM2 stages and shared Merkle paths."""
 
 from functools import cache
 from math import comb, isqrt
@@ -21,7 +21,7 @@ def probes(m, b, L, B_num, B_den, tag, terminal_discount=False):
     while 32 * Q * pairs * m**u > Q**u:
         u += 1
     best = None
-    # RSM1 solves one terminal coordinate per surviving equation.
+    # RSM2 solves one terminal coordinate per surviving equation.
     entry_cost = b + 1 - int(terminal_discount)
     while best is None or entry_cost * u + 2 * b - int(terminal_discount) <= best[0]:
         fresh = []

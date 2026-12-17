@@ -1,8 +1,7 @@
 import Security.Verifier
 import Proofs.Recovery.Soundness
 import Proofs.Recovery.Dimensions
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.LinearAlgebra.Pi
+import Ironwood.Coding.Index
 import Ironwood.Composition.Layout
 
 /-! Interpret the very same certified chip circuit as a binary instance.
@@ -13,10 +12,6 @@ noncomputable section
 namespace Ironwood.Boundary
 open R1CS R1CS.Circuit.JoinSplit Ironwood.Composition
 open DriftLab.Binary
-
-/-- Little-endian coefficient indices for packets and ports. -/
-def bitIndex (t : ℕ) : Bits t ≃ Fin (2^t) :=
-  ((Equiv.refl _).arrowCongr finTwoEquiv.symm).trans finFunctionFinEquiv
 
 abbrev Flat := Bits (N*128)
 
@@ -59,10 +54,10 @@ theorem parity (w : Flat) (f : BitForm) :
     cases address r <;> simp [DriftLab.R1CS.parity]
 
 def packets : Bits (7+10+4) ≃ Fin C.numPackets :=
-  (bitIndex _).trans (finCongr d.packets.symm)
+  (Coding.index _).trans (finCongr d.packets.symm)
 
 def ports : Bits (7+10) ≃ Fin C.numPorts :=
-  (bitIndex _).trans (finCongr d.ports.symm)
+  (Coding.index _).trans (finCongr d.ports.symm)
 
 def binary (x : Security.Public) : Composition.Circuit where
   lastPublic := ⟨26*64-1,by decide⟩

@@ -4,6 +4,8 @@ import Proofs.Recovery.Check.Hashes
 import Proofs.Recovery.Batched
 import Proofs.Recovery.Completeness
 import Proofs.Recovery.Dimensions
+import Proofs.Recovery.Coverage
+import Proofs.Recovery.TransferWords
 
 /-! Build and certify the same layout that ExportRecovery serializes.
 The byte comparison is a runtime check at the boundary of the Lean model. -/
@@ -37,5 +39,16 @@ def checkedDimensions : IO (Σ l : CircuitLayout, Ironwood.Boundary.Certified l.
   IO.println "Checked Recovery word, packet and port dimensions."
   return ⟨l,result⟩
 
-def main : IO Unit := do
-  discard checkedDimensions
+def main (args : List String) : IO Unit := do
+  let ⟨l,kernel⟩ ← checkedDimensions
+  match args with
+  | [] => pure ()
+  | ["--placement",path] =>
+    let a ← Ironwood.Boundary.Placement.readTable (← IO.FS.readBinFile path)
+    unless Ironwood.Boundary.Placement.covers a l.circuit do
+      throw (IO.userError "a frame or copy refers to a missing witness pair")
+    IO.println "Checked witness pair coverage of all frame spans and copy references."
+    unless Ironwood.Boundary.TransferWords.mapped a kernel.certificate.root.groups do
+      throw (IO.userError "a transfer word has no private address")
+    IO.println "Checked the 342 witness word addresses used by the transfer writer."
+  | _ => throw (IO.userError "usage: check_recovery [--placement table]")

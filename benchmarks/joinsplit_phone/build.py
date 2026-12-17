@@ -10,7 +10,7 @@ here = Path(__file__).resolve().parent
 repo = here.parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 args = parser.parse_args()
-work = repo / "target/phone" / "rsm1"
+work = repo / "target/phone" / "rsm2"
 fixture = work / "Fixture"
 fixture.mkdir(parents=True, exist_ok=True)
 for name in ["public.bin", "private.bin"]:

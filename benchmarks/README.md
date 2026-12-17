@@ -55,6 +55,13 @@ checks each sample against the selected circuit digest and protocol.
 ## Proof size
 
 Run `./check pricing` to reproduce the [schedule](codes/rs-schedule.csv)
-and the calculated wire costs. The model predicts 79,919 bytes on average
-with an upper bound of 82,636 bytes. The [deterministic test proof](../fixtures/recovery/rsm1.txt)
-is 79,148 bytes. Shared authentication paths make the length vary by proof.
+and the calculated wire costs. The model predicts 80,847 bytes on average
+with an upper bound of 83,564 bytes. The [deterministic test proof](../fixtures/recovery/rsm2.txt)
+is 80,748 bytes. Shared authentication paths make the length vary by proof.
+
+## Other experiments
+
+The [Merkle layout experiment](merkle/README.md) compares the placement of
+the conditional swaps in the circuit. The [shared RS comparison](common-outer/README.md)
+contains paired samples from a separate historical setup. Neither changes
+the RSM2 parameters.
