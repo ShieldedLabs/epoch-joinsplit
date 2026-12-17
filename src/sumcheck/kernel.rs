@@ -104,11 +104,16 @@ pub fn fold_layer_prefix(values: &mut [F128], r: F128, parallel: bool) {
         values
             .par_chunks_mut(TILE)
             .for_each(|tile| fold_tile(tile, &pre));
-        for start in (TILE..values.len()).step_by(TILE) {
-            let n = TILE.min(values.len() - start) / 2;
-            values.copy_within(start..start + n, start / 2);
-        }
+        compact_halves(values, TILE);
     } else {
         fold_tile(values, &pre);
+    }
+}
+
+/// After all workers have finished reading, concatenate the first half of each tile.
+pub(crate) fn compact_halves(values: &mut [F128], tile: usize) {
+    for start in (tile..values.len()).step_by(tile) {
+        let n = tile.min(values.len() - start) / 2;
+        values.copy_within(start..start + n, start / 2);
     }
 }

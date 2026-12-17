@@ -77,14 +77,7 @@ pub fn prove_inner(
         sumcheck_nonces.push(nonce_r);
         x_r
     };
-    let sc_out = prove_sumcheck_abc(
-        packets,
-        &lane_weights,
-        &y_pkt,
-        s0_honest,
-        parallel,
-        observe_round,
-    );
+    let sc_out = prove_sumcheck_abc(packets, &lane_weights, &y_pkt, s0_honest, observe_round);
     let ct_m_a = sc_out.m_a.xor(pads.m_a);
     let ct_m_b = sc_out.m_b.xor(pads.m_b);
     ch.observe_slice(&[ct_m_a, ct_m_b]);
