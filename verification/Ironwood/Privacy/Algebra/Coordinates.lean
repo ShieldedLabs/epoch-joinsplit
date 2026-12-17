@@ -60,7 +60,7 @@ private theorem size (k : ℕ) (hk : k ≤ 13) :
     rw [size_step hk,ih (by omega),List.range_succ,List.map_append,List.sum_append]
     simp [add_assoc]
 
-theorem draw_size : Fintype.card (Addresses 16 4 13) = 2248 := by
+theorem draw_size : Fintype.card (Addresses 16 4 13) = 2696 := by
   let e : Addresses 16 4 13 ≃ Positions 13 :=
     (address 16 4).subtypeEquiv fun ⟨i,j⟩ => by
       change marked 13 (flat i j) ↔ marked 13 (address 16 4 (i,j)).val

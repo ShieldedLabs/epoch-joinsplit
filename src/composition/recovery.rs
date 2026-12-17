@@ -1,4 +1,4 @@
-//! RSM2 proof generation, transcript replay and verification for Recovery JoinSplit.
+//! RSM3 proof generation, transcript replay and verification for Recovery JoinSplit.
 use super::{CompositionLayout, ProofTimings, Responses, bridge, wire};
 use crate::{
     F128,
@@ -11,7 +11,7 @@ use crate::{
 };
 use std::time::Instant;
 
-pub const MAGIC: &[u8; 4] = b"RSM2";
+pub const MAGIC: &[u8; 4] = b"RSM3";
 
 /// Fixed Recovery wire plus the maximum number of distinct Merkle siblings.
 pub const MAX_PROOF_BYTES: usize = 83_564;
@@ -51,7 +51,7 @@ fn read_prefix(
 ) -> Result<(InnerProof, Responses), &'static str> {
     let magic: &[u8] = MAGIC;
     if reader.take(4)? != magic {
-        return Err("expected RSM2 proof");
+        return Err("expected RSM3 proof");
     }
     wire::read_inner(reader, packet_log, INNER)
 }
@@ -82,7 +82,7 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
     {
-        return Err("invalid RSM2 length");
+        return Err("invalid RSM3 length");
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
@@ -94,7 +94,7 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     Ok((reader, channel, inner, responses))
 }
 
-/// RSM2 has no public setup bytes.
+/// RSM3 has no public setup bytes.
 pub fn generate_setup() -> Result<Vec<u8>, String> {
     Ok(Vec::new())
 }
@@ -336,7 +336,7 @@ mod tests {
     use super::*;
     use crate::recovery::parse_public_words;
 
-    const VECTOR: &str = include_str!("../../fixtures/recovery/rsm2.txt");
+    const VECTOR: &str = include_str!("../../fixtures/recovery/rsm3.txt");
 
     #[test]
     fn domain_seed_matches_fixture() {
@@ -492,19 +492,20 @@ mod tests {
         }
         assert_eq!(count, 981904);
         assert_eq!((full, heads.len()), (1, 4527));
-        // The closest mask spacing outside the prefix is 256. Every slot
-        // between these masks is already occupied by a private value.
+        // The first sixteen intervals use stride 16. The rest of the
+        // dense portion of the mask schedule uses stride 256.
         let start = 2 * masks.block_size();
-        assert!(
-            masks
-                .marked_addresses()
-                .filter(|&i| i >= start)
-                .all(|i| i % 256 == 0)
+        assert_eq!(
+            active[start..start + 256].iter().filter(|&&v| v).count(),
+            199
         );
         let dense_end = masks.runs.iter().find(|r| r.log_stride == 8).unwrap().end;
         for i in start..dense_end {
-            assert_eq!(masks.is_marked(i), i % 256 == 0);
-            assert_eq!(active[i], i % 256 != 0, "dense segment at {i}");
+            let stride = if i < start + 256 { 16 } else { 256 };
+            assert_eq!(masks.is_marked(i), i % stride == 0);
+            if i >= start + 256 {
+                assert_eq!(active[i], i % stride != 0, "dense segment at {i}");
+            }
         }
         for j in prefix.len()..n {
             if !active[j] {
@@ -546,7 +547,7 @@ mod tests {
                 2
             }] += 1;
         }
-        let expected = [623, 117, 3787];
+        let expected = [691, 76, 3760];
         assert_eq!(kinds, expected);
         for i in 0..n {
             if !active[i] && !extras[i] && !masks.is_marked(i) {
@@ -577,7 +578,7 @@ mod tests {
         let kernel = RecoveryCircuit::compile(kernel)?;
         assert!(RecoveryKey::new(&kernel, &[0u8; 1]).is_err());
         let key = RecoveryKey::new(&kernel, &setup)?;
-        assert_eq!(key.outer.masks.total_masks, 2248);
+        assert_eq!(key.outer.masks.total_masks, 2696);
         assert_eq!(key.outer.masks.terminal_len(), outer::TERMINAL);
         let masks = key.outer.masks;
         let prefix = 2 * masks.block_size();
@@ -590,10 +591,10 @@ mod tests {
         let outside = (prefix..masks.word_len())
             .filter(|&i| masks.is_marked(i))
             .count();
-        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 624));
+        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 693));
         assert_eq!(
             masks.word_len() - prefix - outside - private_count - 114 - key.layout.helpers.len(),
-            49_547
+            49_478
         );
         let prover = key.prover(8)?;
         let (mut proof, _) = prover
@@ -609,7 +610,7 @@ mod tests {
         assert_eq!(vector, VECTOR);
         key.verify(&public, &proof)?;
         crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
-        for tag in [b"RSM1", b"BAD0"] {
+        for tag in [b"RSM1", b"RSM2", b"BAD0"] {
             let mut wrong_tag = proof.clone();
             wrong_tag[..4].copy_from_slice(tag);
             assert!(key.verify(&public, &wrong_tag).is_err());

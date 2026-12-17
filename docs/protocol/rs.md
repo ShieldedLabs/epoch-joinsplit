@@ -1,8 +1,8 @@
 # Recovery with ordinary Reed–Solomon
 
-RSM2 uses ordinary Reed–Solomon codes throughout. Public setup is empty.
+RSM3 uses ordinary Reed–Solomon codes throughout. Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
-and public statement encoding. The wire tag is `RSM2`.
+and public statement encoding. The wire tag is `RSM3`.
 
 ## Encoding and schedule
 
@@ -31,14 +31,14 @@ evaluations.
 ## Transcript
 
 The parameter digest first binds the [stage metadata](../../src/outer/mod.rs)
-under `epoch-ironwood/RSM2/rs/v1`, then binds the thirteen mask prefix counts
-as little-endian 32-bit words under `epoch-joinsplit/rs-bijective/v1`.
+under `epoch-joinsplit/RSM3/rs/v1`, then binds the thirteen mask prefix counts
+as little-endian 32-bit words under `epoch-joinsplit/rs-query/v1`.
 The [channel](../../src/transcript/channel.rs)
 binds the wire tag, kernel digest, parameter digest and inner work bits.
 The domain strings in the transcript and blinding code are fixed protocol
 inputs. Changing them would invalidate the published vector.
 The first root and two entry answers precede the inner challenges.
-The public mask weights and the private masks each cover 2,248 marked
+The public mask weights and the private masks each cover 2,696 marked
 addresses in increasing order.
 
 ## Wire
@@ -50,8 +50,8 @@ position. The maximum is 83,564 bytes and the length is 12 modulo 32.
 Run `python3 benchmarks/codes/recovery.py` to reproduce the cost calculation.
 
 With the [fixture](../../fixtures/recovery/README.md) and 32 private seed
-bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/rsm2.txt)
-has 80,652 bytes. Run `./check integration` after `./check prepare` to
+bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/rsm3.txt)
+has 81,548 bytes. Run `./check integration` after `./check prepare` to
 reproduce this vector. These tests cover execution and rejection cases.
 
 ## Why the extra 928 bytes?
@@ -63,7 +63,7 @@ positions. The first two stages use Johnson counting. At the exit, each
 candidate owns a disjoint family of 128-subsets of its 134 or more hits.
 Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
-The prior RSM1 schedule falls outside these sufficient bounds.
+The earlier RSM1 schedule falls outside these sufficient bounds.
 
 * Two first-stage answers plus two slopes at each of four folds add 10 field elements.
 * Three more points with two endpoints at each of eight folds add 48 field elements.
@@ -76,17 +76,28 @@ covers the new schedule in the typed Fiat–Shamir model.
 
 ## Proof release
 
-The prover [checks rank](../verification/rs-rank.md) on the realized
-public tape before releasing proof bytes. Failure returns an error.
-The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean) assumes
-ideal challenges and an ideal oracle for indexed leaves. The parent hash
-can be any public deterministic function for privacy.
+RSM3 keeps the RSM2 encoding, OOD schedule, query counts and field
+messages. It changes the prefix counts, placement, transcript domains
+and tag. Earlier proofs are incompatible. The new [sender check](../../src/outer/query.rs)
+uses the three public position lists. Failure returns an error and no
+proof. There is no retry loop. The verifier need not rerun this check.
+The sender requires a nonzero mask multiplier and invertible terminal
+system. Each fold must lie outside the 64-bit subfield and differ from
+the head of each incoming projected point. The sender also rejects
+OOD coordinates equal to one. The prefix counts are
+`520,260,130,69 / 520,260,130,65 / 272,144,88,60,50`. Changing them
+changes the parameter digest even with the same wire tag.
+
+The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean)
+uses ideal challenges and an ideal indexed leaf oracle. Parent hashing
+can be any public deterministic function for privacy. The [rank
+argument](../verification/rs-rank.md) is part of the review boundary.
 
 ## Packing
 
 The committed word contains 1,048,576 field elements. The layout reserves
-the first 16,384, uses 981,904 private pairs, 624 mask addresses outside
-the prefix, 114 pads and three bridge helpers. This leaves 49,547 unused
+the first 16,384, uses 981,904 private pairs, 693 mask addresses outside
+the prefix, 114 pads and three bridge helpers. This leaves 49,478 unused
 elements. The public statement has 200 bytes. Its 13 packed elements are
 restored from public input. The [placement test](../../src/composition/recovery.rs)
 compares the placed witness with a dense evaluation.

@@ -1,4 +1,4 @@
-import Privacy.Bijection
+import Privacy.Wire
 
 /-! Reconstruct the public field view on a difference of two words.
 A transmitted zero at every coordinate must imply a zero full view. -/
@@ -237,7 +237,8 @@ structure Equations (p : Plan) (c : Claim) : Prop where
     (final.comp p.terminal) (c.form + α • Equation.dot (scatter p.weights))
 
 /-- Recover all omitted coordinates, including the mask announcement. -/
-theorem Equations.replay {p : Plan} {c : Claim} (e : Equations p c)
+theorem Equations.replay {p : Plan} {c : Claim}
+    (e : Equations p c)
     (x : Word) (hx : c.form x = 0) (r : Masks) (hw : p.wire (x - scatter r) = 0) :
     p.view (x - scatter r) = 0 := by
   let v := x - scatter r

@@ -4,7 +4,7 @@ import Boundary.InnerTrial
 round. Each state below is a function of the pads, never a supplied
 witness. The sumcheck evaluation point is public at every round. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2.InnerCheck
+namespace Ironwood.Boundary.RSM3.InnerCheck
 open DriftLab Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1600000
@@ -108,4 +108,4 @@ theorem switch_ok (n : ℕ) {label : Fin n → Label} (x : Pads → FState n) (m
     exact first.bind (fun w y => (switches I n).reduce y (m w).2) next
 
 end Proofs
-end Ironwood.Boundary.RSM2.InnerCheck
+end Ironwood.Boundary.RSM3.InnerCheck

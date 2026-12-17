@@ -1,4 +1,4 @@
-import Privacy.Bijection
+import Privacy.Query
 
 /-! Joint privacy for any layout and any seed-indexed word.
 On branches that can reach the outer test, the unmasked word must
@@ -11,95 +11,81 @@ open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
-/-- A rejected public challenge tape releases no proof. -/
-structure PublicTape where
+/-- A fixed accepted query pattern with fresh independent field draws.
+The public release rule covers singular folds and terminal reconstruction. -/
+structure Outer (n : ℕ) where
+  plan : (Fin n → F) → Plan
+  release : (Fin n → F) → Bool
+
+/-- The outer query pattern can depend on the public inner message.
+None means the position check failed. No proof is published on that branch. -/
+structure PublicTape (n : ℕ) where
   inner : InnerTape
   u : F
   a : F
   d : F
-  outer : Seeds → Option Plan
+  outer : Seeds → Option (Outer n)
 
 namespace PublicTape
-variable (e : PublicTape) (L : Layout) (I : Circuit)
-  (l : Log (Trees.Oracle F)) (D : Seeds → View → Trees.Observer F)
+variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
+  (l : Log (Trees.Oracle F)) (D : Seeds → (Fin n → F) → View → Trees.Observer F)
   (abort : ℝ) (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 def claim (y : Seeds) : Claim :=
   let form := L.mixed I (response (e.inner.plan I) e.u y) e.a e.d
   ⟨Outer.Equation.dot form.coeff,form.offset⟩
 
-/-- Rejection and proof release see only the public messages. Both
-experiments use the same deterministic check. -/
-def publish (y : Seeds) (observe : Plan → ℝ) :=
+/-- One certificate per public branch that passes the query check. -/
+def Audited : Prop :=
+  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o.plan o.release (e.claim L I y))
+
+def publish (y : Seeds) (observe : (Fin n → F) → Plan → ℝ) :=
   match e.outer y with
   | none => abort
-  | some v => if v.Check (e.claim L I y) then observe v else abort
-
-private theorem release (y : Seeds) (x : Word)
-    (valid : (e.outer y).isSome → (e.claim L I y).form x = (e.claim L I y).target)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z, Trees.Limited b (D y z)) :
-    |e.publish L I abort y (fun v => v.tape.real l (D y) x) -
-      e.publish L I abort y (fun v => v.tape.simulateFrom l (D y) (e.claim L I y).dummy)| ≤
-      ((a:ℝ) + b) / (2:ℝ)^128 := by
-  unfold publish
-  cases branch : e.outer y with
-  | none => simp only [sub_self,abs_zero]; positivity
-  | some v =>
-    by_cases pass : v.Check (e.claim L I y)
-    · simp only [pass, ite_true]
-      exact pass.privacy l (D y) x (valid (by rw [branch]; rfl)) prior cap
-    · simp only [pass, ite_false, sub_self, abs_zero]; positivity
+  | some o => (Draw.uniform (Fin n → F)).mean fun z =>
+      if o.release z then observe z (o.plan z) else abort
 
 def real := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun p =>
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    e.publish L I abort y fun v => v.tape.real l (D y) (t p)
+    e.publish abort y fun z v => v.tape.real l (D y z) (t p)
 
 def simulate := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun y =>
-    e.publish L I abort y fun v => v.tape.simulateFrom l (D y) (e.claim L I y).dummy
+    e.publish abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
 
-theorem joint (solves : e.u ≠ 0 → ∀ p,
+private theorem branch (audit : e.Audited L I) (y : Seeds) (x : Word)
+    (valid : (e.claim L I y).form x = (e.claim L I y).target)
+    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z v, Trees.Limited b (D y z v)) :
+    |e.publish abort y (fun z v => v.tape.real l (D y z) x) -
+     e.publish abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
+      Query.error a b := by
+  unfold publish
+  cases h : e.outer y with
+  | none => simp only [sub_self,abs_zero]; unfold Query.error; positivity
+  | some o =>
+    obtain ⟨cert⟩ := audit y o h
+    exact Query.privacy cert abort x valid l (D y) prior cap
+
+theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    (e.outer y).isSome → (e.claim L I y).form (t p) = (e.claim L I y).target)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z, Trees.Limited b (D y z)) :
-    |e.real L I l D abort w t - e.simulate L I l D abort| ≤
-      ((a:ℝ) + b) / (2:ℝ)^128 := by
+    (e.claim L I y).form (t p) = (e.claim L I y).target)
+    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z v, Trees.Limited b (D y z v)) :
+    |e.real I l D abort w t - e.simulate L I l D abort| ≤
+      Query.error a b := by
   unfold real simulate
   split
   · rw [sub_self,abs_zero]
+    unfold Query.error
     positivity
   · rename_i nz
     let perm := exchange (e.inner.clear I w) (e.inner.plan I) nz
-    rw [Tape.permutation perm (fun y => e.publish L I abort y fun v =>
-      v.tape.simulateFrom l (D y) (e.claim L I y).dummy)]
+    rw [Tape.permutation perm (fun y => e.publish abort y fun z v =>
+      v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)]
     apply Tape.average
     intro p
-    specialize solves nz p
-    dsimp only at solves
-    exact e.release L I l D abort (send (e.inner.clear I w) (e.inner.plan I) e.u p)
-      (t p) solves prior (cap _)
-
-/-- Joint field inversion, before the Merkle digests. Fix a public tape
-and a released inner message y. The OTP and helpers recover one seed.
-This fixes the outer offset even when the outer plan depends on y.
-For each spare value and independent field vector there is one mask draw. -/
-theorem uniqueFields (e : PublicTape) (nz : e.u ≠ 0)
-    (y : Seeds) (fields : Wire) (a : F)
-    (accepted : ∃ p, e.outer y = some p ∧ p.Check (e.claim L I y)) :
-    ∃! coins : Seeds × Masks,
-      send (e.inner.clear I w) (e.inner.plan I) e.u coins.1 = y ∧
-      (e.outer y).map (fun p => p.wire (t coins.1 + scatter coins.2)) = some fields ∧
-      coins.2 spare = a := by
-  obtain ⟨p,chosen,ok⟩ := accepted
-  let perm := exchange (e.inner.clear I w) (e.inner.plan I) nz
-  obtain ⟨r,hr,uniq⟩ := ok.rank.unique (t (perm.symm y)) fields a
-  simp only [chosen,Option.map_some,Option.some.injEq]
-  refine ⟨(perm.symm y,r),⟨perm.apply_symm_apply y,hr⟩,?_⟩
-  rintro ⟨s,m⟩ ⟨hs,hm⟩
-  have eq : s = perm.symm y := perm.injective (hs.trans (perm.apply_symm_apply y).symm)
-  subst s
-  exact Prod.ext rfl (uniq m hm)
+    exact e.branch L I l D abort audit (send (e.inner.clear I w) (e.inner.plan I) e.u p)
+      (t p) (solves nz p) prior (cap _)
 
 end PublicTape
 end Ironwood.Privacy.RS.Concrete

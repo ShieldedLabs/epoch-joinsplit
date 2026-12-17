@@ -5,7 +5,7 @@ public import Ironwood.Outer.Profile
 public import Mathlib.Data.BitVec
 import Mathlib.Tactic.FinCases
 
-/-! RSM2 uses little-endian lane indices and consecutive groups of four
+/-! RSM3 uses little-endian lane indices and consecutive groups of four
 field elements in the same quadratic basis as the inner proof. -/
 
 @[expose] public section

@@ -3,7 +3,7 @@ import Boundary.InnerRounds
 /-! The adversary supplies masked scalars and 31 trial identifiers.
 Neither the coefficients nor any challenge is supplied. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2
+namespace Ironwood.Boundary.RSM3
 open DriftLab Ironwood.Inner Ironwood.Composition Check InnerCheck
 open scoped Classical
 set_option maxHeartbeats 650000
@@ -102,4 +102,4 @@ theorem inner_ok {l : History} {m : InnerProof} {plan : Plan}
   exact first.bind (fun w y => (lastPart I).reduce y (c.unmask w).frob) finalPart
 
 end Proofs
-end Ironwood.Boundary.RSM2
+end Ironwood.Boundary.RSM3
