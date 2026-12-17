@@ -1,7 +1,9 @@
 # RSM2 knowledge soundness
 
 Run `./check rs-knowledge`. Start with [Reference.lean](../../verification/Boundary/Reference.lean).
-Read `knowledge_soundness` and the definitions above the proof section.
+Go straight to `knowledge_soundness`. Its statement contains the whole
+game and the failure event. Read `verify` and `extract` for the algorithms.
+The intervening replay lemmas are internal to the proof.
 The [audit](../../verification/AuditTyped.lean) writes both theorem signatures,
 the oracle equations, the transfer rules and the axiom report to
 `target/typed-review.txt`.
@@ -15,17 +17,19 @@ verifier accepts and the extractor fails to return a transfer opening
 those exact bytes** is at most `q / 2^128 + 4 q (q + 1) / 2^256`.
 
 This is a joint probability. It gives no lower bound on honest acceptance.
-The theorem takes *q* directly from [`maxCalls`](../../verification/Boundary/Ideal.lean), the longest path in the
-combined query tree. This counts repeated keys, speculative trials and
+The theorem uses [`maxCalls`](../../verification/Boundary/Ideal.lean)
+to set *q* to the longest path in the combined query tree. This counts repeated keys, speculative trials and
 verification. The maximum also ranges over branches with inconsistent
 answers to repeated queries, which can make the bound conservative.
-Each new key gets an independent uniform answer. One trial can return many field elements. For example,
+Each new key gets an independent uniform answer. One trial can return
+many field elements. For example,
 a position trial returns a work tag and an ordered sample of distinct
 positions. Each Merkle compression costs one call.
 
 ## What needs human review?
 
-1. **The game.** Read `Proof`, `stamp` and `experiment`. Structured
+1. **The game.** Read `Proof`, `stamp` and the definition of `run` inside
+   `knowledge_soundness`. Structured
    [keys](../../verification/Ironwood/Online/Log.lean) bind the 200 public
    bytes directly, along with the branch identifiers and roots. Merkle
    compression has a separate domain. Check whether that idealization

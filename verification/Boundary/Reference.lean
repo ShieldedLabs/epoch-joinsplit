@@ -14,8 +14,9 @@ The verifier uses the same oracle, so verification reuses earlier answers.
 A trial key includes the 200 statement bytes and the roots of its branch.
 Merkle compression has its own domain. Both kinds of calls count toward q.
 
-Read the definitions above the proof section, then `knowledge_soundness`
-and `extraction_cost`.
+Start with `knowledge_soundness` for the game and failure event. Follow
+`verify` and `extract` for the two algorithms. `extraction_cost` counts the
+work after acceptance.
 -/
 noncomputable section
 namespace Ironwood.Boundary.RSM2.Reference
@@ -97,20 +98,6 @@ def extract (x : Public) (exits : Exits) (log : Commitment.History) : Option Tra
   let packed := Layout.restore p.layout.privateAt (binary kernel.dimensions x) table
   Boundary.decode kernel.dimensions kernel.certificate x packed
 
-abbrev Adversary := Algo Online.Oracle (Public × Proof)
-
-def experiment (adversary : Adversary) : Algo Online.Oracle (Public × Option Exits) :=
-  adversary.bind fun (x,proof) =>
-    (verify kernel p x proof).run.bind fun result => .done (x,result)
-
-/-- Rejecting is never a knowledge failure. An accepted proof must
-yield an opening of these exact bytes under the Recovery rules. -/
-def failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
-  match out with
-  | (_,none) => False
-  | (x,some exits) => ¬∃ transfer, extract kernel p x exits (Online.raw log) = some transfer ∧
-                       Security.Opens x transfer
-
 /-- Costed implementation using an index over the final compression history. -/
 def inspect (x : Public) (z : Exits) (l : Commitment.History) :=
   let index := Index.build l
@@ -186,29 +173,40 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
   rw [trees,back]
   exact result
 
-private theorem bad (adversary : Adversary) (log : Online.Log) (out : Public × Option Exits)
-    (run : (experiment kernel p adversary).replay log = some out)
-    (miss : failure kernel p log out)
-    (safe : Commitment.Safe Commitment.LaneCodec.iv (raw log)) (early : hits log < 1) :
-    Adaptive.Failure (policy kernel p) Setup.standard log := by
-  rw [experiment,Algo.replay_bind,Option.bind_eq_some_iff] at run
-  obtain ⟨⟨x,proof⟩,_,h⟩ := run
-  rw [Algo.replay_bind,Option.bind_eq_some_iff] at h
-  obtain ⟨_|z,ok,eq⟩ := h
+/-! ## Guarantees -/
+
+/-- The adversary and verifier share one oracle. Rejection contributes
+zero to the failure probability. After acceptance, the extractor must
+return a transfer that opens precisely the submitted statement. -/
+theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
+    let run := adversary.bind fun (x,proof) =>
+      (verify kernel p x proof).run.bind fun result => .done (x,result)
+    let failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
+      match out with
+      | (_,none) => False
+      | (x,some exits) =>
+        match extract kernel p x exits (Online.raw log) with
+        | none => True
+        | some transfer => ¬Security.Opens x transfer
+    let q := maxCalls run
+    run.prob failure ≤ (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 := by
+  intro run failure q
+  refine control (policy kernel p) run failure ?_
+  intro log out seen miss safe early
+  unfold run at seen
+  rw [Algo.replay_bind,Option.bind_eq_some_iff] at seen
+  obtain ⟨⟨x,proof⟩,_,verified⟩ := seen
+  rw [Algo.replay_bind,Option.bind_eq_some_iff] at verified
+  obtain ⟨_|z,ok,eq⟩ := verified
   · cases eq
     exact False.elim miss
   · cases eq
     obtain ⟨t,rfl,pass,saved⟩ := accepted kernel p ok
-    exact ⟨t,publicPrefix kernel.dimensions _,pass,
-      fun sol => miss (recover kernel p safe early saved sol)⟩
-
-/-- Joint probability of acceptance and failed extraction for any
-adaptive adversary, charging calls by both parties. -/
-theorem knowledge_soundness (adversary : Adversary) :
-    let run := experiment kernel p adversary
-    let q := maxCalls run
-    run.prob (failure kernel p) ≤ (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 :=
-  control (policy kernel p) _ _ (bad kernel p adversary)
+    refine ⟨t,publicPrefix kernel.dimensions _,pass,?_⟩
+    intro sol
+    obtain ⟨w,found,valid⟩ := recover kernel p safe early saved sol
+    simp only [failure,found] at miss
+    exact miss valid
 
 /-- Inventory for the same extractor, after verification. Each triple
 counts column decodes, positions and the strict degree bound. -/
