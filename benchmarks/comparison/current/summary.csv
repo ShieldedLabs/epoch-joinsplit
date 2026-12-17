@@ -1,9 +1,0 @@
-device,profile,launches,median_proof_bytes,max_proving_peak_bytes,workers_at_peak,max_through_proof_peak_bytes
-iPhone 16,Epoch Fast,25,95948,216991560,10,217597768
-iPhone 16,Epoch Compact,25,72556,220809032,8,220956488
-iPhone 16,Epoch,25,80876,218990408,8,221333296
-iPhone 16,Hinoki,25,63086,411486552,10,593529320
-MacBook Air M4,Epoch Fast,25,95980,222708312,10,222708312
-MacBook Air M4,Epoch Compact,25,72652,233144944,6,233144944
-MacBook Air M4,Epoch,25,80940,238846576,10,238846576
-MacBook Air M4,Hinoki,25,62990,674759976,10,687572072

@@ -14,7 +14,7 @@ COUNTS = [520, 260, 130, 69, 520, 260, 130, 65, 272, 144, 88, 60, 50]
 def check():
     for name in ("src/outer/layout.rs", "verification/Ironwood/Privacy/Inversion/Mask.lean"):
         assert str(COUNTS).replace(" ", "") in "".join((ROOT / name).read_text().split())
-    with (ROOT / "benchmarks/codes/rs-schedule.csv").open() as f:
+    with (ROOT / "benchmarks/codes/schedule.csv").open() as f:
         schedule = list(csv.DictReader(f))
     query = "".join((ROOT / "src/outer/query.rs").read_text().split())
     assert "link::<12>(&codes[0].domain,16,a,b)" in query

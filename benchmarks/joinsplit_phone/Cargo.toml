@@ -1,10 +1,11 @@
 [package]
-name = "phone_rsm1"
+name = "phone_epoch"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [lib]
+name = "phone_bench"
 path = "lib.rs"
 crate-type = ["staticlib"]
 

@@ -92,7 +92,7 @@ For k independent fresh trials, n allowed answers and d exclusions,
 The generic Rust prover tries only nonce zero with work disabled. With
 positive work it can search up to but excluding `u64::MAX`. Exhaustion
 reaches `expect` in the [prover channel](../../src/transcript.rs).
-Recovery also has a separate [wire limit](../protocol/rs.md#wire).
+Recovery also has a separate [wire limit](../protocol/recovery.md#wire).
 A successful search can still return a nonce that fails serialization.
 The per-search formula alone gives no unconditional completeness guarantee.
 

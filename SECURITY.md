@@ -58,13 +58,14 @@ bounds prior leaf queries and `b` bounds subsequent ones. With at most
 averages over fresh draws and does not cover adversarially chosen tapes.
 The sender can detect a dependent query sample. It does not compute
 the local ranks on the realized field draws. Check the
-[rank argument](docs/verification/rs-rank.md) and implementation mapping
+[rank argument](docs/verification/rank.md) and implementation mapping
 before relying on this bound. The theorem does not bound honest rejection.
 
-Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
-boundary. Applying these results to Rust requires checking correspondence
-of the verifier, allocation and seed, as well as the concrete hash and
-randomness assumptions. The extra raw-compression privacy and completeness
+For the knowledge claim, run `./check review` after preparation and follow
+the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
+expands the internal construction for maintainers. Applying these results
+to Rust requires checking correspondence of the verifier, allocation and
+seed, as well as the concrete hash and randomness assumptions. The extra raw-compression privacy and completeness
 definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test

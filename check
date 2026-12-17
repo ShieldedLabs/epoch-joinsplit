@@ -49,12 +49,12 @@ case "${1:-}" in
         lake --wfail build Boundary.InnerSoundness Checks
         lake env lean -DwarningAsError=true AuditInner.lean
         ;;
-    rs)
+    outer)
         cd verification
         lake --wfail build Ironwood.Outer.ReedSolomon Checks
         lake env lean -DwarningAsError=true AuditRS.lean
         ;;
-    rs-knowledge)
+    reference)
         cd verification
         lake --wfail build Boundary.Reference Checks
         mkdir -p ../target
@@ -64,7 +64,7 @@ case "${1:-}" in
         }
         echo "Read verification/Boundary/Reference.lean and verification/AuditTyped.lean"
         ;;
-    rs-placement)
+    placement)
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
         trap 'rm -rf "$tmp"' EXIT
@@ -76,7 +76,7 @@ case "${1:-}" in
         lake --wfail build Boundary.Placement
         lake env lean -DwarningAsError=true --run CheckPlacement.lean "$tmp/table"
         ;;
-    rs-privacy)
+    privacy)
         python3 benchmarks/offline-privacy/check.py
         cargo test --release --locked --lib outer::query
         cargo test --release --locked --lib outer::privacy_mask_prefixes
@@ -112,7 +112,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|review|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|placement|privacy|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

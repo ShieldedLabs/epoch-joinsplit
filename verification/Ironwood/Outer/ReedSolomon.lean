@@ -6,7 +6,7 @@ public import Mathlib.RingTheory.Polynomial.Basic
 
 /-! Ordinary Reed–Solomon over any distinct positions, in any polynomial
 basis. The Johnson certificates for the first two stages are
-specific to this profile. All stages share one polynomial decoder. -/
+specific to the Recovery schedule. All stages share one polynomial decoder. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.RS

@@ -2,8 +2,8 @@ module
 public import Ironwood.Outer.Routes
 
 /-! Compose two links and a terminal disclosure on a single oracle.
-The schedules, words and column readers may differ at each stage. Both
-profiles end with the same 128-element terminal reconstruction. -/
+The schedules, words and column readers may differ at each stage.
+The final stage reconstructs one column of 128 elements. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer

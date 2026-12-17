@@ -2,9 +2,10 @@ import Checks
 import Boundary.Reference
 
 /-!
-# Recovery knowledge review
+# Reference implementation audit
 
-Run ./check rs-knowledge. Read Reference.lean for the verifier, extraction
+For the knowledge claim, start with ./check review. For implementation details,
+run ./check reference. Read Reference.lean for the verifier, extraction
 algorithm and failure event. This audit expands the surrounding definitions
 that give the two statements their meaning. The import guard and axiom
 check below also cover the proofs that connect the verifier to replay.

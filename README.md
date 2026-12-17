@@ -5,7 +5,7 @@ that two input notes can be spent, two output notes are formed correctly, and
 the signed balance agrees with the public transaction. A Rust prover and
 verifier run the complete protocol using ordinary Reed–Solomon codes.
 
-[Transaction specification](lean/README.md) · [Circuit proof](docs/verification/circuit.md) · [Inner proof](docs/verification/inner.md) · [Protocol](docs/protocol/rs.md) · [Benchmarks](benchmarks/README.md)
+[Transaction specification](lean/README.md) · [Circuit proof](docs/verification/circuit.md) · [Inner proof](docs/verification/inner.md) · [Protocol](docs/protocol/recovery.md) · [Benchmarks](benchmarks/README.md)
 
 ## Run one transaction
 
@@ -65,14 +65,14 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | --- | --- |
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
-| `./check rs` | Audits the fixed-word RS proof and its dependency list. |
+| `./check outer` | Audits the Reed–Solomon agreement bound and its dependencies. |
 | `./check review` | Matches the Recovery kernel and parameters, audits the costed theorem and builds the reader. Run after preparation. |
-| `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
-| `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
-| `./check rs-privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
-| `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
+| `./check reference` | For maintainers, audits the reference implementation behind the knowledge theorem. |
+| `./check placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
+| `./check privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
+| `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
-| `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |
+| `./check pricing` | Checks the Recovery schedule and calculates wire costs with Python 3. |
 
 The [Rust example](examples/recovery.rs) is the shortest tour of the API.
 The [inner paper](docs/protocol/inner.pdf) explains the reduction. The

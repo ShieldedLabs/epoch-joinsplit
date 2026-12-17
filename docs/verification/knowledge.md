@@ -17,8 +17,8 @@ proves that each pad reads the result of its own parser from one shared
 draw. This local fact alone gives no correspondence with Rust.
 
 The rest of this document describes the underlying construction for proof
-maintainers. Run `./check rs-knowledge` to inspect the original
-[reference](../../verification/Boundary/Reference.lean). Its
+maintainers. Run `./check reference` to inspect the
+[reference implementation](../../verification/Boundary/Reference.lean). Its
 [audit](../../verification/AuditTyped.lean) writes the statements, oracle
 equations, transfer rules and axiom report to `target/typed-review.txt`.
 
@@ -81,8 +81,8 @@ layout can prevent honest proofs from passing.
 
 To apply the theorem to the Rust allocation, use the checked placement's
 [`p.layout`](../../verification/Boundary/Layout.lean) and compare the
-addresses with the implementation. The [Recovery privacy proof](rs-rank.md)
-uses coverage to establish the bridge equation. `./check rs-placement`
+addresses with the implementation. The [Recovery privacy proof](rank.md)
+uses coverage to establish the bridge equation. `./check placement`
 checks the exported allocation for this application.
 
 ### What binds the statement?
@@ -112,7 +112,7 @@ makes no concrete BLAKE3 security claim.
    proves that, outside the charged events, these words agree with
    the earlier snapshots used in the soundness proof. The extractor
    can wait for the completed log.
-4. Work backwards through the [three stages](../protocol/rs.md).
+4. Work backwards through the [three stages](../protocol/recovery.md).
    At each stage the recovered child and the fold path select the
    agreement set. Use that set to decode each parent lane. The
    [list bounds](../../verification/Ironwood/Outer/ReedSolomon.lean) control error
