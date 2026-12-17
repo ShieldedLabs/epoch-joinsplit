@@ -132,8 +132,12 @@ combines these results for the translated `outer::opening::authenticate`.
 Given the aligned reader, path, positions, values, transmitted lanes and
 stage dimensions, a successful call returns precisely the sibling slice
 used by `Tree.batch`, checks the expected root and advances the reader by
-32 bytes per sibling. This result still needs the calling stage to
-establish those inputs and absorb the returned digests.
+32 bytes per sibling. [Opening.lean](../../verification/Rust/Opening.lean)
+composes the production field read and authentication with any continuation
+of `Opening.authenticate`. The continuation sees the channel state after
+the fields and the shared history after the Merkle queries. The caller
+still needs to establish the path, positions, values and dimensions,
+and absorb the returned digests in order.
 
 ### Outstanding obligations
 

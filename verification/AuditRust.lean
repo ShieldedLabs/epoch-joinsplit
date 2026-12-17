@@ -1,6 +1,6 @@
 import Checks
 import Rust.Knowledge
-import Rust.Authentication
+import Rust.Opening
 import Rust.OuterFields
 import Rust.OuterDraw
 import Rust.FriendlyPoint
@@ -47,6 +47,7 @@ open Ironwood.Verifier.Rust
 #check OuterMerkle.reconstruct_leaf_eq
 #check OuterMerkle.inverse
 #check OuterMerkle.authenticate_eq
+#check OuterMerkle.opening
 #check Wire.initial
 #check Wire.positions
 #check Wire.finish
@@ -85,7 +86,7 @@ run_cmd auditAxioms [
   ``Wire.digest, ``Wire.window, ``Wire.advance,
   ``OuterMerkle.toDigest_inj, ``OuterMerkle.digest_eq_spec, ``OuterMerkle.hash_parent_with_eq,
   ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,
-  ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq,
+  ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq, ``OuterMerkle.opening,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
