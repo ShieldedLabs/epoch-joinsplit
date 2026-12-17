@@ -64,18 +64,51 @@ samples the remaining digests. The observer can query adaptively.
 #check Drift.Core.Hides.average
 
 /-!
-## Experimental offline alternative
+## TS02 candidate, outer protocol alone
 
-Neither experiment in `Offline.privacy` branches on rank. Inspect the
-`once` and `line` hypotheses. Applying it to the proposed RS basis still
-requires constructing the concrete polynomial, checking its degree and
-specialization, and proving that every failed check forces a root.
+Read `allQueries` and `Certificate` together. The latter is an input.
+There is no Lean proof that TS02 supplies it. RSM2 above retains its
+per-proof release check. These experiments share the field view,
+indexed leaf oracle and simulator. Neither verifies Fiat–Shamir.
+
+For any distinct query sets fixed independently of the field draws,
+a reviewer must match the public plan to the encoder and check
+
+1. `Bases` and `Equations` for the actual public coefficients.
+2. `Costs` on individual mask coordinates.
+3. `possible` in `Certificate`. This is the main algebraic argument.
+   Read the review next to the structure and check the three small
+   finite-field computations in benchmarks/offline-privacy/response.py.
+
+Lean derives replay, the total degree, movement at every unopened
+position and the final distinguishing bound from those inputs.
 -/
-#check Offline.Top.det
-#check Offline.normalize
-#check Offline.moves
-#check Offline.failure
-#check Offline.privacy
+#check Offline.allQueries
+#print Offline.ts02
+#print Offline.Certificate
+#print Offline.score
+#print Offline.direction
+#print Offline.Bases
+#print Offline.Equations
+#print Offline.Head
+#print Offline.pairings
+#print Offline.Batches
+#print Offline.Costs
+#print Offline.Entries
+#print Offline.stageCost
+#print Offline.budget
+
+/-! Fixed encoder and checks supporting the algebraic argument. -/
+#print Offline.recode
+#print Offline.Taps.tails
+#print Offline.Taps.initial
+#print Offline.Taps.middle
+#check Offline.Taps.eliminate
+#check Offline.Taps.initial_quiet
+#check Offline.Taps.middle_quiet
+#check Offline.Equations.replay
+#check Offline.Costs.bound
+#check Offline.check
 
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
@@ -86,5 +119,6 @@ run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Plan.FullRank.bijective, ``Plan.FullRank.unique, ``PublicTape.uniqueFields,
   ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy,
-  ``Offline.Top.det, ``Offline.normalize, ``Offline.moves,
-  ``Offline.failure, ``Offline.privacy]
+  ``Offline.Taps.ordered, ``Offline.Taps.eliminate, ``Offline.Taps.initial_quiet,
+  ``Offline.Taps.middle_quiet, ``Offline.Equations.replay, ``Offline.Costs.bound,
+  ``Offline.cramer, ``Offline.full, ``Offline.check, ``Offline.privacy, ``Offline.allQueries]

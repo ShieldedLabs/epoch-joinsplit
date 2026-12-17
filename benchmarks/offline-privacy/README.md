@@ -1,4 +1,11 @@
-# One offline test for a proposed RS basis
+# Offline outer privacy
+
+Start with the [two-stage shear](shear.md). This is the current candidate.
+The remaining experiments record alternatives and counterexamples.
+
+## Earlier three-stage alternative
+
+For the unchanged basis, see the [sorted query check](guard.md).
 
 This is a design experiment. The Rust basis and prover are unchanged. Run `python3 benchmarks/offline-privacy/check.py` with NumPy.
 It takes no witness, circuit, sampled query positions or proof. The seed
@@ -92,35 +99,11 @@ each chosen b-by-b minor of the adjugate direction, now in weight degree
 on the t openings and cannot vanish anywhere else. This proves movement
 simultaneously at all hidden positions on good field draws.
 
-## What Lean checks
+## Lean status
 
-[Offline.privacy](../../verification/Privacy/Offline.lean) compares the
-outer real and simulated views averaged over independent uniform field
-challenges and public mask weights. Neither side performs a rank check.
-It assumes a polynomial certificate. Use `./check rs-privacy` to inspect
-the exact hypotheses and audit their dependencies.
-
-The line through a public weight vector w is w + s u. The direction u
-is fixed by the offline evaluation. Uniform w stays uniform for each s.
-The determinant along this line has degree at most 26 when only the
-26 sumcheck coordinates vary affinely. `Top.det` identifies its top
-coefficient from the corresponding coefficients of the matrix entries.
-This step allows arbitrary application offsets in the affine entries.
-
-For the proposed certificate, multiply the determinant and the three
-movement minors. The four line budgets are 26, 26, 26 and 52. Include
-the terminal and scalar exceptions as factors constant along the line.
-For a nonzero mask multiplier one can absorb it into uniform weights.
-For the resulting degree budget 130, the proposed remaining challenge
-budget is 71,889. The concrete obligations are still open.
-
-* `once` requires proving the common top coefficient is nonzero at the
-  offline evaluation. This includes the finite-field representation.
-* `line` requires relating the actual coefficient updates, RS bases,
-  projections, replay identities and leaf conditions to this product
-  for every base point. The generic normalization and root-count lemmas
-  do not yet instantiate these maps.
-* The degree bound and public-coin sampling law need concrete proofs.
+The [outer theorem](../../verification/Privacy/Offline.lean) now uses the
+actual field transcript and four fixed lanes. The older three-stage
+calculation below has a different degree budget.
 
 ## Candidate bound and limits
 
@@ -221,3 +204,206 @@ operation. This is a dependency count, not an operation count. The
 [terminal contraction](../../src/frobenius/evaluate.rs) currently exploits
 a product of fold weights. A link change needs a new contraction or
 corrections for those paths. The prefix proposal keeps that product intact.
+
+## Screening query positions on the unchanged basis
+
+This experiment rules out two tempting shortcuts. A failed square rank
+test defeats this particular bijection argument. It does not prove leakage.
+
+* **Exclude 0 and 1.** For w equal to the next width, take an old x in
+  [2w,4w). Its high basis coordinates are (u,1,0,…). Next positions
+  2 and 3 give (2,1,0,…) and (3,1,0,…). Each lane evaluation is affine
+  in u, so these two leaves determine the old reading. The two links
+  hit this pattern with probabilities 3.49e-11 and 5.91e-11 respectively.
+* **Limit local clusters.** Even two positions per occupied block can be
+  too many. At 2i and 2i+1 all basis coordinates except the first agree.
+  Adding the two readings U+xV and U+(x+1)V recovers V. The odd
+  coefficients alone support only 319 or 216 mask coordinates. The
+  [image comparison below](#mask-image-versus-full-image) accounts for
+  each observation of those coordinates.
+
+[filter.py](filter.py) considers a stronger rule. In samples one and two
+allow at most three positions beyond the first in each occupied block
+**summed over all blocks** of width 16 and 32 respectively. In samples
+two and three omit 0 and 1 and take at most one from each aligned pair
+below 64. The script checks a necessary dimension inequality for low
+prefixes and bands [B,2B) of power-of-two size B. The old upper-coordinate
+functionals on each such range span at most B dimensions per lane since
+all high bits from log₂ B on are fixed. Each of m new readings there
+removes a dimension from that span by interpolation. The remaining rank
+is at most the smaller of B−m and the lane's free dimension. Staying
+below this upper bound cannot establish independence.
+
+The honest sender can skip a whole candidate in
+[positions](../../src/outer/exchange.rs) and try the next nonce. Keep
+the verifier unchanged and charge every attempted nonce in extraction.
+[Disclosure.average](../../verification/Ironwood/Outer/Disclosure.lean)
+then still concerns the original tagged draw. The simulator must perform
+the same public filtering. The ideal independent-draw estimates bound
+extra expected query grinding by 0.000001%, 0.0293% and 0.0169%.
+These are nonce counts, not wall times.
+
+[query_probe.rs](query_probe.rs) uses the production rank checker with
+the top weight contribution. It checks 512 pseudorandom and 256
+structured eligible examples. The 96 forced failures and 64 passing
+controls outside the filter illustrate its conservatism. The probe
+constructs eligible examples incrementally for stress testing. Only the
+whole-candidate rule is used in the probability calculation. Neither
+test proves a common nonzero specialization or movement for all
+eligible sets. The production check remains necessary on this evidence.
+
+Run from the repository root. The scratch copy gives the probe access
+to private Rust modules without adding an interface to the library.
+
+```sh
+python3 benchmarks/offline-privacy/filter.py
+mkdir -p target
+lab=$(mktemp -d "$PWD/target/query-probe.XXXXXX")
+cp -R Cargo.toml Cargo.lock src "$lab/"
+ln -s "$PWD/fixtures" "$lab/fixtures"
+cp benchmarks/offline-privacy/query_probe.rs "$lab/src/outer/experiment.rs"
+echo 'pub mod experiment;' >> "$lab/src/outer/mod.rs"
+echo 'fn main() { epoch_joinsplit::outer::experiment::run() }' > "$lab/src/main.rs"
+CARGO_PROFILE_RELEASE_LTO=off cargo run --manifest-path "$lab/Cargo.toml" --locked --release
+```
+
+## Mask image versus full image
+
+Fix the public claim and the challenge tape. Let D be the difference
+map for the outer field transcript. Let M be the mask subspace and H
+the kernel of the public claim. Since M lies in H, the condition for
+uniform simulation over all solutions of that claim is
+
+    rank(D restricted to M) = rank(D restricted to H).
+
+The simulator can run on a public solution plus uniform masks. The
+actual placed witness differences may span less than H. A strict gap
+here invalidates the general outer claim argument, without exhibiting
+two different valid JoinSplit witnesses. The production release check
+also rejects the singular examples.
+
+[image.rs](image.rs) uses all 2,248 masks, including the spare. Its
+coordinates are the 2,247 fields described above. At fixed claim the
+announcement is recoverable by reversing the running sumcheck target,
+since all the mix terms are known and the mask multiplier is nonzero.
+The probe checks the terminal head and uses both the homogeneous weight
+part alone and a synthetic dense application with OOD and link mixing.
+The application vanishes at mask addresses before the weights are installed.
+
+For each stage, eliminate opened evaluations by interpolation and solve
+for lane zero in terms of the next word. Pivot the remaining forms on
+the other lanes. Carry every unpivoted combination as a linear form on
+the next word. Only combinations left after the last stage represent
+lost dimensions, since the terminal word is observed. In the full-input
+calculation the first stage already has full local rank using masks.
+Any second word is reachable by changing the first lane. For a nonzero
+synthetic claim, an independent direction on the last pair of input
+coordinates can correct the claim without changing the folded word.
+The probe checks this condition. Local masks can then correct the
+first-stage observations. All later stages use the full input space.
+
+| Cases | Configuration | Mask rank | Full rank | All hidden leaves move |
+|---|---|---:|---:|---|
+| 0, 6 | Ordinary sample or one pair below threshold | 2,247 | 2,247 | Yes |
+| 1–3 | Single collision at 0, 1, or the band [2,4) | 2,246 | 2,246 | Yes |
+| 10 | Both 0 and 1 collisions | 2,245 | 2,245 | Yes |
+| 7 | Nine pairs at link one or ten at link two | 2,246 | 2,247 | Yes |
+| 4, 5 at link one | Half of two blocks with position 2 open, or one entire block | 2,247 | 2,247 | No |
+| 4, 5 at link two | Same two patterns | 2,239 | 2,246 | No, yes respectively |
+| 8 | Five consecutive hits per block, links one and two | 2,233 / 2,241 | 2,247 | Yes |
+| 9 | Five spaced hits per block, links one and two | 2,247 | 2,247 | No / yes |
+
+Each positive leaf result uses a direction in the kernel and an exhaustive
+scan with the production encoder. For a negative result the probe checks
+a stationary unopened leaf against a basis of the whole mask kernel.
+In cases 4 and 5 at the first link the entire third word is stationary.
+These are fixed-tape computations. They establish neither an overall
+error bound nor a Lean theorem.
+
+## Counting an obstruction
+
+Take an aligned pair 2i, 2i+1 in an old sample. The two folded answers
+differ by an evaluation of the odd part V of the next input, since the
+old basis coordinates above bit zero coincide. The next sample reveals
+all odd lanes. Each anchor value and its slope determine the odd endpoint,
+and each fresh pair includes that endpoint. Finally, subtracting the
+first sumcheck constant from the running target gives the odd dot product.
+
+| Next stage | Odd mask dimension | Current openings | OOD | Dot product | Pairs to exceed dimension |
+|---|---:|---:|---:|---:|---:|
+| Second | 319 | 8 × 38 | 6 | 1 | 9 |
+| Third | 216 | 16 × 11 | 30 | 1 | 10 |
+
+This counts observations of V alone. The slope U+V also involves even
+coordinates, so simply assigning the odd mask budget to the slope
+would be unjustified.
+
+For t positions uniformly sampled without replacement from N, exactly
+k complete pairs occur in
+
+    choose(N/2,k) choose(N/2-k,t-2k) 2^(t-2k)
+
+of the choose(N,t) subsets. Run [pairs.py](pairs.py) for the exact tail
+calculation and a sufficient event for a strict gap. The two tails are
+about 2^-107.37 and 2^-115.75. These bound only this pair pattern.
+
+Here is the argument for the sufficient event, in the ideal independent
+public-coin experiment before any release check. Fix the public linear
+claim before the outer fold and weight draws, with zero coefficients
+at mask addresses. Use an independent nonzero mask multiplier.
+
+1. Require exactly k pairs in distinct aligned blocks of the next width
+   w. Conditional on k, the k full pairs are a uniform subset of the N/2
+   pair indices. The fraction in distinct blocks is
+   choose(N/w,k) (w/2)^k / choose(N/2,k).
+2. Restrict the old readings to lane 1. The first k degrees in this lane
+   are products of the old normalized coordinates starting at bit log₂ w.
+   They have degrees 0 through k−1 in the first such coordinate, by the
+   quadratic recurrence. Its kernel on the old domain is precisely the
+   first w points. Distinct blocks therefore give independent readings.
+3. After i new readings on this lane, extend to the first k+i+1 degrees.
+   There is a nonzero polynomial of degree at most k+i annihilated by
+   those k+i forms. It already vanishes at i sampled positions. At most
+   k remaining positions can fail to extend independence. Sum k/(M−i)
+   over the draws in the next domain of size M. The other odd lanes
+   contribute independent interpolation blocks on those same positions.
+4. Each OOD evaluation extends the span except with probability at most
+   d/2^128, where d is the number of remaining bits in V. Evaluate any
+   nonzero vector annihilated by the previous forms as a multilinear
+   polynomial. The first OOD form also has a nonzero coefficient outside
+   the odd mask prefix except with that same error bound, by testing
+   one fixed coordinate there.
+5. There are now as many independent forms as odd mask coordinates,
+   and their span differs from the coordinate subspace on that prefix.
+   At each odd mask address the public dot product has an independent
+   weight from the corresponding original address with all prior lane
+   bits zero. Its multiplier is nonzero unless a prior fold is one.
+   Condition on all other weights. This last form extends the span
+   except with probability at most 1/2^128.
+6. The full odd word is reachable even at fixed public claim unless
+   that claim lies in the pullback of the odd-word forms. For a nonzero
+   claim this requires a fixed nonzero pair of its coefficients to be
+   proportional to (1−r,r) at the first fold, costing at most 1/2^128.
+   The zero claim imposes no restriction.
+
+Thus for the broad outer relation the probability of a strict image gap
+is at least 4.76e-33 from the first link alone, under those hypotheses.
+This lower bound cannot be used as an upper bound on all other failures.
+An honest sender could reject these pair counts using sorted indices,
+charging each nonce as above. That still leaves other clusters and the
+separate hidden-leaf condition to settle.
+
+To reproduce the image experiment from the repository root, run
+
+```sh
+python3 benchmarks/offline-privacy/pairs.py
+mkdir -p target
+lab=$(mktemp -d "$PWD/target/image-probe.XXXXXX")
+cp -R Cargo.toml Cargo.lock src "$lab/"
+ln -s "$PWD/fixtures" "$lab/fixtures"
+cp benchmarks/offline-privacy/{image,guard,shear}.rs "$lab/src/outer/rank/"
+echo 'pub mod image;' >> "$lab/src/outer/rank.rs"
+echo 'pub fn image_probe() { rank::image::run(); rank::image::guard::run(); rank::image::shear::run() }' >> "$lab/src/outer/mod.rs"
+echo 'fn main() { epoch_joinsplit::outer::image_probe() }' > "$lab/src/main.rs"
+CARGO_PROFILE_RELEASE_LTO=off cargo run --manifest-path "$lab/Cargo.toml" --locked --release
+```

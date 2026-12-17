@@ -78,7 +78,7 @@ def exchange(index, taps):
     return perm[index]
 
 
-def make(seed, links=False):
+def make(seed, links=False, *, fixed_folds=None):
     """Build pullbacks on just the 2248 scatter addresses at formal scale zero."""
     rng = np.random.default_rng(seed)
 
@@ -86,6 +86,8 @@ def make(seed, links=False):
         return rng.integers(2, 256, n, dtype=np.uint8)
 
     R = rng.integers(2, 256, 13, dtype=np.uint8)
+    if fixed_folds is not None:
+        R = fixed_folds
     weights = rand(n)
     # Keep the top homogeneous part in the public weight vector.
     # Each sumcheck output uses the same weights folded as the masks.
@@ -158,20 +160,16 @@ def make(seed, links=False):
     return np.array(A), stages
 
 
-# Fixed XOR source indices for the first two encoders. Chosen once by
-# taking the mask columns left free after removing the 94 link equations.
-TAPS = (
-    np.fromstring(
-        "637, 658, 662, 666, 670, 674, 678, 682, 686, 690, 694, 698, 702, 706, 708, 710, 714, 716, 718, 722, 724, 726, 730, 732, 734, 738, 740, 742, 746, 748, 750, 754, 756, 758, 762, 764, 766, 770, 772, 774, 780, 788, 792, 796, 804, 812, 820, 824, 828, 836, 840, 856, 872, 888, 904, 920",
-        sep=",",
-        dtype=int,
-    ),
-    np.fromstring(
-        "429, 431, 494, 498, 502, 506, 510, 514, 518, 522, 526, 530, 534, 538, 542, 546, 550, 554, 558, 562, 566, 570, 636, 644, 652, 660, 668, 676, 684, 692, 700, 708, 920, 936, 952, 968, 984, 1552",
-        sep=",",
-        dtype=int,
-    ),
-)
+def tails(start, sizes):
+    """Take the last marks in each odd prefix, skipping the spare at fold 13."""
+    out = []
+    for i, size in enumerate(sizes):
+        end = counts[start+i] - int(start+i == 12)
+        out.extend((2*j + 1) << i for j in range(end-size, end))
+    return np.array(out)
+
+
+TAPS = (tails(4, [1, 32, 16, 7]), tails(8, [2, 20, 10, 5, 1]))
 
 
 def run(s, links=False):
