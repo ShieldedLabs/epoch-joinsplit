@@ -67,7 +67,7 @@ def mixRate : Keys F I D a b j → ℝ
   | _ => 0
 
 def sampling : Entry (Oracle O F I a b j) → ℝ
-  | ⟨.outside (.positions z _),c⟩ => L.sampleLoss z (reveal c)
+  | ⟨.outside (.positions z _),c⟩ => L.sampleLoss z c
   | _ => 0
 
 def mixing : Entry (Oracle O F I a b j) → ℝ
@@ -99,8 +99,8 @@ theorem sample_sound : Accounted (L.sample O) (Log.weightedCount sampleRate) := 
     | outside d =>
       cases d with
       | positions z i =>
-        exact reveal_bound (L.sampleLoss z) (Disclosure.average L.old L.decode z.1 ((z.2.candidate L.next).map L.layout.symm)
-          cert.correct le_rfl cert.price)
+        exact Disclosure.average L.old L.decode z.1 ((z.2.candidate L.next).map L.layout.symm)
+          cert.correct le_rfl cert.price
       | _ => simp [sampling,sampleRate]
     | _ => simp [sampling,sampleRate]
   intro l z i y run w
@@ -109,8 +109,8 @@ theorem sample_sound : Accounted (L.sample O) (Log.weightedCount sampleRate) := 
   obtain ⟨c,hc,eq⟩ := Option.bind_eq_some_iff.mp run
   cases eq
   refine ⟨_,Log.mem_of_lookup hc,?_⟩
-  change Reservation I j at c
-  have nn := L.sample_nn z (reveal c)
+  change Sample I j at c
+  have nn := L.sample_nn z c
   simp only [opened,marked,sampling]
   by_cases bad : L.bad z.2.points
   · simpa only [ite_eq_left bad,sub_self] using nn
@@ -120,8 +120,8 @@ theorem sample_sound : Accounted (L.sample O) (Log.weightedCount sampleRate) := 
     obtain ⟨t,rfl,agrees,valid,pass⟩ := hit
     have fixed := z.2.fixed L.next (cert.unique _ bad) agrees
     have tag : c.1 = 0 := valid.2.2.1
-    simp only [sampleLoss,reveal,tag,ite_true,fixed,Option.map_some]
-    exact Disclosure.covers L.old L.decode z.1 _ c.2.1 pass
+    simp only [sampleLoss,tag,ite_true,fixed,Option.map_some]
+    exact Disclosure.covers L.old L.decode z.1 _ c.2 pass
   · have base := best_nonneg L.old z.1
     unfold priorCredit
     split <;> linarith

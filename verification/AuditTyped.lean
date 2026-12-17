@@ -17,7 +17,9 @@ can interleave arbitrary trials, branch, retry and finally pick any
 transcript in the log. The public statement rule may use earlier answers.
 Check the cutoff at the first inner or bridge trial of each branch.
 The bound covers the joint event of acceptance and extraction failure.
-It includes the queries needed to verify the submitted transcript. -/
+It includes the queries needed to verify the submitted transcript.
+A position reply is a work tag and an ordered sample without replacement.
+Generating that sample from bytes is outside this theorem. -/
 #check end_to_end
 #print Guarantee
 #print RSM2.Typed.failure
@@ -27,6 +29,9 @@ It includes the queries needed to verify the submitted transcript. -/
 #print Online.Context
 #print Online.Input
 #print Online.Reply
+#print Outer.Link.Sample
+#print Outer.Link.Result
+#print Outer.Terminal.Coins
 #print Composition.Adaptive.prior
 
 /-! ## 2. What counts as acceptance?

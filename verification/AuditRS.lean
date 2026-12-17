@@ -16,7 +16,13 @@ run_cmd do
     unless actual.contains file do
       throwError "Unused RS dependency {file}"
 
+-- Both techniques bound the same agreement-set problem. The encoder
+-- supplies the intersection bound once for all three stages.
+#print Drift.Coding.ListBound
+#check Ironwood.Outer.RS.Code.bounds
 run_cmd auditAxioms [
+  ``Drift.Coding.ListBound.johnson,
+  ``Drift.Coding.ListBound.packing,
   ``Ironwood.Outer.Block.through_sound,
   ``Ironwood.Outer.Chain.honest,
   ``Ironwood.Outer.Chain.sound,

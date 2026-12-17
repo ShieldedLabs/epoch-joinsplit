@@ -10,7 +10,9 @@ For any adaptive run of at most *q* calls, the probability that **any**
 accepted transcript in its log fails to yield a valid opening is at most
 `q / 2^128 + 4 q (q + 1) / 2^256`. The budget covers the entire run,
 including verification. A structured trial can supply many field elements
-in one call. A Merkle compression costs one call.
+in one call. A position query returns a work tag and an ordered sample
+of distinct positions. The byte sampler and its exhaustion behavior
+are outside this model. A Merkle compression costs one call.
 
 A rule binds the 200 public bytes using the history strictly before the
 first inner or bridge trial for that branch. The adversary can choose

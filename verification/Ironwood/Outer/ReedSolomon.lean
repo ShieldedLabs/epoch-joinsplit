@@ -1,8 +1,7 @@
 module
 public import Ironwood.Outer.Execution
 public import Ironwood.Outer.Extract
-public import Ironwood.Outer.Johnson
-public import Ironwood.Outer.Interpolation
+public import Drift.Coding.ListBounds
 public import Mathlib.RingTheory.Polynomial.Basic
 
 /-! Ordinary Reed–Solomon over any distinct positions, in any polynomial
@@ -67,6 +66,24 @@ def component (word : s.Word F) (size : 2^s.shape.m ≤ s.cutoff + 1) : Block s 
   ⟨c.encode,word,Coding.Decode.single c.read,
     Coding.Decode.disclosure (s := s.shape) (s.view c.encode word) c.read (c.correct size)⟩
 
+/-- All three stages use the same reduction to a set-counting problem.
+Two distinct candidate columns cannot share a full dimension of hits. -/
+theorem bounds [Fintype F] (dim : 2^s.shape.m ≤ s.cutoff + 1)
+    (bound : Drift.Coding.ListBound s.Position (2^s.shape.m) (s.cutoff + 1) s.scalar) :
+    s.CodeBounds c.encode := by
+  refine ⟨?_,fun S h => c.unique S (dim.trans h)⟩
+  intro word
+  let hits (x : s.Column F) := univ.filter fun i => c.encode x i = word i
+  apply bound _ hits (fun _ h => (mem_filter.mp h).2)
+  intro x _ y _ ne
+  apply lt_of_not_ge
+  intro large
+  apply ne (c.unique _ large x y ?_)
+  intro i hi
+  let : DecidableEq s.Position := Classical.typeDecidableEq _
+  obtain ⟨l,r⟩ := mem_inter.mp hi
+  exact (mem_filter.mp l).2.trans (mem_filter.mp r).2.symm
+
 end Code
 
 /-- Keep the same entry and fold argument for both early stages. -/
@@ -114,13 +131,20 @@ theorem implements : (chain a b z x y w).Implements (readers a b z) :=
 
 variable [Fintype F]
 
+set_option exponentiation.threshold 1428 in
+/-- At 134 hits, use disjoint 128-subsets instead of the Johnson bound. -/
+theorem final_bounds : Third.schedule.CodeBounds z.encode := by
+  refine z.bounds (by decide) (Drift.Coding.ListBound.packing (by decide) ?_)
+  simp only [Fintype.card_fin]
+  rw [Nat.choose_eq_descFactorial_div_factorial,Nat.choose_eq_descFactorial_div_factorial]
+  decide +kernel
+
 theorem valid : (chain a b z x y w).Valid := by
-  refine ⟨initial_valid,middle_valid,initial_price,middle_price,?_,?_,?_⟩
-  · exact Schedule.of_johnson (a := initial) (enc := a.encode) a.unique
-      (by decide) (by decide) (by decide +kernel)
-  · exact Schedule.of_johnson (a := middle) (enc := b.encode) b.unique
-      (by decide) (by decide) (by decide +kernel)
-  · exact Third.of_interpolation z.encode z.unique
+  refine ⟨initial_valid,middle_valid,initial_price,middle_price,
+    a.bounds (by decide) ?_,b.bounds (by decide) ?_,final_bounds z⟩
+  all_goals
+    refine Drift.Coding.ListBound.johnson (by decide) ?_ ?_ ?_
+    all_goals simp only [Fintype.card_fin]; decide +kernel
 
 set_option synthInstance.maxSize 2048 in
 /-- No list, setup goodness or ideal decoder premise. The three partial

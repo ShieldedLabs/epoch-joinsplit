@@ -55,10 +55,12 @@ reproduce this vector. These tests cover execution and rejection cases.
 ## Why the extra 928 bytes?
 
 The [fixed-word proof](../../verification/Ironwood/Outer/ReedSolomon.lean)
-uses [Johnson counting](../../verification/Ironwood/Outer/Johnson.lean)
-at the first two stages and [interpolation](../../verification/Ironwood/Outer/Interpolation.lean)
-at the exit. Entry checks distinguish candidate polynomials. Fresh
-points constrain the possible parent and child pairs at each fold.
+reduces all three stages to the same [agreement-set bound](https://github.com/ShieldedLabs/drift/blob/8d8751d017a6933429ff3126f40306d7185a0b25/Drift/Coding/ListBounds.lean).
+Two distinct candidates share fewer than the code dimension in agreeing
+positions. The first two stages use Johnson counting. At the exit, each
+candidate owns a disjoint family of 128-subsets of its 134 or more hits.
+Entry checks distinguish candidate polynomials. Fresh points constrain
+the possible parent and child pairs at each fold.
 The prior RSM1 schedule falls outside these sufficient bounds.
 
 * Two first-stage answers plus two slopes at each of four folds add 10 field elements.

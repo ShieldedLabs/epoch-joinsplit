@@ -9,7 +9,7 @@ path = ".."
 [[require]]
 name = "drift"
 git = "https://github.com/ShieldedLabs/drift.git"
-rev = "919adb91e85075ee51b28b1bfd0878930332732d"
+rev = "8d8751d017a6933429ff3126f40306d7185a0b25"
 
 [[lean_lib]]
 name = "Ironwood"

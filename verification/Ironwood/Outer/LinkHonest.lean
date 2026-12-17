@@ -88,7 +88,7 @@ theorem sample_honest : Preserves (L.sample O) (L.markedOK t)
   obtain ⟨i,hs,rfl,rfl⟩ := run
   obtain ⟨c,hc⟩ := search_replay _ _ hs
   simp [Algo.replay] at hc
-  exact ⟨⟨z,i.1,reveal c⟩,by simp [sample,Algo.replay,hc],inv⟩
+  exact ⟨⟨z,i.1,c⟩,by simp [sample,Algo.replay,hc],inv⟩
 
 omit [Fintype F] [Fintype I] in
 theorem mix_honest : Preserves (L.mix O) (fun y => L.markedOK t y.prior) (L.mixedOK t) := by

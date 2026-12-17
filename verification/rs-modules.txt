@@ -18,8 +18,6 @@ Ironwood/Outer/Execution.lean
 Ironwood/Outer/Extract.lean
 Ironwood/Outer/Fold.lean
 Ironwood/Outer/Honest.lean
-Ironwood/Outer/Interpolation.lean
-Ironwood/Outer/Johnson.lean
 Ironwood/Outer/Join.lean
 Ironwood/Outer/Link.lean
 Ironwood/Outer/LinkHonest.lean

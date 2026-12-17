@@ -78,7 +78,7 @@ theorem secondLink_sound :
     Accounted ((secondLink y z b).through O) (Log.weightedCount Link.rate) :=
   Block.through_sound (b.component y (by decide)) (exitCode.component z (by decide)) O
     (Link.splitColumn GF128 5 7) card_gf128 Third.certificate
-    (Third.of_interpolation exitCode.encode exitCode.unique) middle_price
+    (final_bounds exitCode) middle_price
 
 theorem terminal_account [DecidableEq D] :
     Accounted (Terminal.finish O (finalView z) (terminalDecoder z))

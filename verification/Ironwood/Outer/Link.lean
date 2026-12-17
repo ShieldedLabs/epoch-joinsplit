@@ -1,7 +1,6 @@
 module
 public import Ironwood.Outer.Opening
 public import Ironwood.Outer.Composition
-public import library.Challenge
 
 /-! One link on two fixed partial words. The next stage owns the entry
 query. Sampling and mixing live in its outside family. No leaf is supplied
@@ -14,29 +13,7 @@ open scoped Classical
 
 abbrev Mix (y : Opened F I a b j) := Fin (2^13) × (Index y.prior.1 j → F)
 
-/-- Private auxiliary tape for lowering a position query to 64 raw
-candidates. Only the tag and injection participate in verification. -/
-abbrev Tape := Fin 64 → Fin (2^64)
-abbrev Reservation (I : Type) (j : ℕ) := Fin (2^queryBits) × (Fin j ↪ I) × Tape
-
-def reveal {I : Type} {j : ℕ} (c : Reservation I j) : Sample I j := (c.1,c.2.1)
-
-private theorem project_aux (A B C : Type) [Fintype A] [Fintype B] [Fintype C] [Nonempty C] :
-    Uniform (fun x : A × B × C => (x.1,x.2.1)) := by
-  intro pay
-  exact (Uniform.equiv (Equiv.prodAssoc A B C).symm (fun z => pay z.1)).trans
-    (Uniform.fst (A := A × B) (B := C) pay)
-
-theorem reveal_uniform {I : Type} [Fintype I] {j : ℕ} :
-    Uniform (reveal (I := I) (j := j)) :=
-  project_aux (Fin (2^queryBits)) (Fin j ↪ I) Tape
-
-open scoped BigOperators in
-theorem reveal_bound {I : Type} [Fintype I] {j : ℕ} (f : Sample I j → ℝ) {p : ℝ}
-    (avg : (𝔼 c, f c) ≤ p) : (𝔼 r, f (reveal r)) ≤ p :=
-  (reveal_uniform f).le.trans avg
-
-/-- A raw family distinguishes trials even when the same abstract
+/-- The probe identifier distinguishes trials even when the same abstract
 opening or column follows different earlier messages. Only the
 four-byte nonce is serialized. -/
 abbrev Trial := Attempt × Wire.ProbeId
@@ -51,7 +28,7 @@ inductive Query (F I D : Type) (a b : Shape) (j : ℕ) where
 variable {F I K D : Type} {a b : Shape} {j : ℕ} (O : D → Type)
 
 abbrev Result : Query F I D a b j → Type
-  | .positions .. => Reservation I j
+  | .positions .. => Sample I j
   | .weights y _ => Mix y
   | .other d => O d
 
@@ -96,7 +73,7 @@ def opened : Boundary (Oracle O F I a b j) where
 /-- Extraction reverses the layout and decodes only the previous word. -/
 def sample : Reduction (marked (Result O) L.bad (L.source O) L.priorCredit)
     (L.opened O) Trial where
-  reduce z i := .query (.outside (.positions z i)) fun c => .done ⟨z,i.1,reveal c⟩
+  reduce z i := .query (.outside (.positions z i)) fun c => .done ⟨z,i.1,c⟩
   prove z t := (search (fun i => Algo.query (O := Oracle O F I a b j)
     (.outside (.positions z i)) .done) trials).bind fun i => .done (i,t)
   extract _ z _ t := recover L.old L.decode z.1 (L.layout.symm t)
