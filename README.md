@@ -39,7 +39,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Knowledge extraction](verification/Boundary/Reference.lean) | Against an adaptive adversary, Lean bounds the probability that the typed verifier accepts and the extractor fails to recover a transfer opening the submitted statement. |
-| [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection in the ideal challenge and Merkle model. |
+| [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection with an ideal challenge tape and leaf oracle. |
 
 Start with the [typed verifier and theorem](verification/Boundary/Reference.lean).
 The [review guide](docs/verification/rs-knowledge.md) separates the experiment,
@@ -48,8 +48,11 @@ in structured oracle keys. Connecting this to the Rust byte parser and
 challenge generation remains open.
 
 The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
-views and the checks required before release. The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
-[full randomized check](docs/verification/rs-rank.md).
+experiments. The default RSM2 profile uses 3,597 masks and supports an
+[optional randomized trial](docs/verification/rs-rank.md). The opt-in
+[tight profile](docs/verification/rs-tight.md) uses 2,248 masks and a
+deterministic rank check. Both privacy proofs permit any deterministic
+parent hash. The typed knowledge theorem still selects standard RSM2.
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
@@ -61,8 +64,8 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
 | `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
-| `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
-| `./check rs-privacy` | Checks the ideal privacy theorem, rank tests and full trial on the fixture after preparation. |
+| `./check rs-placement` | Checks both Rust allocations against the circuit, transfer addresses and mask layouts after preparation. |
+| `./check rs-privacy` | Checks both ideal privacy theorems, rank tests and fixture replays after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |

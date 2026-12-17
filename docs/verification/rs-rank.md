@@ -4,11 +4,15 @@
 starts from a certified Recovery circuit, a checked placement covering that
 circuit, and a satisfying assignment. It bounds the difference between the
 real and simulated observer's acceptance probabilities by
-$(1+a+b)/2^{128}$, where $a$ bounds prior oracle queries and $b$ bounds
-subsequent queries. Both experiments include public rejection. The bound
+$(1+a+b)/2^{128}$ for standard RSM2, including its optional randomized
+trial, and $(a+b)/2^{128}$ for the [deterministic tight profile](rs-tight.md).
+Here $a$ and $b$ bound fresh leaf queries before and after release. Both experiments include public rejection. The bound
 is unconditional over the experiment, including aborts.
 
-The model fixes a public challenge tape and uses ideal Merkle oracles.
+The model fixes a public challenge tape. Only leaf hashing uses a random
+oracle. The simulator samples every unopened leaf digest and runs the
+same deterministic parent hash as the prover. This computes all siblings
+consistently even when parent hashes collide.
 The observer can retain that tape. Outer choices can depend on the inner
 ciphertext and responses. The inner pad and helper permutation lets the
 simulator sample those messages uniformly. It then solves one public
@@ -19,9 +23,9 @@ Run `./check prepare` once for the circuit, then `./check rs-privacy`.
 The latter runs the Rust rank and mask tests, exercises the full trial
 on the Recovery vector, and [audits the Lean dependencies](../../verification/AuditRSM2.lean)
 in the same RS project as extraction. Use `./check rs-placement` to check
-the exported placement against the circuit.
+both exported placements against the circuit.
 
-## What the test checks
+## Standard RSM2 release
 
 Fix the public tape. Write $C$ for the linear part of the bridge equation,
 $S$ for scattering 3,597 mask values into the committed word and $V$ for
@@ -39,7 +43,7 @@ redundant. Privacy requires two properties.
    a guess of any fixed hidden leaf to one chance in the field size.
 
 [Lean proves](../../verification/Privacy/RS.lean) that these suffice for
-the joint ideal-tree experiment. The bijection is on mask draws. The
+the joint experiment with an ideal leaf oracle. The bijection is on mask draws. The
 redundant field messages need not be independent uniform samples.
 
 ## One randomized trial
@@ -145,7 +149,7 @@ elements. Later lifts preserve the stages already handled.
 The [knowledge theorem](rs-knowledge.md) uses typed trials and a random
 Merkle compression function and requires no privacy rank hypothesis. The privacy proof
 does not justify replacing the independent challenges with a seeded
-Fiat–Shamir transcript, instantiating the ideal trees with BLAKE3, or
+Fiat–Shamir transcript, instantiating the ideal leaf oracle with BLAKE3, or
 identifying Rust execution with Lean. It does not bound honest aborts.
 In particular, the single-trial error is a false-accept bound, not an
 estimate of how often a valid proof will be withheld.
