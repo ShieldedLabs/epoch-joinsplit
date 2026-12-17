@@ -26,9 +26,17 @@ pub(super) struct AbcSumcheckOut {
 /// gives the coefficient of the initial claim and both coefficients per message.
 pub(super) fn sumcheck_suffix_weights(y: &[F128], x: &[F128]) -> (F128, Vec<(F128, F128)>) {
     assert_eq!(y.len(), x.len());
-    let mut weights = vec![(F128::ZERO, F128::ZERO); y.len()];
+    let n = y.len();
+    let mut weights = Vec::with_capacity(n);
+    let mut k = 0usize;
+    while k < n {
+        weights.push((F128::ZERO, F128::ZERO));
+        k += 1;
+    }
     let mut suffix = F128::ONE;
-    for i in (0..y.len()).rev() {
+    let mut i = n;
+    while i > 0 {
+        i -= 1;
         suffix = suffix.mul(eq_bit(y[i], x[i]));
         weights[i] = (suffix.mul(y[i].xor(x[i])), suffix.mul(y[i].xor(x[i].sq())));
     }

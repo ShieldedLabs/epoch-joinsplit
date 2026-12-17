@@ -12,8 +12,9 @@ pub(super) fn contract(d: &Domain, msg: &[F128], width: usize, pos: usize, buf: 
     let len = buf.len();
     assert_eq!(msg.len(), 4 * len);
     let depth = (len / width).ilog2() as usize;
-    let t = d.coord(pos, depth + 1);
-    let u = d.coord(pos, depth);
+    let b = pos >> depth;
+    let t = d.tw[depth + 1][b >> 2] ^ ((b >> 1) & 1) as u64;
+    let u = d.tw[depth][b >> 1] ^ (b & 1) as u64;
     // For a single quarter these four weights are constants. Expand
     // (m0 + t m2) + u (m1 + t m3) before multiplying so no intermediate
     // value needs reduction.

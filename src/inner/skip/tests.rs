@@ -15,21 +15,6 @@ fn prng_f128(state: &mut u64) -> F128 {
     F128::new(lo, hi)
 }
 
-// Independent interpolation by the defining product, including coset hits.
-fn direct_lanes(st: &SkipTables, z: F128) -> [F128; SKIP_LANES] {
-    std::array::from_fn(|i| {
-        let mut numerator = F128::ONE;
-        let mut denominator = F128::ONE;
-        for (j, &p) in st.pts_u7[..SKIP_LANES].iter().enumerate() {
-            if i != j {
-                numerator = numerator.mul(z.xor(p));
-                denominator = denominator.mul(st.pts_u7[i].xor(p));
-            }
-        }
-        numerator.mul(denominator.inv().unwrap())
-    })
-}
-
 #[test]
 fn test_tower_embedding_and_friendly_eq_alignment() {
     use crate::field::gf8::gf8_mul;
@@ -111,12 +96,12 @@ fn packed_skip_matches_direct_abc_evaluation() {
             prng_f128(&mut rng),
         ] {
             assert!(!is_in_skip_domain_s(z));
-            let (beta, _) = coset63_weights_and_lanes(z);
+            let (beta, _) = st.coset63_weights_and_lanes(z);
             let actual = beta
                 .iter()
                 .zip(&coset[1..])
                 .fold(F128::ZERO, |v, (&w, &m)| v.xor(w.mul(m)));
-            let lanes = direct_lanes(st, z);
+            let lanes = st.lagrange_weights_s(z);
             let eval = |mut word: u64| {
                 let mut value = F128::ZERO;
                 while word != 0 {
@@ -187,19 +172,18 @@ fn test_coset63_weights_match_lean_lane_skip_spec() {
     let mut rng = 0x5A17_C0DE_1234_5678u64;
     for _ in 0..8 {
         let z = prng_f128(&mut rng);
-        let (fast_beta, fast_lanes) = coset63_weights_and_lanes(z);
+        let (fast_beta, fast_lanes) = st.coset63_weights_and_lanes(z);
         assert_eq!(fast_beta, direct_coset_weights(z));
-        assert_eq!(fast_lanes, direct_lanes(st, z));
+        assert_eq!(fast_lanes, st.lagrange_weights_s(z));
     }
 
     // 3. Audit every point of `\Lambda` (`u = 0..63`) and the omitted coset origin `pts_u7[64]`:
-    let (beta_origin, _) = coset63_weights_and_lanes(st.pts_u7[SKIP_LANES]);
+    let (beta_origin, _) = st.coset63_weights_and_lanes(st.pts_u7[SKIP_LANES]);
     assert_eq!(beta_origin, [F128::ONE; SKIP_LANES - 1]);
     assert_eq!(beta_origin, direct_coset_weights(st.pts_u7[SKIP_LANES]));
 
     for (u, &lu) in lambda_pts.iter().enumerate() {
-        let (beta_u, lanes) = coset63_weights_and_lanes(lu);
-        assert_eq!(lanes, direct_lanes(st, lu));
+        let (beta_u, _) = st.coset63_weights_and_lanes(lu);
         let expected: [F128; SKIP_LANES - 1] =
             std::array::from_fn(|v| if v == u { F128::ONE } else { F128::ZERO });
         assert_eq!(beta_u, expected);

@@ -170,60 +170,100 @@ pub fn tower_poly_mul_adj(h: &[F128; 128], enc: &EncodedOmega) -> [F128; 128] {
     }
 }
 
-/// For each bit b, sum the words whose scale has bit b set. A batch
-/// shares its scale across N words (four adjacent profiles, or one channel).
-pub(super) fn bit_sums<const N: usize>(
-    pairs: impl ExactSizeIterator<Item = (F128, [F128; N])>,
-) -> [[F128; 128]; N] {
-    let mut sums = [[F128::ZERO; 128]; N];
-    let bits = |a: F128| u128::from(a.lo()) | (u128::from(a.hi()) << 64);
-    if pairs.len() < 24 {
-        for (scale, words) in pairs {
-            let mut mask = bits(scale);
-            while mask != 0 {
-                let b = mask.trailing_zeros() as usize;
-                for i in 0..N {
-                    sums[i][b] = sums[i][b].xor(words[i]);
-                }
-                mask &= mask - 1;
+#[inline(always)]
+pub fn slice_6bit(a: F128) -> [u8; 22] {
+    let bits = (a.lo() as u128) | ((a.hi() as u128) << 64);
+    std::array::from_fn(|c| ((bits >> (6 * c)) & 0x3f) as u8)
+}
+
+/// In-place butterfly SOS reduction of 64 6-bit M4R buckets into `[s_0, s_1, s_2, s_3, s_4, s_5]`
+/// (`60` bucket loads + `122` XORs instead of `192` loads + `186` XORs).
+#[inline(always)]
+pub fn reduce_6bit_buckets(b: &mut [F128; 64]) -> [F128; 6] {
+    let mut s5 = F128::ZERO;
+    for v in 0..32 {
+        let hi = b[32 + v];
+        s5 = s5.xor(hi);
+        b[v] = b[v].xor(hi);
+    }
+    let mut s4 = F128::ZERO;
+    for v in 0..16 {
+        let hi = b[16 + v];
+        s4 = s4.xor(hi);
+        b[v] = b[v].xor(hi);
+    }
+    let mut s3 = F128::ZERO;
+    for v in 0..8 {
+        let hi = b[8 + v];
+        s3 = s3.xor(hi);
+        b[v] = b[v].xor(hi);
+    }
+    let mut s2 = F128::ZERO;
+    for v in 0..4 {
+        let hi = b[4 + v];
+        s2 = s2.xor(hi);
+        b[v] = b[v].xor(hi);
+    }
+    let s1 = b[2].xor(b[3]);
+    let s0 = b[1].xor(b[3]);
+    [s0, s1, s2, s3, s4, s5]
+}
+
+/// Zero-allocation 6-bit M4R subset sum over an exact-size `(weight, word)` iterator.
+pub fn subset_sum_6b_pairs<I>(pairs: I) -> [F128; 128]
+where
+    I: ExactSizeIterator<Item = (F128, F128)>,
+{
+    let small = pairs.len() < 24;
+    subset_sum_pairs(pairs, small)
+}
+
+pub(crate) fn subset_sum_pairs(
+    pairs: impl Iterator<Item = (F128, F128)>,
+    small: bool,
+) -> [F128; 128] {
+    let mut s_b = [F128::ZERO; 128];
+    if small {
+        for (wt, wd) in pairs {
+            if wd == F128::ZERO {
+                continue;
+            }
+            let mut lo = wt.lo();
+            while lo != 0 {
+                let b = lo.trailing_zeros() as usize;
+                s_b[b] = s_b[b].xor(wd);
+                lo &= lo - 1;
+            }
+            let mut hi = wt.hi();
+            while hi != 0 {
+                let b = hi.trailing_zeros() as usize;
+                s_b[64 + b] = s_b[64 + b].xor(wd);
+                hi &= hi - 1;
             }
         }
-        return sums;
+        return s_b;
     }
 
-    // Index each group of six bits once. The last group uses only two.
-    let mut buckets = [[[F128::ZERO; N]; 64]; 128usize.div_ceil(6)];
-    for (scale, words) in pairs {
-        let mut mask = bits(scale);
-        for group in &mut buckets {
-            let slot = &mut group[(mask & 63) as usize];
-            for i in 0..N {
-                slot[i] = slot[i].xor(words[i]);
-            }
-            mask >>= 6;
+    let mut buckets = [[F128::ZERO; 64]; 21];
+    let mut top2 = [F128::ZERO; 4];
+    for (wt, wd) in pairs {
+        if wd == F128::ZERO {
+            continue;
         }
-    }
-
-    // The upper half sums to the result for the highest remaining bit.
-    // Fold it into the lower half to discard that bit and repeat.
-    for (group, slots) in buckets.iter_mut().enumerate() {
-        let start = 6 * group;
-        for bit in (0..6.min(128 - start)).rev() {
-            let half = 1 << bit;
-            let mut total = [F128::ZERO; N];
-            for j in 0..half {
-                let upper = slots[half + j];
-                for i in 0..N {
-                    total[i] = total[i].xor(upper[i]);
-                    slots[j][i] = slots[j][i].xor(upper[i]);
-                }
-            }
-            for i in 0..N {
-                sums[i][start + bit] = total[i];
-            }
+        let sl = slice_6bit(wt);
+        for c in 0..21 {
+            let v = sl[c] as usize;
+            buckets[c][v] = buckets[c][v].xor(wd);
         }
+        top2[(sl[21] & 3) as usize] = top2[(sl[21] & 3) as usize].xor(wd);
     }
-    sums
+    for (c, b_slice) in buckets.iter_mut().enumerate() {
+        let bits = reduce_6bit_buckets(b_slice);
+        s_b[6 * c..6 * c + 6].copy_from_slice(&bits);
+    }
+    s_b[126] = top2[1].xor(top2[3]);
+    s_b[127] = top2[2].xor(top2[3]);
+    s_b
 }
 
 // ============================================================================
@@ -234,7 +274,13 @@ pub(super) fn bit_sums<const N: usize>(
 #[inline]
 pub fn frob_inv_direct(v: F128, k: usize) -> F128 {
     let steps = (128 - (k & 127)) & 127;
-    (0..steps).fold(v, |x, _| x.sq())
+    let mut x = v;
+    let mut i = 0usize;
+    while i < steps {
+        x = x.sq();
+        i += 1;
+    }
+    x
 }
 
 /// Compute the 7 quadratic offset weights `b_i(rho)` (`i = 0..7`, `s_i = 64 >> i`)
@@ -243,10 +289,12 @@ pub fn frob_inv_direct(v: F128, k: usize) -> F128 {
 pub fn frobenius_sq_weights(rho: &[F128; 7]) -> [F128; 7] {
     let mut b = [F128::ZERO; 7];
     b[6] = F128::ONE;
-    for i in (1..7).rev() {
+    let mut i = 6usize;
+    while i > 0 {
         let s_i = 64usize >> i;
         // `\phi^{-s_i}(rho[i])^2 == \phi^{-(s_i - 1)}(rho[i])`:
         b[i - 1] = b[i].mul(frob_inv_direct(rho[i], s_i - 1));
+        i -= 1;
     }
     b
 }
@@ -260,8 +308,10 @@ pub fn replay_frobenius_target(
 ) -> (F128, [F128; 7]) {
     let b = frobenius_sq_weights(rho);
     let mut out = v_bit;
-    for i in 0..7 {
+    let mut i = 0usize;
+    while i < 7 {
         out = out.xor(rho[i].mul(t_msgs[i])).xor(b[i].mul(t_msgs[i].sq()));
+        i += 1;
     }
     (out, b)
 }
@@ -312,32 +362,6 @@ pub fn prove_frobenius_rounds(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bit_sums_match_direct_selection() {
-        for n in [0, 1, 23, 24, 129] {
-            let pairs = (0..n).map(|i| {
-                let a = (i as u64 + 1).wrapping_mul(0x9e3779b97f4a7c15);
-                (
-                    F128::new(a, a.rotate_left(17)),
-                    std::array::from_fn::<_, 4, _>(|j| F128::basis((i + j) % 128)),
-                )
-            });
-            let sums = bit_sums(pairs.clone());
-            for bit in 0..128 {
-                let mut expected = [F128::ZERO; 4];
-                for (a, words) in pairs.clone() {
-                    let limb = if bit < 64 { a.lo() } else { a.hi() };
-                    if limb >> (bit % 64) & 1 == 1 {
-                        for j in 0..4 {
-                            expected[j] = expected[j].xor(words[j]);
-                        }
-                    }
-                }
-                assert_eq!(sums.each_ref().map(|s| s[bit]), expected);
-            }
-        }
-    }
 
     #[test]
     fn frob_inv_direct_matches_galois_tables() {

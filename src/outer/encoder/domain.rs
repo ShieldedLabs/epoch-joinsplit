@@ -32,12 +32,15 @@ impl Domain {
         Self { tw }
     }
 
-    pub fn coord(&self, pos: usize, bit: usize) -> u64 {
-        self.tw[bit][pos >> (bit + 1)] ^ ((pos >> bit) & 1) as u64
-    }
-
-    pub fn coords(&self, pos: usize, start: usize, end: usize) -> Vec<u64> {
-        (start..end).map(|bit| self.coord(pos, bit)).collect()
+    pub fn coords(&self, i: usize, start: usize, end: usize) -> Vec<u64> {
+        let mut out = Vec::with_capacity(end - start);
+        let mut j = start;
+        while j < end {
+            let bit = ((i >> j) & 1) as u64;
+            out.push(self.tw[j][i >> (j + 1)] ^ bit);
+            j += 1;
+        }
+        out
     }
 
     pub fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {

@@ -1,17 +1,87 @@
-//! One linear claim. The prover adds each batch to the dense coefficients
-//! before the next round. The verifier keeps it until all folds are known.
+//! Dense prover coefficients and the verifier's deferred representation
+//! of the same linear claim. Only the verifier needs the bridge offset.
 use super::{
-    Stage, TERMINAL,
-    encoder::{Encoder, accumulate_transpose},
-    layout::MaskWeights,
-    probes::{self, Evaluation},
+    TERMINAL,
+    encoder::{Encoder, accumulate_transpose, xor_slice_into},
+    probes::{Evaluation, dot},
 };
 use crate::{
     F128,
-    eq::{accumulate_monomial_weights, boolean_to_0inf_coords, eq_eval, eq_table_boolean},
-    field::dot,
-    sumcheck::evaluate_linear_round,
+    eq::{
+        accumulate_monomial_weights, boolean_to_0inf_coords, eq_eval, eq_table_boolean,
+        eq_table_scaled,
+    },
+    outer::{LinearClaim, layout::MaskWeights},
+    sumcheck::sum_linear_pairs,
 };
+
+pub(super) struct Running {
+    claim: LinearClaim,
+    pending: Vec<F128>,
+}
+
+impl Running {
+    pub fn start(
+        mut claim: LinearClaim,
+        masks: MaskWeights<'_>,
+        mu: F128,
+        alpha: F128,
+    ) -> Result<Self, String> {
+        if alpha == F128::ZERO {
+            return Err("zero mask coefficient".into());
+        }
+        masks.install(&mut claim.q, alpha)?;
+        claim.target = claim.target.xor(mu.mul(alpha));
+        Ok(Self {
+            claim,
+            pending: Vec::new(),
+        })
+    }
+
+    pub fn polynomial(&self, word: &[F128]) -> [F128; 2] {
+        let [a, b, d] = sum_linear_pairs(word, &self.claim.q, true);
+        debug_assert_eq!(b.xor(d), self.claim.target);
+        [a, d]
+    }
+
+    // The equation carried into this round must read the odd half
+    // after fixing the exit. Its coefficient vanishes exactly at r.
+    pub fn projects(&self, r: F128) -> bool {
+        !self.pending.contains(&r)
+    }
+
+    pub fn fold(&mut self, [a, d]: [F128; 2], r: F128) {
+        // g(0)+g(1)=target fixes the linear coefficient.
+        self.claim.target = crate::sumcheck::evaluate_linear_round(self.claim.target, a, d, r);
+        super::fold(&mut self.claim.q, r);
+    }
+
+    pub fn mix(&mut self, eqs: Vec<Evaluation>, weights: &[F128]) {
+        assert_eq!(eqs.len(), weights.len());
+        self.pending.clear();
+        for (e, &w) in eqs.into_iter().zip(weights) {
+            self.pending.push(e.point[0]);
+            self.claim.target = self.claim.target.xor(w.mul(e.value));
+            if let Some((scale, coords)) = boolean_to_0inf_coords(&e.point) {
+                accumulate_monomial_weights(&mut self.claim.q, &coords, w.mul(scale), true);
+            } else {
+                xor_slice_into(&mut self.claim.q, &eq_table_scaled(&e.point, w));
+            }
+        }
+    }
+
+    pub fn link(&mut self, code: &Encoder, positions: &[usize], values: &[F128], weights: &[F128]) {
+        self.claim.target = self.claim.target.xor(dot(values, weights));
+        accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights, &[]);
+    }
+
+    pub fn finish(self, h: &[F128]) -> Result<(), String> {
+        if dot(&self.claim.q, h) != self.claim.target {
+            return Err("outer final linear equation failed".into());
+        }
+        Ok(())
+    }
+}
 
 struct Link<'a> {
     code: &'a Encoder,
@@ -20,110 +90,46 @@ struct Link<'a> {
     depth: usize,
 }
 
-pub(crate) struct Claim<'a> {
+/// The verifier defers each contribution until it knows the remaining folds.
+pub(crate) struct Deferred<'a> {
     pub target: F128,
     pub folds: Vec<F128>,
-    probes: Vec<(Vec<F128>, F128)>,
+    probes: Vec<(Evaluation, F128)>,
     links: Vec<Link<'a>>,
 }
 
-pub(super) struct RoundInput<'a> {
-    pub anchors: &'a [Evaluation],
-    pub fresh: usize,
-    pub dim: usize,
-    pub coins: usize,
-}
-
-pub(super) struct Round {
-    pub header: Vec<F128>, // constant, quadratic, then anchor slopes
-    pub points: Vec<Vec<F128>>,
-    pub pairs: Vec<F128>,
-    pub coins: Vec<F128>,
-}
-
-impl<'a> Claim<'a> {
+impl<'a> Deferred<'a> {
     pub(super) fn new(target: F128) -> Self {
         Self {
             target,
-            folds: Vec::new(),
+            folds: Vec::with_capacity(super::WORD_LOG - TERMINAL.ilog2() as usize),
             probes: Vec::new(),
-            links: Vec::new(),
+            links: Vec::with_capacity(super::STAGES.len() - 1),
         }
     }
 
-    // Each side supplies the messages for a round. The schedule, projection
-    // and decision to carry or mix the fresh equations are identical.
-    pub(super) fn reduce<E: From<&'static str>>(
-        &mut self,
-        s: Stage,
-        mut anchors: Vec<Evaluation>,
-        mut exchange: impl FnMut(&mut Self, RoundInput<'_>) -> Result<Round, E>,
-    ) -> Result<Vec<Evaluation>, E> {
-        for (i, &z) in s.fresh.iter().enumerate() {
-            let last = i + 1 == s.fresh.len();
-            let input = RoundInput {
-                anchors: &anchors,
-                fresh: z,
-                dim: s.dim() - 1 - i,
-                coins: if last { 1 } else { 1 + z },
-            };
-            let msg = exchange(self, input)?;
-            let r = msg.coins[0];
-            self.folds.push(r);
-            self.target = evaluate_linear_round(self.target, msg.header[0], msg.header[1], r);
-            probes::project_evaluations(&mut anchors, r, &msg.header[2..]);
-            let fresh = probes::fresh(msg.points, &msg.pairs, r);
-            if last {
-                // Only a subsequent link nonce can retire the exit equations.
-                anchors.extend(fresh);
-                return Ok(anchors);
-            }
-            self.mix(fresh, &msg.coins[1..]);
-        }
-        Err("empty stage schedule".into())
-    }
-
-    fn mix(&mut self, eqs: Vec<Evaluation>, weights: &[F128]) {
+    pub(super) fn mix(&mut self, eqs: Vec<Evaluation>, weights: &[F128]) {
         assert_eq!(eqs.len(), weights.len());
         for (e, &w) in eqs.into_iter().zip(weights) {
             self.target = self.target.xor(w.mul(e.value));
-            self.probes.push((e.point, w));
+            self.probes.push((e, w));
         }
     }
 
     pub(super) fn link(
         &mut self,
         code: &'a Encoder,
-        pending: Vec<Evaluation>,
         positions: Vec<usize>,
         values: &[F128],
-        mut weights: Vec<F128>,
+        weights: Vec<F128>,
     ) {
-        let leaves = weights.split_off(pending.len());
-        self.mix(pending, &weights);
-        self.target = self.target.xor(dot(values, &leaves));
+        self.target = self.target.xor(dot(values, &weights));
         self.links.push(Link {
             code,
             positions,
-            weights: leaves,
+            weights,
             depth: self.folds.len(),
         });
-    }
-
-    // The odd half of each newly added equation must survive the next
-    // projection. Return precisely the coordinates that would kill it.
-    pub(super) fn materialize(&mut self, q: &mut [F128]) -> Result<Vec<F128>, String> {
-        let mut excluded = Vec::with_capacity(self.probes.len());
-        for (point, w) in self.probes.drain(..) {
-            excluded.push(point[0]);
-            let (scale, coords) =
-                boolean_to_0inf_coords(&point).ok_or("degenerate outer evaluation")?;
-            accumulate_monomial_weights(q, &coords, w.mul(scale), true);
-        }
-        for link in self.links.drain(..) {
-            accumulate_transpose(q, &link.code.domain, &link.positions, &link.weights, &[]);
-        }
-        Ok(excluded)
     }
 
     pub(crate) fn terminal(
@@ -134,8 +140,8 @@ impl<'a> Claim<'a> {
         eq: &[F128],
     ) -> F128 {
         let mut y = alpha.mul(mask_weights.terminal(h, eq));
-        for (point, w) in &self.probes {
-            let (prefix, suffix) = point.split_at(point.len() - TERMINAL.ilog2() as usize);
+        for (e, w) in &self.probes {
+            let (prefix, suffix) = e.point.split_at(e.point.len() - TERMINAL.ilog2() as usize);
             let rem = &self.folds[self.folds.len() - prefix.len()..];
             y = y.xor(
                 w.mul(eq_eval(prefix, rem))

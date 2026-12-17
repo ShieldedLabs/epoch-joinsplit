@@ -134,9 +134,31 @@ pub fn expected_sibling_count(log_n: usize, sorted_positions: &[usize]) -> usize
         .sum()
 }
 
+#[inline]
+pub(crate) fn digest_eq(a: &Digest, b: &Digest) -> bool {
+    let mut i = 0usize;
+    while i < 32 {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 pub(crate) fn check_sorted_positions(log_n: usize, positions: &[usize]) -> bool {
-    positions.windows(2).all(|p| p[0] < p[1])
-        && positions.last().is_none_or(|&last| last < 1 << log_n)
+    if positions.is_empty() {
+        return true;
+    }
+    let n = 1usize << log_n;
+    let mut i = 0usize;
+    while i + 1 < positions.len() {
+        if positions[i] >= positions[i + 1] {
+            return false;
+        }
+        i += 1;
+    }
+    positions[positions.len() - 1] < n
 }
 
 /// Verify a deduplicated binary Merkle multiproof over `sorted_positions` against `expected_root`.
@@ -168,8 +190,7 @@ pub fn verify_multiproof<H: MerkleHasher>(
         .zip(leaves.chunks_exact(width))
         .map(|(&pos, leaf)| (pos, H::hash_leaf(stage_id, pos as u64, leaf)))
         .collect();
-    frontier::prefix(&mut nodes, log_n, siblings, H::hash_parent)
-        == Some((*expected_root, siblings.len()))
+    frontier::root(&mut nodes, log_n, siblings, H::hash_parent).as_ref() == Some(expected_root)
 }
 
 #[cfg(test)]

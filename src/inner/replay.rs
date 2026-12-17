@@ -4,8 +4,11 @@ use super::skip::{
     INNER_PKT_BITS, SKIP_LANES, coset63_weights_and_lanes, full_packet_point, is_in_skip_domain_s,
 };
 use super::sumcheck_abc::sumcheck_suffix_weights;
-use super::{FROB_ROUNDS, InnerChals, InnerCts, InnerError, InnerPowConfig, InnerProof, bit_claim};
-use crate::field::{F128, UnredAcc, dot};
+use super::{
+    FROB_ROUNDS, InnerChals, InnerCts, InnerError, InnerPowConfig, InnerProof, bit_target,
+    skip_claim,
+};
+use crate::field::{F128, UnredAcc};
 use crate::frobenius::PublicFunctional;
 use crate::frobenius::algebra::replay_frobenius_target;
 use crate::transcript::VerifierChannel;
@@ -25,43 +28,70 @@ pub fn verify_inner_transcript(
         return Err(InnerError::LengthMismatch);
     }
 
-    let InnerProof { cts, nonces } = proof;
-    let y_outer = ch.verify_and_sample_vec(
-        nonces.init_nonce,
-        pow.init_pow_bits,
-        packet_log - INNER_PKT_BITS,
-    )?;
-    ch.observe_slice(&cts.skip);
-    let z_skip = ch.verify_and_sample_filtered(nonces.skip_nonce, pow.skip_pow_bits, |z| {
-        !is_in_skip_domain_s(z)
-    })?;
+    let outer_bits = packet_log - INNER_PKT_BITS;
+    let y_outer =
+        ch.verify_and_sample_vec(proof.nonces.init_nonce, pow.init_pow_bits, outer_bits)?;
 
-    let mut x_sum = Vec::with_capacity(packet_log);
-    for (i, y) in full_packet_point(&y_outer).into_iter().enumerate() {
-        let poly = cts.sumcheck[i];
-        let nonce = nonces.sumcheck_nonces[i];
-        ch.observe_slice(&[poly.g1, poly.g2]);
-        let x =
-            ch.verify_and_sample_filtered(nonce, pow.sumcheck_pow_bits, |x| x != F128::ONE.xor(y))?;
-        x_sum.push(x);
-    }
+    ch.observe_slice(&proof.cts.skip);
+    let z_skip =
+        ch.verify_and_sample_filtered(proof.nonces.skip_nonce, pow.skip_pow_bits, |z| {
+            !is_in_skip_domain_s(z)
+        })?;
 
-    ch.observe_slice(&[cts.m_a, cts.m_b]);
-    let rlc = ch.verify_and_sample_vec(nonces.rlc_nonce, pow.rlc_pow_bits, 3)?;
-    let mut rho = [F128::ZERO; FROB_ROUNDS];
-    for (i, r) in rho.iter_mut().enumerate() {
-        ch.observe(cts.frob[i]);
-        *r = ch.verify_and_sample(nonces.frob_nonces[i], pow.frob_pow_bits)?;
-    }
+    let y_pkt = full_packet_point(&y_outer);
+    let x_sum = verify_rounds(proof, pow, &y_pkt, ch)?;
+
+    ch.observe_slice(&[proof.cts.m_a, proof.cts.m_b]);
+    let rlc = ch.verify_and_sample_vec(proof.nonces.rlc_nonce, pow.rlc_pow_bits, 3)?;
+    let (beta, gamma, delta) = (rlc[0], rlc[1], rlc[2]);
+
+    let rho = verify_frobenius(proof, pow, ch)?;
+
     Ok(InnerChals {
         y_outer,
         z_skip,
         x_sum,
-        beta: rlc[0],
-        gamma: rlc[1],
-        delta: rlc[2],
+        beta,
+        gamma,
+        delta,
         rho,
     })
+}
+
+fn verify_rounds(
+    proof: &InnerProof,
+    pow: InnerPowConfig,
+    y: &[F128],
+    ch: &mut impl VerifierChannel,
+) -> Result<Vec<F128>, InnerError> {
+    let mut xs = Vec::with_capacity(y.len());
+    let mut i = 0;
+    while i < y.len() {
+        let poly = &proof.cts.sumcheck[i];
+        let nonce = proof.nonces.sumcheck_nonces[i];
+        let avoid = F128::ONE.xor(y[i]);
+        ch.observe_slice(&[poly.g1, poly.g2]);
+        let x = ch.verify_and_sample_filtered(nonce, pow.sumcheck_pow_bits, |v| v != avoid)?;
+        xs.push(x);
+        i += 1;
+    }
+    Ok(xs)
+}
+
+fn verify_frobenius(
+    proof: &InnerProof,
+    pow: InnerPowConfig,
+    ch: &mut impl VerifierChannel,
+) -> Result<[F128; FROB_ROUNDS], InnerError> {
+    let mut rho = [F128::ZERO; FROB_ROUNDS];
+    let mut i = 0;
+    while i < FROB_ROUNDS {
+        let nonce = proof.nonces.frob_nonces[i];
+        ch.observe(proof.cts.frob[i]);
+        rho[i] = ch.verify_and_sample(nonce, pow.frob_pow_bits)?;
+        i += 1;
+    }
+    Ok(rho)
 }
 
 /// Algebraic replay also provides the message coefficients needed for pad removal.
@@ -84,20 +114,31 @@ pub(crate) fn replay_inner_algebraic(
     let (e_m, round_weights) = sumcheck_suffix_weights(&y_pkt, &chals.x_sum);
     assert_eq!(round_weights.len(), msgs.sumcheck.len());
     let mut sum = UnredAcc::default();
-    sum.mac(e_m, dot(&skip_weights, &msgs.skip));
-    for (&(w1, w2), round) in round_weights.iter().zip(&msgs.sumcheck) {
+    sum.mac(e_m, skip_claim(&skip_weights, &msgs.skip));
+    let mut i = 0usize;
+    while i < round_weights.len() {
+        let (w1, w2) = round_weights[i];
+        let round = &msgs.sumcheck[i];
         sum.mac(w1, round.g1);
         sum.mac(w2, round.g2);
+        i += 1;
     }
-    let (v_bit, func) = bit_claim(
-        [msgs.m_a, msgs.m_b],
+    let v_bit = bit_target(
+        msgs.m_a,
+        msgs.m_b,
         sum.reduce(),
         e_m,
-        [chals.beta, chals.gamma, chals.delta],
-        lane_weights,
-        &chals.x_sum,
-        &y_pkt[..port_log],
+        chals.beta,
+        chals.gamma,
     );
+    let func = PublicFunctional {
+        lane_weights,
+        pkt_point: chals.x_sum.clone(),
+        port_point: y_pkt[..port_log].to_vec(),
+        beta: chals.beta,
+        gamma: chals.gamma.mul(e_m),
+        delta: chals.delta,
+    };
     let (target, square_weights) = replay_frobenius_target(v_bit, &chals.rho, &msgs.frob);
     InnerReplay {
         func,

@@ -2,17 +2,17 @@
 //! the pads and word coefficients map into a commitment.
 use super::packets::PacketColumns;
 use super::skip::{
-    BLOCK_PACKETS, INNER_PKT_BITS, eval_abc_coset_blocks, full_packet_point, is_in_skip_domain_s,
-    scaled_outer_eq_table,
+    BLOCK_PACKETS, INNER_PKT_BITS, SKIP_LANES, eval_abc_coset_blocks, full_packet_point,
+    is_in_skip_domain_s, scaled_outer_eq_table,
 };
 use super::sumcheck_abc::prove_sumcheck_abc;
 use super::{
     FROB_ROUNDS, InnerChals, InnerCts, InnerNonces, InnerPads, InnerPowConfig, InnerProof,
-    InnerProverOut, bit_claim,
+    InnerProverOut, bit_target, skip_claim,
 };
-use crate::field::{F128, dot};
+use crate::field::F128;
 use crate::frobenius::algebra::{FrobTables, prove_frobenius_rounds};
-use crate::frobenius::prepare_frobenius;
+use crate::frobenius::{PublicFunctional, prepare_frobenius};
 use crate::r1cs::{CircuitLayout, WitnessView};
 use crate::sumcheck::RoundPoly;
 use crate::transcript::ProverChannel;
@@ -49,14 +49,14 @@ pub fn prove_inner(
         "honest AB ^ C skip polynomial must sum to 0 on Lambda"
     );
 
-    let m_skip = &coset64[1..];
+    let m_skip: [F128; SKIP_LANES - 1] = std::array::from_fn(|u| coset64[u + 1]);
     let ct_skip = std::array::from_fn(|u| m_skip[u].xor(pads.skip[u]));
     ch.observe_slice(&ct_skip);
     let (skip_nonce, z_skip) =
         ch.sample_filtered_with_pow(pow.skip_pow_bits, |z| !is_in_skip_domain_s(z));
 
     let (beta_lambda, lane_weights) = super::skip::coset63_weights_and_lanes(z_skip);
-    let s0_honest = dot(&beta_lambda, m_skip);
+    let s0_honest = skip_claim(&beta_lambda, &m_skip);
 
     // Each quadratic round transmits only the linear and quadratic coefficients.
     let y_pkt = full_packet_point(&y_outer);
@@ -84,15 +84,22 @@ pub fn prove_inner(
     let (rlc_nonce, rlc_vec) = ch.sample_vec_with_pow(pow.rlc_pow_bits, 3);
     let (beta, gamma, delta) = (rlc_vec[0], rlc_vec[1], rlc_vec[2]);
 
-    let (v_bit_honest, func) = bit_claim(
-        [sc_out.m_a, sc_out.m_b],
+    let v_bit_honest = bit_target(
+        sc_out.m_a,
+        sc_out.m_b,
         sc_out.s_final_honest,
         sc_out.e_m,
-        [beta, gamma, delta],
-        lane_weights,
-        &sc_out.x_sum,
-        &y_pkt[..port_log],
+        beta,
+        gamma,
     );
+    let func = PublicFunctional {
+        lane_weights,
+        pkt_point: sc_out.x_sum.clone(),
+        port_point: y_pkt[..port_log].to_vec(),
+        beta,
+        gamma: gamma.mul(sc_out.e_m),
+        delta,
+    };
 
     // Packet columns have been released. Transpose once for all seven challenges.
     let (u_init, prep) = prepare_frobenius(circuit, witness, &func);

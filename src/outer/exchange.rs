@@ -43,7 +43,12 @@ pub(crate) fn read_and_observe_field(
     reader: &mut WireReader<'_>,
     channel: &mut impl VerifierChannel,
 ) -> Result<F128, &'static str> {
-    Ok(read_and_observe_fields(reader, channel, 1)?[0])
+    let mut buf = [F128::ZERO; 1];
+    if !read_fields(reader, &mut buf) {
+        return Err("unexpected EOF in proof");
+    }
+    channel.observe_slice(&buf);
+    Ok(buf[0])
 }
 
 pub(crate) fn read_and_draw_bounded(
@@ -55,9 +60,10 @@ pub(crate) fn read_and_draw_bounded(
     bound: u64,
 ) -> Result<Vec<F128>, &'static str> {
     let nonce = reader.read_nonce(width)?;
-    channel
-        .verify_and_sample_filtered_vec(nonce, bits, bound, count, |_| true)
-        .map_err(channel_error_msg)
+    match channel.verify_and_sample_filtered_vec(nonce, bits, bound, count, |_| true) {
+        Ok(v) => Ok(v),
+        Err(e) => Err(channel_error_msg(e)),
+    }
 }
 
 pub(crate) fn sample_points(
@@ -65,10 +71,13 @@ pub(crate) fn sample_points(
     count: usize,
     dim: usize,
 ) -> Result<Vec<Vec<F128>>, &'static str> {
-    let flat = channel
-        .verify_and_sample_vec(0, 0, count * dim)
-        .map_err(channel_error_msg)?;
-    Ok(flat.chunks_exact(dim).map(<[_]>::to_vec).collect())
+    let flat = match channel.verify_and_sample_vec(0, 0, count * dim) {
+        Ok(v) => v,
+        Err(e) => return Err(channel_error_msg(e)),
+    };
+    Ok((0..count)
+        .map(|i| flat[i * dim..(i + 1) * dim].to_vec())
+        .collect())
 }
 
 pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle>(
@@ -77,9 +86,10 @@ pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle
     s: Stage,
 ) -> Result<Vec<usize>, &'static str> {
     let nonce = reader.read_nonce(4)?;
-    channel
-        .verify_positions(nonce, s.query_bits, 1u64 << 32, s.log_n, s.queries)
-        .map_err(query_error_msg)
+    match channel.verify_positions(nonce, s.query_bits, 1u64 << 32, s.log_n, s.queries) {
+        Ok(v) => Ok(v),
+        Err(e) => Err(query_error_msg(e)),
+    }
 }
 
 /// Each fresh probe pays for the entire reply/nonce family. Its budget

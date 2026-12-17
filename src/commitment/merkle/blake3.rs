@@ -1,25 +1,47 @@
 //! Position-indexed BLAKE3 leaves and binary Merkle parents.
+//! On AArch64, independent subtrees share eight interleaved NEON lanes.
+
 #[cfg(target_arch = "aarch64")]
 mod arm;
 
 use super::{Digest, MerkleHasher};
-use crate::{
-    F128,
-    compression::{Blake3Compression, CompressionOracle, IV},
-};
+use crate::compression::{Blake3Compression, CompressionOracle, IV};
+use crate::field::F128;
 
 const CHUNK_START: u32 = 1 << 0;
 const CHUNK_END: u32 = 1 << 1;
 const PARENT: u32 = 1 << 2;
 
-fn chunk_flags(i: usize, blocks: usize) -> u32 {
-    let start = if i == 0 { CHUNK_START } else { 0 };
-    let end = if i + 1 == blocks { CHUNK_END } else { 0 };
-    start | end
+#[inline(always)]
+pub(crate) fn cv_to_bytes(cv: &[u32; 8]) -> Digest {
+    let mut out = [0u8; 32];
+    let mut i = 0usize;
+    while i < 8 {
+        let w = cv[i].to_le_bytes();
+        out[4 * i] = w[0];
+        out[4 * i + 1] = w[1];
+        out[4 * i + 2] = w[2];
+        out[4 * i + 3] = w[3];
+        i += 1;
+    }
+    out
 }
 
-fn digest(cv: [u32; 8]) -> Digest {
-    cv.map(u32::to_le_bytes).as_flattened().try_into().unwrap()
+#[inline(always)]
+pub(crate) fn f128_block_to_u32x16(elems: &[F128]) -> ([u32; 16], u32) {
+    let mut m = [0u32; 16];
+    let mut j = 0usize;
+    while j < elems.len() {
+        let e = elems[j];
+        let lo = e.lo();
+        let hi = e.hi();
+        m[4 * j] = lo as u32;
+        m[4 * j + 1] = (lo >> 32) as u32;
+        m[4 * j + 2] = hi as u32;
+        m[4 * j + 3] = (hi >> 32) as u32;
+        j += 1;
+    }
+    (m, (elems.len() * 16) as u32)
 }
 
 pub fn hash_leaf_with<O: CompressionOracle>(
@@ -30,21 +52,33 @@ pub fn hash_leaf_with<O: CompressionOracle>(
 ) -> Digest {
     assert!(!leaf.is_empty() && leaf.len() <= 64);
     let counter = ((stage_id as u64) << 48) | leaf_pos;
+    let num_blocks = (leaf.len() + 3) / 4;
     let mut cv = IV;
-    for (b, block) in leaf.chunks(4).enumerate() {
-        let mut m = [0; 16];
-        for (dst, x) in m.as_chunks_mut::<4>().0.iter_mut().zip(block) {
-            let (lo, hi) = (x.lo(), x.hi());
-            *dst = [lo as u32, (lo >> 32) as u32, hi as u32, (hi >> 32) as u32];
+    let mut b = 0usize;
+    while b < num_blocks {
+        let start = 4 * b;
+        let end = if start + 4 <= leaf.len() {
+            start + 4
+        } else {
+            leaf.len()
+        };
+        let (m, block_len) = f128_block_to_u32x16(&leaf[start..end]);
+        let mut flags = 0u32;
+        if b == 0 {
+            flags |= CHUNK_START;
         }
-        let flags = chunk_flags(b, leaf.len().div_ceil(4));
-        cv = oracle.compress_cv(&cv, &m, counter, block.len() as u32 * 16, flags);
+        if b + 1 == num_blocks {
+            flags |= CHUNK_END;
+        }
+        cv = oracle.compress_cv(&cv, &m, counter, block_len, flags);
+        b += 1;
     }
-    digest(cv)
+    cv_to_bytes(&cv)
 }
 
 pub fn hash_leaf_portable(stage_id: u16, leaf_pos: u64, leaf: &[F128]) -> Digest {
-    hash_leaf_with(&mut Blake3Compression, stage_id, leaf_pos, leaf)
+    let mut oracle = Blake3Compression;
+    hash_leaf_with(&mut oracle, stage_id, leaf_pos, leaf)
 }
 
 pub fn hash_parent_with<O: CompressionOracle>(
@@ -52,21 +86,33 @@ pub fn hash_parent_with<O: CompressionOracle>(
     left: &Digest,
     right: &Digest,
 ) -> Digest {
-    let mut m = [0; 16];
-    for (dst, bytes) in m.chunks_exact_mut(8).zip([left, right]) {
-        for (word, &b) in dst.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(b);
-        }
+    let mut m = [0u32; 16];
+    let mut i = 0usize;
+    while i < 8 {
+        let j = 4 * i;
+        m[i] = u32::from_le_bytes([left[j], left[j + 1], left[j + 2], left[j + 3]]);
+        m[8 + i] = u32::from_le_bytes([right[j], right[j + 1], right[j + 2], right[j + 3]]);
+        i += 1;
     }
-    digest(oracle.compress_cv(&IV, &m, 0, 64, PARENT))
+    let cv = oracle.compress_cv(&IV, &m, 0, 64, PARENT);
+    cv_to_bytes(&cv)
 }
 
 pub fn hash_parent_portable(left: &Digest, right: &Digest) -> Digest {
-    hash_parent_with(&mut Blake3Compression, left, right)
+    let mut oracle = Blake3Compression;
+    hash_parent_with(&mut oracle, left, right)
 }
 
+/// Position-indexed 1-chunk BLAKE3 Merkle hasher (`flags in {0..3}` for leaves, `PARENT = 4` for nodes).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Blake3Merkle;
+
+#[cfg(target_arch = "aarch64")]
+fn chunk_flags(i: usize, blocks: usize) -> u32 {
+    let start = if i == 0 { CHUNK_START } else { 0 };
+    let end = if i + 1 == blocks { CHUNK_END } else { 0 };
+    start | end
+}
 
 impl MerkleHasher for Blake3Merkle {
     fn hash_leaf(stage_id: u16, leaf_pos: u64, leaf: &[F128]) -> Digest {

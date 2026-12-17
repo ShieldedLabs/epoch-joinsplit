@@ -11,8 +11,7 @@ mod replay;
 pub(crate) mod skip;
 mod sumcheck_abc;
 
-use crate::field::F128;
-use crate::frobenius::PublicFunctional;
+use crate::field::{F128, dot};
 use crate::sumcheck::RoundPoly;
 use crate::transcript::ChannelError;
 pub use prover::prove_inner;
@@ -196,26 +195,10 @@ impl InnerProverOut {
     }
 }
 
-/// The final sum is EQ * (A B + C). Recover EQ * C from the two
-/// transmitted evaluations and use that same EQ factor on the C matrix.
-fn bit_claim(
-    [a, b]: [F128; 2],
-    sum: F128,
-    eq: F128,
-    [beta, gamma, delta]: [F128; 3],
-    lane_weights: [F128; SKIP_LANES],
-    pkt_point: &[F128],
-    port_point: &[F128],
-) -> (F128, PublicFunctional) {
-    let weighted_c = sum.xor(eq.mul(a.mul(b)));
-    let target = a.xor(beta.mul(b)).xor(gamma.mul(weighted_c));
-    let func = PublicFunctional {
-        lane_weights,
-        pkt_point: pkt_point.to_vec(),
-        port_point: port_point.to_vec(),
-        beta,
-        gamma: gamma.mul(eq),
-        delta,
-    };
-    (target, func)
+fn skip_claim(weights: &[F128; SKIP_LANES - 1], messages: &[F128; SKIP_LANES - 1]) -> F128 {
+    dot(weights, messages)
+}
+
+fn bit_target(a: F128, b: F128, sum: F128, eq: F128, beta: F128, gamma: F128) -> F128 {
+    a.xor(beta.mul(b)).xor(gamma.mul(sum.xor(eq.mul(a.mul(b)))))
 }
