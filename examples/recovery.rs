@@ -53,8 +53,11 @@ fn main() -> Result<(), String> {
         return Err("usage: recovery [positive workers] [positive runs]".into());
     }
     let launch = Instant::now();
-    let kernel =
-        build_qos_pool(workers).install(|| KernelCircuit::load("circuits/recovery.iwk"))?;
+    build_qos_pool(workers).install(|| run(launch, runs))
+}
+
+fn run(launch: Instant, runs: usize) -> Result<(), String> {
+    let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
     let load_ms = launch.elapsed().as_secs_f64() * 1000.;
     println!(
         "wire={} protocol={PROTOCOL_DOMAIN} kernel_blake3={} setup=none os={} arch={} debug_assertions={}",
@@ -69,7 +72,7 @@ fn main() -> Result<(), String> {
     let start = Instant::now();
     let compiled = RecoveryCircuit::compile(kernel)?;
     let key = RecoveryKey::new(&compiled, &[])?;
-    let prover = key.prover(workers)?;
+    let prep_ms = launch.elapsed().as_secs_f64() * 1000.;
     println!(
         "setup_ms={:.3} shared_word_bytes={} public_setup_bytes={SETUP_BYTES}",
         start.elapsed().as_secs_f64() * 1000.,
@@ -85,44 +88,32 @@ fn main() -> Result<(), String> {
             s.ood_fields()
         );
     }
-    let single = build_qos_pool(1);
     println!(
-        "prover_workers={workers} default_verifier_workers={}",
+        "workers={} prep_ms={prep_ms:.3}",
         rayon::current_num_threads()
     );
     println!("prepared_current_and_peak_bytes={}", footprint()?);
     println!(
-        "run,bytes,witness_ms,inner_bridge_ms,outer_ms,prove_ms,verify_default_ms,verify_one_ms,current_after_prove_bytes,peak_through_prove_bytes,current_after_verify_bytes,peak_through_verify_bytes"
+        "run,bytes,witness_ms,inner_bridge_ms,outer_ms,prove_ms,verify_ms,current_after_prove_bytes,peak_through_prove_bytes,current_after_verify_bytes,peak_through_verify_bytes"
     );
     let mut first_proof_ms = 0.;
     for i in 0..runs {
         let begin = Instant::now();
-        let (bytes, t) = prover.prove_with_timings(&public, private)?;
+        let (bytes, t) = key.prove_with_timings(&public, private)?;
         let prove = begin.elapsed().as_secs_f64() * 1000.;
         if i == 0 {
             first_proof_ms = launch.elapsed().as_secs_f64() * 1000.;
         }
         let through_prove = footprint()?;
-        let verify = || key.verify(&public, &bytes);
-        let mut times = [0.; 2];
-        // Alternate the order so each pool sees the proof first equally often.
-        for j in [i % 2, 1 - i % 2] {
-            let start = Instant::now();
-            if j == 0 {
-                verify()?;
-            } else {
-                single.install(verify)?;
-            }
-            times[j] = start.elapsed().as_secs_f64() * 1000.;
-        }
+        let start = Instant::now();
+        key.verify(&public, &bytes)?;
+        let verify = start.elapsed().as_secs_f64() * 1000.;
         println!(
-            "{i},{},{:.3},{:.3},{:.3},{prove:.3},{:.3},{:.3},{through_prove},{}",
+            "{i},{},{:.3},{:.3},{:.3},{prove:.3},{verify:.3},{through_prove},{}",
             bytes.len(),
             t.witness_ms,
             t.inner_bridge_ms,
             t.outer_ms,
-            times[0],
-            times[1],
             footprint()?
         );
     }

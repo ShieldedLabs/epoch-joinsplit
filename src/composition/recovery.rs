@@ -319,9 +319,22 @@ impl RecoveryProver<'_, '_> {
         public: &[u64],
         private: &[u8],
     ) -> Result<(Vec<u8>, ProofTimings), String> {
+        self.pool
+            .install(|| self.key.prove_with_timings(public, private))
+    }
+}
+
+impl RecoveryKey<'_> {
+    /// Prove in the current Rayon pool. Install the entire session in one
+    /// pool to give loading, setup, proving and verification the same budget.
+    pub fn prove_with_timings(
+        &self,
+        public: &[u64],
+        private: &[u8],
+    ) -> Result<(Vec<u8>, ProofTimings), String> {
         let mut seed = [0u8; 32];
         getrandom::fill(&mut seed).map_err(|e| e.to_string())?;
-        self.pool.install(|| self.run(public, private, &seed))
+        self.run(public, private, &seed)
     }
 
     fn run(
@@ -331,31 +344,30 @@ impl RecoveryProver<'_, '_> {
         seed: &[u8; 32],
     ) -> Result<(Vec<u8>, ProofTimings), String> {
         let start = Instant::now();
-        let key = self.key;
-        let log = key.circuit.packet_log as usize;
+        let log = self.circuit.packet_log as usize;
         let mut io = Exchange {
-            channel: key.channel(public)?,
+            channel: self.channel(public)?,
             wire: Wire::Write(Vec::with_capacity(MAX_PROOF_BYTES)),
         };
 
         let mut word = PhaseBuffer::zeroed_field(outer::WORD_LEN);
-        key.outer.masks.fill_masks_from_seed(&mut word, seed);
-        write_private(key.circuit, public, private, F128::words_mut(&mut word))?;
+        self.outer.masks.fill_masks_from_seed(&mut word, seed);
+        write_private(self.circuit, public, private, F128::words_mut(&mut word))?;
         let packed = pack_witness_f128(public);
         let pads = InnerPads::from_seed(log, seed);
-        key.layout.write_inner_pads(&pads, &mut word);
-        let helpers = bridge::Helpers::commit(seed, key.layout, &pads, &mut word);
+        self.layout.write_inner_pads(&pads, &mut word);
+        let helpers = bridge::Helpers::commit(seed, self.layout, &pads, &mut word);
         let witness_ms = start.elapsed().as_secs_f64() * 1000.;
         let mut inner_bridge_ms = 0.;
         let mut proof = Vec::with_capacity(MAX_PROOF_BYTES);
         proof.extend_from_slice(MAGIC);
-        key.outer.execute(&mut io, Some(word), |channel, word| {
+        self.outer.execute(&mut io, Some(word), |channel, word| {
             let witness = WitnessView::committed(word.expect("committed word"), &packed);
             let t = Instant::now();
-            let inner = prove_inner(key.circuit, witness, &pads, INNER, channel);
+            let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
             let (claim, responses) = bridge::prove(
-                key.circuit,
-                key.layout,
+                self.circuit,
+                self.layout,
                 &packed,
                 &inner.proof.wire(&inner.chals),
                 inner.q_full,
@@ -645,7 +657,7 @@ mod tests {
         let prover = key.prover(8)?;
         let (mut proof, _) = prover
             .pool
-            .install(|| prover.run(&public, private, &[0x5a; 32]))?;
+            .install(|| key.run(&public, private, &[0x5a; 32]))?;
         assert_eq!(&proof[..4], MAGIC);
         let vector = format!(
             "bytes {}\ndomain {}\nBLAKE3 {}\n",

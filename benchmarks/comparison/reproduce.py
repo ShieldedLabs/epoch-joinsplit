@@ -75,7 +75,11 @@ def stage_epoch(dest, profile):
     base = "621562a2937939814017682dd7b204318a342828"
     archive = dest.with_suffix(".tar")
     subprocess.run(
-        ["git", "-C", ROOT, "archive", "-o", archive, base, "src", "fixtures", "Cargo.toml", "Cargo.lock"],
+        [
+            "git", "-C", ROOT, "archive", "-o", archive, base,
+            "src", "fixtures", "Cargo.toml", "Cargo.lock",
+            "benchmarks/comparison/mac/epoch.rs", "benchmarks/joinsplit_phone/lib.rs",
+        ],
         check=True,
     )
     subprocess.run(["tar", "-xf", archive, "-C", dest], check=True)
@@ -165,9 +169,10 @@ def stage_cli(work, profile, platform, fork):
     shutil.copyfile(
         HERE / platform / "driver.rs", src / ("main.rs" if hinoki else "session.rs")
     )
-    shutil.copyfile(
-        HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs"), src / "case.rs"
-    )
+    case = HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs")
+    if not hinoki and profile != "rsm2":
+        case = crate / case.relative_to(ROOT)
+    shutil.copyfile(case, src / "case.rs")
     build = ["cargo", "build", "--release", "--locked"]
     if not hinoki:
         build += ["--example", "session"]
@@ -279,8 +284,11 @@ def iphone(work, args):
             shutil.copyfile(PHONE / f, app / f)
         replace(app / "Cargo.toml", 'path = "../.."', 'path = "../epoch"')
         lib = app / "lib.rs"
-        replace(lib, ".num_threads(1)", ".num_threads(workers)")
-        replace(lib, '"verify_workers":1', '"verify_workers":workers')
+        if profile != "rsm2":
+            # Replay the historical prover API with its matching harness.
+            shutil.copyfile(work / "epoch/benchmarks/joinsplit_phone/lib.rs", lib)
+            replace(lib, ".num_threads(1)", ".num_threads(workers)")
+            replace(lib, '"verify_workers":1', '"verify_workers":workers')
         if profile != "default":
             replace(lib, "if case != wire.to_ascii_lowercase()", f'if case != "{name}"')
     fixture = app / "Fixture"
@@ -294,11 +302,6 @@ def iphone(work, args):
     if profile == "hinoki":
         replace(project / "project.pbxproj", "libphone_rsm1.a", "libphone_hinoki.a")
     shutil.copyfile(PHONE / "Main.m", app / "Main.m")
-    replace(
-        app / "Main.m",
-        'setenv("RAYON_NUM_THREADS", "1", 1);',
-        'setenv("RAYON_NUM_THREADS", [[NSString stringWithFormat:@"%lu", (unsigned long)workers] UTF8String], 1);',
-    )
     sdk = subprocess.check_output(
         ["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True
     ).strip()
