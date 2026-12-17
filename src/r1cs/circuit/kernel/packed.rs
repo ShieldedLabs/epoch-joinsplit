@@ -41,7 +41,12 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     if len > 32 << 20 {
         return Err("oversized circuit block".into());
     }
-    let raw = lz4_flex::decompress(data, len).map_err(|e| e.to_string())?;
+    // Release large temporary blocks promptly instead of retaining their pages in worker heaps.
+    let mut raw = crate::phase_buffer::PhaseBuffer::filled(len, 0u8);
+    let n = lz4_flex::decompress_into(data, &mut raw).map_err(|e| e.to_string())?;
+    if n != len {
+        return Err("wrong circuit block length".into());
+    }
     codec().deserialize(&raw).map_err(|e| e.to_string())
 }
 
