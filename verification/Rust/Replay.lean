@@ -36,9 +36,9 @@ theorem positions (bits k : Usize) (small : bits.val < 32) (fit : k.val ≤ 2^bi
   exact Prod.ext rfl out
 
 include stored in
-theorem fields {A X Y : Type} (limit : U64) (bits : U32) (le : bits.val ≤ 64)
+theorem fields {A Y : Type} (limit : U64) (bits : U32) (le : bits.val ≤ 64)
     (pred : core.ops.function.Fn A (Slice F128) Bool) (k : Usize) (a : A)
-    (sp : Split Y) (next : Security.Digest → Y → Security.Game (Option X))
+    (sp : Split Y)
     (small : sp.more+1 < 2^64)
     (fit : k.val*2 ≤ front (decide (bits > 0#u32)) + sp.more*8)
     (size : FieldTrial.count (decide (bits > 0#u32)) k.val = sp.more+1)
@@ -50,7 +50,8 @@ theorem fields {A X Y : Type} (limit : U64) (bits : U32) (le : bits.val ≤ 64)
     Draw.ValidNonce nonce limit bits ∧ pred.call a v.deref = ok true ∧
     v.val = List.ofFn (FieldTrial.output (decide (bits > 0#u32)) z k fit) ∧
     Framing.Stored (Channel.empty (z 0).1 log) after ∧
-    ∀ l, Sampling.Consistent f l →
+    ∀ {X : Type} (next : Security.Digest → Y → Security.Game (Option X)) l,
+      Sampling.Consistent f l →
       Table.play f (Raw.program (Squeeze.prepare sp bits.val next s nonce.bv))
         (Channel.log f l s.calls) =
       Table.play f (Raw.program (next (z 0).1 (sp.read f b))) (Channel.log f l log) := by
@@ -58,7 +59,7 @@ theorem fields {A X Y : Type} (limit : U64) (bits : U32) (le : bits.val ≤ 64)
   obtain ⟨valid,paid,items,accepted,kept,calls⟩ :=
     Draw.verified_fields f stored nonce limit bits le pred k a sp.more small fit run
   refine ⟨valid,accepted,items,kept,?_⟩
-  intro l ok
+  intro X next l ok
   have work : Squeeze.valid bits.val (f (key (Channel.block (Channel.prepare f s bits.val) bits.val nonce.bv) 0)) := paid
   rw [Squeeze.prepare_eq _ _ _ _ _ _ ok,
     Squeeze.draw_eq _ _ _ _ _ (Channel.consistent f ok _),ite_eq_left work,calls,size]

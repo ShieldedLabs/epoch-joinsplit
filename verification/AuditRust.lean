@@ -6,6 +6,7 @@ import Rust.StageLast
 import Rust.Schedule
 import Rust.OuterFields
 import Rust.OuterDraw
+import Rust.FoldEntry
 import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
@@ -80,6 +81,22 @@ open Ironwood.Verifier.Rust
 #check Native.Equality.table
 #check MaskRuns.fromFolds
 #check Stage.link
+#check Stage.drawWeights
+#check Wire.sample
+#check Wire.foldDraw
+#check Fold.target
+#check Fold.project
+#check Fold.fresh
+#check Fold.mix
+#check Wire.foldTranscript
+#check Fold.round
+#check Fold.reduce
+#check Fold.offset
+#check Fold.factor
+#check Fold.init
+#check Fold.firstStage
+#check Fold.successor
+#check Fold.handoff
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -128,7 +145,9 @@ run_cmd auditAxioms [
   ``MaskRuns.evaluate, ``MaskRuns.bridge,
   ``Native.precompute, ``Native.Equality.basis_eq, ``Native.Equality.table, ``MaskRuns.fromFolds,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
-  ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
+  ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.drawWeights, ``Wire.sample, ``Stage.last,
+  ``Wire.foldDraw, ``Fold.target, ``Fold.project, ``Fold.fresh, ``Fold.mix, ``Wire.foldTranscript, ``Fold.round, ``Fold.reduce,
+  ``Fold.offset, ``Fold.factor, ``Fold.init, ``Fold.firstStage, ``Fold.successor, ``Fold.handoff,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

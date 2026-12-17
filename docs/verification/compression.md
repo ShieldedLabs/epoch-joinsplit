@@ -147,6 +147,42 @@ checks four-byte bounded nonces, tagged field vectors and the fold work
 limit. Each successful draw agrees with `Squeeze.prepare` for every
 consistent prior history and continuation.
 
+[FoldEntry.lean](../../verification/Rust/FoldEntry.lean) derives the first
+stage entry from the parsed frame, bound anchors, bridge output, checked
+key and the translated `Deferred::new`. [Offset.lean](../../verification/Rust/Offset.lean)
+identifies the target difference as the pairing of the plan coefficients
+with the public prefix, using zero for every private slot. It proves that
+the final coefficient of the translated Boolean equality table equals the
+product of all challenges. The remaining terminal proof must show that
+the Rust contraction applies this coefficient to the same public pairing.
+
+[FoldStage.lean](../../verification/Rust/FoldStage.lean) proves that a
+successful translated `Deferred::reduce` executes the whole `Lane.game`
+for a stage. Its inputs include the checked descriptor, a matching entry
+claim and anchors, an aligned reader, a clean channel and capacity for
+the stage. It returns the exit equations, fold path, reader and oracle
+history for every continuation. The proof works for all three schedules.
+
+* [FoldLoop.lean](../../verification/Rust/FoldLoop.lean) matches the
+  increasing Rust loop index to the decreasing game dimension.
+* [FoldRound.lean](../../verification/Rust/FoldRound.lean) combines the
+  [translated control flow](../../verification/Rust/FoldCalls.lean)
+  and [transcript](../../verification/Rust/FoldTranscript.lean).
+  [FoldMessage.lean](../../verification/Rust/FoldMessage.lean) identifies
+  the header and endpoint pairs from arbitrary input bytes.
+  [ProbeDraw.lean](../../verification/Rust/ProbeDraw.lean) checks coordinate
+  order. [FoldDraw.lean](../../verification/Rust/FoldDraw.lean) checks
+  the scalar followed by fresh weights, or just the scalar at exit.
+* [FoldStep.lean](../../verification/Rust/FoldStep.lean) checks the singular
+  projection test, [target and slopes](../../verification/Rust/FoldValue.lean),
+  [fresh evaluations](../../verification/Rust/Fresh.lean) and
+  [batching](../../verification/Rust/Mix.lean). The last round keeps
+  the fresh equations after the projected anchors. Earlier rounds add
+  their weighted values to the target and save each point and weight.
+  Rust defers the public contribution to the terminal check. The target
+  difference is the initial offset multiplied by the product of all
+  challenges so far. The proof requires no division by a challenge.
+
 [Reconstruct.lean](../../verification/Rust/Reconstruct.lean) checks the
 projection and recovery of the omitted lane in the reusable leaf buffer.
 [MerkleLeaf.lean](../../verification/Rust/MerkleLeaf.lean) checks the
@@ -184,7 +220,14 @@ Given the schedule, path, root, prior message and aligned input,
 * [StageLink.lean](../../verification/Rust/StageLink.lean) matches both
   nonterminal openings to `Linkage.disclose` up to the weight nonce.
   It identifies the sorted positions, the values read from the proof,
-  the next unread byte and the complete oracle history.
+  the next unread byte and the complete oracle history. The separate
+  `Stage.drawWeights` theorem checks the link nonce and weight order
+  given the vector length. Anchors precede fresh evaluations, then
+  authenticated positions follow. In [FoldEntry.lean](../../verification/Rust/FoldEntry.lean),
+  `Fold.handoff` combines the successor digest, sampled points, anchor
+  answers, old opening and weight draw against `Linkage.game`. It derives
+  the vector length from the actual pending buffer and position count.
+  Applying these weights to the next Rust claim remains open.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical
@@ -215,12 +258,14 @@ The sibling slice borrows the original proof buffer throughout.
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
   with the part of `verify_with_oracle` from `verify_stages` through
-  the terminal equation. Connect the RS reductions, authentication paths,
+  the terminal equation. Connect the stage entries and exits, authentication paths,
   terminal reconstruction, linear evaluation, final equality and reader
   state to the game. The existing proof composes successful calls.
   Translating the top-level function must also justify that decomposition.
-  A successful call to a sampler alone
-  does not show that the verifier passed it the right arguments.
+  In particular, each nonterminal stage appends one link. The terminal
+  loop retrieves encoders by insertion order to avoid carrying borrowed
+  encoders through the fold. The stage loop proof must establish that
+  each index selects the encoder used for its opening.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
@@ -238,7 +283,9 @@ The sibling slice borrows the original proof buffer throughout.
   and byte-table lookup. The external definitions also model Rust's
   `Option` propagation, splitting a slice into its first element and
   remaining suffix, and `slice::as_chunks` as full arrays plus the unused
-  suffix. The build checks for the AArch64 reduction kernel.
+  suffix. The models of `Vec::remove` and `Vec::append` erase the allocator,
+  check bounds and model the resulting lists, assuming allocation succeeds.
+  The build checks for the AArch64 reduction kernel.
   Other architectures, compiler and binary remain outside this proof.
   The ideal oracle replaces compression,
   including both the chaining and XOF views. Concrete BLAKE3 security

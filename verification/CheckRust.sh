@@ -57,7 +57,8 @@ roots=(
     --start-from crate::outer::protocol::verify_open_stage
     --start-from crate::outer::opening::authenticate
     --start-from crate::outer::exchange::read_and_observe_fields
-    --start-from crate::outer::exchange::read_fold_coins
+    --start-from 'crate::outer::claim::_::new'
+    --start-from 'crate::outer::claim::_::reduce'
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
     --include 'crate::field::gf128::_::default'
@@ -99,12 +100,13 @@ lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lea
 for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire \
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
-    Anchors First OuterFields OuterDraw Opening History Ordered Resume \
+    Anchors First ProbeDraw FoldValue Fresh OuterFields OuterDraw Opening History \
+    FoldDraw FoldMessage FoldTranscript FoldCalls Mix FoldStep FoldRound Ordered Resume \
     Subfield Monomials TerminalValues Coordinates Evaluation Basis Layer Domain \
-    Siblings StageCalls StageOpening Schedule Key StageLink StageLast \
+    Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
-    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge; do
+    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

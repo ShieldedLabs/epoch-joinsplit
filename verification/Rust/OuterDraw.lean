@@ -18,17 +18,17 @@ set_option maxHeartbeats 1200000
 
 variable {r w} (aligned : Aligned r w) (f : Channel.Table)
     {s : Channel.State} {c : Live} (tracked : Tracks s c)
-    {v : Values} {after : Live} {reader : WireReader} {X : Type}
+    {v : Values} {after : Live} {reader : WireReader}
 
 include aligned tracked in
 theorem bounded (bits : U32) (positive : 0 < bits.val) (le : bits.val ≤ 64)
     (k : Usize) (limit : U64)
-    (next : Digest → Fin (2^bits.val) × (Fin k.val → field.gf128.F128) → Game (Option X))
     (run : outer.exchange.read_and_draw_bounded (methods f) r c bits k 4#usize limit =
       ok (.Ok v,reader,after)) :
     ∃ i u d z, w.nonce limit.val = some (i,u) ∧ Aligned reader u ∧
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
-      ∀ l, Sampling.Consistent f l →
+      ∀ {X : Type} (next : Digest → Fin (2^bits.val) × (Fin k.val → field.gf128.F128) →
+          Game (Option X)) l, Sampling.Consistent f l →
         Table.play f (Raw.program (Squeeze.prepare (Split.tagged bits.val k.val le) bits.val
           next s (BitVec.ofNat 64 i.val))) (Channel.log f l s.calls) =
         Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
@@ -66,7 +66,7 @@ theorem bounded (bits : U32) (positive : 0 < bits.val) (le : bits.val ≤ 64)
         change (2*k.val+4)/8+1 < 2^64
         omega
       obtain ⟨valid,_,fields,stored,replay⟩ :=
-        Replay.fields f tracked.1 nonce' limit bits le _ k () sp next small fit size trial
+        Replay.fields f tracked.1 nonce' limit bits le _ k () sp small fit size trial
       rw [Draw.ValidNonce,ite_eq_right (by scalar_tac)] at valid
       obtain ⟨u,parsed,moved⟩ := nonce aligned get (show nonce'.val < limit.val from valid)
       refine ⟨_,u,_,sp.read f (Draw.request f s nonce' bits),parsed,moved,?_,stored,?_⟩
@@ -83,10 +83,10 @@ theorem bounded (bits : U32) (positive : 0 < bits.val) (le : bits.val ≤ 64)
           exact (BitVec.toNat_ofNat ..).trans (Nat.mod_eq_of_lt nonce'.bv.isLt)
         dsimp only
         rw [bv]
-        exact replay
+        exact @replay
 
-private theorem fold_limit (stage : outer.Stage) (le : stage.fold_bits.val + 7 < 64) :
-    outer.exchange.fold_bound stage ⦃ out => out.val = 2^(stage.fold_bits.val+7) ⦄ := by
+private theorem fold_limit (bits : U32) (le : bits.val + 7 < 64) :
+    outer.exchange.fold_bound bits ⦃ out => out.val = 2^(bits.val+7) ⦄ := by
   unfold outer.exchange.fold_bound
   step as ⟨i,add⟩
   step as ⟨out,shift⟩
@@ -96,23 +96,23 @@ private theorem fold_limit (stage : outer.Stage) (le : stage.fold_bits.val + 7 <
   rw [shift,Nat.one_shiftLeft,Nat.mod_eq_of_lt bound,add]
 
 include aligned tracked in
-theorem fold_coins (stage : outer.Stage) (positive : 0 < stage.fold_bits.val)
-    (le : stage.fold_bits.val + 7 < 64) (k : Usize)
-    (next : Digest → Fin (2^stage.fold_bits.val) × (Fin k.val → field.gf128.F128) →
-      Game (Option X))
-    (run : outer.exchange.read_fold_coins (methods f) r c stage k =
+theorem fold_coins (bits : U32) {work : ℕ} (width : bits.val = work) (positive : 0 < work)
+    (le : work + 7 < 64) (k : Usize)
+    (run : outer.exchange.read_fold_coins (methods f) r c bits k =
       ok (.Ok v,reader,after)) :
-    ∃ i u d z, w.nonce (2^(stage.fold_bits.val+7)) = some (i,u) ∧ Aligned reader u ∧
+    ∃ i u d z, w.nonce (2^(work+7)) = some (i,u) ∧ Aligned reader u ∧
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
-      ∀ l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Squeeze.prepare (Split.tagged stage.fold_bits.val k.val
-          (by omega)) stage.fold_bits.val next s (BitVec.ofNat 64 i.val)))
+      ∀ {X : Type} (next : Digest → Fin (2^work) × (Fin k.val → field.gf128.F128) →
+          Game (Option X)) l, Sampling.Consistent f l →
+        Table.play f (Raw.program (Squeeze.prepare (Split.tagged work k.val
+          (by omega)) work next s (BitVec.ofNat 64 i.val)))
           (Channel.log f l s.calls) =
         Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
+  subst work
   unfold outer.exchange.read_fold_coins at run
   obtain ⟨limit,get,draw⟩ := bind_eq_ok run
-  have value := post get (fold_limit stage le)
+  have value := post get (fold_limit bits le)
   rw [← value]
-  exact bounded aligned f tracked stage.fold_bits positive (by omega) k limit next draw
+  exact bounded aligned f tracked bits positive (by omega) k limit draw
 
 end Ironwood.Verifier.Rust.Wire

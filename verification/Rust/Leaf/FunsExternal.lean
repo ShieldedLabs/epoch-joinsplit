@@ -127,3 +127,19 @@ def core.slice.Slice.split_first {T : Type _} (s : Slice T) :
   match h : s.val with
   | [] => ok none
   | x :: xs => ok (some (x,Slice.from xs (by have := s.property; rw [h,List.length_cons] at this; omega)))
+
+-- The allocator is erased. As in Aeneas's Vec.push, the model checks
+-- the length bound and abstracts from allocation failure.
+def alloc.vec.Vec.remove {T : Type _} (_ : Type _) (v : alloc.vec.Vec T) (i : Usize) :
+    Result (T × alloc.vec.Vec T) :=
+  if h : i.val < v.val.length then
+    ok (v.val[i.val], .from (v.val.eraseIdx i.val) (by
+      rw [List.length_eraseIdx_of_lt h]
+      exact (Nat.sub_le _ _).trans v.property))
+  else fail .panic
+
+def alloc.vec.Vec.append {T : Type _} (_ : Type _) (x y : alloc.vec.Vec T) :
+    Result (alloc.vec.Vec T × alloc.vec.Vec T) :=
+  if h : x.val.length + y.val.length ≤ Usize.max then
+    ok (.from (x.val ++ y.val) (by rw [List.length_append]; exact h), .new T)
+  else fail .maximumSizeExceeded

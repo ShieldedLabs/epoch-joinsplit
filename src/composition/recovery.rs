@@ -249,7 +249,13 @@ impl<'c> RecoveryKey<'c> {
             &h,
             &eq,
         );
-        let outer = claim.terminal(&crossing.mask_weights, crossing.alpha, &h, &eq);
+        let outer = claim.terminal(
+            &self.outer.encoders,
+            &crossing.mask_weights,
+            crossing.alpha,
+            &h,
+            &eq,
+        );
         if linear.xor(outer) != claim.target {
             return Err("outer final linear equation failed");
         }

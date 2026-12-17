@@ -83,49 +83,52 @@ impl Running {
     }
 }
 
-struct Link<'a> {
-    code: &'a Encoder,
+struct Link {
     positions: Vec<usize>,
     weights: Vec<F128>,
     depth: usize,
 }
 
 /// The verifier defers each contribution until it knows the remaining folds.
-pub(crate) struct Deferred<'a> {
+pub(crate) struct Deferred {
     pub target: F128,
     pub folds: Vec<F128>,
     probes: Vec<(Evaluation, F128)>,
-    links: Vec<Link<'a>>,
+    links: Vec<Link>,
 }
 
-impl<'a> Deferred<'a> {
+impl Deferred {
     pub(super) fn new(target: F128) -> Self {
         Self {
             target,
-            folds: Vec::with_capacity(super::WORD_LOG - TERMINAL.ilog2() as usize),
+            folds: Vec::with_capacity(super::WORD_LOG - super::floor_log2(TERMINAL)),
             probes: Vec::new(),
             links: Vec::with_capacity(super::STAGES.len() - 1),
         }
     }
 
-    pub(super) fn mix(&mut self, eqs: Vec<Evaluation>, weights: &[F128]) {
+    pub(super) fn mix(&mut self, mut eqs: Vec<Evaluation>, weights: &[F128]) {
         assert_eq!(eqs.len(), weights.len());
-        for (e, &w) in eqs.into_iter().zip(weights) {
+        let mut i = 0;
+        while i < eqs.len() {
+            let e = &mut eqs[i];
+            let w = weights[i];
             self.target = self.target.xor(w.mul(e.value));
-            self.probes.push((e, w));
+            let point = std::mem::replace(&mut e.point, Vec::new());
+            self.probes.push((
+                Evaluation {
+                    point,
+                    value: e.value,
+                },
+                w,
+            ));
+            i += 1;
         }
     }
 
-    pub(super) fn link(
-        &mut self,
-        code: &'a Encoder,
-        positions: Vec<usize>,
-        values: &[F128],
-        weights: Vec<F128>,
-    ) {
+    pub(super) fn link(&mut self, positions: Vec<usize>, values: &[F128], weights: Vec<F128>) {
         self.target = self.target.xor(dot(values, &weights));
         self.links.push(Link {
-            code,
             positions,
             weights,
             depth: self.folds.len(),
@@ -134,6 +137,7 @@ impl<'a> Deferred<'a> {
 
     pub(crate) fn terminal(
         &self,
+        encoders: &[Encoder; super::STAGES.len()],
         mask_weights: &MaskWeights<'_>,
         alpha: F128,
         h: &[F128],
@@ -141,7 +145,9 @@ impl<'a> Deferred<'a> {
     ) -> F128 {
         let mut y = alpha.mul(mask_weights.terminal(h, eq));
         for (e, w) in &self.probes {
-            let (prefix, suffix) = e.point.split_at(e.point.len() - TERMINAL.ilog2() as usize);
+            let (prefix, suffix) = e
+                .point
+                .split_at(e.point.len() - super::floor_log2(TERMINAL));
             let rem = &self.folds[self.folds.len() - prefix.len()..];
             y = y.xor(
                 w.mul(eq_eval(prefix, rem))
@@ -149,10 +155,11 @@ impl<'a> Deferred<'a> {
             );
         }
         let mut coeffs = [F128::ZERO; TERMINAL];
-        for link in &self.links {
+        // Each nonterminal stage appends one link in encoder order.
+        for (i, link) in self.links.iter().enumerate() {
             accumulate_transpose(
                 &mut coeffs,
-                &link.code.domain,
+                &encoders[i].domain,
                 &link.positions,
                 &link.weights,
                 &self.folds[link.depth..],

@@ -1,4 +1,5 @@
 import Rust.StageOpening
+import Rust.OuterDraw
 import Boundary.Compression.OuterReserve
 
 /-! A successful nonterminal opening can be followed by any link
@@ -26,6 +27,38 @@ def weights {X : Type} (s : Outer.Schedule) (x : State F128 s.shape 0)
   | none => .done none
   | some nonce => Squeeze.prepare (Linkage.rawSplit s x) 13
       (next ((offer.map Prod.snd).getD u)) t nonce
+
+/-- The verifier splits the sampled vector after the pending equations.
+Those equations list the anchors first, then the probes in fold order. -/
+def weightFields (x : State F128 s.shape 0) (a : Link.Index x s.queries → F128) :=
+  List.ofFn (fun i => a (.inl i)) ++
+    (List.ofFn (fun i => a (.inr (.inl i))) ++ List.ofFn (fun i => a (.inr (.inr i))))
+
+theorem drawWeights (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
+    {t : Channel.State} {c : Live} (tracked : First.Tracks t c)
+    (x : State F128 s.shape 0) (k : Usize)
+    (size : k.val = s.shape.anchors + (x.count + s.queries))
+    {v : Values} {last out}
+    (draw : outer.exchange.read_and_draw_bounded (First.methods f) r c 13#u32 k
+      4#usize 4294967296#u64 = ok (.Ok v,last,out)) :
+    ∃ (u : WireIn) (d : Digest) (a : Fin (2^13) × (Link.Index x s.queries → F128)),
+      Wire.Aligned last u ∧ Framing.Stored (Channel.empty d out.oracle) out.channel ∧
+      v.val = weightFields (s := s) x a.2 ∧
+      ∀ {X : Type} (next : WireIn → Linkage.Next s x X) l, Sampling.Consistent f l →
+        Table.play f (Raw.program (weights s x next w t)) (Channel.log f l t.calls) =
+        Table.play f (Raw.program (next u d a)) (Channel.log f l out.oracle) := by
+  have h := Wire.bounded aligned f tracked 13#u32 (by decide) (by decide) k 4294967296#u64 draw
+  rw [size] at h
+  obtain ⟨i,u,d,z,nonce,moved,fields,stored,play⟩ := h
+  let index : Link.Index x s.queries ≃ Fin (s.shape.anchors + (x.count + s.queries)) :=
+    (Equiv.sumCongr (Equiv.refl _) finSumFinEquiv).trans finSumFinEquiv
+  refine ⟨u,d,(z.1,z.2 ∘ index),moved,stored,?_,?_⟩
+  · rw [fields,List.ofFn_add,List.ofFn_add]
+    rfl
+  · intro X next l ok
+    change w.nonce (2^32) = some (i,u) at nonce
+    simp only [weights,nonce,Option.map_some,Option.getD_some]
+    exact play (fun cv y => next u cv (y.1,y.2 ∘ index)) l ok
 
 theorem link (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
     {b : Shape} (anchors : Fin b.anchors → F128) (cv : Digest)

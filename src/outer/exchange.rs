@@ -95,17 +95,17 @@ pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle
 
 /// Each fresh probe pays for the entire reply/nonce family. Its budget
 /// is 128 times the reciprocal tag pass probability, independent of wire width.
-fn fold_bound(s: Stage) -> u64 {
-    1u64 << (s.fold_bits + 7)
+fn fold_bound(bits: u32) -> u64 {
+    1u64 << (bits + 7)
 }
 
 pub(super) fn read_fold_coins(
     reader: &mut WireReader<'_>,
     channel: &mut impl VerifierChannel,
-    s: Stage,
+    bits: u32,
     count: usize,
 ) -> Result<Vec<F128>, &'static str> {
-    read_and_draw_bounded(reader, channel, s.fold_bits, count, 4, fold_bound(s))
+    read_and_draw_bounded(reader, channel, bits, count, 4, fold_bound(bits))
 }
 
 pub(crate) struct Exchange {
@@ -137,7 +137,7 @@ impl Exchange {
     }
 
     pub fn fold_coins(&mut self, stage: Stage, count: usize) -> Result<Vec<F128>, String> {
-        self.draw_bounded(stage.fold_bits, count, 4, fold_bound(stage))
+        self.draw_bounded(stage.fold_bits, count, 4, fold_bound(stage.fold_bits))
     }
 
     fn draw_bounded(
@@ -217,9 +217,14 @@ mod tests {
             for i in [limit, nonce, u32::MAX as u64] {
                 let bytes = (i as u32).to_le_bytes();
                 assert!(
-                    read_fold_coins(&mut WireReader::new(&bytes), &mut channel(), stage, 1)
-                        .unwrap_err()
-                        .contains("NonceOutOfBounds")
+                    read_fold_coins(
+                        &mut WireReader::new(&bytes),
+                        &mut channel(),
+                        stage.fold_bits,
+                        1
+                    )
+                    .unwrap_err()
+                    .contains("NonceOutOfBounds")
                 );
             }
             let mut io = Exchange {
@@ -229,7 +234,13 @@ mod tests {
             let sent = io.fold_coins(stage, 1).unwrap();
             assert!(u64::from(u32::from_le_bytes(io.wire[..].try_into().unwrap())) < limit);
             assert_eq!(
-                read_fold_coins(&mut WireReader::new(&io.wire), &mut channel(), stage, 1).unwrap(),
+                read_fold_coins(
+                    &mut WireReader::new(&io.wire),
+                    &mut channel(),
+                    stage.fold_bits,
+                    1
+                )
+                .unwrap(),
                 sent
             );
         }

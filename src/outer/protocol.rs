@@ -162,37 +162,70 @@ impl VerifiedEntry {
     }
 }
 
-impl Deferred<'_> {
+/// The public parameters for one fold. Only the last round retains fresh
+/// answers for the stage transition or terminal reconstruction.
+struct FoldRound {
+    anchors: usize,
+    bits: u32,
+    probes: usize,
+    dim: usize,
+    last: bool,
+}
+
+impl Deferred {
     fn reduce<O: CompressionOracle>(
         &mut self,
         reader: &mut WireReader<'_>,
         channel: &mut OracleChannel<O>,
         s: Stage,
-        mut anchors: Vec<Evaluation>,
-    ) -> Result<Vec<Evaluation>, &'static str> {
-        for (i, &z) in s.fresh.iter().enumerate() {
-            let header = exchange::read_and_observe_fields(reader, channel, 2 + s.anchors)?;
-            let points = exchange::sample_points(channel, z, s.dim() - 1 - i)?;
-            let pairs = exchange::read_and_observe_fields(reader, channel, 2 * z)?;
-            let last = i + 1 == s.fresh.len();
-            let coins =
-                exchange::read_fold_coins(reader, channel, s, if last { 1 } else { 1 + z })?;
-            let r = coins[0];
-            if r == F128::ONE {
-                return Err("singular leaf projection");
-            }
-            probes::project_evaluations(&mut anchors, r, &header[2..]);
-            self.target =
-                crate::sumcheck::evaluate_linear_round(self.target, header[0], header[1], r);
-            self.folds.push(r);
-            let fresh = probes::fresh(points, &pairs, r);
-            if last {
-                anchors.extend(fresh);
-                return Ok(anchors);
-            }
+        anchors: &mut Vec<Evaluation>,
+    ) -> Result<(), &'static str> {
+        if s.fresh.is_empty() {
+            return Err("empty stage schedule");
+        }
+        let dim = s.dim();
+        let mut i = 0;
+        while i < s.fresh.len() {
+            let round = FoldRound {
+                anchors: s.anchors,
+                bits: s.fold_bits,
+                probes: s.fresh[i],
+                dim: dim - 1 - i,
+                last: i + 1 == s.fresh.len(),
+            };
+            self.fold_round(reader, channel, round, anchors)?;
+            i += 1;
+        }
+        Ok(())
+    }
+
+    fn fold_round<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        s: FoldRound,
+        anchors: &mut Vec<Evaluation>,
+    ) -> Result<(), &'static str> {
+        let z = s.probes;
+        let header = exchange::read_and_observe_fields(reader, channel, 2 + s.anchors)?;
+        let points = exchange::sample_points(channel, z, s.dim)?;
+        let pairs = exchange::read_and_observe_fields(reader, channel, 2 * z)?;
+        let coins =
+            exchange::read_fold_coins(reader, channel, s.bits, if s.last { 1 } else { 1 + z })?;
+        let r = coins[0];
+        if r == F128::ONE {
+            return Err("singular leaf projection");
+        }
+        probes::project_evaluations(anchors, r, &header[2..]);
+        self.target = crate::sumcheck::evaluate_linear_round(self.target, header[0], header[1], r);
+        self.folds.push(r);
+        let mut fresh = probes::fresh(points, &pairs, r);
+        if s.last {
+            anchors.append(&mut fresh);
+        } else {
             self.mix(fresh, &coins[1..]);
         }
-        Err("empty stage schedule")
+        Ok(())
     }
 }
 
@@ -246,11 +279,12 @@ impl Key<'_> {
         channel: &mut OracleChannel<O>,
         mut entry: VerifiedEntry,
         target: F128,
-    ) -> Result<(Deferred<'_>, Vec<F128>), &'static str> {
+    ) -> Result<(Deferred, Vec<F128>), &'static str> {
         let mut claim = Deferred::new(target);
         for (i, code) in self.encoders.iter().enumerate() {
             let depth = claim.folds.len();
-            let pending = claim.reduce(reader, channel, code.shape, entry.anchors)?;
+            let mut pending = entry.anchors;
+            claim.reduce(reader, channel, code.shape, &mut pending)?;
             let folds = &claim.folds[depth..];
             if let Some(next) = self.encoders.get(i + 1) {
                 // Bind the next root and all entry answers before opening this word.
@@ -270,7 +304,7 @@ impl Key<'_> {
                 )?;
                 claim.mix(pending, &weights[..split]);
                 weights.drain(..split);
-                claim.link(code, positions, &values, weights);
+                claim.link(positions, &values, weights);
                 entry = next_entry;
             } else {
                 let tail =
