@@ -120,61 +120,45 @@ pub struct FastAffineTable {
 }
 
 impl FastAffineTable {
-    fn build<'a, I: Iterator<Item = super::bus::Pins<'a>>>(
-        out_pin: u32,
-        out_bits: usize,
-        forms: impl Fn() -> I,
-    ) -> Option<Self> {
-        if out_bits == 0 || out_bits > 192 {
+    /// The block's ends are absolute offsets in the original flat pin array.
+    fn build(out_pin: u32, mut first: u32, ends: &[u32], pins: &[u32]) -> Option<Self> {
+        let block = &pins[first as usize..*ends.last()? as usize];
+        if block.len() < 512 {
             return None;
         }
-        let total_pins: usize = forms().map(|f| f.len()).sum();
-        if total_pins < 512 {
-            return None;
+        let mut min = u32::MAX;
+        let mut max = 0;
+        for &p in block {
+            // The unit (pin zero) has a separate mask.
+            min = min.min(p.wrapping_sub(1));
+            max = max.max(p);
         }
-        let mut min_q = usize::MAX;
-        let mut max_q = 0usize;
-        // The scalar writer visits outputs in order. An intra-block dependency
-        // needs that ordering and cannot be evaluated as one lookup.
-        for (i, f) in forms().enumerate() {
-            for &p in f.iter() {
-                if p >= out_pin && (p - out_pin) < i as u32 {
-                    return None;
-                }
-                if p > 0 {
-                    let q = (p - 1) as usize;
-                    min_q = min_q.min(q);
-                    max_q = max_q.max(q);
-                }
-            }
-        }
-        if min_q == usize::MAX {
-            return None;
-        }
-        let min_word = min_q >> 6;
-        let max_word = max_q >> 6;
+        let min_word = min as usize / 64;
+        let max_word = max.checked_sub(1)? as usize / 64;
         let span_words = max_word - min_word + 1;
         if span_words > 64 {
             return None;
         }
         let mut unit_mask = [0u64; 3];
         let mut bit_masks = vec![[0u64; 3]; span_words * 64];
-        for (out_i, f) in forms().enumerate() {
-            let limb = out_i >> 6;
-            let m = 1u64 << (out_i & 63);
-            for &p in f.iter() {
-                if p == 0 {
-                    unit_mask[limb] ^= m;
-                } else {
-                    let q = (p - 1) as usize;
-                    let idx = ((q >> 6) - min_word) * 64 + (q & 63);
-                    bit_masks[idx][limb] ^= m;
+        for (i, &end) in ends.iter().enumerate() {
+            for &p in &pins[first as usize..end as usize] {
+                // Reads of earlier outputs require the sequential writer.
+                if p >= out_pin && p - out_pin < i as u32 {
+                    return None;
                 }
+                let mask = if p == 0 {
+                    &mut unit_mask
+                } else {
+                    &mut bit_masks[(p - 1) as usize - min_word * 64]
+                };
+                mask[i / 64] ^= 1 << (i % 64);
             }
+            first = end;
         }
         Some(Self {
             out_pin,
-            out_bits,
+            out_bits: ends.len(),
             unit_mask,
             min_word,
             max_word,

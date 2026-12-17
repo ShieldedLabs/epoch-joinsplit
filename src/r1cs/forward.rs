@@ -85,14 +85,17 @@ impl ForwardSide {
             runs.clear();
             for (lane, bounds) in offsets[start..].windows(2).take(64).enumerate() {
                 let form = &pins[bounds[0] as usize..bounds[1] as usize];
+                // Group pins by input word. XOR cancels repeated pins, but
+                // only strictly ordered inputs can be restored from the masks.
                 canonical &= form.is_sorted_by(|a, b| a < b);
-                // Pin zero is the unit. Pins 1..=64 belong to word zero, and so on.
-                // One borrowed slice per run keeps individual pins out of the sort.
                 for run in form.chunk_by(|a, b| a.div_ceil(64) == b.div_ceil(64)) {
                     if run[0] == 0 {
                         unit ^= (run.len() as u64 & 1) << lane;
                     } else {
-                        runs.push(((run[0] - 1) / 64, lane as u32, run));
+                        let bits = run
+                            .iter()
+                            .fold(0u64, |mask, &p| mask ^ (1 << ((p - 1) % 64)));
+                        runs.push(((run[0] - 1) / 64, lane as u32, bits));
                     }
                 }
             }
@@ -102,14 +105,12 @@ impl ForwardSide {
                 let mut pin_count = 0;
                 // Count the rotations, broadcasts and output lanes touched by this word.
                 let mut active = [0u64; 3];
-                for &(_, lane, run) in block {
-                    for &pin in run {
-                        let bit = (pin - 1) % 64;
-                        active[0] |= 1 << (lane.wrapping_sub(bit) % 64);
-                        active[1] |= 1 << bit;
-                    }
+                for &(_, lane, bits) in block {
+                    // Bit b contributes to rotation (lane - b) mod 64.
+                    active[0] |= bits.reverse_bits().rotate_left(lane + 1);
+                    active[1] |= bits;
                     active[2] |= 1 << lane;
-                    pin_count += run.len();
+                    pin_count += bits.count_ones() as usize;
                 }
                 // Dense maps cost one field multiply per set bit when transposed
                 // as rotations, versus one per source bit with a broadcast.
@@ -136,15 +137,17 @@ impl ForwardSide {
                         .unwrap()
                 };
                 let mut weights = [0u64; 64];
-                for &(_, lane, run) in block {
-                    for &pin in run {
-                        let bit = (pin - 1) % 64;
-                        let (index, selected) = match mode {
-                            0 => (lane.wrapping_sub(bit) % 64, lane),
-                            1 => (bit, lane),
-                            _ => (lane, bit),
-                        };
-                        weights[index as usize] ^= 1 << selected;
+                for &(_, lane, mut bits) in block {
+                    if mode == 2 {
+                        weights[lane as usize] ^= bits;
+                        continue;
+                    }
+                    if mode == 0 {
+                        bits = bits.reverse_bits().rotate_left(lane + 1);
+                    }
+                    while bits != 0 {
+                        weights[bits.trailing_zeros() as usize] ^= 1 << lane;
+                        bits &= bits - 1;
                     }
                 }
                 if mode == 1 && active[1].count_ones() >= 48 {

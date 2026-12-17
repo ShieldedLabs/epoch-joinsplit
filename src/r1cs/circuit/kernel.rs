@@ -76,136 +76,6 @@ struct DefBody {
     steps: Vec<Step>,
 }
 
-/// Steps over a chip definition's matrices or steps without decoding them. It walks
-/// the layout that `CircuitLayout::read_def_body` decodes, which rejects bytes it does
-/// not consume exactly.
-struct DefSpan<'r, 'a> {
-    r: &'r mut Reader<'a>,
-}
-
-impl DefSpan<'_, '_> {
-    fn u8(&mut self) -> Result<u8, String> {
-        self.r.u8()
-    }
-    fn u32(&mut self) -> Result<u32, String> {
-        self.r.u32()
-    }
-    fn u32s(&mut self, n: usize) -> Result<(), String> {
-        self.r.skip(n.checked_mul(4).ok_or("truncated circuit")?)
-    }
-    /// A length-prefixed run of `u32`s: a form, a modulus or one bus entry.
-    fn vec(&mut self) -> Result<(), String> {
-        let n = self.u32()? as usize;
-        self.u32s(n)
-    }
-    fn bus(&mut self) -> Result<(), String> {
-        for _ in 0..self.u32()? {
-            self.vec()?;
-        }
-        Ok(())
-    }
-    /// Offsets and pins of the A, B and C sides.
-    fn matrices(&mut self) -> Result<(), String> {
-        for _ in 0..6 {
-            self.vec()?;
-        }
-        Ok(())
-    }
-    fn steps(&mut self) -> Result<(), String> {
-        for _ in 0..self.u32()? {
-            self.step()?;
-        }
-        Ok(())
-    }
-    fn step(&mut self) -> Result<(), String> {
-        match self.u8()? {
-            0 => {
-                self.u32s(2)?;
-                self.u8()?;
-            }
-            1 => {
-                self.u32s(1)?;
-                self.vec()?;
-                self.vec()?;
-            }
-            2 => {
-                self.u32s(1)?;
-                self.vec()?;
-                self.bus()?;
-                self.bus()?;
-            }
-            3 => {
-                self.u32s(1)?;
-                self.bus()?;
-            }
-            4 => {
-                self.u32s(1)?;
-                self.bus()?;
-                self.bus()?;
-                self.bus()?;
-            }
-            5 => {
-                self.u32s(1)?;
-                self.bus()?;
-                self.bus()?;
-            }
-            8 => {
-                self.u32s(1)?;
-                self.vec()?;
-                self.bus()?;
-            }
-            9 => self.u32s(1)?,
-            10 => {
-                self.u32s(3)?;
-                self.vec()?;
-                self.bus()?;
-            }
-            11 | 16 => {
-                self.u32s(2)?;
-                self.vec()?;
-                self.bus()?;
-                self.bus()?;
-            }
-            12 => {
-                self.u32s(3)?;
-                self.vec()?;
-                self.bus()?;
-                self.bus()?;
-            }
-            13 => self.u32s(4)?,
-            14 => {
-                self.u32s(2)?;
-                for _ in 0..4 {
-                    self.vec()?;
-                }
-                self.bus()?;
-            }
-            15 => {
-                self.u32s(2)?;
-                for _ in 0..3 {
-                    self.vec()?;
-                }
-                self.bus()?;
-            }
-            tag @ (17 | 20) => {
-                self.u32s(3)?;
-                self.vec()?;
-                if tag == 20 {
-                    self.bus()?;
-                    self.bus()?;
-                }
-                for _ in 0..self.u32()? {
-                    self.vec()?;
-                    self.bus()?;
-                }
-            }
-            18 | 19 => {}
-            tag => return Err(format!("unknown Step tag {tag}")),
-        }
-        Ok(())
-    }
-}
-
 impl<'a> Reader<'a> {
     #[cfg(test)]
     fn new(bytes: &'a [u8]) -> Self {
@@ -290,8 +160,74 @@ impl<'a> Reader<'a> {
         }
         Ok(())
     }
-    fn skip(&mut self, mut n: usize) -> Result<(), String> {
+    /// Find the boundaries for parallel decoding. The worker still validates
+    /// each captured section and must consume exactly the bytes found here.
+    #[inline]
+    fn skip_vec(&mut self) -> Result<(), String> {
+        let n = self.vector_len()?;
+        self.skip(n * 4)
+    }
+
+    fn skip_bus(&mut self) -> Result<(), String> {
+        for _ in 0..self.u32()? {
+            self.skip_vec()?;
+        }
+        Ok(())
+    }
+
+    fn skip_steps(&mut self) -> Result<(), String> {
+        for _ in 0..self.u32()? {
+            let tag = self.u8()?;
+            // Fixed header bytes, individual pin vectors, then buses.
+            let (header, vectors, buses) = match tag {
+                0 => (9, 0, 0),
+                1 => (4, 2, 0),
+                2 => (4, 1, 2),
+                3 => (4, 0, 1),
+                4 => (4, 0, 3),
+                5 => (4, 0, 2),
+                8 => (4, 1, 1),
+                9 => (4, 0, 0),
+                10 => (12, 1, 1),
+                11 | 16 => (8, 1, 2),
+                12 | 20 => (12, 1, 2),
+                13 => (16, 0, 0),
+                14 => (8, 4, 1),
+                15 => (8, 3, 1),
+                17 => (12, 1, 0),
+                18 | 19 => (0, 0, 0),
+                _ => return Err(format!("unknown Step tag {tag}")),
+            };
+            self.skip(header)?;
+            for _ in 0..vectors {
+                self.skip_vec()?;
+            }
+            for _ in 0..buses {
+                self.skip_bus()?;
+            }
+            // Linear combinations end with a vector and bus per term.
+            if matches!(tag, 17 | 20) {
+                for _ in 0..self.u32()? {
+                    self.skip_vec()?;
+                    self.skip_bus()?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[inline]
+    fn skip(&mut self, n: usize) -> Result<(), String> {
         self.remaining = self.remaining.checked_sub(n).ok_or("truncated circuit")?;
+        if n <= self.piece.end - self.pos {
+            self.pos += n;
+            return Ok(());
+        }
+        self.skip_across(n)
+    }
+
+    #[cold]
+    fn skip_across(&mut self, mut n: usize) -> Result<(), String> {
         while n > 0 {
             let available = self.available()?.len();
             if available == 0 {
@@ -551,16 +487,13 @@ impl<'a> Reader<'a> {
                 // The lookup tables are built from the stored forms. A bus that they replace
                 // is never read, so it is not made.
                 let (ends, pins) = self.forms()?;
-                let form = |i: usize| {
-                    let start = if i == 0 { 0 } else { ends[i - 1] };
-                    crate::r1cs::bus::Pins::Many(&pins[start as usize..ends[i] as usize])
-                };
-                let fast_tables = (0..ends.len())
-                    .step_by(192)
-                    .map(|start| {
-                        let end = (start + 192).min(ends.len());
-                        let forms = || (start..end).map(form);
-                        FastAffineTable::build(out_pin + start as u32, end - start, forms)
+                let fast_tables = ends
+                    .chunks(192)
+                    .enumerate()
+                    .map(|(i, block)| {
+                        let start = i * 192;
+                        let first = if start == 0 { 0 } else { ends[start - 1] };
+                        FastAffineTable::build(out_pin + start as u32, first, block, &pins)
                     })
                     .collect::<Option<Vec<_>>>()
                     .unwrap_or_default();
@@ -959,7 +892,10 @@ impl CircuitLayout {
             }
             None => {
                 r.begin_capture();
-                DefSpan { r: &mut *r }.matrices()?;
+                // Offsets and pins for each of A, B and C.
+                for _ in 0..6 {
+                    r.skip_vec()?;
+                }
                 None
             }
         };
@@ -1009,7 +945,7 @@ impl CircuitLayout {
             }),
             None => {
                 r.begin_capture();
-                DefSpan { r: &mut *r }.steps()?;
+                r.skip_steps()?;
                 BodySource::Bytes {
                     matrices,
                     steps: r.end_capture(),
@@ -1594,6 +1530,22 @@ mod tests {
             assert_eq!(again, tail[..400]);
             assert_eq!(rest, tail[400..]);
         }
+    }
+
+    #[test]
+    fn affine_blocks_use_absolute_offsets_and_respect_dependencies() {
+        // Start after a preceding block. Unit pins have their own output mask.
+        let mut pins = vec![1, 2, 3, 0];
+        pins.extend(65..=576);
+        let table = FastAffineTable::build(600, 3, &[515, 516], &pins).unwrap();
+        assert_eq!((table.min_word, table.max_word), (1, 8));
+        assert_eq!(table.unit_mask, [1, 0, 0]);
+        assert_eq!(table.bit_masks[0], [1, 0, 0]);
+        assert_eq!(table.bit_masks[511], [2, 0, 0]);
+        pins[515] = 600;
+        assert!(FastAffineTable::build(600, 3, &[515, 516], &pins).is_none());
+        pins[3..].fill(0);
+        assert!(FastAffineTable::build(600, 3, &[515, 516], &pins).is_none());
     }
 
     #[test]
