@@ -14,10 +14,10 @@ set_option maxHeartbeats 1400000
 set_option synthInstance.maxSize 4096
 
 abbrev Claim := Binary.Sum GF128 First.shape.m First.shape.depth
-abbrev Entry := (Fin First.shape.anchors → GF128) × Wire.Rounds GF128 First.shape First.shape.depth
 
 structure Stages where
-  first : Entry
+  entryValues : Fin First.shape.anchors → GF128
+  firstRounds : Wire.Rounds GF128 First.shape First.shape.depth
   second : LinkMessage Second.shape
   third : LinkMessage Third.shape
   last : Terminal.Message GF128
@@ -66,7 +66,7 @@ def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
 def verifyStages (a b c : Stamp) (points : Pins GF128 First.shape)
     (claim : Claim) (m : Stages) : Game Exits := do
   let x ← atKey (.first a) (useAlgo (foldVerifier Closed First.shape First.shape.depth
-    (Folding.start claim points m.first.1) m.first.2))
+    (Folding.start claim points m.entryValues) m.firstRounds))
   let y ← link (s := First.schedule) (b := Second.shape) (atKey (.second a b))
     RS.primary.encode (Link.splitColumn GF128 4 12)
     LaneCodec.first a x m.second m.open₁
@@ -109,7 +109,7 @@ theorem close_ok (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message
 def Stages.transcript (m : Stages) (a b c : Stamp) (claim : Claim)
     (x : State GF128 First.shape 0) (y : State GF128 Second.shape 0)
     (z : Terminal.Exit GF128) : Online.Transcript :=
-  ⟨a,b,c,claim,m.first,m.second,m.third,m.last,m.open₁,m.open₂,m.open₃,x,y,z⟩
+  ⟨a,b,c,claim,(m.entryValues,m.firstRounds),m.second,m.third,m.last,m.open₁,m.open₂,m.open₃,x,y,z⟩
 
 theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
     {claim : Claim} {m : Stages} {result : Exits}
@@ -124,14 +124,15 @@ theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
   refine ⟨x,y,z,⟨?_,?_,?_,last.2⟩,by rw [last.1]; rfl⟩
   · rw [pass_key,pass_use] at hx
     change ((reduceStage Closed (First.view RS.primary.encode (fun _ => none))
-      (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim m.first).replay
+      (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim
+        (m.entryValues,m.firstRounds)).replay
         (slice l (.first a)) = some x
     rw [reduceStage,Reduction.compose,Algo.replay_bind,public_rounds]
     have beginStage : ((enter Closed (First.view RS.primary.encode (fun _ => none))
-        (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim m.first.1).replay
-        (slice l (.first a)) = some (Folding.start (s := First.shape) claim points m.first.1) := by
+        (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim m.entryValues).replay
+        (slice l (.first a)) = some (Folding.start (s := First.shape) claim points m.entryValues) := by
       change ((slice l (.first a)).lookup .entry).bind
-        (fun p => some (Folding.start (s := First.shape) claim p m.first.1)) = _
+        (fun p => some (Folding.start (s := First.shape) claim p m.entryValues)) = _
       rw [entry]; rfl
     rw [beginStage]
     exact hx

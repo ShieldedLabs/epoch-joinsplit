@@ -15,26 +15,26 @@ structure Work where
   stages : List Batch
   witnessReads : ℕ
 
-variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate C)
+variable (groups : R1CS.Circuit.JoinSplit.RootGroups)
     (addr : Fin Composition.N → Option Composition.Slot) (x : Public) (t : Index.Reverse) (z : Exits)
 
 def recover : Option RecoveryJoinSplit.Transfer × Work :=
   let (words,reads) := (Index.trees z).run t
   let (table,stages) := backward Online.Setup.standard z words
-  let witness := Composition.Layout.restore addr (binary d x) table
-  let (value,n) := finish d cert x witness
+  let witness := Composition.Layout.restore addr (statementBits x) table
+  let (value,n) := finish groups x witness
   (value,⟨reads,stages,n⟩)
 
 /-- The bounds hold even if the index is inconsistent or the exit is bogus. -/
 theorem recover_cost :
-    let w := (recover d cert addr x t z).2
+    let w := (recover groups addr x t z).2
     w.reverseProbes ≤ 7733245 ∧ w.stages = batches ∧ w.witnessReads = 342 := by
   simp only [recover,finish_eq]
   exact ⟨Index.Plan.reads_le (Index.trees_bound z) _,backward_count ..,trivial⟩
 
 theorem recover_eq (l : Commitment.History) :
-    (recover d cert addr x (Index.build l) z).1 =
-      decode d cert x (Composition.Layout.restore addr (binary d x)
+    (recover groups addr x (Index.build l) z).1 =
+      decode groups x (Composition.Layout.restore addr (statementBits x)
         (Online.backward Online.Setup.standard z (z.trees (Commitment.treeLog l)))) := by
   simp only [recover,finish_eq,backward_eq,Index.trees_eq]
 

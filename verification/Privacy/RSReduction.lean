@@ -1,5 +1,5 @@
 import Privacy.RSBlocks
-import Privacy.RSEndToEnd
+import Privacy.RSJoint
 
 /-! Compare two views by subtracting them. On a zero difference in
 the reduced coordinates, every disclosed sumcheck coefficient and

@@ -1,5 +1,6 @@
 import Checks
 import Privacy.RSReduction
+import Privacy.RSEndToEnd
 
 /-! # What a reviewer needs to check for ideal RSM2 privacy
 
@@ -9,6 +10,11 @@ the two experiments before conditioning on success. In both, the public
 tape can reject and the observer can query the ideal Merkle oracles. -/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
+-- First review the single equation needed for any layout. Recovery
+-- establishes it from a satisfying assignment and checked placement.
+#check PublicTape.joint
+#print PublicTape.claim
+#check PublicTape.correct
 #check RSM2.privacy
 #print PublicTape
 #print PublicTape.real
@@ -60,6 +66,6 @@ run_cmd do
 run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked,
   ``Tape.line, ``Tape.between, ``Plan.privacy, ``Plan.false_accept,
-  ``Plan.private_release, ``RSM2.privacy,
+  ``Plan.private_release, ``PublicTape.joint, ``RSM2.privacy,
   ``Blocks.Directions.entry, ``Blocks.fill, ``Concrete.Certificate.replay,
   ``Concrete.Reduction.pass, ``PublicTape.publish_reduced]
