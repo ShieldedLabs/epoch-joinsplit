@@ -207,7 +207,7 @@ impl<'a> Reader<'a> {
         Ok(pins)
     }
 
-    fn mux(&mut self, steps: &mut Vec<Step>) -> Result<(), String> {
+    fn mux(&mut self, steps: &mut Vec<Step>, tail: &mut usize) -> Result<(), String> {
         let out_pin = self.u32()?;
         let dir = self.short_form()?;
         let width = self.vector_len()?;
@@ -223,10 +223,10 @@ impl<'a> Reader<'a> {
             }) = steps.last_mut()
                 && first.checked_add(bits.count) == Some(out_pin)
             {
-                bits.push(&dir, &x, &y);
+                bits.push(tail, [&dir, &x, &y]);
             } else {
                 let mut bits = MuxBits::default();
-                bits.push(&dir, &x, &y);
+                bits.push(tail, [&dir, &x, &y]);
                 steps.push(Step::MuxBits { out_pin, bits });
             }
         } else {
@@ -251,10 +251,11 @@ impl<'a> Reader<'a> {
         // artifact. Fuse them as they arrive so the interpreter never allocates
         // storage for that unbatched program.
         let mut steps = Vec::with_capacity(count.min(256));
+        let mut mux_tail = 0;
         for _ in 0..count {
             let tag = self.u8()?;
             if tag == 2 {
-                self.mux(&mut steps)?;
+                self.mux(&mut steps, &mut mux_tail)?;
                 continue;
             }
             let step = self.step(tag)?;
@@ -1017,6 +1018,38 @@ mod tests {
                 .extend_u32s(usize::MAX / 2, &mut values)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn shifted_selects_preserve_unit_and_sequential_dependencies() {
+        let mut bits = MuxBits::default();
+        let mut tail = 0;
+        // A long carry chain crosses the single-byte repeat limit twice.
+        // The unit is fixed, the preceding result and selector advance.
+        for i in 0..300 {
+            bits.push(&mut tail, [&[0, 1 + i], &[0], &[400 + i]]);
+        }
+        bits.push(&mut tail, [&[], &[0, 700], &[1]]);
+        assert_eq!(bits.count(), 301);
+        assert_eq!(bits.data[0], 127);
+        for unit in [0, u64::MAX] {
+            let mut actual = (0..702u64)
+                .map(|i| i.wrapping_mul(0x9123ac87650bda11))
+                .collect::<Vec<_>>();
+            actual[0] = unit;
+            let mut expected = actual.clone();
+            for i in 0..300 {
+                let d = unit ^ expected[i + 1];
+                expected[401 + i] = (d & expected[400 + i]) | (!d & unit);
+            }
+            expected[701] = unit ^ expected[700];
+            bits.run(
+                &mut actual,
+                |w, p| w[p as usize],
+                |w, i, x| w[401 + i as usize] = x,
+            );
+            assert_eq!(actual, expected);
+        }
     }
 
     #[test]

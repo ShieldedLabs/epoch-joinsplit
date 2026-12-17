@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 21,872,475 bytes |
+| Rust deployment image | 21,102,955 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -156,8 +156,8 @@ The separate addition of commitment randomness uses complete addition.
 
 The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the pinned
 IWK1 export once. It compares the copy wiring derived from the call graph
-with every exported port. The deployment image stores frame-relative copy programs
-and their frame bases. The loader indexes the programs directly, without
+with every exported port. The deployment image stores frame-relative copy
+programs and their frame bases. The loader indexes the programs directly, without
 replaying the packer or materializing all 70,578 ports. The index and resolved
 word addresses are never serialized.
 
@@ -168,6 +168,11 @@ instructions. Each chip names a template and supplies its B program. The
 positions share a 6,646-byte template. Their B programs take 7,668,055 bytes
 in total. The loader shares the entire immutable frame program as well as
 the A and C programs across chips that use one template.
+
+For consecutive one-bit selects the packer checks whether every nonzero
+input pin advances by one and pin zero stays fixed. It stores the first
+select and a repeat count for runs of up to 128 selects. The witness writer
+executes them in order, so later selects can read earlier carry bits.
 
 The IWK1 reader checks each affine instruction against consecutive gates
 in B. Every gate must contain the original inputs in order followed by the
