@@ -586,7 +586,8 @@ pub fn eval_abc_coset_blocks(
         run_abc_blocks_portable(a, b, c, eq_outer, range)
     };
     let (ab_coset, c_on_s) = if parallel && blocks >= 8 {
-        let chunk = blocks.div_ceil(rayon::current_num_threads());
+        // Let faster cores take more of the scan.
+        let chunk = blocks.div_ceil(4 * rayon::current_num_threads());
         (0..blocks)
             .into_par_iter()
             .step_by(chunk)
