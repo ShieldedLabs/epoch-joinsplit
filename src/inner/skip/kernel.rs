@@ -39,9 +39,7 @@ const fn gf8_lagrange_s64(j: u8, w: u8) -> u8 {
 /// Precomputed L1D-resident (`48 KiB`) skip tables and Barycentric subspace constants.
 #[repr(align(64))]
 pub struct SkipTables {
-    #[cfg(target_arch = "aarch64")]
-    tabs_neon: [[[uint8x16_t; 4]; 256]; 2],
-    coset_lde_bytes: Box<[[[u8; SKIP_LANES]; 256]; 2]>,
+    coset_lde_bytes: [[[u8; SKIP_LANES]; 256]; 2],
     pub(crate) conv64: [[u64; 256]; 8],
     pub(crate) phi8: [u64; 256],
     #[cfg(test)]
@@ -59,7 +57,7 @@ impl SkipTables {
 
     fn build() -> Self {
         // 1. Parity-compressed coset LDE tables (`S -> \Lambda = 64 \oplus S`):
-        let mut coset_lde_bytes = Box::new([[[0u8; SKIP_LANES]; 256]; 2]);
+        let mut coset_lde_bytes = [[[0u8; SKIP_LANES]; 256]; 2];
         for parity in 0..2usize {
             let mut unit = [[0u8; SKIP_LANES]; 8];
             for bit in 0..8usize {
@@ -77,21 +75,6 @@ impl SkipTables {
             }
         }
 
-        #[cfg(target_arch = "aarch64")]
-        let tabs_neon = unsafe {
-            let z = vdupq_n_u8(0);
-            let mut tn = [[[z; 4]; 256]; 2];
-            for parity in 0..2 {
-                for val in 0..256 {
-                    for reg in 0..4 {
-                        tn[parity][val][reg] =
-                            vld1q_u8(coset_lde_bytes[parity][val].as_ptr().add(16 * reg));
-                    }
-                }
-            }
-            tn
-        };
-
         // 2. Pull canonical `GF(2^8) ⊂ GF(2^64) ⊂ GF(2^128)` tower embedding from the field module:
         let t8 = Gf8Tower::global();
         let phi8 = t8.phi8;
@@ -107,8 +90,6 @@ impl SkipTables {
             .expect("non-zero subspace derivative c_S");
 
         Self {
-            #[cfg(target_arch = "aarch64")]
-            tabs_neon,
             coset_lde_bytes,
             conv64,
             phi8,
@@ -332,26 +313,17 @@ impl SkipTables {
     unsafe fn lde_word_neon(&self, w: u64) -> [uint8x16_t; 4] {
         unsafe {
             let b = w.to_le_bytes();
-            let t0 = &self.tabs_neon[0][b[0] as usize];
-            let t1 = &self.tabs_neon[1][b[1] as usize];
-            let t2 = &self.tabs_neon[0][b[2] as usize];
-            let t3 = &self.tabs_neon[1][b[3] as usize];
-            let t4 = &self.tabs_neon[0][b[4] as usize];
-            let t5 = &self.tabs_neon[1][b[5] as usize];
-            let t6 = &self.tabs_neon[0][b[6] as usize];
-            let t7 = &self.tabs_neon[1][b[7] as usize];
-            let xor8 = |a0, a1, a2, a3, a4, a5, a6, a7| {
-                let x = veor3_u8(a0, a1, a2);
-                let y = veor3_u8(a3, a4, a5);
-                let z = veorq_u8(a6, a7);
-                veor3_u8(x, y, z)
-            };
-            [
-                xor8(t0[0], t1[0], t2[1], t3[1], t4[2], t5[2], t6[3], t7[3]),
-                xor8(t0[1], t1[1], t2[0], t3[0], t4[3], t5[3], t6[2], t7[2]),
-                xor8(t0[2], t1[2], t2[3], t3[3], t4[0], t5[0], t6[1], t7[1]),
-                xor8(t0[3], t1[3], t2[2], t3[2], t4[1], t5[1], t6[0], t7[0]),
-            ]
+            // Each successive pair of bytes translates the four groups
+            // of sixteen points by XOR with the pair index.
+            std::array::from_fn(|group| {
+                let load = |i: usize| {
+                    let bytes = &self.coset_lde_bytes[i % 2][b[i] as usize];
+                    vld1q_u8(bytes.as_ptr().add(16 * (group ^ (i / 2))))
+                };
+                let x = veor3_u8(load(0), load(1), load(2));
+                let y = veor3_u8(load(3), load(4), load(5));
+                veor3_u8(x, y, veorq_u8(load(6), load(7)))
+            })
         }
     }
 
