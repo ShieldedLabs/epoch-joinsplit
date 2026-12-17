@@ -11,17 +11,64 @@ const FRAME_SHIFT: u32 = 16;
 const LOCAL_MASK: u32 = (1 << FRAME_SHIFT) - 1;
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
-struct Program {
-    // Whole-word ports precede run ports in each program.
+pub(super) struct Program {
+    // In a frame-relative program whole-word ports precede run ports.
     ports: Vec<Instruction>,
     whole: usize,
-    addresses: Vec<u32>,
+    pub(super) addresses: Vec<u32>,
 }
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Instruction {
     start: u32,
     pattern: u32,
     constant: u64,
+}
+
+impl Program {
+    pub(super) fn len(&self) -> usize {
+        self.ports.len()
+    }
+
+    pub(super) fn push(
+        &mut self,
+        constant: u64,
+        pattern: u32,
+        words: impl IntoIterator<Item = u32>,
+    ) -> Option<()> {
+        self.ports.push(Instruction {
+            start: self.addresses.len().try_into().ok()?,
+            constant,
+            pattern,
+        });
+        self.addresses.extend(words);
+        Some(())
+    }
+
+    fn range(&self, i: usize) -> std::ops::Range<usize> {
+        let end = self
+            .ports
+            .get(i + 1)
+            .map_or(self.addresses.len(), |v| v.start as usize);
+        self.ports[i].start as usize..end
+    }
+
+    // A literal port can mix whole words and runs. The pattern gives the
+    // number of trailing addresses that belong to runs.
+    pub(super) fn port<'a>(&'a self, i: usize, patterns: &'a [Box<[RunShape]>]) -> Port<'a> {
+        let op = self.ports[i];
+        let shapes = &patterns[op.pattern as usize];
+        let addresses = &self.addresses[self.range(i)];
+        let (words, runs) = addresses.split_at(addresses.len() - shapes.len());
+        Port {
+            const_mask: op.constant,
+            words,
+            runs: PortRuns {
+                shapes,
+                words: runs,
+                bases: &[],
+            },
+        }
+    }
 }
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Batch {
@@ -163,11 +210,7 @@ impl CopyWalk {
                 if op.constant != 0 {
                     add(CopyColumn::Unit(op.constant), 0);
                 }
-                let end = p
-                    .ports
-                    .get(j + 1)
-                    .map_or(p.addresses.len(), |v| v.start as usize);
-                for (k, &addr) in p.addresses[op.start as usize..end].iter().enumerate() {
+                for (k, &addr) in p.addresses[p.range(j)].iter().enumerate() {
                     let [src, lane, len] = if whole {
                         [0, 0, 64]
                     } else {
@@ -328,18 +371,14 @@ impl CopyWalk {
             p.whole + i - b.run_start
         };
         let op = p.ports[j];
-        let start = op.start as usize;
-        let end = p
-            .ports
-            .get(j + 1)
-            .map_or(p.addresses.len(), |x| x.start as usize);
+        let range = p.range(j);
         WalkPort {
             const_mask: op.constant,
-            whole: if whole { start..end } else { 0..0 },
+            whole: if whole { range.clone() } else { 0..0 },
             program: p,
             batch: b,
             runs: PortRuns {
-                words: if whole { &[] } else { &p.addresses[start..end] },
+                words: if whole { &[] } else { &p.addresses[range] },
                 shapes: &shapes[op.pattern as usize],
                 bases: &b.bases,
             },
@@ -659,13 +698,11 @@ impl Compiler<'_> {
                 addresses: Vec::new(),
             };
             for op in whole.iter().chain(&runs) {
-                let pat = patterns.intern(&op.runs);
-                prog.ports.push(Instruction {
-                    start: prog.addresses.len().try_into().ok()?,
-                    pattern: pat,
-                    constant: op.constant,
-                });
-                prog.addresses.extend_from_slice(&op.addresses);
+                prog.push(
+                    op.constant,
+                    patterns.intern(&op.runs),
+                    op.addresses.iter().copied(),
+                )?;
             }
             programs.push(prog);
         }

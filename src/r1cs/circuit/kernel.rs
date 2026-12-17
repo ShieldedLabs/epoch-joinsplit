@@ -1020,6 +1020,27 @@ mod tests {
     }
 
     #[test]
+    fn literal_ports_can_mix_runs_words_and_constants() {
+        let mut ports = FlatPorts::default();
+        ports.push(9, &[], std::iter::empty()).unwrap();
+        let run = BitRun {
+            word: 3,
+            src_bit: 1,
+            dst_lane: 8,
+            len: 3,
+            shared_shape: None,
+        };
+        ports.push(4, &[1, 2], std::iter::once(run)).unwrap();
+        ports.push(0, &[2], std::iter::empty()).unwrap();
+        let ports = ports.finish();
+        let values = ports
+            .range(1..3)
+            .map(|p| crate::r1cs::circuit::eval_port(&[1, 2, 7, 10], p))
+            .collect::<Vec<_>>();
+        assert_eq!(values, [4 ^ 2 ^ 7 ^ (5 << 8), 7]);
+    }
+
+    #[test]
     fn mux_decode_keeps_carry_order_and_checks_both_widths() {
         let mut bytes = Vec::new();
         for out in [12, 13, 19] {

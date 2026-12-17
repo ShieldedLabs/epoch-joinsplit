@@ -552,14 +552,8 @@ impl PortRuns<'_> {
 #[derive(Clone, Debug, Default)]
 pub struct PortTable {
     pub(crate) walk: Option<super::copy_walk::CopyWalk>,
-    // The sentinel at index zero makes each port a pair of adjacent boundaries.
-    ends: Vec<[u32; 2]>,
-    words: Vec<u32>,
-    run_words: Vec<u32>,
+    literal: super::copy_walk::Program,
     pub(super) patterns: Vec<Box<[RunShape]>>,
-    pub(super) port_patterns: Vec<u32>,
-    // Constant masks are sparse. Keep the common all-zero case allocation free.
-    masks: Vec<(u32, u64)>,
 }
 #[derive(Default)]
 pub(super) struct PatternIds {
@@ -593,7 +587,6 @@ impl PatternIds {
 struct FlatPorts {
     table: PortTable,
     patterns: PatternIds,
-    shape: Vec<[u8; 3]>,
 }
 impl FlatPorts {
     fn push(
@@ -602,36 +595,20 @@ impl FlatPorts {
         words: &[u32],
         runs: impl Iterator<Item = BitRun>,
     ) -> Result<(), String> {
-        let t = &mut self.table;
-        if t.ends.is_empty() {
-            t.ends.push([0, 0]);
-        }
-        if mask != 0 {
-            t.masks.push((t.port_patterns.len() as u32, mask));
-        }
-        t.words.extend_from_slice(words);
-        self.shape.clear();
-        for r in runs {
-            self.shape.push([r.src_bit, r.dst_lane, r.len]);
-            t.run_words.push(r.word);
-        }
-        t.port_patterns.push(self.patterns.intern(&self.shape));
-        t.ends.push([
-            t.words
-                .len()
-                .try_into()
-                .map_err(|_| "too many copy words")?,
-            t.run_words
-                .len()
-                .try_into()
-                .map_err(|_| "too many copy runs")?,
-        ]);
-        Ok(())
+        let (shape, addresses): (Vec<_>, Vec<_>) = runs
+            .map(|r| ([r.src_bit, r.dst_lane, r.len], r.word))
+            .unzip();
+        self.table
+            .literal
+            .push(
+                mask,
+                self.patterns.intern(&shape),
+                words.iter().copied().chain(addresses),
+            )
+            .ok_or_else(|| "too many copy addresses".into())
     }
     fn finish(mut self) -> PortTable {
         self.table.patterns = self.patterns.finish();
-        self.table.words.shrink_to_fit();
-        self.table.run_words.shrink_to_fit();
         self.table
     }
 }
@@ -648,9 +625,7 @@ impl PortTable {
     }
 
     pub fn len(&self) -> usize {
-        self.walk
-            .as_ref()
-            .map_or_else(|| self.ends.len().saturating_sub(1), |w| w.len())
+        self.walk.as_ref().map_or(self.literal.len(), |w| w.len())
     }
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -667,7 +642,7 @@ impl PortTable {
         if let Some(walk) = &self.walk {
             walk.visit_words(visit);
         } else {
-            for &w in self.words.iter().chain(&self.run_words) {
+            for &w in &self.literal.addresses {
                 visit(w);
             }
         }
@@ -679,39 +654,18 @@ impl PortTable {
         &self,
         indices: std::ops::Range<usize>,
     ) -> impl ExactSizeIterator<Item = Port<'_>> {
-        let mut next = self
-            .masks
-            .partition_point(|&(i, _)| (i as usize) < indices.start);
         let mut batch = self.walk.as_ref().map_or(0, |w| w.cursor(indices.start));
         indices.map(move |i| {
             if let Some(w) = &self.walk {
                 return w.port(i, &mut batch, &self.patterns).as_port();
             }
-            let [w, r] = self.ends[i];
-            let [end_w, end_r] = self.ends[i + 1];
-            let const_mask = if let Some(&(idx, v)) = self.masks.get(next)
-                && idx as usize == i
-            {
-                next += 1;
-                v
-            } else {
-                0
-            };
-            Port {
-                const_mask,
-                words: &self.words[w as usize..end_w as usize],
-                runs: PortRuns {
-                    bases: &[],
-                    shapes: &self.patterns[self.port_patterns[i] as usize],
-                    words: &self.run_words[r as usize..end_r as usize],
-                },
-            }
+            self.literal.port(i, &self.patterns)
         })
     }
 }
 
-/// Repeated unaligned wire slices use the same 128-bit lane profile at
-/// different words. Identify them once on load, independently of challenges.
+/// Repeated wire slices use the same 128-bit lane profile at
+/// different words. Identify them once during packing, independently of challenges.
 fn index_copy_shapes(ports: &mut PortTable) -> Vec<[u8; 3]> {
     let mut counts = std::collections::BTreeMap::new();
     let start = ports.walk.as_ref().map_or(0, |walk| walk.whole_ports());
