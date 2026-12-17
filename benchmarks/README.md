@@ -63,7 +63,7 @@ checks each sample against the selected circuit digest and protocol.
 Run `./check pricing` to reproduce the [schedule](codes/rs-schedule.csv)
 and the calculated wire costs. The model predicts 80,847 bytes on average
 with an upper bound of 83,564 bytes. The [deterministic test proof](../fixtures/recovery/rsm2.txt)
-is 80,748 bytes. Shared authentication paths make the length vary by proof.
+is 80,652 bytes. Shared authentication paths make the length vary by proof.
 
 ## Other experiments
 

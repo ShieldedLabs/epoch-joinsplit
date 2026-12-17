@@ -1,3 +1,4 @@
+import Drift.Core.Merkle
 import Privacy.RS
 import Ironwood.Outer.Profile
 import Ironwood.Privacy.Algebra.Order
@@ -25,6 +26,8 @@ abbrev Layer (m n : ℕ) := Word →ₗ[F] Table F m n
 This includes the initial batching and all subsequent OOD/link mixes.
 The coefficients can depend on the public inner ciphertext. -/
 structure Coins (s : Outer.Schedule) where
+  /-- Both the field openings and Merkle tree use this same public basis. -/
+  code : Outer.RS.Code s F
   sample : Fin s.queries ↪ s.Position
   anchors : Fin s.shape.anchors → Point F s.shape.m s.shape.depth
   r : Fin s.shape.depth → F
@@ -85,10 +88,10 @@ def leaves (code : Outer.RS.Code s F) (t : Input s) :
     (LinearMap.proj (addr s.logN p)).comp
       (code.encode.comp ((LinearMap.proj j).comp t))
 
-def disclose (c : Coins s) (code : Outer.RS.Code s F) (t : Input s) :
+def disclose (c : Coins s) (t : Input s) :
     Word →ₗ[F] Disclosure s :=
   let openings := LinearMap.pi fun j =>
-    (LinearMap.proj ((addr s.logN).symm (c.sample j))).comp (leaves code t)
+    (LinearMap.proj ((addr s.logN).symm (c.sample j))).comp (leaves c.code t)
   let anchors := LinearMap.pi fun j => evaluate (c.anchors j) t
   let steps := LinearMap.pi fun i : Fin s.shape.depth =>
     observe c i (atDepth t c.r (i.val+1) i.isLt)
@@ -99,6 +102,7 @@ abbrev S₂ := Outer.RS.middle
 abbrev S₃ := Outer.Third.schedule
 
 structure Plan where
+  parent : Trees.Parent
   weights : Masks
   first : Coins S₁
   second : Coins S₂
@@ -117,30 +121,31 @@ def terminal : Layer 7 0 := reduce p.third.r 0 5 le_rfl p.last
 
 def view : Word →ₗ[F] View :=
   (Equation.dot (scatter p.weights)).prod
-    ((disclose p.first Outer.RS.primary start).prod
-    ((disclose p.second Outer.RS.secondary p.middle).prod
-    ((disclose p.third Outer.RS.exitCode p.last).prod p.terminal)))
+    ((disclose p.first start).prod
+    ((disclose p.second p.middle).prod
+    ((disclose p.third p.last).prod p.terminal)))
 
 /-- Reuse the exact coordinates of the RS code and the opening order.
 An unopened position has no public value. -/
-def tree (c : Coins s) (code : Outer.RS.Code s F) (t : Input s)
+def tree (c : Coins s) (t : Input s)
     (project : View → Disclosure s)
-    (reads : ∀ w, (project (p.view w)).1 = (disclose c code t w).1) :
+    (reads : ∀ w, (project (p.view w)).1 = (disclose c t w).1) :
     Stage p.view s.logN s.shape.depth where
   opened i := ∃ j, (addr s.logN).symm (c.sample j) = i
-  encode := leaves code t
+  encode := leaves c.code t
   read y i := if h : ∃ j, (addr s.logN).symm (c.sample j) = i then
     (project y).1 h.choose else 0
   agrees w i hi := by
     rw [dite_eq_left hi,reads]
-    exact congrArg (leaves code t w) hi.choose_spec.symm
+    exact congrArg (leaves c.code t w) hi.choose_spec.symm
 
 def tape : Tape View where
+  parent := p.parent
   scatter := scatter
   view := p.view
-  first := p.tree p.first Outer.RS.primary start (fun v => v.2.1) (fun _ => rfl)
-  middle := p.tree p.second Outer.RS.secondary p.middle (fun v => v.2.2.1) (fun _ => rfl)
-  last := p.tree p.third Outer.RS.exitCode p.last (fun v => v.2.2.2.1) (fun _ => rfl)
+  first := p.tree p.first start (fun v => v.2.1) (fun _ => rfl)
+  middle := p.tree p.second p.middle (fun v => v.2.2.1) (fun _ => rfl)
+  last := p.tree p.third p.last (fun v => v.2.2.2.1) (fun _ => rfl)
 
 end Plan
 
@@ -178,27 +183,4 @@ theorem solves (x : Word) (hx : c.form x = c.target) : c.form c.dummy = c.target
 
 end Claim
 
-namespace Plan
-variable (p : Plan) (c : Claim)
-
-/-- Compare the image of all input displacements that preserve the claim
-with the mask image. This is a rank comparison on concrete linear maps.
-It includes redundant coordinates, so no full-output-rank premise occurs. -/
-def covered : Prop :=
-  LinearMap.range (p.view.comp (LinearMap.ker c.form).subtype) ≤
-    LinearMap.range (p.view.comp scatter)
-
-def pass : Prop := p.covered c ∧ p.tape.Protected
-
-/-- Once the two conditions hold, no release policy enters the argument. -/
-theorem privacy (ok : p.pass c) (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
-    (x : Word) (hx : c.form x = c.target)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
-    |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ (1 + a + b) / (2:ℝ)^128 := by
-  apply p.tape.between l D x c.dummy ok.2 _ prior cap
-  have same : x - c.dummy ∈ LinearMap.ker c.form := by
-    rw [LinearMap.mem_ker,map_sub,hx,c.solves x hx,sub_self]
-  exact ok.1 ⟨⟨_,same⟩,map_sub p.view x c.dummy⟩
-
-end Plan
 end Ironwood.Privacy.RS.Concrete

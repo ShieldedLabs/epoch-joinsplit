@@ -44,11 +44,13 @@ oracle call, including retries and verification, in `q`. The
 [operation inventory](docs/verification/rs-knowledge.md) starts after
 verification and leaves solver costs to human review.
 
-The [privacy theorem](docs/verification/rs-rank.md) assumes a satisfying
-assignment, covering placement, ideal challenge tape and ideal Merkle
-oracles. It accounts for public rejection. The probability of an honest
-abort remains open. Relating the default reduced rank test to the full
-view requires a separate review. Privacy is independent of extraction.
+The [privacy theorem](verification/AuditRSM2.lean) assumes a satisfying
+assignment, a covering placement, an ideal challenge tape and an ideal
+oracle for stage- and position-tagged leaves. Internal compression may be
+any public deterministic function. Both experiments include rejection.
+The probability of an honest abort remains open. The [deterministic rank
+check](docs/verification/rs-rank.md) must implement the three conditions
+in Lean's `Plan.Check`. That correspondence requires human review.
 
 Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
 boundary. Applying these results to Rust requires checking correspondence

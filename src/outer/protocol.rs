@@ -64,7 +64,7 @@ impl Entry {
                 return Err("singular leaf projection".into());
             }
 
-            claim.record(&self.anchors.live, &points, r, s.width() >> (i + 1))?;
+            claim.record(&self.anchors.live, &points, r)?;
             challenges.push(r);
             self.anchors.project(r, &slopes);
             claim.fold(poly, r);
@@ -303,7 +303,7 @@ impl Key<'_> {
                 terminal::exchange(io, &exit.pending, &exit.folded)?;
                 let (positions, _) = entry.open(io, code, None)?;
                 claim.audit.open(code, &positions)?;
-                return claim.finish(&exit.folded);
+                return claim.finish(self, &exit.folded);
             }
         }
         unreachable!("fixed nonempty schedule")

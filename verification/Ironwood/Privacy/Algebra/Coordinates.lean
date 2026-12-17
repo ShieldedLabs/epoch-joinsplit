@@ -27,7 +27,7 @@ private theorem size_step {k : ℕ} (hk : k < 13) :
     (show ∀ i : Fin 13, count i.val ≤ 128*2^i.val by decide +kernel) ⟨k,hk⟩
   have len : 128 * 2^(k+1) = 128 * 2^k * 2 := by rw [pow_succ,Nat.mul_assoc]
   let even (i : Positions k) : Positions (k+1) :=
-    ⟨⟨2*i.val.val,by have := i.val.isLt; omega⟩,(even_iff hk _).mpr i.property⟩
+    ⟨⟨2*i.val.val,by have := i.val.isLt; omega⟩,(even_slot k _).mpr i.property⟩
   let odd (i : Fin (count k)) : Positions (k+1) :=
     ⟨⟨2*i.val+1,by omega⟩,(odd_slot ..).mpr i.isLt⟩
   suffices Function.Bijective (Sum.elim even odd) by
@@ -43,7 +43,7 @@ private theorem size_step {k : ℕ} (hk : k < 13) :
   · rintro ⟨⟨i,hi⟩,mark⟩
     change marked (k+1) i at mark
     by_cases h : i % 2 = 0
-    · rw [show i = 2*(i/2) by omega,even_iff hk] at mark
+    · rw [show i = 2*(i/2) by omega,even_slot k] at mark
       refine ⟨.inl ⟨⟨i/2,by omega⟩,mark⟩,Subtype.ext (Fin.ext ?_)⟩
       exact show 2*(i/2) = i by omega
     · rw [show i = 2*(i/2)+1 by omega,odd_slot] at mark
@@ -54,13 +54,13 @@ private theorem size (k : ℕ) (hk : k ≤ 13) :
     Fintype.card (Positions k) = 128 + ((List.range k).map count).sum := by
   induction k with
   | zero =>
-    have e : Positions 0 ≃ Fin (128*2^0) := Equiv.subtypeUnivEquiv fun _ => trivial
+    have e : Positions 0 ≃ Fin (128*2^0) := Equiv.subtypeUnivEquiv fun _ => rfl
     simp [Fintype.card_congr e]
   | succ k ih =>
     rw [size_step hk,ih (by omega),List.range_succ,List.map_append,List.sum_append]
     simp [add_assoc]
 
-theorem draw_size : Fintype.card (Addresses 16 4 13) = 3597 := by
+theorem draw_size : Fintype.card (Addresses 16 4 13) = 2248 := by
   let e : Addresses 16 4 13 ≃ Positions 13 :=
     (address 16 4).subtypeEquiv fun ⟨i,j⟩ => by
       change marked 13 (flat i j) ↔ marked 13 (address 16 4 (i,j)).val

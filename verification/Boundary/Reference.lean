@@ -52,7 +52,7 @@ structure Proof where
   stages : Stages
 
 /-- Compute the bridge equation from public answers. Draw its weights
-on the 3,597 reserved addresses in increasing flat order. -/
+on the 2,248 reserved addresses in increasing flat order. -/
 def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × GF128) := do
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)

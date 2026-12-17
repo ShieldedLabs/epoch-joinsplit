@@ -34,7 +34,7 @@ impl<'a> Running<'a> {
         masks.install(&mut claim.q, alpha)?;
         claim.target = claim.target.xor(mu.mul(alpha));
         Ok(Self {
-            audit: Default::default(),
+            audit: super::rank::Audit::new(masks.schedule),
             claim,
             masks,
         })
@@ -45,12 +45,8 @@ impl<'a> Running<'a> {
         anchors: &[Evaluation],
         fresh: &[Vec<F128>],
         r: F128,
-        lanes: usize,
     ) -> Result<(), String> {
-        #[cfg(feature = "rs-privacy-trial")]
-        self.audit.capture(&self.claim.q, anchors, fresh, r);
-        self.audit
-            .record(self.masks.schedule, &self.claim.q, anchors, fresh, r, lanes)
+        self.audit.record(&self.claim.q, anchors, fresh, r)
     }
 
     pub fn polynomial(&self, word: &[F128]) -> [F128; 2] {
@@ -82,9 +78,8 @@ impl<'a> Running<'a> {
         accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights, &[]);
     }
 
-    pub fn finish(self, h: &[F128]) -> Result<(), String> {
-        #[cfg(feature = "rs-privacy-trial")]
-        self.audit.replay(&self.masks)?;
+    pub fn finish(self, key: &super::Key, h: &[F128]) -> Result<(), String> {
+        self.audit.finish(key, &self.masks)?;
         if dot(&self.claim.q, h) != self.claim.target {
             return Err("outer final linear equation failed".into());
         }

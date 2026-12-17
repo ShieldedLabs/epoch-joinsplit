@@ -1,71 +1,131 @@
 import Checks
-import Privacy.RSReduction
 import Privacy.RSEndToEnd
+import Privacy.Offline
 
-/-! # What a reviewer needs to check for ideal RSM2 privacy
+/-!
+# Start here for Recovery privacy
 
-Run ./check rs-privacy and follow the names below with Go to Definition.
-The simulator receives the public circuit input and no witness. Compare
-the two experiments before conditioning on success. In both, the public
-tape can reject and the observer can query the ideal Merkle oracles. -/
+Read `privacy` for the experiment and `uniqueFields` for the
+bijection. Use Go to Definition on the names below. The simulator sees
+the public input and public challenges. Rejection is observable. Neither
+result bounds the chance of rejection or verifies a Rust implementation.
+-/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
--- First review the single equation needed for any layout. Recovery
--- establishes it from a satisfying assignment and checked placement.
+-- The joint theorem needs the public bridge equation on each eligible
+-- branch. Recovery discharges it separately using the checked layout.
+#print PublicTape
 #check PublicTape.joint
 #print PublicTape.claim
 #check PublicTape.correct
 #check RSM2.privacy
-#print PublicTape
+#check PublicTape.uniqueFields
 #print PublicTape.real
 #print PublicTape.simulate
+#print Bridge.exchange
+#print Claim.dummy
+#print Tape.simulateFrom
+
+/-!
+## The deterministic release check
+
+Compare the Rust schedule, placement and observation order to these maps.
+Lean counts the independent fields and proves uniqueness from a trivial
+kernel. The three obligations in `Plan.Check` are the exact boundary.
+For each released tape the Rust elimination must establish rank, replay
+of omitted fields and movement at every unopened position. The proof
+does not identify the optimized matrices with these linear maps.
+-/
 #print PublicTape.publish
-#print Trees.Limited
-
--- The inner proof runs the composed reduction. The outer tree simulator
--- uses Drift's Merkle hiding theorem directly on the three-tree schedule.
-#print Ironwood.Composition.InnerTape.proof
-#print Trees.Forest.chain
-#print Trees.Forest.simulate
-#print Drift.Core.Merkle.MerkleChain.toSim
-
-/-! What is exposed? Check the three sets of opened leaves and every
-field in the view, including the derived terminal values. The mask map
-here is also the one checked against the circuit placement. -/
+#print Mask.counts
+#print scatter
 #print Plan.view
 #print disclose
 #print observe
-#print Plan.tape
-#print scatter
-#print Plan.pass
-#print Plan.covered
-#print Tape.Protected
+#print independent
+#print linkLane
+#print readField
+#check wire_size
+#print spare
+#print Plan.square
+#print Plan.FullRank
+#check Plan.FullRank.unique
+#print Plan.Check
+#check Plan.Check.privacy
 
-/-! When can a proof be released? The randomized trial checks a proposed
-solution after fixing the tape. For the fast deterministic route, inspect
-Certificate and Blocks.Reduced. Showing the Rust matrices satisfy those
-identities remains a separate obligation. Neither route bounds aborts. -/
-#print Plan.release
-#print Plan.trial
-#check Plan.false_accept
-#check PublicTape.publish_reduced
-#print Concrete.Reduction
-#print Concrete.Certificate
-#print Blocks
-#print Blocks.Directions
-#print Blocks.Directions.residual
-#check Blocks.Directions.entry
-#print Blocks.Reduced
+/-!
+## What protects the Merkle openings
 
--- Keep this audit independent of the multi-stage Fiat–Shamir compiler.
+A leaf query contains the stage, position and tuple. The parent is a
+public function. Both experiments compute the same tree algorithm.
+The simulator calls the leaf oracle only at disclosed positions and
+samples the remaining digests. The observer can query adaptively.
+-/
+#print Trees.Oracle
+#print Trees.Limited
+#print Trees.Forest.simulate
+#print Trees.Tree.simulate
+#print Drift.Core.Merkle.simulateTree
+#print Drift.Core.Merkle.tree
+#check Drift.Core.Hides.average
+
+/-!
+## TS02 candidate, outer protocol alone
+
+Read `allQueries` and `Certificate` together. The latter is an input.
+There is no Lean proof that TS02 supplies it. RSM2 above retains its
+per-proof release check. These experiments share the field view,
+indexed leaf oracle and simulator. Neither verifies Fiat–Shamir.
+
+For any distinct query sets fixed independently of the field draws,
+a reviewer must match the public plan to the encoder and check
+
+1. `Bases` and `Equations` for the actual public coefficients.
+2. `Costs` on individual mask coordinates.
+3. `possible` in `Certificate`. This is the main algebraic argument.
+   Read the review next to the structure and check the three small
+   finite-field computations in benchmarks/offline-privacy/response.py.
+
+Lean derives replay, the total degree, movement at every unopened
+position and the final distinguishing bound from those inputs.
+-/
+#check Offline.allQueries
+#print Offline.ts02
+#print Offline.Certificate
+#print Offline.score
+#print Offline.direction
+#print Offline.Bases
+#print Offline.Equations
+#print Offline.Head
+#print Offline.pairings
+#print Offline.Batches
+#print Offline.Costs
+#print Offline.Entries
+#print Offline.stageCost
+#print Offline.budget
+
+/-! Fixed encoder and checks supporting the algebraic argument. -/
+#print Offline.recode
+#print Offline.Taps.tails
+#print Offline.Taps.initial
+#print Offline.Taps.middle
+#check Offline.Taps.eliminate
+#check Offline.Taps.initial_quiet
+#check Offline.Taps.middle_quiet
+#check Offline.Equations.replay
+#check Offline.Costs.bound
+#check Offline.check
+
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
-    if (`Drift.LinearZK).isPrefixOf n then
-      throwError "Unexpected compiler dependency in the ideal privacy proof: {n}"
+    if (`Drift.LinearZK).isPrefixOf n || n == `Drift.Core.MerkleHiding then
+      throwError "Unexpected dependency in the ideal privacy proof: {n}"
 
 run_cmd auditAxioms [
-  ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked,
-  ``Tape.line, ``Tape.between, ``Plan.privacy, ``Plan.false_accept,
-  ``Plan.private_release, ``PublicTape.joint, ``RSM2.privacy,
-  ``Blocks.Directions.entry, ``Blocks.fill, ``Concrete.Certificate.replay,
-  ``Concrete.Reduction.pass, ``PublicTape.publish_reduced]
+  ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
+  ``Plan.FullRank.bijective, ``Plan.FullRank.unique, ``PublicTape.uniqueFields,
+  ``PublicTape.joint, ``PublicTape.correct,
+  ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy,
+  ``Offline.Taps.ordered, ``Offline.Taps.eliminate, ``Offline.Taps.initial_quiet,
+  ``Offline.Taps.middle_quiet, ``Offline.Equations.replay, ``Offline.Costs.bound,
+  ``Offline.cramer, ``Offline.full, ``Offline.check, ``Offline.privacy, ``Offline.allQueries]

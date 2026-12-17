@@ -9,15 +9,6 @@ absent). The rest are the 114 pads and three helpers in allocation order. -/
 namespace Ironwood.Boundary.Placement
 open Ironwood.Composition Ironwood.Privacy
 
-def reserved : ℕ → ℕ → Bool
-  | 0, _ => true
-  | k+1, j => decide (j/2 < Mask.count k) || (j%2 == 0 && reserved k (j/2))
-
-theorem reserved_iff (k j : ℕ) : reserved k j = true ↔ Mask.marked k j := by
-  induction k generalizing j with
-  | zero => simp [reserved, Mask.marked]
-  | succ k ih => simp [reserved, Mask.marked, ih]
-
 /-- The reverse index is only a candidate. Checking the left inverse
 at every occupied entry suffices, even if this builder changes. -/
 private def owners (a : Array ℕ) : Array ℕ := Id.run do
@@ -28,7 +19,7 @@ private def owners (a : Array ℕ) : Array ℕ := Id.run do
 
 private def valid (inv : Array ℕ) (i j : ℕ) : Bool :=
   if j = N then decide (i < N)
-  else decide (13 ≤ i ∧ 16384 ≤ j ∧ j < N) && !reserved 13 j && inv[j]? == some i
+  else decide (13 ≤ i ∧ 16384 ≤ j ∧ j < N) && !Mask.reserved 13 j && inv[j]? == some i
 
 def check (a : Array ℕ) : Bool :=
   a.size == size &&
@@ -64,7 +55,7 @@ theorem occupied {i : ℕ} (hi : i < size) (used : p.entry i ≠ N) :
       ¬Mask.marked 13 (p.entry i) ∧ (owners p.data)[p.entry i]? = some i := by
   have ok := p.at_entry i hi
   simpa only [valid,ite_eq_right used,Bool.and_eq_true,decide_eq_true_eq,
-    Bool.not_eq_true',beq_iff_eq,← reserved_iff,Bool.not_eq_true,and_assoc] using ok
+    Bool.not_eq_true',beq_iff_eq,Mask.marked,Bool.not_eq_true,and_assoc] using ok
 
 theorem unique {i k : ℕ} (hi : i < size) (hk : k < size)
     (used : p.entry i ≠ N) (same : p.entry i = p.entry k) : i = k := by

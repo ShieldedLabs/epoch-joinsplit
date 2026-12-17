@@ -387,8 +387,7 @@ mod tests {
     fn contract_matches_reference_on_recovery_circuit() -> Result<(), String> {
         let kernel = crate::r1cs::KernelCircuit::load("circuits/recovery.iwk")?;
         let mut circuit = kernel.into_layout();
-        let masks =
-            crate::outer::MaskSchedule::build(crate::outer::WORD_LOG, &crate::outer::mask_specs())?;
+        let masks = crate::outer::MaskSchedule::build();
         let _layout = crate::composition::CompositionLayout::compile(&mut circuit, &masks)?;
         let x = |i: u64| {
             let a = (i + 1).wrapping_mul(0x517cc1b727220a95);

@@ -28,7 +28,7 @@ set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
 /-- No witness, assignment or transfer enters the right-hand experiment.
-This uses the ideal challenge tape and ideal Merkle oracles. -/
+This uses the ideal challenge tape and an ideal leaf oracle. -/
 theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
     (x : Security.Public) (w : R1CS.Witness C.numWords) (coverage : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
@@ -38,7 +38,7 @@ theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certifi
     let I := binary kernel.dimensions x
     |coins.mean (fun z => (run z).real p.layout I l (after z) abort (p.rsBits w) (p.rsWord w)) -
       coins.mean (fun z => (run z).simulate p.layout I l (after z) abort)| ≤
-        (1 + a + b) / (2:ℝ)^128 :=
+        ((a:ℝ) + b) / (2:ℝ)^128 :=
   Tape.average _ _ _ fun z =>
     (run z).joint p.layout _ l (after z) abort _ _
       (fun _ seed _ => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)

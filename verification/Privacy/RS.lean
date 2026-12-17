@@ -12,7 +12,7 @@ open scoped Classical Bridge
 set_option synthInstance.maxSize 4096
 
 abbrev F := GF128
-abbrev Masks := Fin 3597 → F
+abbrev Masks := Fin 2248 → F
 
 variable {Y : Type} [AddCommGroup Y] [Module F Y]
 
@@ -42,19 +42,18 @@ def tree (hv : view v = 0) : Tree F F tag d where
   distinct _ _ _ h := (inj h).1
   agrees a i hi := by rw [s.agrees _ i hi,map_add,map_smul,hv,smul_zero,add_zero]
 
-attribute [-instance] Drift.Core.Merkle.instDecidableEqBinaryIdx in
 set_option maxRecDepth 4096 in
 theorem rare (move : s.Moves v) : (s.tree tag x v hv).Rare (Draw.uniform F) := by
   intro k
   let t := s.tree tag x v hv
   by_cases hit : ∃ a, k ∈ t.secret a
   · obtain ⟨a,ha⟩ := hit
-    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp ha
-    obtain ⟨j,hj⟩ := move i (Finset.mem_filter.mp hi).2
+    obtain ⟨i,hi,ea⟩ := t.member ha
+    obtain ⟨j,hj⟩ := move i hi
     refine le_trans (Draw.prob_mono _ (Q := fun c => c = a) ?_) (by rw [Draw.prob_uniform_eq,one_div])
     intro c _ hc
-    obtain ⟨u,_,hu⟩ := Finset.mem_image.mp hc
-    have e : t.real c u = t.real a i := eq_of_heq (Sigma.mk.inj_iff.mp hu).2
+    obtain ⟨u,_,hu⟩ := t.member hc
+    have e : t.real c u = t.real a i := hu.trans ea.symm
     obtain ⟨rfl,same⟩ := inj e
     have coord : s.encode (x + c • v) u j = s.encode (x + a • v) u j := congrFun same j
     simp only [map_add,map_smul,Pi.add_apply,Pi.smul_apply,smul_eq_mul] at coord
@@ -66,6 +65,7 @@ theorem rare (move : s.Moves v) : (s.tree tag x v hv).Rare (Draw.uniform F) := b
 end Stage
 
 structure Tape (Y : Type) [AddCommGroup Y] [Module F Y] where
+  parent : Parent
   scatter : Masks →ₗ[F] Word
   view : Word →ₗ[F] Y
   first : Stage view 20 4
@@ -76,38 +76,34 @@ namespace Tape
 variable (p : Tape Y)
 
 def forest (x v : Word) (hv : p.view v = 0) : Forest F F :=
-  ⟨p.first.tree 0 x v hv,p.middle.tree 1 x v hv,p.last.tree 2 x v hv⟩
+  ⟨p.parent,p.first.tree 0 x v hv,p.middle.tree 1 x v hv,p.last.tree 2 x v hv⟩
 
 variable (l : Log (Oracle F)) (D : Y → Observer F)
 
 def realAt (x : Word) :=
-  evalSimProb (((p.forest x 0 (map_zero _)).chain 0).toReal () >>= fun out =>
-    SimAlgo.ofPAlgo (D (p.view x) out)) l (fun _ b => b = true)
+  evalProb ((p.forest x 0 (map_zero _)).commit 0 >>= D (p.view x)) l (fun _ b => b = true)
 
 def idealAt (x : Word) :=
-  evalSimProb ((p.forest x 0 (map_zero _)).simulate >>= fun out =>
-    SimAlgo.ofPAlgo (D (p.view x) out)) l (fun _ b => b = true)
+  evalProb ((p.forest x 0 (map_zero _)).simulate >>= D (p.view x)) l (fun _ b => b = true)
 
 theorem same (x z : Word) (e : p.view x = p.view z) :
     p.idealAt l D x = p.idealAt l D z := by
-  simp only [idealAt,Forest.simulate,Forest.chain,MerkleChain.toSim,forest,Stage.tree,e]
+  simp only [idealAt,Forest.simulate,Tree.simulate,forest,Stage.tree,e]
 
 theorem line (x v : Word) (hv : p.view v = 0)
     (h₁ : p.first.Moves v) (h₂ : p.middle.Moves v) (h₃ : p.last.Moves v)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Limited b (D y)) :
     |(Draw.uniform F).mean (fun c => p.realAt l D (x + c • v)) - p.idealAt l D x| ≤
-      (1 + a + b) / (2:ℝ)^128 := by
+      ((a:ℝ) + b) / (2:ℝ)^128 := by
   let t := p.forest x v hv
   have safe : t.Safe (Draw.uniform F) :=
     ⟨p.first.rare _ x v hv h₁,p.middle.rare _ x v hv h₂,p.last.rare _ x v hv h₃⟩
   have bound := (t.hide safe l (D (p.view x))).trans (t.price _ _ prior (cap _))
   have step (c : F) : p.realAt l D (x + c • v) =
-      evalSimProb ((t.chain c).toReal () >>= fun out =>
-        SimAlgo.ofPAlgo (D (p.view x) out)) l (fun _ b => b = true) := by
+      evalProb (t.commit c >>= D (p.view x)) l (fun _ b => b = true) := by
     unfold realAt
     rw [map_add,map_smul,hv,smul_zero,add_zero]
-    simp only [t,forest,Forest.chain,Stage.tree,zero_smul,add_zero]
-    rfl
+    simp only [t,forest,Forest.commit,Tree.commit,Stage.tree,zero_smul,add_zero]
   simp_rw [step]
   exact bound
 
@@ -136,7 +132,7 @@ def Protected := ∃ r, let v := p.scatter r
 theorem between (x z : Word) (move : p.Protected)
     (cover : ∃ w, p.view (p.scatter w) = p.view x - p.view z)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Limited b (D y)) :
-    |p.real l D x - p.simulateFrom l D z| ≤ (1 + a + b) / (2:ℝ)^128 := by
+    |p.real l D x - p.simulateFrom l D z| ≤ ((a:ℝ) + b) / (2:ℝ)^128 := by
   unfold real simulateFrom
   obtain ⟨u,hv,h₁,h₂,h₃⟩ := move
   obtain ⟨w,hw⟩ := cover

@@ -115,15 +115,7 @@ impl RecoveryCircuit {
     }
 
     fn compile_pinned(kernel: KernelCircuit, expected: &str) -> Result<Self, String> {
-        let masks = outer::MaskSchedule::build(outer::WORD_LOG, &outer::mask_specs())?;
-        Self::compile_with_masks(kernel, expected, masks)
-    }
-
-    fn compile_with_masks(
-        kernel: KernelCircuit,
-        expected: &str,
-        masks: outer::MaskSchedule,
-    ) -> Result<Self, String> {
+        let masks = outer::MaskSchedule::build();
         let digest = *kernel.digest();
         if blake3::Hash::from_bytes(digest).to_hex().as_str() != expected {
             return Err("Recovery requires the pinned Recovery kernel".into());
@@ -554,7 +546,7 @@ mod tests {
                 2
             }] += 1;
         }
-        let expected = [1661, 117, 2749];
+        let expected = [623, 117, 3787];
         assert_eq!(kinds, expected);
         for i in 0..n {
             if !active[i] && !extras[i] && !masks.is_marked(i) {
@@ -585,7 +577,7 @@ mod tests {
         let kernel = RecoveryCircuit::compile(kernel)?;
         assert!(RecoveryKey::new(&kernel, &[0u8; 1]).is_err());
         let key = RecoveryKey::new(&kernel, &setup)?;
-        assert_eq!(key.outer.masks.total_masks, 3597);
+        assert_eq!(key.outer.masks.total_masks, 2248);
         assert_eq!(key.outer.masks.terminal_len(), outer::TERMINAL);
         let masks = key.outer.masks;
         let prefix = 2 * masks.block_size();
@@ -598,10 +590,10 @@ mod tests {
         let outside = (prefix..masks.word_len())
             .filter(|&i| masks.is_marked(i))
             .count();
-        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 1662));
+        assert_eq!((prefix, private_count, outside), (16_384, 981_904, 624));
         assert_eq!(
             masks.word_len() - prefix - outside - private_count - 114 - key.layout.helpers.len(),
-            48_509
+            49_547
         );
         let prover = key.prover(8)?;
         let (mut proof, _) = prover

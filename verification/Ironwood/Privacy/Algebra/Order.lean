@@ -16,10 +16,10 @@ def linear : Privacy.Mask.Addresses 16 4 13 ≃ Positions 13 :=
     change marked 13 (flat i j) ↔ marked 13 (Privacy.Mask.address 16 4 (i,j)).val
     rw [address_val]
 
-def order : Fin 3597 ≃o Positions 13 :=
+def order : Fin 2248 ≃o Positions 13 :=
   Fintype.orderIsoFinOfCardEq _ ((Fintype.card_congr linear).symm.trans draw_size)
 
-def slot : Privacy.Mask.Addresses 16 4 13 ≃ Fin 3597 := linear.trans order.symm.toEquiv
+def slot : Privacy.Mask.Addresses 16 4 13 ≃ Fin 2248 := linear.trans order.symm.toEquiv
 
 theorem increasing (i j : Privacy.Mask.Addresses 16 4 13) :
     slot i < slot j ↔ flat i.val.1 i.val.2 < flat j.val.1 j.val.2 := by
