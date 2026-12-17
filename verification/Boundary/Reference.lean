@@ -21,6 +21,7 @@ noncomputable section
 namespace Ironwood.Boundary.RSM2.Reference
 open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
 open RecoveryJoinSplit Online RSM2.Check
+open DriftLab.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
 set_option maxHeartbeats 350000

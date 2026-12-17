@@ -40,7 +40,8 @@ positions. Each Merkle compression costs one call.
    for every pad. The type conversions and price proofs cannot distinguish
    queries. Lean also derives the common replay from verifier success,
    even in the presence of unrelated trials.
-3. **The target.** Read `failure` and compare [the opening rules](../../lean/Spec/RecoveryJoinSplit.lean)
+3. **The target.** Read `failure` and [`Opens`](../../lean/Security/Opening.lean).
+   Compare the [transfer rules](../../lean/Spec/RecoveryJoinSplit.lean)
    with the transaction you intend to authorize. Check that the supplied
    circuit and placement are the intended ones.
 4. **The algorithm and cost.** Read `extract` and `extraction_cost`.

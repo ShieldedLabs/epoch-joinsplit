@@ -69,6 +69,7 @@ run_cmd do
     `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do
     if ((`Boundary).isPrefixOf n && !allowed.contains n) ||
+        ((`Security).isPrefixOf n && n != `Security.Opening) ||
         ((`Ironwood.Verifier).isPrefixOf n && n != `Ironwood.Verifier.Arithmetic) ||
         (`Ironwood.Privacy.Simulation).isPrefixOf n || (`Privacy).isPrefixOf n || (`Rust).isPrefixOf n then
       throwError "Unexpected dependency in the typed protocol proof: {n}"

@@ -1,5 +1,5 @@
 import Security.Encoding
-import Spec.Recovery.Orchard
+import Security.Opening
 
 /-! Acceptance of arbitrary proof bytes. No honest algorithm is assumed. -/
 noncomputable section
@@ -7,12 +7,8 @@ namespace Ironwood.Security
 open RecoveryJoinSplit
 open scoped Classical
 
-abbrev Public := HashBased.Bytes 200
 abbrev Proof := ByteArray
 abbrev Verify := Setup → Public → Proof → Game Bool
-
-def Opens (x : Public) (w : Transfer) :=
-  ∃ s : Statement, s.encode = x ∧ opens Orchard.parameters s w
 
 def rsMaxBytes : ℕ := 83564
 
