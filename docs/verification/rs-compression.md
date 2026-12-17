@@ -1,0 +1,116 @@
+# Recovery JoinSplit with one ideal compression function
+
+[Compression.knowledge](../../verification/Boundary/Compression.lean) proves
+knowledge soundness for the **Lean byte verifier**. The
+[Rust bound](../../verification/Rust/Knowledge.lean) still requires
+`Corresponds` for the production verifier after public absorption.
+
+## Read the claim first
+
+1. In the [experiment](../../lean/Security/Experiment.lean), the attacker
+   and verifier share a single random table. A key contains the 256-bit
+   chaining value, 512-bit block, 64-bit counter, 32-bit length and 32-bit
+   flags. Every key is legal. Each new key returns 512 independent uniform
+   bits. Repeating a key returns its original answer.
+2. Fix a certified circuit, layout and public domain digest. The attacker
+   makes at most `q` adaptive compression calls and chooses **both** the 200
+   public bytes and arbitrary proof bytes. The verifier has a separate
+   allowance of `2^20` calls and rejects proofs longer than 83,564 bytes.
+3. With `N = q + 2^20`, the [joint probability](../../lean/Security/Verifier.lean)
+   of acceptance and failed extraction is at most
+   `N / 2^128 + 8 N (N + 1) / 2^256`. The extractor gets the submission and
+   the ordered history of first queries and answers, including verification.
+   It cannot query the table. There is no running-time bound here.
+4. Read `extracts_iff` alongside [Opens](../../lean/Security/Opening.lean).
+   Success requires a decoded statement which encodes back to those very
+   bytes, and a private transfer satisfying
+   [RecoveryJoinSplit.opens](../../lean/Spec/RecoveryJoinSplit.lean) for that
+   statement. The result says nothing about honest acceptance or privacy.
+
+## Where the typed proof fits
+
+The [parser](../../verification/Ironwood/Verifier/Recovery.lean) passes the
+frame and remaining proof bytes to the [entry and inner rounds](../../verification/Boundary/Compression/Front.lean),
+[bridge](../../verification/Boundary/Compression/BridgeGame.lean) and
+[three RS stages](../../verification/Boundary/Compression/OuterPipe.lean).
+The simulation uses the [typed proof](rs-knowledge.md) internally. The
+attacker never has to supply round identifiers or respect this structure.
+
+Two details prevent a simple substitution of hash outputs for typed coins.
+
+* An attacker can ask about a later counter before counter zero or before
+  the statement is known. The [statement argument](../../verification/Boundary/Compression/Statement.lean)
+  uses the earlier log prefix and the absorbed header to recover which
+  statement the trial concerns. The [simulation](../../verification/Boundary/Compression/OuterSimulation.lean)
+  accounts for exceptional histories in the bound.
+* A position trial can consume duplicates or exhaust its 64 candidates.
+  The [sampler](../../verification/Ironwood/Verifier/Query.lean) relates
+  success to sampling without replacement. The [counter proof](../../verification/Ironwood/Verifier/Prefix.lean)
+  preserves the exact prefix read. Treating unused counters as public calls
+  would change the extractor's input.
+
+The extractor replays the proof using the completed history to find the
+three exits. It then invokes the same [backward extractor](../../verification/Boundary/Reference.lean)
+as the typed proof, using the fixed private addresses to recover the transfer.
+
+## What reaches production Rust
+
+The [transfer theorem](../../verification/Boundary/Compression/Implementation.lean)
+reduces correspondence to a deterministic check on each fixed table.
+Every successful execution must give Lean acceptance and the same ordered
+first-answer history, starting with any consistent adversary history.
+Rejected executions cannot cause the joint failure event.
+
+The [production entry point](../../src/composition/recovery.rs) shares
+`begin_with_oracle` with the [translated prefix proof](../../verification/Rust/Begin.lean).
+This includes the canonical public packing into 26 words, the proof size
+and magic checks, the 2,004-byte frame at packet log 21, the remaining reader
+and the state of the supplied oracle after absorbing the public words.
+The last 16 bytes remain buffered for the first root.
+
+[Replay.lean](../../verification/Rust/Replay.lean) separately proves that
+successful field and position draws advance the same table game. It covers
+the nonce and work checks, field order, sorted unique positions, next
+chaining value and query history. For instance the 2,248 mask weights use
+counter zero and 562 further blocks.
+
+[Wire.lean](../../verification/Rust/Wire.lean) checks the production
+`read_and_verify_positions` call, including its four-byte nonce, given
+the stage parameters and aligned input. It also proves that
+`reader.finish()` succeeds exactly when Lean consumed the entire tail.
+The conditional bound uses that equivalence. The intervening code must
+maintain alignment between Rust's original slice and Lean's tail bytes.
+
+### Outstanding obligations
+
+* Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
+  with the part of `verify_with_oracle` between `bind_first` and the final
+  length check, including `bind_first` itself.
+  Connect observations, field draws and their predicates, the inner and
+  bridge equations, RS reductions, authentication paths, terminal equality
+  and final reader state to `resume`. A successful call to a sampler alone
+  does not show that the verifier passed it the right arguments.
+* Connect the loaded circuit, addresses, dimensions and domain derivation
+  to the fixed Lean parameters. The placement and circuit checks provide
+  evidence for one artifact. The theorem starts with canonical
+  `public_words` input and makes no promise for arbitrary limb slices.
+* Review Charon and Aeneas translation and the external definitions for
+  [field values](../../verification/Rust/Leaf/TypesExternal.lean) and
+  [two-limb representation](../../verification/Rust/Leaf/FunsExternal.lean).
+  The little-endian transmute, native SIMD arithmetic, compiler and binary
+  are outside the present proof. The ideal oracle replaces compression,
+  including both the chaining and XOF views. Concrete BLAKE3 security
+  remains an assumption.
+
+## Reproduce
+
+Run `./check rs-compression` for the [mathematical audit](../../verification/AuditCompression.lean).
+Run `./check rs-rust` for [fresh translation](../../verification/CheckRust.sh)
+and the [Rust audit](../../verification/AuditRust.lean). The latter needs
+`AENEAS_HOME` pointing to a checkout containing `aeneas`, `charon` and
+`backends/lean`. It defaults to `$HOME/.local/share/aeneas-tools/aeneas`.
+The backend must use the same Lean toolchain as this project. Tested with
+Aeneas `nightly-2026.12.03-bdd300b` and Charon `0.1.332` at `c15e066e`.
+Both audits print theorem statements and check axiom dependencies. Inspect
+the hypotheses as well as the axioms. In particular, `Corresponds` is a
+hypothesis and will never appear in an axiom report.

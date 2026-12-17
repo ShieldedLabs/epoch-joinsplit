@@ -32,9 +32,8 @@ for extraction, including every interpretation of the inner pads.
 
 Structured trials bind the full statement in their keys. Merkle
 compression occupies a separate random domain. A masked inner key
-includes a function of possible pads. These are ideal mathematical
-objects. The theorem leaves open how serialized proofs, transcript
-hashing, domain separation and challenge sampling realize this experiment.
+includes a function of possible pads. These are intermediate objects used in the
+[typed proof](docs/verification/rs-knowledge.md).
 
 For a certified circuit and any fixed layout shared by verification
 and extraction, the probability of
@@ -44,6 +43,22 @@ oracle call, including retries and verification, in `q`. The
 [operation inventory](docs/verification/rs-knowledge.md) starts after
 verification and leaves solver costs to human review.
 
+The [single-oracle theorem](verification/Boundary/Compression.lean) takes
+arbitrary proof bytes. The adversary, transcript and Merkle checks share one
+ideal random compression function. Fix the certified circuit, layout and
+domain digest before the attack. For `q` adversary calls and `N = q + 2^20`,
+the same joint failure event has probability at most
+`N / 2^128 + 8 N (N + 1) / 2^256`. The verifier allowance is included in
+`N`. Extraction sees the ordered first-answer history. The theorem gives no
+time bound for that computation.
+
+The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
+**conditional on suffix correspondence**. The production frame reader,
+public absorption and final length check are connected. The intervening
+successful execution must match the Lean continuation and its history. The [review guide](docs/verification/rs-compression.md)
+lists the unproved call sites and representation assumptions. This does
+not prove security for the concrete BLAKE3 function or compiled machine code.
+
 The [privacy theorem](verification/AuditRSM2.lean) assumes a satisfying
 assignment, a covering placement, an ideal challenge tape and an ideal
 oracle for stage- and position-tagged leaves. Internal compression may be
@@ -52,11 +67,10 @@ The probability of an honest abort remains open. The [deterministic rank
 check](docs/verification/rs-rank.md) must implement the three conditions
 in Lean's `Plan.Check`. That correspondence requires human review.
 
-Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
-boundary. Applying these results to Rust requires checking correspondence
-of the verifier, allocation and seed, as well as the concrete hash and
-randomness assumptions. The extra raw-compression privacy and completeness
-definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
+See the [typed](verification/AuditTyped.lean), [compression](verification/AuditCompression.lean)
+and [Rust](verification/AuditRust.lean) audits for the exact statements.
+The raw-compression privacy and completeness definitions in
+[Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test
 inputs. The example generates fresh proving randomness on each invocation.

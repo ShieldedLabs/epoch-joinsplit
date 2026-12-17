@@ -38,14 +38,14 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Knowledge extraction](verification/Boundary/Reference.lean) | Against an adaptive adversary, Lean bounds the probability that the typed verifier accepts and the extractor fails to recover a transfer opening the submitted statement. |
+| [Knowledge extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
+| [Rust correspondence](verification/Rust/Knowledge.lean) | Charon and Aeneas connect production public packing, frame parsing, public absorption and the final length check to that game. Field and position draws have separate replay proofs. Correspondence of the intervening verifier remains an explicit hypothesis. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection with an ideal challenge tape and leaf oracle. |
 
-Start with the [typed verifier and theorem](verification/Boundary/Reference.lean).
-The [review guide](docs/verification/rs-knowledge.md) separates the experiment,
-the verifier and the extractor. The model binds the public bytes directly
-in structured oracle keys. Connecting this to the Rust byte parser and
-challenge generation remains open.
+Start with the [single-oracle review guide](docs/verification/rs-compression.md).
+The [typed proof](docs/verification/rs-knowledge.md) explains the underlying
+extraction argument. The raw theorem allows speculative compression calls
+before the adversary chooses a statement.
 
 The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
 experiments. The prover uses 2,248 masks and a [deterministic rank
@@ -64,6 +64,8 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
 | `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
+| `./check rs-compression` | Audits the single-oracle byte verifier, extractor and implementation transfer theorem. |
+| `./check rs-rust` | Regenerates the Rust translation, checks correspondence lemmas and audits the conditional bound. Requires [Charon and Aeneas](docs/verification/rs-compression.md). |
 | `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check rs-privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
