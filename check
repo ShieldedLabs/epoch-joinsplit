@@ -59,7 +59,7 @@ case "${1:-}" in
         cargo test --release --locked --lib outer::privacy_mask_prefixes
         cargo test --release --locked --lib recovery_vector -- --ignored --nocapture
         cd verification
-        lake --wfail build Privacy.RSEndToEnd Checks
+        lake --wfail build Privacy.RSEndToEnd Privacy.Offline Checks
         mkdir -p ../target
         lake env lean -DwarningAsError=true AuditRSM2.lean > ../target/privacy-review.txt || {
             cat ../target/privacy-review.txt

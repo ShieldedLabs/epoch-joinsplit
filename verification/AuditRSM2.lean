@@ -1,5 +1,6 @@
 import Checks
 import Privacy.RSEndToEnd
+import Privacy.Offline
 
 /-!
 # Start here for Recovery privacy
@@ -62,6 +63,20 @@ samples the remaining digests. The observer can query adaptively.
 #print Drift.Core.Merkle.tree
 #check Drift.Core.Hides.average
 
+/-!
+## Experimental offline alternative
+
+Neither experiment in `Offline.privacy` branches on rank. Inspect the
+`once` and `line` hypotheses. Applying it to the proposed RS basis still
+requires constructing the concrete polynomial, checking its degree and
+specialization, and proving that every failed check forces a root.
+-/
+#check Offline.Top.det
+#check Offline.normalize
+#check Offline.moves
+#check Offline.failure
+#check Offline.privacy
+
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
     if (`Drift.LinearZK).isPrefixOf n || n == `Drift.Core.MerkleHiding then
@@ -70,4 +85,6 @@ run_cmd do
 run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Plan.FullRank.bijective, ``Plan.FullRank.unique, ``PublicTape.uniqueFields,
-  ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy]
+  ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy,
+  ``Offline.Top.det, ``Offline.normalize, ``Offline.moves,
+  ``Offline.failure, ``Offline.privacy]

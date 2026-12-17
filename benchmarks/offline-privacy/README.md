@@ -1,7 +1,6 @@
 # One offline test for a proposed RS basis
 
-This is a design experiment. The shipping basis, prover and Lean theorems
-are unchanged. Run `python3 benchmarks/offline-privacy/check.py` with NumPy.
+This is a design experiment. The Rust basis and prover are unchanged. Run `python3 benchmarks/offline-privacy/check.py` with NumPy.
 It takes no witness, circuit, sampled query positions or proof. The seed
 chooses a reproducible evaluation point. Only an exact nonzero evaluation
 counts as evidence.
@@ -92,6 +91,36 @@ each chosen b-by-b minor of the adjugate direction, now in weight degree
 26b. A combination of those lanes then has degree exactly t. It vanishes
 on the t openings and cannot vanish anywhere else. This proves movement
 simultaneously at all hidden positions on good field draws.
+
+## What Lean checks
+
+[Offline.privacy](../../verification/Privacy/Offline.lean) compares the
+outer real and simulated views averaged over independent uniform field
+challenges and public mask weights. Neither side performs a rank check.
+It assumes a polynomial certificate. Use `./check rs-privacy` to inspect
+the exact hypotheses and audit their dependencies.
+
+The line through a public weight vector w is w + s u. The direction u
+is fixed by the offline evaluation. Uniform w stays uniform for each s.
+The determinant along this line has degree at most 26 when only the
+26 sumcheck coordinates vary affinely. `Top.det` identifies its top
+coefficient from the corresponding coefficients of the matrix entries.
+This step allows arbitrary application offsets in the affine entries.
+
+For the proposed certificate, multiply the determinant and the three
+movement minors. The four line budgets are 26, 26, 26 and 52. Include
+the terminal and scalar exceptions as factors constant along the line.
+For a nonzero mask multiplier one can absorb it into uniform weights.
+For the resulting degree budget 130, the proposed remaining challenge
+budget is 71,889. The concrete obligations are still open.
+
+* `once` requires proving the common top coefficient is nonzero at the
+  offline evaluation. This includes the finite-field representation.
+* `line` requires relating the actual coefficient updates, RS bases,
+  projections, replay identities and leaf conditions to this product
+  for every base point. The generic normalization and root-count lemmas
+  do not yet instantiate these maps.
+* The degree bound and public-coin sampling law need concrete proofs.
 
 ## Candidate bound and limits
 
