@@ -1,0 +1,125 @@
+# One offline test for a proposed RS basis
+
+This is a design experiment. The shipping basis, prover and Lean theorems
+are unchanged. Run `python3 benchmarks/offline-privacy/check.py` with NumPy.
+It takes no witness, circuit, sampled query positions or proof. The seed
+chooses a reproducible evaluation point. Only an exact nonzero evaluation
+counts as evidence.
+
+## What is fixed
+
+Fix any valid statement and witness, any public bridge data independent
+of the field draws below, and **any** three sets of distinct positions of
+sizes 56, 38 and 11. In the ideal public-coin model those sets can be
+drawn in advance independently of the field challenges. The aim is a
+uniform bound over fresh field draws, for each such choice. A verifier
+choosing arbitrary challenges adaptively is outside this argument.
+
+In the current basis, evaluation at zero reads coefficient zero. If both
+of the first two stages open at zero, the first folded opening gives the
+same value as lane zero of the second opening. The second folded value and
+its other lanes determine lane zero for nonsingular folds. This dependence
+holds for every choice of mask weights. One generic numeric determinant
+for one query set cannot settle the other sets.
+
+## Change to test
+
+Draw one fresh uniform public field element z before commitment. Treat zero
+as a bad draw. In each stage write t for its query count. Before encoding
+each lane c, change only its first t coefficients. For j below t use
+
+    (c[j] + c[TAPS[stage][j]]) / z    in stages one and two
+    c[j] / z                         in stage three.
+
+All indices are zero based. Higher coefficients stay unchanged. The fixed
+indices in [check.py](check.py) are at least t. This invertible change
+preserves the ordinary RS space and commutes with linear lane folding.
+Apply it also to the old-domain evaluation of the folded word, including
+the final terminal evaluations. Keep OOD, sumcheck and inter-stage words
+in their original coordinates. The production transpose and terminal
+verifier would need the corresponding changes. The coefficient updates
+touch 1,856 field elements across three commitments. No rank calculation
+is needed by this proposed prover.
+
+## Why query positions drop out
+
+For any t positions the ordinary RS evaluation block is [B C], where B
+uses degrees 0 through t−1. B is invertible by interpolation. Split c into
+low and high parts l and h. Let U select the indicated high coefficients
+(or zero at stage three). On the new basis, multiplying the vector of
+openings by z times the inverse of B gives
+
+    l + U h + z (B⁻¹ C) h.
+
+This is an invertible change of observations for every nonzero z. Its
+**polynomial extension** at zero is independent of the positions. No
+encoder divides by zero. The same normalization works for the two
+folded links. The taps exceed the support of every nonzero-index lane
+on mask differences, so only the links require explicit tap terms in
+the calculation at zero.
+
+## The certificate
+
+Replace fresh endpoint pairs by a slope and a projected value, and
+replace each anchor answer by its final projection using its slopes.
+The 32 final projections together with the 96 tail coordinates can be
+replaced by the 128 terminal values when the head matrix is invertible.
+These are reversible linear operations. Use the 2,247 independent
+coordinates and append the mask at flat address 405504. Call this square
+matrix on mask differences A.
+
+Only the 26 sumcheck coordinates use the public mask weights. The running
+coefficient vector starts with the application coefficients plus the
+nonzero mask multiplier times the scattered weights. Folding is linear.
+Link and OOD additions to that vector are independent of the weights.
+Thus the part of det A homogeneous of degree 26 in the weights is computed
+by keeping just the mask contribution throughout. The multiplier factors
+out 26 times and can be set to one for this test. Application terms cancel
+from this top part even when they depend on the instance. This requires
+independence of the public mask weights from those terms.
+
+The script evaluates that top part at formal z = 0 using the AES field
+of 256 elements, a subfield of the 128-bit binary field. It checks the
+terminal head rank 32 and augmented rank 2,248. This witnesses a nonzero
+polynomial simultaneously for every eligible fixed query set.
+
+For leaf hiding take the column of adj(A) for the spare. At the test point
+solving with spare one gives this column up to a nonzero scalar. For each
+stage take the shortest nonzero-index lanes, supported below degree t+b.
+The script checks rank b on their coefficients of degrees t through
+t+b−1, with b equal to 1, 1 and 2. The same top-part argument applies to
+each chosen b-by-b minor of the adjugate direction, now in weight degree
+26b. A combination of those lanes then has degree exactly t. It vanishes
+on the t openings and cannot vanish anywhere else. This proves movement
+simultaneously at all hidden positions on good field draws.
+
+## Candidate bound and limits
+
+Use independent uniform field draws for z, the 13 folds, OOD coordinates
+and public mask weights. Draw the mask multiplier independently. In the
+top part the opening degrees sum to at most
+840·1 + 56·5 + 570·5 + 38·9 + 341·9 = 7,381. The 248 remaining OOD
+coordinates cost at most 20 each, the 26 sumcheck coordinates cost
+twice the sum of 2i+1 for i from 0 through 12, and 128 terminal values
+cost 13 each. Thus D = 14,343 bounds the top determinant degree.
+The three movement minors cost at most 4(D+13) together, including the
+folds of the adjugate column.
+
+More precisely, first consider the top determinant and top movement
+minors as polynomials in the weights. For each choose one nonzero
+coefficient. For weight degree k the coefficient has degree at most the
+stated degree minus k in the other field draws. Apply Schwartz–Zippel to
+that coefficient, then condition on the other draws and apply it to the
+actual polynomial in the weights with arbitrary weight-independent lower
+terms. The two bounds add to the stated degree divided by the field size.
+This order avoids any degree assumption on the application terms.
+
+Allow 32·7 for the terminal head, 26 for folds equal to zero or one,
+and two for zero scale or mask multiplier. The resulting union bound
+for these algebraic exceptions is 72,019 / 2^128. This is a design
+calculation pending review, separate from leaf-oracle guessing, grinding,
+other aborts and the Fiat–Shamir implementation. The script does not prove
+the degree calculation, the reconstruction of omitted fields, the
+challenge distribution or correspondence to Lean or Rust. Before
+removing the current release check, the new basis must be integrated
+with the actual sender, verifier, extraction and privacy experiments.
