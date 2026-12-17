@@ -1,7 +1,6 @@
 import Checks
 import Rust.Prepared
-import Rust.TraceDual
-import Rust.PolyProduct
+import Rust.TowerAdjoint
 import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
@@ -169,6 +168,9 @@ open Ironwood.Verifier.Rust
 #print BridgeProof.Represents
 #check Native.Convolution.sixtyFour
 #check Native.Convolution.multiply
+#print Native.Convolution.Prepared
+#check Native.Convolution.prepare_map
+#check Native.Convolution.adjoint
 #check Native.mac
 #check Native.finish
 #check Native.dot_eq
@@ -233,6 +235,7 @@ run_cmd auditAxioms [
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
   ``Driver.rounds, ``Driver.frob, ``InnerReplay.transcript_eq,
   ``Native.Convolution.sixtyFour, ``Native.Convolution.multiply,
+  ``Native.Convolution.prepare_map, ``Native.Convolution.adjoint,
   ``Native.mac, ``Native.finish, ``Native.dot_eq,
   ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
   ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,

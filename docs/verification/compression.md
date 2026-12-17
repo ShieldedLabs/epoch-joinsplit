@@ -158,6 +158,16 @@ pairing the reduced result with any sequence satisfying that recurrence
 gives the double sum over the original inputs. This lets the adjoint use
 the same multiplication proof for every shift of the sequence.
 
+[Hankel.lean](../../verification/Rust/Hankel.lean) takes the top coefficient
+of each reduced monomial. Its first 127 values explain the reversal
+and four corrections in [Encode64.lean](../../verification/Rust/Encode64.lean).
+[Transpose64.lean](../../verification/Rust/Transpose64.lean) checks the
+transposed product. [TowerAdjoint.lean](../../verification/Rust/TowerAdjoint.lean)
+then proves that Rust's `encode_omega` followed by `tower_poly_mul_adj`
+implements [Profiles.adjoint](../../verification/Ironwood/Inner/Profiles.lean)
+for every additive map and all 128 input coefficients. This includes
+the last shift across the 64-coefficient boundary.
+
 [Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
 `MaskSchedule::build` supplies the count and ordered addresses.
 [MaskRuns.lean](../../verification/Rust/MaskRuns.lean) checks the endpoints
@@ -418,7 +428,7 @@ function so the translation exposes its arithmetic and slice updates.
   the production Frobenius contraction. This is a deterministic identity
   on the packed statement, switched coefficients and folded values.
   It has no oracle or verifier acceptance hypothesis. The copy traversal,
-  frame operand programs, transposed polynomial products and parallel
+  frame operand programs, subset sums and parallel
   reductions still have to be related to the certified circuit.
 * Connect the loaded circuit, private addresses and dimensions to the
   certified circuit. Show that compilation uses `MaskSchedule::build`

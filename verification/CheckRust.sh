@@ -135,10 +135,11 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator Convolution SmallProduct Middle Karatsuba PolyReduction PolyProduct \
+    Hankel Encode64 Transpose64 TowerInput TowerLoop \
     Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
-    PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual \
+    PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual TowerAdjoint \
     PadSum PadArrays PadEval PadClaim Addresses FreeSlots Extras Verification Application Knowledge Prepared; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
