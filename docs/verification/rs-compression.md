@@ -111,6 +111,13 @@ the stage parameters and aligned input. It also proves that
 The conditional bound uses that equivalence. The intervening code must
 maintain alignment between Rust's original slice and Lean's tail bytes.
 
+[OuterFields.lean](../../verification/Rust/OuterFields.lean) matches the
+production field reader to `WireIn.take` and checks the channel state
+after absorbing those fields. [OuterDraw.lean](../../verification/Rust/OuterDraw.lean)
+checks four-byte bounded nonces, tagged field vectors and the fold work
+limit. Each successful draw agrees with `Squeeze.prepare` for every
+consistent prior history and continuation.
+
 [Reconstruct.lean](../../verification/Rust/Reconstruct.lean) checks the
 projection and recovery of the omitted lane in the reusable leaf buffer.
 [MerkleLeaf.lean](../../verification/Rust/MerkleLeaf.lean) checks the

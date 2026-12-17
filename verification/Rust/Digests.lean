@@ -31,7 +31,7 @@ theorem remaining : w.bytes.size - w.offset = r.bytes.val.length - r.pos.val := 
   simpa [same,size] using congrArg List.length rest
 
 include h in
-private theorem move {n : ℕ} (fit : w.offset + n ≤ w.bytes.size) {next : WireReader}
+theorem move {n : ℕ} (fit : w.offset + n ≤ w.bytes.size) {next : WireReader}
     (src : next.bytes = r.bytes) (inc : next.pos.val = r.pos.val + n) :
     Aligned next ⟨w.bytes,w.offset + n⟩ := by
   have len := remaining h

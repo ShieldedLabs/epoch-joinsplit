@@ -1,6 +1,8 @@
 import Checks
 import Rust.Knowledge
 import Rust.Authentication
+import Rust.OuterFields
+import Rust.OuterDraw
 import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
@@ -30,6 +32,10 @@ open Ironwood.Verifier.Rust
 #check Replay.first
 #check Replay.high
 #check Replay.masks
+#check Wire.take_fields
+#check Wire.receive
+#check Wire.bounded
+#check Wire.fold_coins
 #check Wire.digest
 #check Wire.window
 #check Wire.advance
@@ -75,6 +81,7 @@ run_cmd auditAxioms [
   ``EntryCodec.statement, ``EntryCodec.parse_frame, ``EntryCodec.begin_with_oracle,
   ``Draw.verified_fields, ``Positions.verified_positions,
   ``Replay.fields, ``Replay.positions, ``Replay.plain, ``Replay.tagged, ``Replay.first, ``Replay.high, ``Replay.masks,
+  ``Wire.take_fields, ``Wire.receive, ``Wire.bounded, ``Wire.fold_coins,
   ``Wire.digest, ``Wire.window, ``Wire.advance,
   ``OuterMerkle.toDigest_inj, ``OuterMerkle.digest_eq_spec, ``OuterMerkle.hash_parent_with_eq,
   ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,

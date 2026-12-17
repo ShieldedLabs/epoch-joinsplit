@@ -45,6 +45,8 @@ roots=(
     --start-from crate::inner::replay::verify_inner_transcript
     --start-from crate::composition::bridge::verify_crossing
     --start-from crate::outer::opening::authenticate
+    --start-from crate::outer::exchange::read_and_observe_fields
+    --start-from crate::outer::exchange::read_fold_coins
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
     --include 'crate::field::gf128::_::default'
@@ -86,7 +88,7 @@ lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lea
 for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire \
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
-    Anchors First \
+    Anchors First OuterFields OuterDraw \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator InnerAlgebraic BridgeDraw Crossing Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
