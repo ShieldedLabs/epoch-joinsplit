@@ -19,7 +19,7 @@ variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate 
     (addr : Fin Composition.N → Option Composition.Slot) (x : Public) (t : Index.Reverse) (z : Exits)
 
 def recover : Option RecoveryJoinSplit.Transfer × Work :=
-  let (words,reads) := (Index.trees z).measure t
+  let (words,reads) := (Index.trees z).run t
   let (table,stages) := backward Online.Setup.standard z words
   let witness := Composition.Layout.restore addr (binary d x) table
   let (value,n) := finish d cert x witness
@@ -29,13 +29,13 @@ def recover : Option RecoveryJoinSplit.Transfer × Work :=
 theorem recover_cost :
     let w := (recover d cert addr x t z).2
     w.reverseProbes ≤ 7733245 ∧ w.stages = batches ∧ w.witnessReads = 342 := by
-  simp only [recover,Index.Plan.measure_eq,finish_eq]
+  simp only [recover,finish_eq]
   exact ⟨Index.Plan.reads_le (Index.trees_bound z) _,backward_count ..,trivial⟩
 
 theorem recover_eq (l : Commitment.History) :
     (recover d cert addr x (Index.build l) z).1 =
       decode d cert x (Composition.Layout.restore addr (binary d x)
         (Online.backward Online.Setup.standard z (z.trees (Commitment.treeLog l)))) := by
-  simp only [recover,Index.Plan.measure_eq,finish_eq,backward_eq,Index.trees_eq]
+  simp only [recover,finish_eq,backward_eq,Index.trees_eq]
 
 end Ironwood.Boundary.Inventory
