@@ -40,7 +40,8 @@ def link (port : ∀ {A : Type}, Check (Channel s b) A → Game A)
   let ((values,positionId,weightId,_),rounds) := m
   let points ← port (ask (O := Channel s b) .entry)
   let pin : Link.Context GF128 s.shape b := (x,⟨points,values⟩)
-  let sample ← port (ask (O := Channel s b) (.outside (.positions pin positionId)))
+  let reservation ← port (ask (O := Channel s b) (.outside (.positions pin positionId)))
+  let sample := Link.reveal reservation
   let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,positionId.1,sample⟩
   require (x.ok ∧ Wire.linear x ∧ sample.1 = 0)
   let valid ← atKey .raw (useAlgo (o.opening.check fmt a.root x.path sample.2 o.values))
@@ -91,7 +92,7 @@ theorem link_ok (port : ∀ {A : Type}, Check (Channel s b) A → Game A)
   obtain ⟨u,hu,z,hz,_,⟨ready,linear,tag⟩,_,auth,_,checked,c,hc,_,mix,folds⟩ := ok
   rw [eq_true checked] at auth
   let pin : Link.Context GF128 s.shape b := (x,⟨u,m.1.1⟩)
-  refine ⟨pin,⟨pin,m.1.2.1.1,z⟩,c,?_,?_,ready,linear,tag,auth,hc,mix,folds⟩
+  refine ⟨pin,⟨pin,m.1.2.1.1,Link.reveal z⟩,c,?_,?_,ready,linear,tag,auth,hc,mix,folds⟩
   · simp only [Link.pinNext,EntryPoint.pin,Algo.replay,hu,Option.bind_some,pin]
     rfl
   · simp only [Link.sample,Algo.replay,hz,Option.bind_some,pin]
