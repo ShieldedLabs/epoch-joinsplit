@@ -2,10 +2,10 @@
 //! the callee output, and finally transfers that output to the caller.
 
 use super::{
-    FrameWriter, apart, can_batch4_blake3, copy_bit_span, copy_bus, copy_output, copy_priv_span,
+    FrameWriter, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
     deferred::defer_call,
-    eval_fast_affine, eval_form, fill_blake3_compress_4x, fill_blake3_compress_words,
-    fill_blake3_compress_xof_words, get_pin,
+    eval_fast_affine, eval_form, fill_blake3_compress_words, fill_blake3_compress_xof_words,
+    get_pin,
     hints::{eisenstein_split, point_mul},
     read_integer, read_limbs, set_pin, write_bus, write_chunk, write_difference, write_integer,
     write_limbs, write_products, write_sum,
@@ -44,25 +44,7 @@ impl FrameWriter<'_> {
         let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.priv_slots];
         let mut st_idx = 0usize;
 
-        let steps = &chip.steps;
-        while st_idx < steps.len() {
-            if let Some(sites) = can_batch4_blake3(chip, &circuit.defs, st_idx) {
-                let bases = sites.map(|site| self.frame(node.child_nodes[site] as usize));
-                for k in 0..4 {
-                    self.bind_inputs(
-                        node_idx,
-                        w_base,
-                        sites[k],
-                        witness,
-                        &mut priv_slots,
-                        bases[k],
-                    )?;
-                }
-                fill_blake3_compress_4x(witness, bases);
-                st_idx += 4;
-                continue;
-            }
-
+        while st_idx < chip.steps.len() {
             match &chip.steps[st_idx] {
                 Step::LateBegin => {
                     if let Some(end) = self.deferred.late_end(node.chip_idx, w_base, st_idx + 1) {

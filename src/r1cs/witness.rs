@@ -6,7 +6,6 @@
 //!
 //! This module owns the layout and word operations. The frame interpreter is
 //! in execution.rs, batching in deferred.rs and arithmetic hints in hints.rs.
-//! The BLAKE3 writer handles single compressions and four-way NEON batches.
 
 mod blake3;
 mod deferred;
@@ -14,7 +13,7 @@ mod execution;
 mod hints;
 
 use crate::F128;
-use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, FastAffineTable, Step};
+use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, FastAffineTable};
 pub use blake3::{
     fill_blake3_compress_4x, fill_blake3_compress_words, fill_blake3_compress_xof_words,
 };
@@ -424,37 +423,6 @@ impl<'a> FrameWriter<'a> {
     }
 }
 
-#[inline]
-fn can_batch4_blake3(chip: &ChipDef, defs: &[ChipDef], step_idx: usize) -> Option<[usize; 4]> {
-    let steps = &chip.steps;
-    if step_idx + 4 > steps.len() {
-        return None;
-    }
-    let mut sites = [0usize; 4];
-    for k in 0..4 {
-        let Step::Call { site_idx } = steps[step_idx + k] else {
-            return None;
-        };
-        let s = site_idx as usize;
-        let site = &chip.calls[s];
-        if !defs[site.callee_idx as usize].is_blake3 || site.ret_bits > 0 {
-            return None;
-        }
-        sites[k] = s;
-    }
-    let first_s = sites[0] as u32;
-    for &s in &sites[1..] {
-        for sp in &chip.calls[s].arg_spans {
-            if let ArgSpan::ChildOut { call_idx, .. } = sp
-                && *call_idx >= first_s
-            {
-                return None;
-            }
-        }
-    }
-    Some(sites)
-}
-
 fn write_chunk(w: &mut [u64], base: usize, pin: u32, bits: u32, v: u64) {
     let bit = (pin - 1) as usize;
     let word = base + bit / 64;
@@ -538,7 +506,7 @@ fn write_bus(witness: &mut [u64], unit: u64, base: usize, out: u32, bus: &Bus, w
     }
 }
 
-/// Writes the products `a[i] * b[i]` to the pins from `out`, as [`Step::Products`] has them.
+/// Writes the products `a[i] * b[i]` to the pins from `out`, as [`super::circuit::Step::Products`] has them.
 #[inline]
 fn write_products(
     witness: &mut [u64],

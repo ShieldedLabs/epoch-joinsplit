@@ -1,9 +1,9 @@
 use super::hints::{eisenstein_split, point_mul};
 use super::*;
 #[test]
-fn test_blake3_4x_neon_matches_scalar() {
+fn blake3_frames_match_compression_and_xof() {
     let mut buf_scalar = vec![0u64; 4 * 256];
-    let mut buf_neon = vec![0u64; 4 * 256];
+    let mut buf_batch = vec![0u64; 4 * 256];
     let mut rng = 0x1357_9BDF_2468_ACE0u64;
     for k in 0..4 {
         for j in 0..14 {
@@ -11,12 +11,28 @@ fn test_blake3_4x_neon_matches_scalar() {
             rng ^= rng >> 7;
             rng ^= rng << 17;
             buf_scalar[k * 256 + j] = rng;
-            buf_neon[k * 256 + j] = rng;
+            buf_batch[k * 256 + j] = rng;
         }
-        fill_blake3_compress_words(&mut buf_scalar[k * 256..k * 256 + 186]);
+        let frame = &mut buf_scalar[k * 256..][..190];
+        let input: [u32; 28] = std::array::from_fn(|i| (frame[i / 2] >> (32 * (i % 2))) as u32);
+        let expected = crate::compression::compress_xof(
+            input[..8].try_into().unwrap(),
+            input[8..24].try_into().unwrap(),
+            frame[12],
+            input[26],
+            input[27],
+        );
+        fill_blake3_compress_xof_words(frame);
+        for (i, word) in frame[182..190].iter().enumerate() {
+            assert_eq!(
+                *word,
+                u64::from(expected[2 * i]) | (u64::from(expected[2 * i + 1]) << 32)
+            );
+        }
+        frame[186..].fill(0);
     }
-    fill_blake3_compress_4x(&mut buf_neon, [0, 256, 512, 768]);
-    assert_eq!(buf_scalar, buf_neon);
+    fill_blake3_compress_4x(&mut buf_batch, [0, 256, 512, 768]);
+    assert_eq!(buf_scalar, buf_batch);
 }
 
 /// The word paths of the operand steps against their pin-by-pin paths, on operands in
