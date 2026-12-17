@@ -75,13 +75,13 @@ const WORD_SHIFT: u32 = LANE_BITS + 6;
 /// Groups a packet's entries by witness word, in increasing word order. Only the grouping
 /// matters: each word's block is compiled from the set of its entries.
 fn group_by_word(entries: &mut Vec<u64>, spare: &mut Vec<u64>, counts: &mut Vec<u32>) {
+    if entries.is_sorted_by_key(|e| e >> WORD_SHIFT) {
+        return;
+    }
     let n = entries.len();
     let (lo, hi) = entries.iter().fold((u64::MAX, 0), |(lo, hi), &e| {
         (lo.min(e >> WORD_SHIFT), hi.max(e >> WORD_SHIFT))
     });
-    if n < 2 {
-        return;
-    }
     let range = (hi - lo + 1) as usize;
     if range > 4 * n + 256 {
         entries.sort_unstable();
@@ -107,11 +107,8 @@ fn group_by_word(entries: &mut Vec<u64>, spare: &mut Vec<u64>, counts: &mut Vec<
 }
 
 impl ForwardSide {
-    pub(super) fn compile_counts(
-        mut counts: impl Iterator<Item = u32>,
-        pins: impl Iterator<Item = u32>,
-    ) -> Self {
-        let mut pins = pins.peekable();
+    pub(super) fn compile(offsets: &[u32], pins: &[u32]) -> (Self, bool) {
+        let mut canonical = true;
         let mut packets = Vec::new();
         let mut terms = Vec::new();
         let mut dense = Vec::new();
@@ -119,19 +116,20 @@ impl ForwardSide {
         let mut entries = Vec::new();
         let (mut spare, mut word_counts) = (Vec::new(), Vec::new());
         let mut packet_terms: [Vec<Term>; 3] = Default::default();
-        while pins.peek().is_some() {
+        for start in (0..offsets.len() - 1).step_by(64) {
+            if offsets[start] as usize == pins.len() {
+                break;
+            }
             let mut unit = 0;
             entries.clear();
-            for lane in 0..64 {
-                let Some(count) = counts.next() else {
-                    assert!(pins.peek().is_none(), "pin counts must span the matrix");
-                    break;
-                };
-                for pin in pins.by_ref().take(count as usize) {
+            for (lane, bounds) in offsets[start..].windows(2).take(64).enumerate() {
+                let form = &pins[bounds[0] as usize..bounds[1] as usize];
+                canonical &= form.is_sorted_by(|a, b| a < b);
+                for &pin in form {
                     if pin == 0 {
                         unit ^= 1 << lane;
                     } else {
-                        entries.push(u64::from(pin - 1) << LANE_BITS | lane);
+                        entries.push(u64::from(pin - 1) << LANE_BITS | lane as u64);
                     }
                 }
             }
@@ -213,12 +211,13 @@ impl ForwardSide {
                 dense_end: u32::try_from(dense.len()).expect("too many dense maps"),
             });
         }
-        Self {
+        let program = Self {
             packets: packets.into_boxed_slice(),
             terms: terms.into_boxed_slice(),
             masks: masks.values.into_boxed_slice(),
             dense: dense.into_boxed_slice(),
-        }
+        };
+        (program, canonical)
     }
 
     /// The matrix this program evaluates, as row offsets and pins, for a matrix whose rows
@@ -354,10 +353,7 @@ mod tests {
     use crate::r1cs::circuit::CircuitLayout;
 
     fn compare(offsets: &[u32], pins: &[u32], words: &[u64], name: &str) {
-        let program = ForwardSide::compile_counts(
-            offsets.windows(2).map(|v| v[1] - v[0]),
-            pins.iter().copied(),
-        );
+        let (program, _) = ForwardSide::compile(offsets, pins);
         for unit in [0, 1] {
             let mut got = vec![0; (offsets.len() - 1).div_ceil(64)];
             program.emit(words, unit, &mut got);

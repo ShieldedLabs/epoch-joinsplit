@@ -136,7 +136,7 @@ void benchmark_proof_generated(void) {
     };
     save();
     // Set the global Rayon pool for any nested code using the default registry.
-    setenv("RAYON_NUM_THREADS", "1", 1);
+    setenv("RAYON_NUM_THREADS", [[NSString stringWithFormat:@"%lu", (unsigned long)workers] UTF8String], 1);
     double result[3] = {0, 0, 0};
     int rc = device_case(assets.fileSystemRepresentation, name.UTF8String,
                          workers, result);

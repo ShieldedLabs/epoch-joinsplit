@@ -20,17 +20,21 @@ cargo build --release --locked --example recovery
 target/release/examples/recovery 8 1
 ```
 
-Arguments are prover workers and proofs per process. To measure one transaction
+Arguments are workers and proofs per process. One Rayon pool runs the entire
+RSM2 session, including file reads, hashing, operand compilation, setup, proving
+and verification. The worker count bounds parallelism. Sequential operations
+can leave some workers idle. To measure one transaction
 per session, launch the binary again for each sample. Keep the second argument
 at 1. A larger value measures additional proofs with the same prepared circuit.
 
 | Output | Measurement |
 | --- | --- |
-| `load_including_operands_ms` | Read, hash, decode and compile the circuit. |
+| `prep_ms` | Pool creation through the prepared Recovery key, before witness generation. |
+| `load_including_operands_ms` | Pool creation plus reading, hashing, decoding and compiling the circuit. |
 | `load_to_first_proof_ms` | Start of loading through the first serialized proof, excluding verification. |
 | `prove_ms` | One proof after preparation, including fresh randomness. |
 | `witness_ms`, `inner_bridge_ms`, `outer_ms` | Proving phases measured inside the worker pool. |
-| `verify_default_ms`, `verify_one_ms` | Two independent verification timings for the same proof. |
+| `verify_ms` | Verify the serialized proof with the same pool. |
 
 Memory figures on macOS are process-wide physical footprint in bytes.
 Keep the kernel digest, wire tag, build, CPU and worker counts with each

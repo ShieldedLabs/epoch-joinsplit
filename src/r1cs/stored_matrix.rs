@@ -123,14 +123,9 @@ struct Side {
 
 impl Side {
     fn compile(offsets: &[u32], pins: &[u32]) -> Self {
-        let canonical = offsets
-            .windows(2)
-            .all(|w| pins[w[0] as usize..w[1] as usize].is_sorted_by(|a, b| a < b));
+        let (program, canonical) = ForwardSide::compile(offsets, pins);
         let side = Self {
-            program: ForwardSide::compile_counts(
-                offsets.windows(2).map(|w| w[1] - w[0]),
-                pins.iter().copied(),
-            ),
+            program,
             original: (!canonical).then(|| EncodedSide::encode(offsets, pins)),
             num_rows: offsets.len() - 1,
             num_pins: pins.len(),

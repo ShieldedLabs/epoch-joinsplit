@@ -142,6 +142,13 @@ Galaxy S23. Change `ANDROID_CPU` in the runner for another phone. Afterwards,
 
 ## Timing boundaries
 
+The current `rsm2` runner uses one pool for the entire session. The decoder
+reads the circuit on a pool worker. The archived Epoch profiles (`default`,
+`fast`, `compact`) retain their measured loader and wrappers. Their worker
+counts describe the Rayon pool. A separate reader thread also hashed the
+circuit at one and two workers. Keep that difference in mind when comparing
+preparation times with the current implementation.
+
 - **Preparation** starts before worker pool creation. Epoch loads and checks
   the 388 MB precompiled circuit, compiles operands and prepares the key.
   On iPhone this also includes reading the fixture files. Hinoki builds the

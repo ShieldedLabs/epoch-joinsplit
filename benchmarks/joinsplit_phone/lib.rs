@@ -38,20 +38,25 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
     if case != wire.to_ascii_lowercase() {
         return Err(format!("expected {}", wire.to_ascii_lowercase()));
     }
-    let file = "recovery.iwk";
     let start = Instant::now();
-    let kernel = build_qos_pool(workers).install(|| KernelCircuit::load(assets.join(file)))?;
+    build_qos_pool(workers).install(|| measure(assets, case, trials, start))
+}
+
+fn measure(
+    assets: &Path,
+    case: &str,
+    trials: usize,
+    start: Instant,
+) -> Result<(f64, f64, usize), String> {
+    let workers = rayon::current_num_threads();
+    let file = "recovery.iwk";
+    let kernel = KernelCircuit::load(assets.join(file))?;
     let load_ms = start.elapsed().as_secs_f64() * 1000.;
     let setup = Instant::now();
     let setup_bytes = generate_setup()?;
     let kernel = RecoveryCircuit::compile(kernel)?;
     let key = RecoveryKey::new(&kernel, &setup_bytes)?;
-    let prover = key.prover(workers)?;
     let blowups = STAGES.map(|s| s.n() / s.k);
-    let single = rayon::ThreadPoolBuilder::new()
-        .num_threads(1)
-        .build()
-        .map_err(|e| e.to_string())?;
     let setup_ms = setup.elapsed().as_secs_f64() * 1000.;
     let setup_peak = benchmark_peak();
     // Include fixture I/O in load-to-first-proof, and public parsing in every sample.
@@ -69,7 +74,7 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
         }
         let begin = Instant::now();
         let public = proof::parse_public_words(&statement)?;
-        let (bytes, tm) = prover.prove_with_timings(&public, &private)?;
+        let (bytes, tm) = key.prove_with_timings(&public, &private)?;
         let prove = begin.elapsed().as_secs_f64();
         if i == 0 {
             first_proof_ms = start.elapsed().as_secs_f64() * 1000.;
@@ -78,7 +83,7 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
         benchmark_proof_generated();
         let peak = benchmark_peak();
         let t = Instant::now();
-        single.install(|| key.verify(&public, &bytes))?;
+        key.verify(&public, &bytes)?;
         let verify = t.elapsed().as_secs_f64();
         let verified_peak = benchmark_peak();
         if peak <= 0 || verified_peak < peak {
@@ -94,10 +99,10 @@ fn run(assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), S
         last = (prove, verify, bytes.len());
     }
     let report = json!({
-        "wire":wire, "protocol":PROTOCOL_DOMAIN,
+        "wire":std::str::from_utf8(MAGIC).unwrap(), "protocol":PROTOCOL_DOMAIN,
         "setup":if setup_bytes.is_empty() { "none" } else { "fresh_per_launch" },
         "case":case,"kernel":file,"digest":kernel.kernel_digest().iter().map(|b|format!("{b:02x}")).collect::<String>(),
-        "blowups":blowups,"workers":workers,"verify_workers":1,
+        "blowups":blowups,"workers":workers,"verify_workers":workers,
         "prep_ms":prep_ms,"load_ms":load_ms,"setup_ms":setup_ms,"load_to_first_proof_ms":first_proof_ms,
         "programs_in_load":true,"programs_ms":0.0,
         "proof_sampled_bytes":proof_peak,"setup_peak_bytes":setup_peak,"samples":samples});

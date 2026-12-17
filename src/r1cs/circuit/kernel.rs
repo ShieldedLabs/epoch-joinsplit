@@ -11,10 +11,8 @@ use std::fs;
 use std::io::Read;
 use std::path::Path;
 
-/// One block of a circuit file being loaded. Its buffer goes back to the thread that
-/// reads the file once nothing decodes from it any more.
+/// Recycle a file buffer once hashing and decoding have both released it.
 struct Leaf {
-    index: usize,
     bytes: Vec<u8>,
     recycle: std::sync::mpsc::Sender<Vec<u8>>,
 }
@@ -834,11 +832,8 @@ impl KernelCircuit {
     /// current Rayon pool. No circuit-dependent work is deferred to first use
     /// of the forward evaluator.
     ///
-    /// One helper thread reads the file into 1 MiB buffers while this thread decodes.
-    /// With more than two workers, the pool hashes each buffer as a BLAKE3 subtree and
-    /// decodes chip matrices and steps straight from the buffers, which return to the
-    /// reader once nothing uses them. With one or two, the helper hashes each buffer
-    /// and this thread decodes it in place. The digest covers exactly the bytes decoded.
+    /// The decoder reads one buffer at a time. Hashing and operand compilation
+    /// share its worker budget. The digest covers exactly the bytes decoded.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, String> {
         let file = fs::File::open(path).map_err(|e| e.to_string())?;
         let len = usize::try_from(file.metadata().map_err(|e| e.to_string())?.len())
@@ -852,87 +847,55 @@ impl KernelCircuit {
         use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
         /// Buffers waiting to be hashed. Past this, this thread hashes the next one.
         const MAX_HASHING: usize = 4;
-        // Two workers are both busy decoding and compiling matrices.
-        let pool_hashes = rayon::current_num_threads() > 2;
         let digest = LeafDigest::new(len, leaf);
-        let digest = &digest;
         let hashing = AtomicUsize::new(0);
-        let (full_tx, full_rx) = std::sync::mpsc::sync_channel::<Leaf>(2);
-        let (free_tx, free_rx) = std::sync::mpsc::channel::<Vec<u8>>();
-        let (decoded, read) = rayon::in_place_scope(|hashes| {
-            std::thread::scope(|threads| {
-                let reader = threads.spawn(move || -> Result<(), String> {
-                    for index in 0.. {
-                        let mut bytes = free_rx.try_recv().unwrap_or_default();
-                        bytes.resize(leaf, 0);
-                        let mut filled = 0;
-                        while filled < bytes.len() {
-                            match file.read(&mut bytes[filled..]) {
-                                Ok(0) => break,
-                                Ok(n) => filled += n,
-                                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                                Err(e) => return Err(e.to_string()),
-                            }
-                        }
-                        if filled == 0 {
-                            break;
-                        }
-                        bytes.truncate(filled);
-                        if !pool_hashes {
-                            digest.hash_leaf(index, &bytes);
-                        }
-                        let recycle = free_tx.clone();
-                        // The decoder stops taking buffers once it fails or has the input.
-                        if full_tx
-                            .send(Leaf {
-                                index,
-                                bytes,
-                                recycle,
-                            })
-                            .is_err()
-                        {
-                            break;
-                        }
+        let layout = rayon::scope(|scope| {
+            let (recycle, free) = std::sync::mpsc::channel::<Vec<u8>>();
+            let mut index = 0;
+            let parallel = rayon::current_num_threads() > 1;
+            let next = || -> Result<Option<Piece<'_>>, String> {
+                let mut bytes = free.try_recv().unwrap_or_default();
+                bytes.resize(leaf, 0);
+                let mut filled = 0;
+                while filled < bytes.len() {
+                    match file.read(&mut bytes[filled..]) {
+                        Ok(0) => break,
+                        Ok(n) => filled += n,
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(e) => return Err(e.to_string()),
                     }
-                    Ok(())
+                }
+                if filled == 0 {
+                    return Ok(None);
+                }
+                bytes.truncate(filled);
+                let buf = std::sync::Arc::new(Leaf {
+                    bytes,
+                    recycle: recycle.clone(),
                 });
-                let hashing = &hashing;
-                let next = move || -> Result<Option<Piece<'_>>, String> {
-                    let Ok(leaf) = full_rx.recv() else {
-                        return Ok(None);
-                    };
-                    let leaf = std::sync::Arc::new(leaf);
-                    if pool_hashes {
-                        if hashing.load(Relaxed) < MAX_HASHING {
-                            hashing.fetch_add(1, Relaxed);
-                            let leaf = std::sync::Arc::clone(&leaf);
-                            hashes.spawn(move |_| {
-                                digest.hash_leaf(leaf.index, &leaf.bytes);
-                                hashing.fetch_sub(1, Relaxed);
-                            });
-                        } else {
-                            digest.hash_leaf(leaf.index, &leaf.bytes);
-                        }
-                    }
-                    let end = leaf.bytes.len();
-                    Ok(Some(Piece {
-                        source: Source::Leaf(leaf),
-                        start: 0,
-                        end,
-                    }))
-                };
-                let decoded = CircuitLayout::decode(Reader::from_stream(Box::new(next), len));
-                let read = reader
-                    .join()
-                    .map_err(|_| "circuit reader panicked".to_string())
-                    .and_then(|read| read);
-                (decoded, read)
-            })
-        });
-        // A read error explains a decoder that ran out of input.
-        read?;
+                let i = index;
+                index += 1;
+                if parallel && hashing.load(Relaxed) < MAX_HASHING {
+                    hashing.fetch_add(1, Relaxed);
+                    let buf = std::sync::Arc::clone(&buf);
+                    let (digest, hashing) = (&digest, &hashing);
+                    scope.spawn(move |_| {
+                        digest.hash_leaf(i, &buf.bytes);
+                        hashing.fetch_sub(1, Relaxed);
+                    });
+                } else {
+                    digest.hash_leaf(i, &buf.bytes);
+                }
+                Ok(Some(Piece {
+                    source: Source::Leaf(buf),
+                    start: 0,
+                    end: filled,
+                }))
+            };
+            CircuitLayout::decode(Reader::from_stream(Box::new(next), len))
+        })?;
         Ok(Self {
-            layout: decoded?,
+            layout,
             digest: digest.finish()?,
         })
     }
@@ -1551,10 +1514,34 @@ mod tests {
         }
     }
 
-    /// The reader fills buffers ahead of the decoder. When the decoder stops with input
-    /// left over, the reader must stop too.
     #[test]
-    fn stopping_early_releases_the_reader() {
+    fn reading_stays_in_the_selected_pool() {
+        struct Input<'a> {
+            pool: &'a rayon::ThreadPool,
+            bytes: &'a [u8],
+        }
+        impl Read for Input<'_> {
+            fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+                assert!(self.pool.current_thread_index().is_some());
+                self.bytes.read(out)
+            }
+        }
+
+        for workers in 1..=10 {
+            let pool = crate::composition::build_qos_pool(workers);
+            let input = Input {
+                pool: &pool,
+                bytes: BATCH,
+            };
+            let kernel = pool
+                .install(|| KernelCircuit::read_from(input, BATCH.len(), 1024))
+                .unwrap();
+            assert_eq!(kernel.digest(), blake3::hash(BATCH).as_bytes());
+        }
+    }
+
+    #[test]
+    fn reject_early_and_trailing_data() {
         const LEAF: usize = LeafDigest::LEAF;
         let mut not_a_circuit = vec![0; 8 * LEAF];
         not_a_circuit[..4].copy_from_slice(b"IWC2");

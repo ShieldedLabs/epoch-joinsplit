@@ -30,7 +30,7 @@ def read(path, profile=RS):
     if (
         data["status"] != "verified"
         or data["low_power"]
-        or data["series"]["verify_workers"] != 1
+        or data["series"]["verify_workers"] != data["workers"]
     ):
         raise ValueError(f"invalid proof, low power mode or verifier count in {path}")
     series = data["series"]
@@ -108,7 +108,7 @@ def report(directory, profile=RS):
             "workers",
             "launches",
             "prove_median_ms",
-            "verify_one_median_ms",
+            "verify_median_ms",
             "median_bytes",
             "peak_through_proof_bytes",
             "non_nominal_launches",
