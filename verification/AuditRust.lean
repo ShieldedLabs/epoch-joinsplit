@@ -9,7 +9,9 @@ import Rust.OuterDraw
 import Rust.Transition
 import Rust.Back
 import Rust.Pipeline
-import Rust.FinalEquation
+import Rust.Consumption
+import Rust.PublicPairs
+import Rust.PadClaim
 import Rust.FriendlyPoint
 import Rust.FoldedSum
 
@@ -129,6 +131,15 @@ open Ironwood.Verifier.Rust
 #check Fold.Carried.dot
 #check Fold.History.dot
 #check Fold.terminal_iff
+#check Fold.consume
+#check Statement.pack_public
+#check Statement.packed_statement
+#check PadSum.reads
+#check PadSum.sum_loop
+#check PadSum.eval
+#check PadSum.evaluated
+#check PadSum.total_eq
+#check PadSum.linear
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -188,6 +199,9 @@ run_cmd auditAxioms [
   ``Fold.History.buffers, ``Fold.History.holds_iff, ``Fold.terminal,
   ``Fold.adjoint, ``Fold.initial_test, ``Fold.probe_dot, ``Fold.Chain.dot,
   ``Fold.encoded, ``Fold.Carried.dot, ``Fold.History.dot, ``Fold.terminal_iff,
+  ``Fold.consume, ``Statement.pack_public, ``Statement.packed_statement,
+  ``PadSum.reads, ``PadSum.sum_loop, ``PadSum.eval,
+  ``PadSum.evaluated, ``PadSum.total_eq, ``PadSum.linear,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

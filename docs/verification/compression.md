@@ -4,8 +4,9 @@
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Knowledge.lean) still requires
 `Corresponds` for the production verifier from the outer stages through the terminal equation.
-[Fold.pipeline](../../verification/Rust/Pipeline.lean) proves the stage
-part. The final linear equation and the enclosing Rust call remain open.
+[Fold.consume](../../verification/Rust/Consumption.lean) proves the stage
+and consumption part given the application value. The circuit contraction
+and the enclosing Rust call remain open.
 
 ## Read the claim first
 
@@ -117,8 +118,8 @@ the terminal word at `a / 8192` by the coefficient at `a % 8192`.
 fixed-challenge multiplier. [Equality.lean](../../verification/Rust/Equality.lean)
 proves that the translated `eq_table_boolean` builds the multilinear basis
 coefficients in little-endian order. The proof of `MaskRuns.fromFolds`
-takes the fold challenges and terminal word as inputs. Their construction
-from the transcript and reconstruction equations remains open.
+takes the fold challenges and terminal word as inputs. The stage proof
+below identifies these with the transcript and reconstructed word.
 
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
@@ -139,8 +140,8 @@ bytes intact.
 
 `Wire.lean` also proves that `reader.finish()` succeeds exactly when Lean
 consumed the entire tail.
-The conditional bound uses that equivalence. The intervening code must
-maintain alignment between Rust's original slice and Lean's tail bytes.
+The stage proof maintains alignment between Rust's original slice and
+Lean's tail bytes through every successful read.
 
 [OuterFields.lean](../../verification/Rust/OuterFields.lean) matches the
 production field reader to `WireIn.take` and checks the channel state
@@ -330,6 +331,22 @@ calculation. The application must evaluate its mixed linear coefficients
 on the pulled word and add the public term times the product of all
 13 challenges. This is the specification `Fold.linearValue`.
 
+[Consumption.lean](../../verification/Rust/Consumption.lean) combines
+the comparison and `reader.finish()` with the stage proof. If the
+application returns `Fold.linearValue`, acceptance implies that Lean
+accepts with the same completed compression log and consumes the exact
+remaining bytes.
+
+[PublicPairs.lean](../../verification/Rust/PublicPairs.lean) proves that
+`public_words` followed by `pack_witness_f128` gives exactly the first
+13 field elements of the binary circuit on the submitted statement.
+[PadEval.lean](../../verification/Rust/PadEval.lean) checks the native
+pad and helper evaluation given their placement. [PadClaim.lean](../../verification/Rust/PadClaim.lean)
+identifies its value and separates it from the circuit pairing. In that
+pairing the public prefix is scaled by the all-ones equality coefficient,
+the product of the 13 challenges. Private pairs read the pulled word at
+the address assigned by the layout.
+
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.
 The sibling slice borrows the original proof buffer throughout.
@@ -341,8 +358,8 @@ function so the translation exposes its arithmetic and slice updates.
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
   with the part of `verify_with_oracle` from `verify_stages` through
   the terminal equation. Prove that `eval_linear_terminal` computes
-  `Fold.linearValue`, including the pad and helper terms and the
-  Frobenius contraction over the circuit. The existing proof composes
+  `Fold.linearValue` by connecting the Frobenius contraction to the
+  circuit pairing in `PadSum.linear`. The existing proof composes
   successful calls. Translating the top-level function must also
   justify that decomposition.
 * Connect the loaded circuit, addresses, dimensions and domain derivation

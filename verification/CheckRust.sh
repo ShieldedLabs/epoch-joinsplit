@@ -44,6 +44,8 @@ roots=(
     --include crate::field::gf8::friendly_coords
     --start-from crate::inner::replay::verify_inner_transcript
     --start-from crate::composition::bridge::verify_crossing
+    --start-from 'crate::composition::bridge::_::eval_pads_and_helpers'
+    --start-from crate::r1cs::witness::pack_witness_f128
     --include crate::field::gf128::UnredGf64
     --include crate::field::gf128::PrecompGf64
     --include crate::field::gf128::PrecompR
@@ -104,7 +106,8 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
-    Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation; do
+    Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
+    PublicPairs PadSum PadArrays PadEval PadClaim; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean
