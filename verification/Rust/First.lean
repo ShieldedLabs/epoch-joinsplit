@@ -153,42 +153,47 @@ theorem bind (stage : outer.Stage) (anchors : stage.anchors = 2#usize)
     rw [val,hy] at final
     exact ⟨⟨hx,_,coordsEq,eq⟩,final⟩
 
+theorem floor_log {v : Usize} {n : ℕ} (k : v.val = 2^n) :
+    outer.floor_log2 v ⦃ t => t.val = n ⦄ := by
+  have pow : 0 < 2^n := Nat.two_pow_pos n
+  have fit : n ≤ Usize.max := by
+    have := Nat.lt_two_pow_self (n := n)
+    scalar_tac
+  unfold outer.floor_log2 outer.floor_log2_loop
+  step
+  apply loop.spec_decr_nat (fun z => n - z.2.val)
+    (fun z => z.2.val ≤ n ∧ z.1.val = 2^(n-z.2.val))
+  · rintro ⟨a,b⟩ ⟨le,eq⟩
+    dsimp only at le eq
+    simp only [outer.floor_log2_loop.body]
+    split
+    · rename_i gt
+      have lt : b.val < n := by
+        by_contra! bad
+        rw [Nat.sub_eq_zero_of_le bad,pow_zero] at eq
+        scalar_tac
+      have width : 1 < System.Platform.numBits := by
+        rcases System.Platform.numBits_eq with w|w <;> omega
+      step
+      step
+      refine ⟨by scalar_tac,?_,by scalar_tac⟩
+      rw [n1_post,k1_post,Nat.shiftRight_eq_div_pow,eq]
+      rw [show n-b.val = (n-(b.val+1))+1 by omega,pow_succ,pow_one,Nat.mul_div_cancel _ (by decide)]
+    · rename_i gt
+      simp only [spec_ok]
+      by_contra bad
+      have lt : 2^0 < 2^(n-b.val) := Nat.pow_lt_pow_right (by decide) (by omega)
+      rw [pow_zero] at lt
+      scalar_tac
+  · simpa using k
+
 /-- For all three RS stages the dimension is log₂(k) plus the number
 of fresh rounds. The proof only needs a power of two and room for the sum. -/
 theorem dimension (stage : outer.Stage) (n : ℕ) (k : stage.k.val = 2^n)
     (fit : n + stage.fresh.val.length ≤ Usize.max) :
     stage.dim ⦃ dim => dim.val = n + stage.fresh.val.length ⦄ := by
-  have pow : 0 < 2^n := Nat.two_pow_pos n
-  have log : outer.floor_log2 stage.k ⦃ t => t.val = n ⦄ := by
-    unfold outer.floor_log2 outer.floor_log2_loop
-    step
-    apply loop.spec_decr_nat (fun z => n - z.2.val)
-      (fun z => z.2.val ≤ n ∧ z.1.val = 2^(n-z.2.val))
-    · rintro ⟨a,b⟩ ⟨le,eq⟩
-      dsimp only at le eq
-      simp only [outer.floor_log2_loop.body]
-      split
-      · rename_i gt
-        have lt : b.val < n := by
-          by_contra! bad
-          rw [Nat.sub_eq_zero_of_le bad,pow_zero] at eq
-          scalar_tac
-        have width : 1 < System.Platform.numBits := by
-          rcases System.Platform.numBits_eq with w|w <;> omega
-        step
-        step
-        refine ⟨by scalar_tac,?_,by scalar_tac⟩
-        rw [n1_post,k1_post,Nat.shiftRight_eq_div_pow,eq]
-        rw [show n-b.val = (n-(b.val+1))+1 by omega,pow_succ,pow_one,Nat.mul_div_cancel _ (by decide)]
-      · rename_i gt
-        simp only [spec_ok]
-        by_contra bad
-        have lt : 2^0 < 2^(n-b.val) := Nat.pow_lt_pow_right (by decide) (by omega)
-        rw [pow_zero] at lt
-        scalar_tac
-    · simpa using k
   unfold outer.Stage.dim
-  step with log
+  step with floor_log k
   step
   scalar_tac
 

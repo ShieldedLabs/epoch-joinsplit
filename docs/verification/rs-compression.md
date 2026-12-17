@@ -153,7 +153,9 @@ channel after [sibling absorption](../../verification/Rust/Siblings.lean).
 [Schedule.lean](../../verification/Rust/Schedule.lean) checks all three
 extracted Rust `STAGES` descriptors against the game, including the
 reversed indexing of fresh counts, work bits and digest layouts.
-The caller must still connect the prepared encoders to these descriptors.
+It proves the translated `Encoder::new` produces the required descriptor
+and normalized domain for each stage. The caller must still establish
+which encoders the key contains.
 Given the schedule, path, root, prior message and aligned input,
 
 * [StageLink.lean](../../verification/Rust/StageLink.lean) matches both
@@ -176,8 +178,11 @@ Given the schedule, path, root, prior message and aligned input,
   identifies the resulting weighted sum with the ordinary RS encoding
   for every word. [Subspace.lean](../../verification/Ironwood/Verifier/Subspace.lean)
   proves the recurrence and lookup identity from the product over the
-  subspace. The remaining setup condition is a length and value for
-  every layer of `Domain::new`. It is independent of the proof and word.
+  subspace. [Basis.lean](../../verification/Rust/Basis.lean) proves the
+  normalized basis update, including nonzero inversion. [Layer.lean](../../verification/Rust/Layer.lean)
+  verifies the XOR table for every subset of that basis. [Domain.lean](../../verification/Rust/Domain.lean)
+  composes them to prove all lengths and cell values of Rust's
+  `Domain::new(2^h, 2^m)` for `6 ≤ m ≤ h < 32`.
 
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.

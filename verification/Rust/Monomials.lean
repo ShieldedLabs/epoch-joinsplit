@@ -109,18 +109,6 @@ private theorem zero_coord (x : ℕ → GF64) (d : ℕ) (zero : x d = 0) :
   · rename_i h
     rw [zero,mul_zero,outside x d i (le_of_not_gt h)]
 
-private theorem shift (i : Usize) (small : i.val < 32) :
-    1#usize <<< i ⦃ out => out.val = 2^i.val ⦄ := by
-  have bits : i.val < UScalarTy.Usize.numBits := by
-    change i.val < System.Platform.numBits
-    rcases System.Platform.numBits_eq with hb | hb <;> omega
-  have fit : 2^i.val < Usize.size := by
-    rw [Usize.size_scalarTac_eq.2]
-    apply Nat.pow_lt_pow_right (by decide)
-    rcases System.Platform.numBits_eq with hb | hb <;> omega
-  step as ⟨w,h⟩
-  rw [h,Nat.shiftLeft_eq,one_mul,Nat.mod_eq_of_lt fit]
-
 variable (coords : Slice U64) (x : ℕ → GF64) (small : coords.val.length < 32)
     (data : ∀ j (hj : j < coords.val.length), word coords.val[j] = x j)
 
@@ -142,7 +130,7 @@ private theorem build (v : Words) (start : Represents v (2^coords.val.length) (c
         exact Nat.pow_le_pow_right (by decide) idx
       step as ⟨a,ha⟩
       have scalar : word a = x i.val := ha ▸ data _ idx
-      apply spec_bind (shift i (by omega))
+      apply spec_bind (powerOfTwo i (by omega))
       intro half size
       split
       · apply spec_bind (upper x _ _ half size room w inv a scalar)
@@ -165,7 +153,7 @@ theorem weights :
     monomial_weights_gf64 coords
       ⦃ out => Represents out (2^coords.val.length) (coeff x coords.val.length) ⦄ := by
   unfold monomial_weights_gf64
-  apply spec_bind (shift coords.len small)
+  apply spec_bind (powerOfTwo coords.len small)
   intro k size
   apply spec_bind (init k)
   intro w zeros

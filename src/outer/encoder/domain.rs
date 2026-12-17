@@ -1,7 +1,36 @@
 //! Normalized subspace polynomials for ordinary Reed–Solomon evaluation.
+use super::super::floor_log2;
 use crate::field::{F128, gf64_inv as inv, gf64_mul as mul};
 pub(crate) struct Domain {
     pub tw: Vec<Vec<u64>>,
+}
+
+// Evaluate a linear map on all sums of the given basis vectors.
+fn layer(basis: &[u64]) -> Vec<u64> {
+    let mut table = vec![0; 1 << basis.len()];
+    let mut b = 0;
+    while b < basis.len() {
+        let v = basis[b];
+        let len = 1 << b;
+        let mut j = 0;
+        while j < len {
+            table[len + j] = table[j] ^ v;
+            j += 1;
+        }
+        b += 1;
+    }
+    table
+}
+
+// Pass from s_i to s_(i+1), normalized at the next basis vector.
+fn advance(basis: &mut [u64]) {
+    fn next(x: u64) -> u64 {
+        mul(x, x) ^ x
+    }
+    let scale = inv(next(basis[0])).unwrap();
+    for x in basis.iter_mut() {
+        *x = mul(next(*x), scale);
+    }
 }
 
 impl Domain {
@@ -9,25 +38,22 @@ impl Domain {
     // The product of the s_i selected by the bits of j has degree j.
     pub fn new(n: usize, k: usize) -> Self {
         assert!(k.is_power_of_two() && n.is_power_of_two() && 64 <= k && k <= n);
-        let mut basis: Vec<_> = (0..n.ilog2()).map(|i| 1u64 << i).collect();
-        let mut tw = Vec::new();
-        for i in 0..k.ilog2() as usize {
+        let bits = floor_log2(n);
+        let depth = floor_log2(k);
+        let mut basis = Vec::with_capacity(bits);
+        while basis.len() < bits {
+            basis.push(1u64 << basis.len());
+        }
+        let mut tw = Vec::with_capacity(depth);
+        let mut i = 0;
+        while i < depth {
             assert_eq!(basis[i], 1);
-            let mut layer = vec![0; n >> (i + 1)];
-            for (b, &v) in basis[i + 1..].iter().enumerate() {
-                let len = 1 << b;
-                for j in 0..len {
-                    layer[len + j] = layer[j] ^ v;
-                }
+            let tail = &mut basis[i + 1..];
+            tw.push(layer(tail));
+            if i + 1 < depth {
+                advance(tail);
             }
-            tw.push(layer);
-            if i + 1 < basis.len() {
-                let next = |x| mul(x, x) ^ x;
-                let scale = inv(next(basis[i + 1])).unwrap();
-                for x in &mut basis[i + 1..] {
-                    *x = mul(next(*x), scale);
-                }
-            }
+            i += 1;
         }
         Self { tw }
     }

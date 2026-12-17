@@ -157,4 +157,16 @@ theorem from_gf64 (t : U64) : F128.from_gf64 t = ok (embed t) := by
   simp [F128.from_gf64,new_eq,pack,pair,embed,word]
   exact Or.inl gf64FromU64_zero
 
+theorem powerOfTwo (i : Usize) (small : i.val < 32) :
+    1#usize <<< i ⦃ out => out.val = 2^i.val ⦄ := by
+  have bits : i.val < UScalarTy.Usize.numBits := by
+    change i.val < System.Platform.numBits
+    rcases System.Platform.numBits_eq with hb | hb <;> omega
+  have fit : 2^i.val < Usize.size := by
+    rw [Usize.size_scalarTac_eq.2]
+    apply Nat.pow_lt_pow_right (by decide)
+    rcases System.Platform.numBits_eq with hb | hb <;> omega
+  step as ⟨w,h⟩
+  rw [h,Nat.shiftLeft_eq,one_mul,Nat.mod_eq_of_lt fit]
+
 end Ironwood.Verifier.Rust.Native

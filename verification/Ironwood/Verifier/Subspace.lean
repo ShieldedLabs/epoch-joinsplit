@@ -17,7 +17,7 @@ def product (d : ℕ) (y : GF64) := ∏ i : Fin (2^d), (y - evalWord i.val)
 def scale (d : ℕ) := product d (evalWord (2^d))
 def value (d : ℕ) (y : GF64) := (scale d)⁻¹ * product d y
 
-private theorem bit {i d : ℕ} (small : i < 2^d) :
+theorem bit {i d : ℕ} (small : i < 2^d) :
     evalWord (2^d+i) = evalWord (2^d) + evalWord i := by
   rw [← eval_xor]
   have e := Nat.mod_add_div (2^d ^^^ i) (2^d)
@@ -82,6 +82,23 @@ theorem recurrence {d : ℕ} (hd : d < 64) (y : GF64) :
   rw [eq,eq,mul_inv_rev,← mul_assoc,mul_assoc (product (d+1) y),
     mul_inv_cancel₀ (pow_ne_zero _ (inv_ne_zero (scale_ne hd))),mul_one,mul_comm]
   rfl
+
+theorem initial (y : GF64) : value 0 y = y := by
+  simp [value,scale,product,evalWord]
+
+theorem next_ne {d : ℕ} (hd : d+1 < 64) :
+    next (value d (evalWord (2^(d+1)))) ≠ 0 := by
+  intro zero
+  have h := unit hd
+  rw [recurrence (by omega : d < 64),zero] at h
+  simp at h
+
+theorem extend {j b : ℕ} (small : j < 2^b) (d : ℕ) :
+    value d (evalWord ((2^b+j) <<< (d+1))) =
+      value d (evalWord (j <<< (d+1))) + value d (evalWord (2^(d+1+b))) := by
+  rw [eval_shift,bit small,add_mul,value_add,add_comm,eval_shift]
+  congr 1
+  rw [← eval_shift,Nat.shiftLeft_eq,pow_add 2 (d+1) b,Nat.mul_comm (2^b)]
 
 private theorem decompose (i d : ℕ) :
     evalWord i = evalWord (i % 2^d) + evalWord ((i >>> d) <<< d) := by

@@ -1,4 +1,5 @@
 import Rust.StageCalls
+import Rust.Scalar
 import Rust.Siblings
 
 /-! The authenticated suffix common to both stage branches. The returned
@@ -42,17 +43,8 @@ private theorem width_eq : code.shape.width ⦃ z => z.val = 2^s.shape.depth ⦄
     by_contra! h
     have := Nat.pow_le_pow_right (by decide : 0 < 2) h
     omega
-  have bits : code.shape.fresh.len.val < UScalarTy.Usize.numBits := by
-    rw [depth]
-    change s.shape.depth < System.Platform.numBits
-    rcases System.Platform.numBits_eq with hb | hb <;> omega
-  have fit : 2^s.shape.depth < Usize.size := by
-    rw [Usize.size_scalarTac_eq.2]
-    apply Nat.pow_lt_pow_right (by decide)
-    rcases System.Platform.numBits_eq with hb | hb <;> omega
-  unfold outer.Stage.width
-  step as ⟨w,shift⟩
-  rw [shift,Nat.shiftLeft_eq,depth,one_mul,Nat.mod_eq_of_lt fit]
+  rw [← depth]
+  exact Native.powerOfTwo _ (depth.trans_lt small)
 
 include p in
 private theorem lane_count {width stride k : Usize} (hw : code.shape.width = ok width)
