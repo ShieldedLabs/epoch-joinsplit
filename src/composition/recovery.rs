@@ -173,14 +173,11 @@ pub struct RecoveryKey<'c> {
 }
 impl<'c> RecoveryKey<'c> {
     pub(crate) fn new_checked(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Option<Self> {
-        let Some(key) = outer::Key::new(setup, &kernel.masks) else {
-            return None;
-        };
-        let domain = domain_from_digests(&kernel.digest, &key.digest);
+        let domain = domain_from_setup(&kernel.digest, setup)?;
         Some(Self {
             circuit: &kernel.circuit,
             layout: &kernel.layout,
-            outer: key,
+            outer: outer::Key::new(&kernel.masks),
             domain,
         })
     }

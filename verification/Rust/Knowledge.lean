@@ -1,5 +1,6 @@
 import Rust.Crossing
 import Rust.Wire
+import Rust.Key
 import Boundary.Compression.Implementation
 
 /-!
@@ -140,12 +141,14 @@ theorem refines {u : Security.Setup} {suffix : Suffix}
   exact (replay _ _ m consistent).trans ((game _ m consistent).trans (run m consistent))
 
 theorem knowledge_bound {u : Security.Setup} {suffix : Suffix}
-    {key : outer.Key} (config : First.Parameters key)
-    (count : key.masks.total_masks.val = 2248)
+    {masks : outer.layout.MaskSchedule} {key : outer.Key}
+    (built : outer.Key.new masks = ok key) (count : masks.total_masks.val = 2248)
     (rest : Corresponds kernel layout key u suffix)
     (q : ℕ) (adv : Security.Game (Security.Public × Security.Proof)) (cap : adv.within q) :
     failure (accepts key d suffix) (extractor kernel layout (Channel.seed (bytes d.val))) u adv ≤
-      Security.knowledgeError q :=
-  transfer (knowledge kernel layout _ u q) (refines kernel layout d config count rest) adv cap
+      Security.knowledgeError q := by
+  obtain ⟨rfl,config⟩ := Draw.post built (Stage.key masks)
+  exact transfer (knowledge kernel layout _ u q)
+    (refines kernel layout d config.entry count rest) adv cap
 
 end Ironwood.Verifier.Rust

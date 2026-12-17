@@ -156,17 +156,11 @@ pub(crate) fn setup_digest(bytes: &[u8]) -> Option<[u8; 32]> {
 pub(crate) struct Key<'a> {
     pub masks: &'a MaskSchedule,
     pub(crate) encoders: [Encoder; 3],
-    pub digest: [u8; 32],
 }
 impl<'a> Key<'a> {
-    pub(crate) fn new(bytes: &'a [u8], masks: &'a MaskSchedule) -> Option<Self> {
-        let digest = setup_digest(bytes)?;
+    pub(crate) fn new(masks: &'a MaskSchedule) -> Self {
         let encoders = std::array::from_fn(|i| Encoder::new(i as u16, STAGES[i]));
-        Some(Self {
-            masks,
-            encoders,
-            digest,
-        })
+        Self { masks, encoders }
     }
 }
 

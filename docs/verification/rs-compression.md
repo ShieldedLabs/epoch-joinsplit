@@ -154,8 +154,11 @@ channel after [sibling absorption](../../verification/Rust/Siblings.lean).
 extracted Rust `STAGES` descriptors against the game, including the
 reversed indexing of fresh counts, work bits and digest layouts.
 It proves the translated `Encoder::new` produces the required descriptor
-and normalized domain for each stage. The caller must still establish
-which encoders the key contains.
+and normalized domain for each stage. [Key.lean](../../verification/Rust/Key.lean)
+verifies `outer::Key::new`, including the closure passed to
+`std::array::from_fn`. Indexing the resulting array supplies the
+stage descriptor and table together. This discharges the first entry's
+parameter condition in `knowledge_bound`.
 Given the schedule, path, root, prior message and aligned input,
 
 * [StageLink.lean](../../verification/Rust/StageLink.lean) matches both
@@ -199,8 +202,9 @@ The sibling slice borrows the original proof buffer throughout.
   A successful call to a sampler alone
   does not show that the verifier passed it the right arguments.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
-  to the fixed Lean parameters. This includes the first-stage shape
-  and the key's mask schedule. The placement and circuit checks provide
+  to the fixed Lean parameters. The Rust theorem takes any fixed seed
+  and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
+  must supply the same seed and mask schedule. The placement and circuit checks provide
   evidence for one artifact. The theorem starts with canonical
   `public_words` input and makes no promise for arbitrary limb slices.
 * Review Charon and Aeneas translation and the external definitions for
