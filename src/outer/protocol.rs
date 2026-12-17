@@ -11,10 +11,7 @@ use super::{
 use crate::{
     F128,
     codec::WireReader,
-    commitment::{
-        Blake3Merkle, MerkleHasher,
-        merkle::{Digest, check_sorted_positions},
-    },
+    commitment::merkle::{Digest, check_sorted_positions},
     compression::CompressionOracle,
     eq::{eq_table, eq_table_boolean},
     outer::layout::MaskWeights,
@@ -150,20 +147,16 @@ impl Entry {
                 }
             }
             (None, Wire::Read(reader)) => {
-                let mut nodes = vec![(0, [0; 32]); s.queries];
                 let siblings = super::opening::authenticate(
+                    reader,
+                    &mut crate::compression::Blake3Compression,
+                    code.id,
+                    s.log_n,
                     folds,
                     &positions,
                     &values,
                     &fronts,
-                    &mut [F128::ZERO; 32][..width],
-                    &mut nodes,
-                    s.log_n,
-                    reader.digest_window(),
-                    reader,
-                    |i, leaf| Blake3Merkle::hash_leaf(code.id, i as u64, leaf),
-                    Blake3Merkle::hash_parent,
-                    |d| *d == self.root,
+                    &self.root,
                 )
                 .ok_or("outer authentication failed")?;
                 for d in siblings {
@@ -339,24 +332,6 @@ fn eval_terminal_positions(
     out
 }
 
-fn init_merkle_nodes(queries: usize) -> Vec<(usize, Digest)> {
-    let mut nodes = Vec::with_capacity(queries);
-    let mut k = 0usize;
-    while k < queries {
-        nodes.push((0usize, [0u8; 32]));
-        k += 1;
-    }
-    nodes
-}
-
-fn observe_siblings<O: CompressionOracle>(channel: &mut OracleChannel<O>, siblings: &[Digest]) {
-    let mut d_idx = 0usize;
-    while d_idx < siblings.len() {
-        channel.observe_digest(&siblings[d_idx]);
-        d_idx += 1;
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn verify_open_stage<O: CompressionOracle>(
     reader: &mut WireReader<'_>,
@@ -381,24 +356,21 @@ pub(crate) fn verify_open_stage<O: CompressionOracle>(
         None => super::exchange::read_and_observe_fields(reader, channel, queries)?,
     };
     let fronts = super::exchange::read_and_observe_fields(reader, channel, (width - 1) * queries)?;
-    let mut scratch = [F128::ZERO; 32];
-    let mut nodes = init_merkle_nodes(queries);
-    let Some(siblings) = super::opening::authenticate_with_oracle(
+    let siblings = super::opening::authenticate(
+        reader,
         &mut channel.oracle,
         stage_id,
+        log_n,
         folds,
         &positions,
         &values,
         &fronts,
-        &mut scratch[..width],
-        &mut nodes,
-        log_n,
         root,
-        reader,
-    ) else {
-        return Err("outer authentication failed");
-    };
-    observe_siblings(channel, &siblings);
+    )
+    .ok_or("outer authentication failed")?;
+    for sibling in siblings {
+        channel.observe_digest(sibling);
+    }
     Ok((positions, values))
 }
 

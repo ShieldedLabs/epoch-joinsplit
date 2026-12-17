@@ -2,7 +2,7 @@
 
 /// Merge a queried pair when available, otherwise read exactly one
 /// missing child. The returned cursors point to the next unread inputs.
-pub(crate) fn children<'a, D>(
+fn children<'a, D>(
     nodes: &'a [(usize, D)],
     active: usize,
     read: usize,
@@ -33,16 +33,13 @@ fn level<D>(
     active: usize,
     siblings: &[D],
     mut used: usize,
-    parent: impl Fn(&D, &D) -> D,
+    mut parent: impl FnMut(&D, &D) -> D,
 ) -> Option<(usize, usize)> {
     let mut read = 0;
     let mut written = 0;
     while read < active {
         let index = nodes[read].0;
-        let Some((left, right, next, cursor)) = children(nodes, active, read, siblings, used)
-        else {
-            return None;
-        };
+        let (left, right, next, cursor) = children(nodes, active, read, siblings, used)?;
         let combined = parent(left, right);
         read = next;
         used = cursor;
@@ -58,17 +55,12 @@ pub(crate) fn prefix<D: Copy>(
     nodes: &mut [(usize, D)],
     levels: usize,
     siblings: &[D],
-    parent: impl Fn(&D, &D) -> D + Copy,
+    mut parent: impl FnMut(&D, &D) -> D,
 ) -> Option<(D, usize)> {
     let mut active = nodes.len();
     let mut used = 0;
-    let mut height = 0;
-    while height < levels {
-        let Some(next) = level(nodes, active, siblings, used, parent) else {
-            return None;
-        };
-        (active, used) = next;
-        height += 1;
+    for _ in 0..levels {
+        (active, used) = level(nodes, active, siblings, used, &mut parent)?;
     }
     if active == 1 && nodes[0].0 == 0 {
         Some((nodes[0].1, used))
