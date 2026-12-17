@@ -36,7 +36,8 @@ includes a function of possible pads. These are ideal mathematical
 objects. The theorem leaves open how serialized proofs, transcript
 hashing, domain separation and challenge sampling realize this experiment.
 
-For a certified circuit and checked placement, the probability of
+For a certified circuit and any fixed layout shared by verification
+and extraction, the probability of
 acceptance together with failure to recover a transfer opening those
 exact bytes is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count every
 oracle call, including retries and verification, in `q`. The

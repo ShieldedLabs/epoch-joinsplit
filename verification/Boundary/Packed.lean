@@ -1,4 +1,4 @@
-import Boundary.Witness
+import Boundary.Circuit
 import Ironwood.Verifier.Arithmetic
 import Ironwood.Inner.Word
 

@@ -39,10 +39,10 @@ a work tag and an ordered sample of distinct positions in one call. -/
 
 /-! ## Inputs and required output
 
-Check the circuit and placement parameters. Compare the exact public
+Check the circuit parameters and shared layout. Compare the exact public
 bytes and transfer conditions with the intended transaction rules. -/
 #print Certified
-#print Placement.Checked
+#print Composition.Layout
 #print Online.Exits
 #print Commitment.treeLog
 #print Commitment.isTree
@@ -64,9 +64,9 @@ example : [RS.initial, RS.middle, Third.schedule].map (fun s =>
 -- independent of byte replay, the privacy proof and extracted Rust.
 run_cmd do
   let allowed := [`Boundary.BackwardPass, `Boundary.Circuit, `Boundary.DecodeInventory,
-    `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
-    `Boundary.Packed, `Boundary.Placement, `Boundary.TransferInventory,
-    `Boundary.TreeReads, `Boundary.Witness,
+    `Boundary.Ideal, `Boundary.Index,
+    `Boundary.Packed, `Boundary.TransferInventory,
+    `Boundary.TreeReads,
     `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
     `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do

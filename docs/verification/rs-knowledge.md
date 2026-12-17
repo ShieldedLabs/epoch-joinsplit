@@ -10,7 +10,7 @@ the oracle equations, the transfer rules and the axiom report to
 
 ## What does the theorem say?
 
-Fix a certified circuit and checked placement. An adversary makes adaptive
+Fix a certified circuit and any layout. An adversary makes adaptive
 oracle calls and submits the 200 public bytes and typed proof messages.
 The verifier continues with the same oracle. The probability that **the
 verifier accepts and the extractor fails to return a transfer opening
@@ -49,10 +49,26 @@ positions. Each Merkle compression costs one call.
 3. **The target.** Read `failure` and [`Opens`](../../lean/Security/Opening.lean).
    Compare the [transfer rules](../../lean/Spec/RecoveryJoinSplit.lean)
    with the transaction you intend to authorize. Check that the supplied
-   circuit and placement are the intended ones.
+   circuit is the intended one.
 4. **The algorithm and cost.** Read `extract` and `extraction_cost`.
    Lean proves the counted algorithm returns the same result. Review
    the cost of implementing each operation below.
+
+### Why can the layout be arbitrary?
+
+The verifier builds its claim using the same private addresses the
+extractor reads. [Restoration](../../verification/Ironwood/Composition/Layout.lean)
+takes the first 13 packed words from the statement and reads a missing
+private word as zero. Even if two addresses coincide, acceptance still
+has to support a satisfying assignment under that interpretation. A bad
+layout can prevent honest proofs from passing.
+
+To apply the theorem to the Rust allocation, use the checked placement's
+[`p.layout`](../../verification/Boundary/Layout.lean) and compare the
+addresses with the implementation. The [privacy proof](rs-rank.md)
+still needs coverage. Keep running `./check rs-placement` for that check.
+
+### What binds the statement?
 
 The [composition proof](../../verification/Ironwood/Composition/Knowledge.lean)
 uses the first stamp to select the instance for each branch. The adversary
