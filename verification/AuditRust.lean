@@ -1,6 +1,6 @@
 import Checks
 import Rust.Prepared
-import Rust.TowerAdjoint
+import Rust.Columns
 import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
@@ -171,6 +171,8 @@ open Ironwood.Verifier.Rust
 #print Native.Convolution.Prepared
 #check Native.Convolution.prepare_map
 #check Native.Convolution.adjoint
+#print Native.Columns.Pairs
+#check Native.Columns.subset
 #check Native.mac
 #check Native.finish
 #check Native.dot_eq
@@ -236,6 +238,7 @@ run_cmd auditAxioms [
   ``Driver.rounds, ``Driver.frob, ``InnerReplay.transcript_eq,
   ``Native.Convolution.sixtyFour, ``Native.Convolution.multiply,
   ``Native.Convolution.prepare_map, ``Native.Convolution.adjoint,
+  ``Native.Columns.subset,
   ``Native.mac, ``Native.finish, ``Native.dot_eq,
   ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
   ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,

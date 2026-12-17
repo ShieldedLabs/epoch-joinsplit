@@ -11,6 +11,53 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+/// Sum the weights selected by each of the 128 bits of the input words.
+/// Repeated frame invocations and trace-dual lane profiles use the same
+/// operation. Four bits per bucket group keep the scratch at 8 KiB.
+fn columns(n: usize, pair: impl Fn(usize) -> (F128, F128)) -> [F128; 128] {
+    let mut buckets = [[F128::ZERO; 16]; 32];
+    let mut i = 0;
+    while i < n {
+        let (word, weight) = pair(i);
+        if word != F128::ZERO && weight != F128::ZERO {
+            let bits = (word.lo() as u128) | ((word.hi() as u128) << 64);
+            let mut c = 0;
+            while c < 32 {
+                let digit = ((bits >> (4 * c)) & 15) as usize;
+                buckets[c][digit] = buckets[c][digit].xor(weight);
+                c += 1;
+            }
+        }
+        i += 1;
+    }
+    let mut out = [F128::ZERO; 128];
+    let mut c = 0;
+    while c < 32 {
+        let b = &mut buckets[c];
+        out[4 * c + 3] = fold_digit(b, 8);
+        out[4 * c + 2] = fold_digit(b, 4);
+        out[4 * c + 1] = fold_digit(b, 2);
+        out[4 * c] = b[1];
+        c += 1;
+    }
+    out
+}
+
+/// The upper half sums to the column for this bit. Merge it into
+/// the lower half before considering the remaining bits.
+#[inline(always)]
+fn fold_digit(b: &mut [F128; 16], half: usize) -> F128 {
+    let mut total = F128::ZERO;
+    let mut j = 0;
+    while j < half {
+        let high = b[half + j];
+        total = total.xor(high);
+        b[j] = b[j].xor(high);
+        j += 1;
+    }
+    total
+}
+
 struct Switch {
     ft: &'static FrobTables,
     common: Box<[[F128; 256]; 16]>,
@@ -50,10 +97,10 @@ impl Switch {
         // Column b sums w[i] over invocations with bit b set in alpha[i].
         // This is the same adjoint as in contract, with invocations in
         // place of lanes and the terminal weights in place of tau.
-        let columns = subset_sum_6b_pairs(alpha.iter().enumerate().map(|(i, &a)| {
+        let columns = columns(alpha.len(), |i| {
             let addr = first + i;
-            (a, h[addr / high.len()].mul(high[addr % high.len()]))
-        }));
+            (alpha[i], h[addr / high.len()].mul(high[addr % high.len()]))
+        });
         let image = tower_poly_mul_adj(&columns, &self.encoded);
         let table = build_byte_table(&image);
         tiles
@@ -105,9 +152,8 @@ impl Switch {
                 sum.mac(weight, coeff.reduce());
             });
         } else {
-            let mut tile = [F128::ZERO; 128];
-            tile[start..start + lanes.len()].copy_from_slice(lanes);
-            let image = tower_poly_mul_adj(&self.ft.dual_bit_columns(&tile), &self.encoded);
+            let dual = columns(lanes.len(), |j| (lanes[j], self.ft.tau[start + j]));
+            let image = tower_poly_mul_adj(&dual, &self.encoded);
             TLS_BYTE_TBL.with(|cell| {
                 let mut table = cell.borrow_mut();
                 fill_byte_table(&image, &mut table);

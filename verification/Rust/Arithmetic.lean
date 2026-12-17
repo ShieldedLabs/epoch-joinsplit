@@ -20,6 +20,15 @@ theorem new_eq (lo hi : U64) : F128.new lo hi = ok (LaneCodec.bits.symm (hi.bv +
 def lowLimb (x : F128) := (LaneCodec.bits x).extractLsb' 0 64
 def highLimb (x : F128) := (LaneCodec.bits x).extractLsb' 64 64
 
+theorem join_limbs (a b : BitVec 64) :
+    (a.setWidth 128 ||| (b.setWidth 128 <<< 64)) = b ++ a := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  rw [BitVec.getLsbD_or,BitVec.getLsbD_append,BitVec.getLsbD_shiftLeft]
+  by_cases h : i < 64
+  · simp [BitVec.getLsbD_setWidth,hi,h]
+  · simp [hi,h,show 64 ≤ i by omega,show i-64 < 128 by omega]
+
 theorem packed (x : F128) : highLimb x ++ lowLimb x = LaneCodec.bits x :=
   BitVec.extractLsb'_append_extractLsb' (w := 64) (len := 64)
 

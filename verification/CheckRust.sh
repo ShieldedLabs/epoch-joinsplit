@@ -32,6 +32,7 @@ roots=(
     --start-from crate::frobenius::algebra::switch_basis
     --start-from crate::frobenius::algebra::encode_omega
     --start-from crate::frobenius::algebra::tower_poly_mul_adj
+    --start-from crate::frobenius::evaluate::columns
     --include crate::field::linear::apply_limb
     --include crate::field::linear::fill
     --include crate::field::linear::fill_byte
@@ -139,7 +140,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
-    PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual TowerAdjoint \
+    PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual TowerAdjoint Digit EmitColumns Scatter Columns \
     PadSum PadArrays PadEval PadClaim Addresses FreeSlots Extras Verification Application Knowledge Prepared; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done

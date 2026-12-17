@@ -168,6 +168,15 @@ implements [Profiles.adjoint](../../verification/Ironwood/Inner/Profiles.lean)
 for every additive map and all 128 input coefficients. This includes
 the last shift across the 64-coefficient boundary.
 
+[Columns.lean](../../verification/Rust/Columns.lean) proves that the
+verifier's `columns` routine returns all 128 weighted bit sums for
+any indexed sequence of word and weight pairs. It uses the same
+four-bit buckets for frame invocations and trace-dual lane profiles.
+[Scatter.lean](../../verification/Rust/Scatter.lean) checks the bucket
+updates. [Digit.lean](../../verification/Rust/Digit.lean) checks that
+folding a digit emits its highest bit sum and preserves the others.
+The prover retains its separate six-bit and NEON implementations.
+
 [Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
 `MaskSchedule::build` supplies the count and ordered addresses.
 [MaskRuns.lean](../../verification/Rust/MaskRuns.lean) checks the endpoints
@@ -428,7 +437,7 @@ function so the translation exposes its arithmetic and slice updates.
   the production Frobenius contraction. This is a deterministic identity
   on the packed statement, switched coefficients and folded values.
   It has no oracle or verifier acceptance hypothesis. The copy traversal,
-  frame operand programs, subset sums and parallel
+  frame operand programs, inputs to the subset sums and parallel
   reductions still have to be related to the certified circuit.
 * Connect the loaded circuit, private addresses and dimensions to the
   certified circuit. Show that compilation uses `MaskSchedule::build`

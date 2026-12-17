@@ -91,15 +91,6 @@ theorem field_bytes (a b : BitVec 64) :
 
 open Native (lowLimb highLimb packed lo_eq hi_eq)
 
-theorem join (a b : BitVec 64) :
-    (a.setWidth 128 ||| (b.setWidth 128 <<< 64)) = b ++ a := by
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  rw [BitVec.getLsbD_or,BitVec.getLsbD_append,BitVec.getLsbD_shiftLeft]
-  by_cases h : i < 64
-  · simp [BitVec.getLsbD_setWidth,hi,h]
-  · simp [hi,h,show 64 ≤ i by omega,show i-64 < 128 by omega]
-
 theorem fields_loop {s : State} {c : ChainedChannel} (stored : Stored s c) (xs : Slice F128) :
     channel.ChainedChannel.absorb_fields (keyOracle f) c xs s.calls ⦃ p =>
       Tracks (absorb f s (Entry.fields xs.val)) p ⦄ := by
@@ -128,7 +119,7 @@ theorem fields_loop {s : State} {c : ChainedChannel} (stored : Stored s c) (xs :
         List.map_map,Function.comp_def,inc,Entry.fields]
       erw [List.map_id]
       have bits : (lowLimb e).setWidth 128 ||| i6.bv = highLimb e ++ lowLimb e := by
-        rw [← enc,join]
+        rw [← enc,Native.join_limbs]
       change ((lowLimb e).setWidth 128 ||| i6.bv).toLEBytes ++ _ = _
       rw [bits,field_bytes,packed,e_post]
       exact (suffix xs.val i.val bound (fun x => Entry.le128 (LaneCodec.bits x))).symm
