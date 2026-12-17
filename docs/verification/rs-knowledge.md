@@ -33,6 +33,8 @@ positions. Each Merkle compression costs one call.
 2. **Acceptance.** Follow `verify` to [the inner rounds](../../verification/Boundary/VerifyInner.lean),
    `bridge` and [the RS stages](../../verification/Boundary/VerifyOuter.lean).
    The inner proof carries masked messages and 31 trial identifiers.
+   Lean checks the order of the 31 inner draws, from the packet
+   and skip through 21 sumcheck rounds, one mix and seven Frobenius rounds.
    Each [inner query](../../verification/Boundary/InnerTrial.lean) includes
    the function mapping each possible pad to its clear request. One draw
    serves all pads. Within an inner branch, Lean proves that two verifier

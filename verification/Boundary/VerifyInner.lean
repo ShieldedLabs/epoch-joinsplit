@@ -18,13 +18,18 @@ namespace InnerProof
 variable (m : InnerProof)
 
 /-- Separate trial positions even when their nonce and history coincide. -/
-def label (i : ℕ) : Label :=
-  let id := m.trials.toArray.getD i default
-  (UInt64.ofNat i :: id.1,id.2)
+def label (i : Fin 31) : Label :=
+  let id := m.trials[i]
+  (UInt64.ofNat i.val :: id.1,id.2)
 
-def scLabel (n : ℕ) := m.label (22-n)
-def switchLabel (n : ℕ) := m.label (30-n)
-def labels := [m.label 0,m.label 1] ++ (names m.scLabel 21 ++ [m.label 23]) ++ names m.switchLabel 7
+/-- Trials run in wire order. Packet and skip come first, followed by
+21 sumcheck rounds, one mix and seven Frobenius rounds. -/
+def scLabel (i : Fin 21) := m.label ⟨2 + i.val,by omega⟩
+def switchLabel (i : Fin 7) := m.label ⟨24 + i.val,by omega⟩
+def labels := List.ofFn m.label
+
+theorem schedule : m.labels = [m.label 0,m.label 1] ++
+    (List.ofFn m.scLabel ++ [m.label 23]) ++ List.ofFn m.switchLabel := by rfl
 
 theorem distinct : m.labels.Nodup := by
   apply List.Nodup.of_map (fun a : Label => a.1.headD 0)
@@ -49,11 +54,13 @@ def verifyInner (I : Circuit) (m : InnerProof) : Check Draw Plan := do
   let c := m.cipher
   let high ← packet.draw (m.label 0)
   let z ← (skip high c).draw (m.label 1)
-  let sc ← sumcheck m.scLabel 21 (fun w => startSum high z (c.unmask w))
-    (fun w => (c.unmask w).rounds) (fun w => start_point high z (c.unmask w) (c.unmask zeroPads))
+  let clear := c.unmask
+  let sc ← sumcheck 21 m.scLabel
+    (fun w => startSum high z (clear w)) (fun w => (clear w).rounds)
+    (fun w => start_point high z (clear w) (clear zeroPads))
   let r ← (mix sc.1 c).draw (m.label 23)
-  let rho ← switch m.switchLabel 7 (fun w => startSwitch I (sc.1 w) (c.unmask w) r)
-    (fun w => (c.unmask w).frob)
+  let rho ← switch 7 m.switchLabel
+    (fun w => startSwitch I (sc.1 w) (clear w) r) (fun w => (clear w).frob)
   let tape : InnerTape := ⟨high,z,sc.2,r,rho,m.label 30⟩
   pure (tape.plan I c)
 
@@ -74,6 +81,7 @@ theorem inner_ok {l : History} {m : InnerProof} {plan : Plan}
   let t : InnerTape := ⟨h,z,sc.2,r,rho,m.label 30⟩
   let c := m.cipher
   apply Follows.replays _ m.distinct
+  rw [m.schedule]
   have high := Ticket.follows _ _ hh t (fun _ => rfl)
     (fun _ y => ((),full gf128FriendlyPrefix (s := 10) (t := 4) y))
   have skipRun := Ticket.follows _ _ hz t (fun _ => rfl) (fun w u =>

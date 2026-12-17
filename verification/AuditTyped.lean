@@ -31,6 +31,8 @@ a work tag and an ordered sample of distinct positions in one call. -/
 #print Online.Input
 #print Online.Reply
 #print Composition.Masked
+#check InnerProof.schedule
+#check InnerProof.distinct
 #check InnerCheck.Ticket.masked_eq_iff
 #print Outer.Link.Sample
 #print Outer.Link.Result
