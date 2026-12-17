@@ -38,6 +38,13 @@ open Ironwood.Verifier.Rust
 #print First.Bound
 #check First.bind_first
 #check First.play
+#print InnerReplay.Represents
+#check InnerDraw.initial
+#check InnerDraw.send
+#check InnerDraw.filtered
+#check Driver.rounds
+#check Driver.frob
+#check InnerReplay.transcript_eq
 #print accepts
 #print Corresponds
 #check knowledge_bound
@@ -50,4 +57,6 @@ run_cmd auditAxioms [
   ``Replay.fields, ``Replay.positions, ``Replay.plain, ``Replay.tagged, ``Replay.first, ``Replay.high, ``Replay.masks,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
+  ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
+  ``Driver.rounds, ``Driver.frob, ``InnerReplay.transcript_eq,
   ``CompressionWords.encoded, ``Framing.read_encode, ``refines, ``knowledge_bound]

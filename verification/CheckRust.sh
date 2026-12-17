@@ -77,7 +77,8 @@ for part in TypesExternal Types FunsExternal Funs; do
 done
 lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lean"
 for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
-    FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Anchors First Knowledge; do
+    FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Anchors First \
+    InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

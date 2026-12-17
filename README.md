@@ -39,7 +39,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Knowledge extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
-| [Rust correspondence](verification/Rust/Knowledge.lean) | Charon and Aeneas connect production public packing, frame parsing, public absorption, first entry binding and the final length check to that game. Field and position draws have separate replay proofs. Correspondence of the intervening verifier remains an explicit hypothesis. |
+| [Rust correspondence](verification/Rust/Knowledge.lean) | Charon and Aeneas connect production public packing, frame parsing, public absorption, first entry binding, inner transcript verification and the final length check to that game. Field and position draws have separate replay proofs. Correspondence from the bridge through the terminal equation remains an explicit hypothesis. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection with an ideal challenge tape and leaf oracle. |
 
 Start with the [single-oracle review guide](docs/verification/rs-compression.md).

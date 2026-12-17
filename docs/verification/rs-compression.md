@@ -3,7 +3,7 @@
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Knowledge.lean) still requires
-`Corresponds` for the production verifier after binding the first root and its anchor answers.
+`Corresponds` for the production verifier from the bridge through the terminal equation.
 
 ## Read the claim first
 
@@ -76,6 +76,16 @@ blocks and proves the point order. The two answers enter the channel
 only after both points are drawn. The proof preserves the history even
 when the attacker has queried some of those counters already.
 
+[InnerReplay.lean](../../verification/Rust/InnerReplay.lean) connects the
+translated `verify_inner_transcript` to the same history. It begins with
+the two buffered answers, checks the 14-coordinate draw, absorbs all 63
+skip messages, checks the skip filter and constructs the full packet
+point. It follows the 21 sumcheck rounds, the three mixing coefficients
+and the seven Frobenius rounds. Each successful Rust filter applies to
+the value used in the game. The proof relates the returned challenges
+and the final chaining value to the inputs of `Crossing.game`.
+The algebraic replay of those challenges happens inside the bridge.
+
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
 the nonce and work checks, field order, sorted unique positions, next
@@ -92,11 +102,11 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
 ### Outstanding obligations
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
-  with the part of `verify_with_oracle` from `verify_inner_transcript`
+  with the part of `verify_with_oracle` from `verify_crossing`
   through the terminal equation.
-  Connect observations, field draws and their predicates, the inner and
-  bridge equations, RS reductions, authentication paths, terminal equality
-  and final reader state to `resume`. A successful call to a sampler alone
+  Connect the inner algebraic replay, bridge draws and equations, RS
+  reductions, authentication paths, terminal equality and final reader
+  state to the game. A successful call to a sampler alone
   does not show that the verifier passed it the right arguments.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The placement and circuit checks provide
@@ -104,11 +114,14 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
   `public_words` input and makes no promise for arbitrary limb slices.
 * Review Charon and Aeneas translation and the external definitions for
   [field values](../../verification/Rust/Leaf/TypesExternal.lean) and
-  [two-limb representation](../../verification/Rust/Leaf/FunsExternal.lean).
-  The proof translates both lane accessors. Their semantics rely on the
-  transparent wrapper and the NEON lane extraction primitive. The
-  little-endian transmute, native SIMD arithmetic, compiler and binary
-  are outside the present proof. The ideal oracle replaces compression,
+  [machine primitives](../../verification/Rust/Leaf/FunsExternal.lean).
+  Lean proves the translated [NEON multiplication and squaring](../../verification/Rust/Simd.lean),
+  [inversion](../../verification/Rust/Scalar.lean), lane accessors, XOR and
+  equality. This relies on the little-endian two-limb layout, constants,
+  transmute and instruction semantics, including carryless multiplication
+  and byte-table lookup. The build checks for the AArch64 reduction kernel.
+  Other architectures, compiler and binary remain outside this proof.
+  The ideal oracle replaces compression,
   including both the chaining and XOF views. Concrete BLAKE3 security
   remains an assumption.
 
