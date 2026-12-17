@@ -109,9 +109,13 @@ RS identity Covered for every omitted link. At each fold check that
 * Fold.Positions.old gives the inherited readings and the position
   checker establishes Fold.PositionTest,
 * the OOD labels and base coefficients match the sender,
-* Steps.count and agrees identify the repacked outputs on mask differences,
-  including the reconstructed terminal word, and
-* Steps.fixedExit identifies the local readings on each change.
+* Steps.count matches the number of retained coordinates,
+* Steps.known makes direct and OOD readings vanish on a mask change
+  with zero view and zero reserved tails, and
+* Steps.fixedExit identifies those readings when the fold exit is fixed.
+
+Replay recovers the terminal word. Fold.sums_change derives both
+normalized sumcheck readings from the two transmitted coefficients.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -174,6 +178,8 @@ checked placement supplies the required bridge equation.
 #check Query.Fold.terminal_change
 #check Query.Fold.later
 #check Query.Fold.change_effect
+#check Query.Fold.sums_change
+#check Query.Fold.sums_later
 #check Query.uniform
 #check Query.Block.failure
 #check Query.Block.normalized
@@ -217,6 +223,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Query.Fold.sums_change, ``Query.Fold.sums_later,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
   ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,

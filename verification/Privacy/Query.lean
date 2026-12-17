@@ -35,25 +35,6 @@ def Fill (p : Plan) (keep : Finset Index) :=
     Reserve p.second p.middle smallLane 27 (scatter r) a ∧
     Reserve p.third p.last largeLane 6 (scatter r) a
 
-/-- Retained coordinates plus the three high tails at each stage. -/
-abbrev Output (keep : Finset Index) := (↥keep → F) × (Fin 3 → Fin 9 → F) × (Fin 3 → Fin 27 → F) × (Fin 3 → Fin 6 → F)
-
-def output (p : Plan) (keep : Finset Index) (m : Masks) : Output keep :=
-  let v := scatter m
-  (kept p keep v,
-   fun j i => (lane p.first Plan.start v (smallLane j)).coeff (S₁.queries + i.val),
-   fun j i => (lane p.second p.middle v (smallLane j)).coeff (S₂.queries + i.val),
-   fun j i => (lane p.third p.last v (largeLane j)).coeff (S₃.queries + i.val))
-
-private theorem output_size_aux (K I : Type) [Fintype K] [Fintype I] [DecidableEq I] :
-    Fintype.card ((I → K) × (Fin 3 → Fin 9 → K) × (Fin 3 → Fin 27 → K) ×
-      (Fin 3 → Fin 6 → K)) = Fintype.card K ^ (Fintype.card I + 126) := by
-  simp only [Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,← pow_mul,← pow_add]
-
-private theorem output_size (keep : Finset Index) :
-    Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
-  output_size_aux F ↥keep
-
 structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → Bool) (c : Claim) where
   encoders : ∀ z, Encoders (prepare base z)
   keep : Finset Index
@@ -61,8 +42,7 @@ structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → 
   alpha : ∀ z, release z = true → Draws.alpha z ≠ 0
   equations : ∀ z, release z = true → Equations (prepare base z) c
   fold : ∀ i : Fin 13, Block n i
-  steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (prepare base z) keep)
-    fold (prepare base z) z)
+  steps : ∀ z, release z = true → Nonempty (Steps keep fold (prepare base z) z)
 
 theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
     {c : Claim} (cert : Certificate base release c) (z) (pass : release z = true)
@@ -73,7 +53,7 @@ theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n 
   have rank (i) : ¬∀ cols, (((cert.fold i).actual (prepare base z) z).submatrix id cols).det = 0 := by
     rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
     exact good i
-  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (output_size cert.keep) rank
+  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (cert.links z pass) rank
     (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
   obtain ⟨one,rest⟩ := Prod.mk.inj rest
@@ -88,7 +68,7 @@ Check the inherited readings, position test, draw labels and Steps against the s
 the local matrices and proves the required minors and probability bound.
 No rank or nonvanishing assumption is needed for the OOD or sumcheck forms.
 
-### What does Steps.read count?
+### What does Steps.count compare?
 
 Repack the wire and the three high tails per stage into fold coordinates.
 The direct part has 1,751 nonzero lanes (15·56 + 15·38 + 31·11),
@@ -97,10 +77,10 @@ and 128 terminal entries. The remaining 274 forms are the two sumcheck
 values per fold, anchor slopes, fresh differences and incoming projections.
 Before filtering, 2,099 + 274 = 2,247 + 126. Omitting k inherited
 readings subtracts k from both the direct count and the wire count.
-Steps.solve uses the resulting equality to prove the repacking loses
-nothing. Check each coordinate on a scattered
-mask difference (Steps.agrees). All the operations below are linear for
-fixed public coins.
+Steps.solve uses the equality to transfer surjectivity. On a scattered
+mask difference, replay already recovers the terminal word and all
+sumcheck messages. Steps.known asks only that a zero view and zero
+reserved tails also force all direct and OOD readings to vanish.
 
 ### Solve from the exit backwards
 
@@ -191,12 +171,12 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors in read. This gives the OOD part of Steps.fixedExit.
+by these factors. This gives the OOD part of Steps.fixedExit.
 
 ### Why the local inputs are uniform
 
 At fixed exit the two sumcheck forms on V have weights r Q₀/(1+r)
-and (Q₀+Q₁)/(1+r). In read, scale the first by (1+r)/r. Multiply
+and (Q₀+Q₁)/(1+r). Fold.unpack scales the first by (1+r)/r. Multiply
 the second by 1+r and add the scaled first. This gives Q₀ and Q₁.
 Divide both by α times Fold.gain, the product of earlier even weights.
 
@@ -211,7 +191,8 @@ Lean proves distinctness of the marked addresses and uniformity of
 this translation on the entire tape. The OOD coordinates are unchanged.
 No conditioning on release or independence between folds is needed.
 Fold.change uses the same addresses for the private changes. Steps.fixedExit
-identifies their effect on the remaining OOD and sumcheck readings.
+identifies their effect on direct and OOD readings. Fold.sums_change
+proves the sumcheck identity directly from the transmitted messages.
 
 ### Where the human rank argument ends
 

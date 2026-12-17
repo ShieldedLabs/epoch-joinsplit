@@ -77,6 +77,8 @@ addresses for both endpoints. [Local](../../verification/Privacy/Local.lean)
 uses them to construct changes that fix the fold exit and identify the
 selected public weights. [Install](../../verification/Privacy/Install.lean)
 adds the folded public weights to the unweighted running claim.
+[Sumcheck](../../verification/Privacy/Sumcheck.lean) derives the two normalized
+readings from the transmitted messages in all thirteen folds.
 [Weights](../../verification/Privacy/Weights.lean) proves that each
 normalized sumcheck coefficient is one selected weight plus a shift
 computed with the selected weights zeroed. [Translation](../../verification/Privacy/Translation.lean) proves
@@ -90,7 +92,7 @@ combines individual changes into a global solution.
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
 still needs the sender's draw labels and inherited readings, the implication
 from the position checker to the low-degree test, and proof that the
-normalized readings respond to the constructed changes as specified.
+direct and OOD readings respond to the constructed changes as specified.
 The sender must also match the encoders and replay equations. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.

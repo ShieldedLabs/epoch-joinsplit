@@ -35,7 +35,7 @@ theorem start : Matches p w 0 Plan.start := by
     · rename_i e; exact (e ⟨Mask.Weights.inside i j,h⟩).elim
   · rw [dite_eq_right (fun he => h he.2)]
 
-private theorem down {d : ℕ} {t : Layer m (n+1)} (h : Matches p w d t) :
+theorem down {d : ℕ} {t : Layer m (n+1)} (h : Matches p w d t) :
     Matches p w (d+1) (Mask.folded (challenge p d) t) := by
   intro i j
   simp [Mask.folded,fold,side,state]
