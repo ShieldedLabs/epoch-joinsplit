@@ -5,7 +5,7 @@
 The current comparison runs Fast and Compact on the merged Epoch
 implementation against Hinoki with Suyash’s Halo 2 fork. For these slides
 use `current-fast`, `current-compact` and `hinoki`. The runner keeps the
-standard Epoch schedule available as `rsm2` and the earlier schedules as
+live Epoch schedule available as `rsm3`, the measured standard as `rsm2` and the earlier schedules as
 `fast`, `compact` and `default`.
 
 ## Earlier measurements

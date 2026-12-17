@@ -52,8 +52,8 @@ structure BridgeReads : Prop where
   nonzero : v.response.u ≠ 0
   mix : Logged g (joined g b v) 0
   ad : (Bridge.mixingSplit (stream g.table (joined g b v) 0)).1 = (v.a,v.d)
-  weights : Logged g (array g b v) 562
-  place : Weights.place (Bridge.weightsSplit (stream g.table (array g b v) 562)).1 = v.weights
+  weights : Logged g (array g b v) 674
+  place : Weights.place (Bridge.weightsSplit (stream g.table (array g b v) 674)).1 = v.weights
   trial : Logged g (trialKey g b v i) 0
   passed : (Bridge.alphaSplit (stream g.table (trialKey g b v i) 0)).1 = (0,alpha)
   valid : alpha ≠ 0
@@ -64,7 +64,7 @@ structure BridgePlayed : Prop where
   response : (history g).lookup (.respond v.response.plan) = some v.response.u
   mix : (history g).lookup (.mix v.response) = some (v.a,v.d)
   weights : (history g).lookup (.weights (label (array g b v))) =
-    some (Bridge.weightsSplit (stream g.table (array g b v) 562)).1
+    some (Bridge.weightsSplit (stream g.table (array g b v) 674)).1
   mask : (history g).lookup (.mask v i) = some (0,alpha)
 
 variable {g b v i alpha}
@@ -110,7 +110,7 @@ theorem BridgeReads.replays (r : BridgeReads g b v i alpha)
   erw [answered_eq] at hm next
   obtain ⟨hw,trial⟩ := next.read (b := array g b v) Flow.weights r.weights
     (fun _ _ => Bridge.Names.array _) rfl
-  let w := (Bridge.weightsSplit (stream g.table (array g b v) 562)).1
+  let w := (Bridge.weightsSplit (stream g.table (array g b v) 674)).1
   have fit : batch v.response (v.a,v.d) w (trialKey g b v i) = v := by
     unfold batch trialKey Bridge.trialFamily w
     rw [read_scalar,r.place]

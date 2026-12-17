@@ -6,7 +6,7 @@ satisfying assignment establish the bridge equation for every seed. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.PublicTape
 open Ironwood.Composition Bridge
-variable (e : PublicTape) (L : Layout) (I : Circuit)
+variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
   (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
@@ -20,7 +20,7 @@ theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
 
 end Ironwood.Privacy.RS.Concrete.PublicTape
 
-namespace Ironwood.Boundary.RSM2
+namespace Ironwood.Boundary.RSM3
 open Drift.Core Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 open Ironwood.Privacy.Bridge Ironwood.Composition
 open scoped Classical
@@ -32,16 +32,18 @@ This uses the ideal challenge tape and an ideal leaf oracle. -/
 theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
     (x : Security.Public) (w : R1CS.Witness C.numWords) (coverage : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
-    {Ω : Type} (coins : Draw Ω) (run : Ω → PublicTape) (l : Log (Trees.Oracle F))
-    (after : Ω → Seeds → Concrete.View → Trees.Observer F) (abort : ℝ)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y v, Trees.Limited b (after z y v)) :
+    {Ω : Type} {n : ℕ} (coins : Draw Ω) (run : Ω → PublicTape n)
+    (audit : ∀ z, (run z).Audited p.layout (binary kernel.dimensions x))
+    (l : Log (Trees.Oracle F))
+    (after : Ω → Seeds → (Fin n → F) → Concrete.View → Trees.Observer F) (abort : ℝ)
+    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y r v, Trees.Limited b (after z y r v)) :
     let I := binary kernel.dimensions x
-    |coins.mean (fun z => (run z).real p.layout I l (after z) abort (p.rsBits w) (p.rsWord w)) -
+    |coins.mean (fun z => (run z).real I l (after z) abort (p.rsBits w) (p.rsWord w)) -
       coins.mean (fun z => (run z).simulate p.layout I l (after z) abort)| ≤
-        ((a:ℝ) + b) / (2:ℝ)^128 :=
+        Query.error a b :=
   Tape.average _ _ _ fun z =>
-    (run z).joint p.layout _ l (after z) abort _ _
-      (fun _ seed _ => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
+    (run z).joint p.layout _ l (after z) abort _ _ (audit z)
+      (fun _ seed => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
         (p.rsPlaced kernel x w coverage sat _) seed) prior (cap z)
 
-end Ironwood.Boundary.RSM2
+end Ironwood.Boundary.RSM3

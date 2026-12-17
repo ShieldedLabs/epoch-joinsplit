@@ -4,7 +4,7 @@ import Ironwood.Online.Log
 The verifier can stop early. Missing answers never count as rejection
 or success in the replay lemmas. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2
+namespace Ironwood.Boundary.RSM3
 open DriftLab Outer.Family
 open scoped Classical
 variable {Q A B : Type} {O : Q → Type}
@@ -87,4 +87,4 @@ theorem scope_replay (l : Online.Log) (c : Online.Context) (x : Algo (Online.Rep
   unfold Pass atKey
   rw [scope_replay]
 
-end Ironwood.Boundary.RSM2
+end Ironwood.Boundary.RSM3

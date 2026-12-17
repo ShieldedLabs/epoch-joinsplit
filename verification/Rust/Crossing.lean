@@ -94,7 +94,7 @@ structure Represents (port : Usize) (t : InnerTape) (schedule : MaskSchedule)
 attribute [local irreducible] Crossing.v Crossing.game Raw.program Table.play Channel.log
 
 theorem crossing {t : InnerTape} {masks : MaskSchedule} {mask : MaskOpening}
-    (count : masks.total_masks.val = 2248)
+    (count : masks.total_masks.val = 2696)
     (alg : composition.bridge.expand port chals cts ⦃ z => ExpansionMatches port t a.plan z ⦄)
     (x : v.x = a.x) (y : v.y = a.y) (mu : mask.value = a.mu) (nonce : mask.nonce.val = a.i.toNat)
     (clean : Clean a.cv c) {vc : VerifiedCrossing}

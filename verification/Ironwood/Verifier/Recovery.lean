@@ -3,7 +3,7 @@ public import Ironwood.Composition.Knowledge
 public import Ironwood.Privacy.Algebra.Folded
 import library.Theorems
 
-/-! The executable boundary for a prepared RSM2 key. Wire order and
+/-! The executable boundary for a prepared RSM3 key. Wire order and
 challenge order differ. In particular the two responses are physically
 before the first root but cannot be observed before the response draw.
 The state type is private to the implementation. It can retain deferred
@@ -38,7 +38,7 @@ structure Frame where
 def parse (statement : List UInt64) (bytes : ByteArray) : Option Frame := do
   guard (statement.length = 26 ∧ ((statement.head?.getD 0) &&& 1) = 1)
   guard (bytes.size ≤ 83564 ∧ bytes.size % 32 = 83564 % 32)
-  guard (bytes.extract 0 4 == "RSM2".toUTF8)
+  guard (bytes.extract 0 4 == "RSM3".toUTF8)
   if h : tailStart ≤ bytes.size then
     have bound : 2004 ≤ bytes.size := h
     let muStart := prefixSize + 32 + 2*16

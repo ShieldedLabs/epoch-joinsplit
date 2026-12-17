@@ -44,7 +44,7 @@ variable {finish u x a}
 
 def Bounded (finish : Tail) (u : Security.Setup) :=
   ∀ data : Input, data.remaining.size ≤ 83564 →
-    (finish u data).within (verifierCalls - 631)
+    (finish u data).within (verifierCalls - 743)
 
 end Tail
 end Ironwood.Boundary.Simulator.Flow

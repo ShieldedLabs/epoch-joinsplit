@@ -1,7 +1,7 @@
 module
 public import Ironwood.Verifier.Query
 
-/-! Exactly the counter prefix used by one RSM2 position nonce. A caller
+/-! Exactly the counter prefix used by one RSM3 position nonce. A caller
 can decide to stop without asking for the rest of the stream. -/
 @[expose] public section
 noncomputable section

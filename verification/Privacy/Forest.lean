@@ -1,7 +1,7 @@
 import Privacy.Leaves
 
-/-! One scalar randomizes all three trees. A query names one stage and
-one position, so the guessing rate stays at one over the field size. -/
+/-! Three scalars randomize all three trees. A query names one stage and
+one position, so the guessing rate stays at one over the cube of the field size. -/
 noncomputable section
 namespace Ironwood.Privacy.Trees
 open Drift.Core Finset
@@ -60,7 +60,7 @@ structure Safe (draw : Draw Ω) : Prop where
   second : t.second.Rare draw
   third : t.third.Rare draw
 
-def rate (_ : (Oracle F).Idx) : ℝ := 1 / Fintype.card F
+def rate (_ : (Oracle F).Idx) : ℝ := 1 / (Fintype.card F : ℝ)^3
 
 theorem guessing {draw : Draw Ω} (safe : t.Safe draw) (i : (Oracle F).Idx)
     (x : (Oracle F).In i) :

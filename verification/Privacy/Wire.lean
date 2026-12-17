@@ -7,7 +7,7 @@ The first two sets of openings keep the folded value passed to the
 following stage and the fifteen nonzero-index lanes. The last set omits lane zero, which is
 determined by the terminal table. Its first 32 entries are themselves
 determined by the last projections. The announcement is redundant too.
-The replay check below protects all omitted coordinates.
+Equations.replay recovers all omitted coordinates.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
@@ -84,83 +84,7 @@ def independent (p : Plan) : View →ₗ[F] Wire where
     rcases i with i|i|i|i <;> simp only [Prod.smul_snd,
       Prod.smul_fst,map_smul,Pi.smul_apply,RingHom.id_apply] <;> rfl
 
-/-- Flat address 99 × 4096, in the same increasing order as the weights. -/
-def spare : Fin 2248 :=
-  Mask.Weights.order.symm ⟨⟨405504,by decide⟩, by unfold Mask.marked; decide +kernel⟩
 
-private theorem square_size (K I : Type) [Fintype K] [Fintype I] [DecidableEq I]
-    (n : ℕ) (h : Fintype.card I + 1 = n) :
-    Fintype.card (Fin n → K) = Fintype.card ((I → K) × K) := by
-  rw [Fintype.card_prod,Fintype.card_fun,Fintype.card_fun,Fintype.card_fin,← pow_succ,h]
+def Plan.wire (p : Plan) := (independent p).comp p.view
 
-namespace Plan
-variable (p : Plan) (c : Claim)
-
-def wire := (independent p).comp p.view
-
-def square : Masks →ₗ[F] Wire × F :=
-  (p.wire.comp scatter).prod (LinearMap.proj spare)
-
-/-- The field test alone. No leaf or hash assumption enters. -/
-def FullRank : Prop := ∀ r, p.square r = 0 → r = 0
-
-/-- All conditions concern public linear maps on a fixed tape.
-Full rank alone says nothing about movement at an unopened leaf. -/
-structure Check : Prop where
-  rank : p.FullRank
-  replay : ∀ x, c.form x = 0 → ∀ r, p.wire (x - scatter r) = 0 →
-    p.view (x - scatter r) = 0
-  moves : ∀ r, p.square r = (0,1) →
-    let v := scatter r
-    p.tape.first.Moves v ∧ p.tape.middle.Moves v ∧ p.tape.last.Moves v
-
-variable {p c}
-namespace FullRank
-variable (ok : p.FullRank)
-include ok
-
-theorem bijective : Function.Bijective p.square := by
-  apply (Fintype.bijective_iff_injective_and_card _).mpr
-  constructor
-  · intro x y h
-    exact sub_eq_zero.mp (ok _ (by rw [map_sub,h,sub_self]))
-  · exact square_size F Index _ (by rw [wire_size])
-
-/-- For every offset, fixing the spare leaves exactly one assignment
-of the other masks for each possible independent transcript. -/
-theorem unique (x : Word) (y : Wire) (a : F) :
-    ∃! r : Masks, p.wire (x + scatter r) = y ∧ r spare = a := by
-  obtain ⟨r,hr⟩ := ok.bijective.2 (y - p.wire x,a)
-  change (p.wire (scatter r),r spare) = _ at hr
-  obtain ⟨h,e⟩ := Prod.mk.inj hr
-  refine ⟨r,⟨by rw [map_add,h,add_sub_cancel],e⟩,?_⟩
-  rintro s ⟨hs,ha⟩
-  apply ok.bijective.1
-  rw [map_add] at hs
-  exact Prod.ext (show p.wire (scatter s) = p.wire (scatter r) by rw [h,← hs,add_sub_cancel_left])
-    (ha.trans e.symm)
-
-end FullRank
-
-/-- Translate the dummy word's masks to match the real field view.
-The solution at (0,1) gives one shared hidden direction for all trees. -/
-theorem Check.privacy (ok : p.Check c) (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
-    (x : Word) (hx : c.form x = c.target)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
-    |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ ((a:ℝ) + b) / (2:ℝ)^128 := by
-  apply p.tape.between l D x c.dummy _ _ prior cap
-  · obtain ⟨r,e⟩ := ok.rank.bijective.2 (0,1)
-    have h : p.wire (scatter r) = 0 := congrArg Prod.fst e
-    have full := ok.replay 0 (map_zero _) r (by rw [map_sub,map_zero,h,sub_self])
-    rw [zero_sub,map_neg,neg_eq_zero] at full
-    exact ⟨r,full,ok.moves r e⟩
-  · let delta := x - c.dummy
-    have same : c.form delta = 0 := by unfold delta; rw [map_sub,hx,c.solves x hx,sub_self]
-    obtain ⟨r,e⟩ := ok.rank.bijective.2 (p.wire delta,0)
-    have h : p.wire (scatter r) = p.wire delta := congrArg Prod.fst e
-    have full := ok.replay delta same r (by rw [map_sub,h,sub_self])
-    rw [map_sub,sub_eq_zero] at full
-    exact ⟨r,full.symm.trans (map_sub p.view x c.dummy)⟩
-
-end Plan
 end Ironwood.Privacy.RS.Concrete

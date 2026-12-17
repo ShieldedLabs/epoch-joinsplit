@@ -3,7 +3,7 @@ import Boundary.MaskedPath
 /-! The key contains the entire pad-indexed request. Only a single
 work tag and challenge are drawn. Each pad reads the same answer. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2.InnerCheck
+namespace Ironwood.Boundary.RSM3.InnerCheck
 open DriftLab Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1000000
@@ -124,4 +124,4 @@ def mix (x : Pads → State 0) (c : Pads) : Ticket (R1CS.Mix GF128) where
 def frob {n : ℕ} (x : Pads → FState (n+1)) (m : Pads → Messages GF128 (n+1)) : Ticket GF128 where
   key w := .prior (.later (.inl ⟨n,x w,(m w).1⟩))
 
-end Ironwood.Boundary.RSM2.InnerCheck
+end Ironwood.Boundary.RSM3.InnerCheck

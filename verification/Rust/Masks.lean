@@ -13,7 +13,7 @@ structure Prepared (m : MaskSchedule) : Prop where
   width : m.log_word_len.val = 20
   folds : m.total_folds.val = 13
   window : m.minimal_window.val = boundary 13
-  size : m.total_masks.val = 2248
+  size : m.total_masks.val = 2696
   runs : m.runs.val.map describe = schedule
 
 theorem Prepared.iterator {m} (p : Prepared m) :
@@ -59,7 +59,8 @@ theorem build : MaskSchedule.build ⦃ Prepared ⦄ := by
     decide +kernel
   simp only [massert,ite_eq_left lt,bind_ok]
   have size := congrArg List.length data
-  simp only [segments,List.length_map,List.length_range] at size
+  rw [List.length_map] at size
+  have bound := size.trans_le (length_le 13)
   step as ⟨all,ha⟩
   apply verify ⟨outer.WORD_LOG,folds,start,masks,all⟩
   refine ⟨by unfold outer.WORD_LOG; rfl,len,lo,num.trans (by decide +kernel),?_⟩

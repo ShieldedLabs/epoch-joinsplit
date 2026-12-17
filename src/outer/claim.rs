@@ -15,16 +15,15 @@ use crate::{
     sumcheck::sum_linear_pairs,
 };
 
-pub(super) struct Running<'a> {
-    pub audit: super::rank::Audit,
+pub(super) struct Running {
     claim: LinearClaim,
-    masks: MaskWeights<'a>,
+    pending: Vec<F128>,
 }
 
-impl<'a> Running<'a> {
+impl Running {
     pub fn start(
         mut claim: LinearClaim,
-        masks: MaskWeights<'a>,
+        masks: MaskWeights<'_>,
         mu: F128,
         alpha: F128,
     ) -> Result<Self, String> {
@@ -34,25 +33,21 @@ impl<'a> Running<'a> {
         masks.install(&mut claim.q, alpha)?;
         claim.target = claim.target.xor(mu.mul(alpha));
         Ok(Self {
-            audit: super::rank::Audit::new(masks.schedule),
             claim,
-            masks,
+            pending: Vec::new(),
         })
-    }
-
-    pub fn record(
-        &mut self,
-        anchors: &[Evaluation],
-        fresh: &[Vec<F128>],
-        r: F128,
-    ) -> Result<(), String> {
-        self.audit.record(&self.claim.q, anchors, fresh, r)
     }
 
     pub fn polynomial(&self, word: &[F128]) -> [F128; 2] {
         let [a, b, d] = sum_linear_pairs(word, &self.claim.q, true);
         debug_assert_eq!(b.xor(d), self.claim.target);
         [a, d]
+    }
+
+    // The equation carried into this round must read the odd half
+    // after fixing the exit. Its coefficient vanishes exactly at r.
+    pub fn projects(&self, r: F128) -> bool {
+        !self.pending.contains(&r)
     }
 
     pub fn fold(&mut self, [a, d]: [F128; 2], r: F128) {
@@ -63,7 +58,9 @@ impl<'a> Running<'a> {
 
     pub fn mix(&mut self, eqs: Vec<Evaluation>, weights: &[F128]) {
         assert_eq!(eqs.len(), weights.len());
+        self.pending.clear();
         for (e, &w) in eqs.into_iter().zip(weights) {
+            self.pending.push(e.point[0]);
             self.claim.target = self.claim.target.xor(w.mul(e.value));
             if let Some((scale, coords)) = boolean_to_0inf_coords(&e.point) {
                 accumulate_monomial_weights(&mut self.claim.q, &coords, w.mul(scale), true);
@@ -78,8 +75,7 @@ impl<'a> Running<'a> {
         accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights, &[]);
     }
 
-    pub fn finish(self, key: &super::Key, h: &[F128]) -> Result<(), String> {
-        self.audit.finish(key, &self.masks)?;
+    pub fn finish(self, h: &[F128]) -> Result<(), String> {
         if dot(&self.claim.q, h) != self.claim.target {
             return Err("outer final linear equation failed".into());
         }

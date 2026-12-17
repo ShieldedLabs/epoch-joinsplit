@@ -2,7 +2,7 @@ import Boundary.Compression.RawChain
 import Boundary.Compression.ReadBody
 import Boundary.Compression.BridgeGame
 
-/-! End-to-end channel prefix on a parsed RSM2 frame. The continuation
+/-! End-to-end channel prefix on a parsed RSM3 frame. The continuation
 runs on the same oracle, including all earlier first answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Front
@@ -34,9 +34,9 @@ def game (k : End) := chain (begin a I k) (entry d x a)
 attribute [local irreducible] Tagged.body Crossing.game Entry.game Entry.run Channel.log
 
 theorem within {k : End} {q : ℕ} (cap : ∀ p t cv v alpha, (k p t cv v alpha).within q) :
-    (game d x a I k).within (631+q) := by
-  rw [show 631+q = 19+(46+(566+q)) by omega]
-  refine chain_cost (m := 19) (q := 46+(566+q)) ?_ ?_
+    (game d x a I k).within (743+q) := by
+  rw [show 743+q = 19+(46+(678+q)) by omega]
+  refine chain_cost (m := 19) (q := 46+(678+q)) ?_ ?_
   · rw [entry,Entry.public_eq,Entry.fields_eq]
     exact Entry.within _ _ _ _ (Entry.header_len ..) (Entry.answer_len ..)
   rintro (_|⟨cv,p,high⟩)

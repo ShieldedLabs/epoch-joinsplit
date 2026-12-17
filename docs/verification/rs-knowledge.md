@@ -1,4 +1,4 @@
-# RSM2 knowledge soundness in the typed game
+# RSM3 knowledge soundness in the typed game
 
 For proof bytes and a single compression oracle, start with the
 [compression theorem](rs-compression.md). The query units and bounds differ.

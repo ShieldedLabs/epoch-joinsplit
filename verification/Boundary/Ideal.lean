@@ -3,7 +3,7 @@ import Ironwood.Composition.Budget
 /-! Count all adversary and verifier calls. The composition theorem
 charges the distinct entries in the log, including speculative queries. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2.Reference
+namespace Ironwood.Boundary.RSM3.Reference
 open DriftLab Ironwood.Composition Ironwood.Online
 open scoped Classical
 variable {X : Type}
@@ -46,4 +46,4 @@ theorem control (f : Adaptive.Policy) (run : Algo Online.Oracle X)
   refine le_trans ?_ (paid.trans ((run.expect_mono _ _ _ (fun l _ => bound_le l)).trans budget))
   exact run.prob_le_of_replay fun _ out seen miss => ⟨out,seen,miss⟩
 
-end Ironwood.Boundary.RSM2.Reference
+end Ironwood.Boundary.RSM3.Reference

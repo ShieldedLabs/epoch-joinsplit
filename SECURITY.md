@@ -24,7 +24,7 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-In the [RSM2 experiment](verification/Boundary/Reference.lean) an adaptive
+In the [RSM3 experiment](verification/Boundary/Reference.lean) an adaptive
 adversary submits 200 public bytes and typed prover messages. The verifier
 draws challenges from the same oracle, checks the openings and computes
 the final column. Lean proves that success supplies the replays needed
@@ -61,13 +61,20 @@ history. The [review guide](docs/verification/rs-compression.md)
 lists the unproved call sites and representation assumptions. This does
 not prove security for the concrete BLAKE3 function or compiled machine code.
 
-The [privacy theorem](verification/AuditRSM2.lean) assumes a satisfying
-assignment, a covering placement, an ideal challenge tape and an ideal
-oracle for stage- and position-tagged leaves. Internal compression may be
-any public deterministic function. Both experiments include rejection.
-The probability of an honest abort remains open. The [deterministic rank
-check](docs/verification/rs-rank.md) must implement the three conditions
-in Lean's `Plan.Check`. That correspondence requires human review.
+The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
+assignment, a checked covering placement, ideal independent field draws
+and an ideal oracle for indexed leaves. The parent hash may be any public
+deterministic function. Given a [rank certificate](verification/Privacy/Query.lean)
+for each accepted public branch, including the requirement that released
+draws satisfy the replay equations, distinguishing advantage including
+rejection is at most `(a + b) / 2^384 + 13 * 2^19 / 2^256`. Here `a`
+bounds prior leaf queries and `b` bounds subsequent ones. With at most
+`2^128` total leaf queries this is below `2^-233` per attempt. The field term
+averages over fresh draws and does not cover adversarially chosen tapes.
+The sender can detect a dependent query sample. It does not compute
+the local ranks on the realized field draws. Check the
+[rank argument](docs/verification/rs-rank.md) and implementation mapping
+before relying on this bound. The theorem does not bound honest rejection.
 
 See the [typed](verification/AuditTyped.lean), [compression](verification/AuditCompression.lean)
 and [Rust](verification/AuditRust.lean) audits for the exact statements.

@@ -16,8 +16,7 @@ Each profile contributes 25 measured launches per device. The CSVs also
 retain the 50 measurements of the standard configuration under `Epoch`.
 
 The [runner](../reproduce.py) stages both experimental schedules on the
-current implementation. They keep the earlier encoding rates, query counts
-and work factors, with the current rank checks, entry answers and fresh
+measured revision 0065fe2. They keep its rank checks, entry answers and fresh
 points. Both keep the final stage unchanged. Each has its own wire tag and
 transcript domain. The [proof for the standard schedule](../../../docs/protocol/rs.md)
 does not establish security for either experimental schedule.

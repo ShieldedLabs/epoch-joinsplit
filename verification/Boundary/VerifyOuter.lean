@@ -5,7 +5,7 @@ import Ironwood.Online.Setup
 /-! Public verification, in protocol order. The three fold states and
 reconstructed column are computed here. No word or extractor is an input. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2
+namespace Ironwood.Boundary.RSM3
 open DriftLab Outer Outer.Family Inner Commitment Binary Folding Online Check
 open Routes (Closed)
 open scoped Classical
@@ -141,4 +141,4 @@ theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
   · exact link_ok (l := l) (atKey (.third a b c)) (slice l (.third a b c)) (fun v r => pass_key l (.third a b c) v r) _ _ _ _ _ _ _ hz
 
 end Proofs
-end Ironwood.Boundary.RSM2
+end Ironwood.Boundary.RSM3

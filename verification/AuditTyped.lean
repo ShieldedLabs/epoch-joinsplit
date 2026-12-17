@@ -2,7 +2,7 @@ import Checks
 import Boundary.Reference
 
 /-!
-# RSM2 knowledge review
+# RSM3 knowledge review
 
 Run ./check rs-knowledge. Read Reference.lean for the verifier, extraction
 algorithm and failure event. This audit expands the surrounding definitions
@@ -10,7 +10,7 @@ that give the two statements their meaning. The import guard and axiom
 check below also cover the proofs that connect the verifier to replay.
 -/
 open Ironwood Ironwood.Boundary Ironwood.Outer Ironwood.Security
-open Ironwood.Boundary.RSM2
+open Ironwood.Boundary.RSM3
 
 #check Reference.knowledge_soundness
 #check Reference.extraction_cost

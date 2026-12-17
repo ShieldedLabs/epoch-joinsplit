@@ -14,22 +14,22 @@ open scoped Classical
 set_option maxHeartbeats 450000
 set_option maxRecDepth 5000
 
-def terms (w : Fin 2248 → GF128) (v : ℕ → GF128) :=
+def terms (w : Fin 2696 → GF128) (v : ℕ → GF128) :=
   List.ofFn fun j => w j * v (Weights.order j).val.val
 
 variable {T : Type} (fn : core.ops.function.Fn T Usize F128) (env : T)
-    (v : ℕ → GF128) (w : Fin 2248 → GF128)
+    (v : ℕ → GF128) (w : Fin 2696 → GF128)
     (call : ∀ a : Usize, a.val < 2^20 → fn.call env a ⦃ y => y = v a.val ⦄)
 
 open core.iter.adapters.enumerate in
 private theorem numbered {it} {i : Usize} (walk : walks it (addresses.drop i.val)) :
     IteratorEnumerate.next Marked.Insts.CoreIterTraitsIteratorIteratorUsize ⟨it,i⟩
       ⦃ r => match r.1 with
-        | none => 2248 ≤ i.val
-        | some (j,a) => j = i ∧ ∃ lt : i.val < 2248,
+        | none => 2696 ≤ i.val
+        | some (j,a) => j = i ∧ ∃ lt : i.val < 2696,
           a.val = (Weights.order ⟨i.val,lt⟩).val.val ∧ r.2.count.val = i.val+1 ∧
           walks r.2.iter (addresses.drop (i.val+1)) ⦄ := by
-  have len : addresses.length = 2248 := List.length_ofFn
+  have len : addresses.length = 2696 := List.length_ofFn
   unfold IteratorEnumerate.next
   apply spec_bind (advance walk)
   rintro ⟨_|a,t⟩ post
@@ -53,10 +53,10 @@ private theorem loop_eq {it} (h : walks it addresses) {s : Slice F128}
     (weights : s.val = List.ofFn w) {acc} (zero : Native.Represents acc 0) :
     Marked.dot_loop fn ⟨it,0#usize⟩ s env acc
       ⦃ out => Native.Represents out (terms w v).sum ⦄ := by
-  have size : s.val.length = 2248 := by rw [weights,List.length_ofFn]
-  have width : (terms w v).length = 2248 := List.length_ofFn
+  have size : s.val.length = 2696 := by rw [weights,List.length_ofFn]
+  have width : (terms w v).length = 2696 := List.length_ofFn
   unfold Marked.dot_loop
-  apply loop.spec_decr_nat (fun p => 2248 - p.1.count.val)
+  apply loop.spec_decr_nat (fun p => 2696 - p.1.count.val)
     (fun p => walks p.1.iter (addresses.drop p.1.count.val) ∧
       Native.Represents p.2 ((terms w v).take p.1.count.val).sum)
   · rintro ⟨⟨iter,i⟩,sum⟩ ⟨walk,inv⟩
@@ -64,7 +64,7 @@ private theorem loop_eq {it} (h : walks it addresses) {s : Slice F128}
     unfold Marked.dot_loop.body
     apply spec_bind (numbered walk)
     rintro ⟨_|⟨j,a⟩,t⟩ post
-    · change 2248 ≤ i.val at post
+    · change 2696 ≤ i.val at post
       rw [List.take_of_length_le (show (terms w v).length ≤ i.val by omega)] at inv
       exact (spec_ok _).mpr inv
     · obtain ⟨rfl,lt,pos,hj,tail⟩ := post

@@ -1,4 +1,4 @@
-import Rust.Key
+import Rust.Scalar
 import Ironwood.Privacy.Algebra.Order
 
 /-! Mask runs in the production key. The endpoint of each prefix is
@@ -16,7 +16,22 @@ def boundary : ℕ → ℕ
   | i+1 => count (12-i) * 2^(i+1)
 
 def total (n : ℕ) := 128 + (counts.take n).sum
-def segments (n : ℕ) := (List.range n).map fun i => (boundary (i+1),i)
+
+-- Consecutive folds can have the same endpoint. Rust stores only nonempty runs.
+def segments : ℕ → List (ℕ × ℕ)
+  | 0 => []
+  | i+1 => if boundary i < boundary (i+1)
+      then segments i ++ [(boundary (i+1),i)] else segments i
+
+theorem length_le (i : ℕ) : (segments i).length ≤ i := by
+  induction i with
+  | zero => exact le_rfl
+  | succ i ih =>
+    rw [segments]
+    split
+    · simpa only [List.length_append,List.length_singleton,Nat.add_le_add_iff_right] using ih
+    · omega
+
 def describe (r : MarkRun) := (r.end.val,r.log_stride.val)
 
 def Built (i : ℕ) (v : alloc.vec.Vec MarkRun) (start masks : Usize) : Prop :=
@@ -24,9 +39,9 @@ def Built (i : ℕ) (v : alloc.vec.Vec MarkRun) (start masks : Usize) : Prop :=
 
 private theorem limits (i : Fin 13) :
     let c := (MaskSchedule.COUNTS.val[i.val]'(by rw [Array.property]; exact i.isLt)).val
-    boundary i.val < boundary (i.val+1) ∧ boundary (i.val+1) ≤ 2^20 ∧
+    boundary i.val ≤ boundary (i.val+1) ∧ boundary (i.val+1) ≤ 2^20 ∧
     c * 2^(i.val+1) = boundary (i.val+1) ∧ total i.val + c = total (i.val+1) ∧
-    total (i.val+1) ≤ 2248 := by
+    total (i.val+1) ≤ 2696 := by
   unfold MaskSchedule.COUNTS
   revert i
   decide +kernel
@@ -44,10 +59,11 @@ theorem construct (folds space : Usize) (size : folds.val = 13) :
     split
     · rename_i lt
       have small : i.val < 13 := by scalar_tac
-      obtain ⟨strict,bound,mul,add,max⟩ := limits ⟨i.val,small⟩
-      dsimp only at strict bound mul add max
+      obtain ⟨ordered,bound,mul,add,max⟩ := limits ⟨i.val,small⟩
+      dsimp only at ordered bound mul add max
       have len := congrArg List.length data
-      simp only [List.length_map,segments,List.length_range] at len
+      rw [List.length_map] at len
+      have boundLen := len.trans_le (length_le i.val)
       step as ⟨c,hc⟩
       step as ⟨j,hj⟩
       have bits : j.val < System.Platform.numBits := by
@@ -56,15 +72,26 @@ theorem construct (folds space : Usize) (size : folds.val = 13) :
       have fits : boundary (i.val+1) < Usize.size :=
         lt_of_le_of_lt bound (by scalar_tac)
       rw [Nat.shiftLeft_eq,hc,hj,mul,Nat.mod_eq_of_lt fits] at hstop
-      have grow : start < stop := by scalar_tac
-      simp only [massert,ite_eq_left (le_of_lt grow),ite_eq_left grow,bind_ok]
-      step
-      step
-      rw [hj]
-      refine ⟨⟨small,?_,hstop,?_⟩,by omega⟩
-      · rw [start1,List.map_append,data]
-        simp only [segments,List.range_succ,List.map_append,List.map_singleton,describe,hstop]
-      · rw [total_masks1_post,hm,hc,add]
+      have grows : start ≤ stop := by scalar_tac
+      simp only [massert,ite_eq_left grows,bind_ok]
+      split
+      · rename_i grow
+        have positive : boundary i.val < boundary (i.val+1) := by scalar_tac
+        step
+        step
+        rw [hj]
+        refine ⟨⟨small,?_,hstop,?_⟩,by omega⟩
+        · rw [start1,List.map_append,data,segments,ite_eq_left positive]
+          simp only [List.map_singleton,describe,hstop]
+        · rw [← hc] at add; omega
+      · rename_i same
+        have endEq : boundary i.val = boundary (i.val+1) := by scalar_tac
+        simp only [bind_ok]
+        step
+        rw [hj]
+        refine ⟨⟨small,?_,hs.trans endEq,?_⟩,by omega⟩
+        · rw [segments,ite_eq_right endEq.not_lt,data]
+        · rw [← hc] at add; omega
     · have eq : i.val = 13 := by scalar_tac
       rw [eq] at data hs hm
       exact (spec_ok _).mpr ⟨le_rfl,data,hs,hm⟩

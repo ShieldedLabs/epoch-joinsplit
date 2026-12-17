@@ -56,7 +56,7 @@ private theorem terminalSize {s : MaskSchedule} (p : Prepared s) :
   decide
 
 include hw he in
-theorem terminal {m : MaskWeights} (p : Prepared m.schedule) {w : Fin 2248 → GF128}
+theorem terminal {m : MaskWeights} (p : Prepared m.schedule) {w : Fin 2696 → GF128}
     (weights : m.weights.val = List.ofFn w) :
     m.terminal h eq ⦃ y =>
       y = Outer.Equation.dot (Weights.place w) (fun i j => pull word coeff (flat i j)) ⦄ := by

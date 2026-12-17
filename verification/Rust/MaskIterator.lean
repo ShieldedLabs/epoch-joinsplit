@@ -80,13 +80,13 @@ theorem advance {it xs} (h : walks it xs) : next it ⦃ Step xs ⦄ := by
           rw [eq,List.map_cons,describe,← ho]
           exact .run bits fit (by omega) tail
 
-theorem count {it xs} (h : walks it xs) (size : xs.length = 2248) :
-    MaskSchedule.build_loop1 0#usize it ⦃ n => n.val = 2248 ⦄ := by
+theorem count {it xs} (h : walks it xs) (size : xs.length = 2696) :
+    MaskSchedule.build_loop1 0#usize it ⦃ n => n.val = 2696 ⦄ := by
   unfold MaskSchedule.build_loop1
-  apply loop.spec_decr_nat (fun p => 2248 - p.1.val)
-    (fun p => ∃ ys, p.1.val + ys.length = 2248 ∧ walks p.2 ys)
+  apply loop.spec_decr_nat (fun p => 2696 - p.1.val)
+    (fun p => ∃ ys, p.1.val + ys.length = 2696 ∧ walks p.2 ys)
   · rintro ⟨n,iter⟩ ⟨ys,len,w⟩
-    change n.val + ys.length = 2248 at len
+    change n.val + ys.length = 2696 at len
     unfold MaskSchedule.build_loop1.body
     apply spec_bind (advance w)
     rintro ⟨_|x,t⟩ post

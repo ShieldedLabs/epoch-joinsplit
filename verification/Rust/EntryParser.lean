@@ -92,7 +92,7 @@ theorem field_bytes (xs : List U8) (i : ℕ) (fit : i+16 ≤ (proof xs).size) :
     ← List.drop_drop,show 16 = 8+8 from rfl,List.take_add]
   exact List.map_append.symm
 
-theorem magic_eq (xs : List U8) (tag : (proof xs).extract 0 4 = "RSM2".toUTF8) :
+theorem magic_eq (xs : List U8) (tag : (proof xs).extract 0 4 = "RSM3".toUTF8) :
     xs.take 4 = magic := by
   have eq := congrArg (fun a => a.data.toList) tag
   simp only [ByteArray.data_extract,proof,Array.toList_extract,

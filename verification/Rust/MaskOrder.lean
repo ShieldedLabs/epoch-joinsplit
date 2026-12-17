@@ -88,20 +88,20 @@ private theorem sound {a rs t} (ok : check a rs t) :
 
 def schedule := segments 13 ++ [(2^20,13)]
 
-def addresses := List.ofFn fun i : Fin 2248 => (Weights.order i).val.val
+def addresses := List.ofFn fun i : Fin 2696 => (Weights.order i).val.val
 
 theorem ordered : Walk 0 schedule addresses := by
-  obtain ⟨xs,w,len,sorted,valid⟩ := sound (show check 0 schedule 2248 by decide +kernel)
-  let idx (i : Fin 2248) : Fin xs.length := i.cast len.symm
-  let entry (i : Fin 2248) := xs.get (idx i)
-  have spec (i : Fin 2248) : entry i < 128*2^13 ∧ marked 13 (entry i) :=
+  obtain ⟨xs,w,len,sorted,valid⟩ := sound (show check 0 schedule 2696 by decide +kernel)
+  let idx (i : Fin 2696) : Fin xs.length := i.cast len.symm
+  let entry (i : Fin 2696) := xs.get (idx i)
+  have spec (i : Fin 2696) : entry i < 128*2^13 ∧ marked 13 (entry i) :=
     (valid _ (List.get_mem xs (idx i))).2
-  let f (i : Fin 2248) : Positions 13 := ⟨⟨entry i,(spec i).1⟩,(spec i).2⟩
+  let f (i : Fin 2696) : Positions 13 := ⟨⟨entry i,(spec i).1⟩,(spec i).2⟩
   have mono : StrictMono f := fun i j lt =>
     List.pairwise_iff_get.mp sorted (idx i) (idx j) lt
   have eq : Weights.order.symm ∘ f = id :=
     (Weights.order.symm.strictMono.comp mono).eq_id
-  have atPos (i : Fin 2248) : f i = Weights.order i :=
+  have atPos (i : Fin 2696) : f i = Weights.order i :=
     Weights.order.symm.injective ((congrFun eq i).trans (Weights.order.symm_apply_apply i).symm)
   suffices xs = addresses from this ▸ w
   unfold addresses

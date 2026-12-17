@@ -159,7 +159,7 @@ theorem parse_frame (x : Security.Public) (π : Slice U8) :
     rintro _ rfl
     apply WP.spec_mono
       (core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual_Err.spec _
-        (core.convert.FromSame Str) _ (toStr "expected RSM2 proof") rfl)
+        (core.convert.FromSame Str) _ (toStr "expected RSM3 proof") rfl)
     rintro _ rfl
     exact reject x π _ (fun h => tag h.2)
 

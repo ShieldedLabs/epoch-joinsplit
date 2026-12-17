@@ -1,6 +1,6 @@
 import Rust.InnerCodec
 
-/-! Production RSM2 work widths, all 114 inner ciphertexts, 31 nonces,
+/-! Production RSM3 work widths, all 114 inner ciphertexts, 31 nonces,
 and the two blinded bridge responses. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.EntryCodec
@@ -150,7 +150,7 @@ theorem read_prefix_eq (π : Slice U8) (fit : 1922 ≤ π.val.length) :
       if π.val.take 4 = magic then
         ∃ a v, z.1 = .Ok (a,v) ∧ InnerParsed π.val a v ∧
           z.2.bytes = π ∧ z.2.pos.val = 1922
-      else z.1 = .Err (toStr "expected RSM2 proof") ⦄ := by
+      else z.1 = .Err (toStr "expected RSM3 proof") ⦄ := by
   unfold composition.recovery.read_prefix
   step
   apply WP.spec_bind (take ⟨π,0#usize⟩ 4#usize (by simp))

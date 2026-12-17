@@ -86,11 +86,11 @@ theorem mixing (clean : Clean (Bridge.resume f (Crossing.start a)) c)
   exact ⟨values.trans (two _),step⟩
 
 theorem weights (clean : Clean (Bridge.resume f (Crossing.j a f)) c)
-    {schedule : outer.layout.MaskSchedule} (count : schedule.total_masks.val = 2248)
+    {schedule : outer.layout.MaskSchedule} (count : schedule.total_masks.val = 2696)
     {mw : outer.layout.MaskWeights}
     (run : outer.layout.MaskWeights.draw (methods f) schedule c = ok (.Ok mw,after)) :
     mw.schedule = schedule ∧ mw.weights.val = List.ofFn (Crossing.w a f) ∧
-      Advanced f (Crossing.wKey a f) 562 c after := by
+      Advanced f (Crossing.wKey a f) 674 c after := by
   unfold outer.layout.MaskWeights.draw at run
   obtain ⟨⟨r,ch⟩,trial,run⟩ := bind_eq_ok run
   cases r with
@@ -103,9 +103,9 @@ theorem weights (clean : Clean (Bridge.resume f (Crossing.j a f)) c)
     subst cf
     obtain ⟨_,_,run⟩ := bind_eq_ok run
     cases Result.ok_injective run
-    rw [show schedule.total_masks = 2248#usize from UScalar.eq_of_val_eq count] at trial
+    rw [show schedule.total_masks = 2696#usize from UScalar.eq_of_val_eq count] at trial
     obtain ⟨values,step⟩ := vector f (c := c) (cv := Bridge.resume f (Crossing.j a f)) (xs := [])
-      ⟨clean,rfl⟩ 2248#usize 562 (by decide) (by decide) (by decide)
+      ⟨clean,rfl⟩ 2696#usize 674 (by decide) (by decide) (by decide)
       (b := Crossing.wKey a f) rfl trial
     exact ⟨rfl,values,step⟩
 

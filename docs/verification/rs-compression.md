@@ -92,7 +92,7 @@ the public functional. [Crossing.lean](../../verification/Rust/Crossing.lean)
 then checks `verify_crossing` at port log 17. The proof ties the returned
 batch to the plan for the exact statement, the two responses and the
 mask value. It checks the nonzero response challenge, the two mixing
-coefficients, the 2,248 weights, the 16-bit nonce and the work and
+coefficients, the 2,696 weights, the 16-bit nonce and the work and
 nonzero tests on the mask coefficient. It proves the target equation
 and tracks all four draws in the same history.
 
@@ -121,8 +121,8 @@ from the transcript and reconstruction equations remains open.
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
 the nonce and work checks, field order, sorted unique positions, next
-chaining value and query history. For instance the 2,248 mask weights use
-counter zero and 562 further blocks.
+chaining value and query history. For instance the 2,696 mask weights use
+counter zero and 674 further blocks.
 
 [Wire.lean](../../verification/Rust/Wire.lean) checks the production
 `read_and_verify_positions` call, including its four-byte nonce, given

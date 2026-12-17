@@ -25,7 +25,7 @@ structure Input where
 variable (a : Input)
 abbrev Next := Digest → Composition.Batch → GF128 → Game Bool
 
-def finish (u : GF128) (ad : GF128 × GF128) (w : Fin 2248 → GF128) (z : Batch 0) (k : Next) :=
+def finish (u : GF128) (ad : GF128 × GF128) (w : Fin 2696 → GF128) (z : Batch 0) (k : Next) :=
   let res := (Bridge.alphaSplit z).1
   if res.1 = 0 ∧ res.2 ≠ 0 then
     k (z 0).1 ⟨⟨a.plan,u,a.x,a.y⟩,ad.1,ad.2,Weights.place w,a.mu⟩ res.2
@@ -36,7 +36,7 @@ def game (k : Next) : Game Bool :=
     let u := (Bridge.responseSplit r).1
     if u = 0 then .done false else
     burst (r 0).1 (Entry.fields [a.x,a.y]) 0 0 fun t : Batch 0 =>
-    burst (t 0).1 [] 0 0 fun w : Batch 562 =>
+    burst (t 0).1 [] 0 0 fun w : Batch 674 =>
       if a.i.toNat ≥ 2^16 then .done false else
       burst (w 0).1 (Entry.fields [a.mu]) 8 (a.i.toBitVec.setWidth 64) fun z : Batch 0 =>
       finish a u (Bridge.mixingSplit t).1 (Bridge.weightsSplit w).1 z k
@@ -54,16 +54,16 @@ private theorem guard_play {p : Prop} [Decidable p] {x y : Game Bool} {f : Chann
 attribute [local irreducible] burst
 
 theorem within (k : Next) {q : ℕ} (bound : ∀ cv v alpha, (k cv v alpha).within q) :
-    (game a k).within (566+q) := by
-  rw [show 566+q = 1+(1+(563+(1+q))) by omega]
+    (game a k).within (678+q) := by
+  rw [show 678+q = 1+(1+(675+(1+q))) by omega]
   unfold game
-  refine burst_cost (n := 0) (q := 1+(563+(1+q))) _ _ _ _ _ (by decide) ?_
+  refine burst_cost (n := 0) (q := 1+(675+(1+q))) _ _ _ _ _ (by decide) ?_
   intro r
   dsimp only
   refine guard_cost trivial ?_
-  refine burst_cost (n := 0) (q := 563+(1+q)) _ _ _ _ _ (by simp [fields_len]) ?_
+  refine burst_cost (n := 0) (q := 675+(1+q)) _ _ _ _ _ (by simp [fields_len]) ?_
   intro t
-  refine burst_cost (n := 562) (q := 1+q) _ _ _ _ _ (by decide) ?_
+  refine burst_cost (n := 674) (q := 1+q) _ _ _ _ _ (by decide) ?_
   intro w
   refine guard_cost trivial ?_
   refine burst_cost (n := 0) (q := q) _ _ _ _ _ (by simp [fields_len]) ?_
@@ -78,14 +78,14 @@ def wKey := Bridge.weights f (j a f)
 def trial := Bridge.mask f (wKey a f) a.mu a.i
 def u := (Bridge.responseSplit (stream f (start a) 0)).1
 def ad := (Bridge.mixingSplit (stream f (j a f) 0)).1
-def w := (Bridge.weightsSplit (stream f (wKey a f) 562)).1
+def w := (Bridge.weightsSplit (stream f (wKey a f) 674)).1
 def result := (Bridge.alphaSplit (stream f (trial a f) 0)).1
 def v : Composition.Batch :=
   ⟨⟨a.plan,u a f,a.x,a.y⟩,(ad a f).1,(ad a f).2,Weights.place (w a f),a.mu⟩
 
 def first := recorded f m (start a) 0
 def second := recorded f (first a f m) (j a f) 0
-def third := recorded f (second a f m) (wKey a f) 562
+def third := recorded f (second a f m) (wKey a f) 674
 def fourth := recorded f (third a f m) (trial a f) 0
 
 def play (k : Next) :=

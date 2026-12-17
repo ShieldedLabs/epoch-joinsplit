@@ -55,7 +55,7 @@ impl Iterator for Marked<'_> {
 
 impl MaskSchedule {
     pub(crate) const COUNTS: [usize; 13] =
-        [456, 236, 124, 68, 319, 194, 105, 58, 216, 143, 89, 62, 50];
+        [520, 260, 130, 69, 520, 260, 130, 65, 272, 144, 88, 60, 50];
 
     pub(crate) fn build() -> Self {
         let counts = Self::COUNTS;
@@ -207,7 +207,7 @@ mod tests {
         let indices: Vec<_> = (0..schedule.word_len())
             .filter(|&i| schedule.is_marked(i))
             .collect();
-        assert_eq!(indices.len(), 2248);
+        assert_eq!(indices.len(), 2696);
         assert!(schedule.marked_addresses().eq(indices.iter().copied()));
         assert_eq!(weights.weights, replay.weights);
         assert_eq!(prover, verifier);

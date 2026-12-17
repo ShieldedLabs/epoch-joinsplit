@@ -36,7 +36,7 @@ theorem limits (bound : Bounded finish u) (d : Digest) (circ : Public → Compos
   rename_i frame parsed
   obtain ⟨small,rest⟩ := fits parsed
   refine ⟨?_,fun bad => False.elim (by omega)⟩
-  rw [show verifierCalls = 631+(verifierCalls-631) by decide]
+  rw [show verifierCalls = 743+(verifierCalls-743) by decide]
   refine Front.within _ _ _ _ ?_
   intro p t cv v alpha
   unfold invoke
@@ -152,7 +152,7 @@ def mix : State → BitVec 128 → BitVec 128 → Option (BitVec 128 × BitVec 1
 def weights : State → (Mask.Addresses 16 4 13 → BitVec 128) × State
   | .mixed a cv v ad =>
     let b := Bridge.respond cv
-    let w := (Bridge.weightsSplit (stream f b 562)).1
+    let w := (Bridge.weightsSplit (stream f b 674)).1
     (LaneCodec.bits ∘ w ∘ Weights.slot,.weighted a (Bridge.resume f b) v ad (Weights.place w))
   | _ => (fun _ => 0,.invalid)
 

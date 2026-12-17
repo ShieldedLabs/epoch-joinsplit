@@ -24,7 +24,7 @@ def responseSplit := (untagged (n := 0) (k := 1) (extra := 2) rfl).trans
 def mixingSplit := (untagged (n := 0) (k := 2) (extra := 0) rfl).trans
   (Equiv.prodCongr asPair (Equiv.refl _))
 
-def weightsSplit := untagged (n := 562) (k := 2248) (extra := 4) rfl
+def weightsSplit := untagged (n := 674) (k := 2696) (extra := 4) rfl
 
 def alphaSplit := (workFields (bits := 8) (n := 0) (k := 1) (extra := 1)
   (by decide) rfl).trans
@@ -59,11 +59,11 @@ def maskOffer (b : Block) (v : Composition.Batch) (n : UInt32)
 
 /-- In particular the weights are determined before a speculative
 mask call, even when only the weight CV is publicly available. -/
-theorem weights_read {b : Block} (clear : Clear c b 562)
-    (y : Fin 2248 → GF128) (t : Speculation.Tape) :
-    let z := stream (applyTable (install weightsSplit c b y) t) b 562
+theorem weights_read {b : Block} (clear : Clear c b 674)
+    (y : Fin 2696 → GF128) (t : Speculation.Tape) :
+    let z := stream (applyTable (install weightsSplit c b y) t) b 674
     (weightsSplit z).1 = y ∧ (z 0).1 = (t (FieldStream.key b 0)).1 ∧
-      (weightsSplit z).2.2 = (weightsSplit (stream t b 562)).2.2 := by
+      (weightsSplit z).2.2 = (weightsSplit (stream t b 674)).2.2 := by
   have eq := reveals weightsSplit weights_local (by decide) clear y t
   exact ⟨congrArg Prod.fst eq,congrArg (fun x => x.2.1) eq,congrArg (fun x => x.2.2) eq⟩
 

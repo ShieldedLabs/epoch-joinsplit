@@ -44,9 +44,18 @@ impl Entry {
         &mut self,
         io: &mut Exchange,
         code: &Encoder,
-        claim: &mut Running<'_>,
+        claim: &mut Running,
     ) -> Result<Exit, String> {
         let s = code.shape;
+        // A coordinate of one can annihilate a whole masked prefix.
+        if self
+            .anchors
+            .live
+            .iter()
+            .any(|e| e.point.contains(&F128::ONE))
+        {
+            return Err("degenerate outer anchor".into());
+        }
         let mut folded = PhaseBuffer::default();
         let mut challenges = Vec::with_capacity(s.fresh.len());
         for (i, &z) in s.fresh.iter().enumerate() {
@@ -56,16 +65,20 @@ impl Entry {
             let slopes = self.anchors.slopes();
             io.fields(&slopes);
             let points = io.points(z, s.dim() - 1 - i);
+            if points.iter().any(|p| p.contains(&F128::ONE)) {
+                return Err("degenerate outer evaluation".into());
+            }
             let pairs = probes::endpoints(word, &points);
             io.fields(&pairs);
             let last = i + 1 == s.fresh.len();
             let coins = io.fold_coins(s, if last { 1 } else { 1 + z })?;
             let r = coins[0];
-            if r == F128::ONE {
+            // The inherited RS coordinates are in GF(2^64). Staying
+            // outside it excludes 0, 1 and every singular RS projection.
+            if r.hi() == 0 || !claim.projects(r) {
                 return Err("singular leaf projection".into());
             }
 
-            claim.record(&self.anchors.live, &points, r)?;
             challenges.push(r);
             self.anchors.project(r, &slopes);
             claim.fold(poly, r);
@@ -284,6 +297,7 @@ impl Key<'_> {
         io.fields(&[mu]);
         let alpha = io.draw(MASK_BITS, 1)?[0];
         let mut claim = Running::start(application, weights, mu, alpha)?;
+        let mut samples: [Vec<usize>; 3] = Default::default();
 
         for (i, code) in self.encoders.iter().enumerate() {
             let exit = entry.reduce(io, code, &mut claim)?;
@@ -291,19 +305,20 @@ impl Key<'_> {
                 let next_entry = Entry::bind(io, next, exit.folded);
                 let (positions, values) = entry.open(io, code, Some(&exit.challenges))?;
 
-                claim.audit.open(code, &positions)?;
                 // A fresh simultaneous link draw binds the new root and
                 // anchors, every old exit equation, and authenticated values.
                 let weights = io.draw(LINK_BITS, exit.pending.len() + positions.len())?;
                 let (ood, leaves) = weights.split_at(exit.pending.len());
                 claim.mix(exit.pending, ood);
                 claim.link(code, &positions, &values, leaves);
+                samples[i] = positions;
                 entry = next_entry;
             } else {
                 terminal::exchange(io, &exit.pending, &exit.folded)?;
                 let (positions, _) = entry.open(io, code, None)?;
-                claim.audit.open(code, &positions)?;
-                return claim.finish(self, &exit.folded);
+                samples[i] = positions;
+                super::query::check(&self.encoders, &samples)?;
+                return claim.finish(&exit.folded);
             }
         }
         unreachable!("fixed nonempty schedule")

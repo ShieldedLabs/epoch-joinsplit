@@ -1,6 +1,7 @@
 import Rust.Crossing
 import Rust.Wire
 import Rust.Masks
+import Rust.Key
 import Boundary.Compression.Implementation
 
 /-!
@@ -13,7 +14,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.codec
-open Ironwood.Boundary Ironwood.Boundary.RSM2.Compression
+open Ironwood.Boundary Ironwood.Boundary.RSM3.Compression
 open Ironwood.Boundary.Simulator.Flow EntryCodec
 open scoped Classical
 set_option maxRecDepth 6000
@@ -106,7 +107,7 @@ private theorem publicStep (u : Security.Setup) (f : Channel.Table)
 
 theorem refines {u : Security.Setup} {suffix : Suffix}
     {key : outer.Key} (config : First.Parameters key)
-    (count : key.masks.total_masks.val = 2248)
+    (count : key.masks.total_masks.val = 2696)
     (rest : Corresponds kernel layout key u suffix) :
     Refines (accepts key d suffix) (verifier kernel layout (Channel.seed (bytes d.val))) u := by
   rintro f _ _ calls ⟨b,input,w,r,c,frame,entry,live,chals,after,vc,mid,last,

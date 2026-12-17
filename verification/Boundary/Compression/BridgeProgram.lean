@@ -16,7 +16,7 @@ namespace Weights
 open Privacy.Mask
 export Ironwood.Privacy.Mask.Weights (linear order slot increasing)
 
-def place (w : Fin 2248 → GF128) : Composition.Word := scatter (w ∘ slot)
+def place (w : Fin 2696 → GF128) : Composition.Word := scatter (w ∘ slot)
 
 end Weights
 
@@ -36,7 +36,7 @@ def mixing (z : Plan) (u : GF128) : Family 0 (Residual 0) where
   limit := by decide
   locality _ := Bridge.single _
 
-def weights : Family 562 (Residual 4) where
+def weights : Family 674 (Residual 4) where
   input b := .weights (label b)
   split _ := Bridge.weightsSplit
   limit := by decide
@@ -44,10 +44,10 @@ def weights : Family 562 (Residual 4) where
 
 def nonce (b : Block) := UInt32.ofBitVec ((label b).2.toBitVec.setWidth 32)
 
-def batch (v : Response) (ad : GF128 × GF128) (w : Fin 2248 → GF128) (b : Block) :
+def batch (v : Response) (ad : GF128 × GF128) (w : Fin 2696 → GF128) (b : Block) :
     Composition.Batch := ⟨v,ad.1,ad.2,Weights.place w,scalar b⟩
 
-def masking (v : Response) (ad : GF128 × GF128) (w : Fin 2248 → GF128) : Family 0 (Digest × Fin (2^56) × (Fin 1 → Verifier.Query.Limb)) where
+def masking (v : Response) (ad : GF128 × GF128) (w : Fin 2696 → GF128) : Family 0 (Digest × Fin (2^56) × (Fin 1 → Verifier.Query.Limb)) where
   input b := .mask (batch v ad w b) (nonce b)
   split _ := Bridge.alphaSplit
   limit := by decide

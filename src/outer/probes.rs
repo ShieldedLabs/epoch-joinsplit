@@ -149,6 +149,39 @@ pub(super) fn endpoints(word: &[F128], points: &[Vec<F128>]) -> Vec<F128> {
 mod tests {
     use super::*;
     use crate::outer::STAGES;
+    // Coverage is a statement about *random* field draws. These three
+    // permissible first-round points have identical normalized readings
+    // on the odd masks, yet their differences span two word coordinates.
+    // One public linear claim cannot account for both differences.
+    #[test]
+    fn odd_endpoint_coverage_can_fail_on_exceptional_draws() {
+        use crate::outer::MaskSchedule;
+        let stage = STAGES[0];
+        assert!(stage.fresh[0] >= 3);
+        let point: Vec<_> = (0..stage.dim() - 1)
+            .map(|i| F128::new(i as u64, 1))
+            .collect();
+        let weights = |p: &[F128]| {
+            let table = eq_table(p);
+            let scale = table[0].inv().unwrap();
+            move |j: usize| table[j].mul(scale)
+        };
+        let base = weights(&point);
+        let layout = MaskSchedule::build();
+        for bit in [10, 11] {
+            let mut other = point.clone();
+            other[bit] = F128::new(0, 2);
+            let changed = weights(&other);
+            for i in layout.marked_addresses().filter(|i| i % 2 == 1) {
+                assert_eq!(changed(i / 2), base(i / 2));
+            }
+            for j in [10, 11] {
+                assert!(!layout.is_marked(2 * (1 << j) + 1));
+                assert_eq!(changed(1 << j) != base(1 << j), bit == j);
+            }
+        }
+    }
+
     #[test]
     fn live_slopes_and_fresh_pairs_agree_with_direct_evaluation() {
         for stage in STAGES {

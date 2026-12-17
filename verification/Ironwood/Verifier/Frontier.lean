@@ -1,5 +1,5 @@
 module
-/-! Bottom-up RSM2 multiproofs. One pass emits exactly the ordered child
+/-! Bottom-up RSM3 multiproofs. One pass emits exactly the ordered child
 pairs to compress and leaves the rest of the wire to the next height. -/
 
 @[expose] public section

@@ -1,6 +1,6 @@
 import Rust.InnerFrame
 
-/-! The RSM2 fixed gate and parser fail on exactly the same byte strings
+/-! The RSM3 fixed gate and parser fail on exactly the same byte strings
 for the packed Recovery public input. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.EntryCodec
@@ -21,8 +21,8 @@ theorem valid_size {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
   split at len <;> [exact ⟨enough,by assumption⟩; contradiction]
 
 theorem magic_back (xs : List U8) (good : xs.take 4 = magic) :
-    (proof xs).extract 0 4 = "RSM2".toUTF8 := by
-  have data : ((proof xs).extract 0 4).data.toList = "RSM2".toUTF8.data.toList := by
+    (proof xs).extract 0 4 = "RSM3".toUTF8 := by
+  have data : ((proof xs).extract 0 4).data.toList = "RSM3".toUTF8.data.toList := by
     simp only [ByteArray.data_extract,proof,Array.toList_extract,
       List.extract,List.drop_zero,Nat.sub_zero,← List.map_take,good]
     unfold magic composition.recovery.MAGIC

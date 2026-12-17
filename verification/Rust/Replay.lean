@@ -83,7 +83,7 @@ theorem first (z : Batch 10) :
 theorem high (z : Batch 4) :
     Entry.high (FieldTrial.output true z 14#usize (by decide)) = (Entry.innerSplit z).2.2.1 := rfl
 
-theorem masks (z : Batch 562) :
-    FieldTrial.output false z 2248#usize (by decide) = (Bridge.weightsSplit z).1 := rfl
+theorem masks (z : Batch 674) :
+    FieldTrial.output false z 2696#usize (by decide) = (Bridge.weightsSplit z).1 := rfl
 
 end Ironwood.Verifier.Rust.Replay

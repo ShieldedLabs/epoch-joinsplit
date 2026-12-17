@@ -19,9 +19,9 @@ Start with `knowledge_soundness` for the game and failure event. Follow
 work after acceptance.
 -/
 noncomputable section
-namespace Ironwood.Boundary.RSM2.Reference
+namespace Ironwood.Boundary.RSM3.Reference
 open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
-open RecoveryJoinSplit Online RSM2.Check
+open RecoveryJoinSplit Online RSM3.Check
 open DriftLab.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
@@ -52,7 +52,7 @@ structure Proof where
   stages : Stages
 
 /-- Compute the bridge equation from public answers. Draw its weights
-on the 2,248 reserved addresses in increasing flat order. -/
+on the 2,696 reserved addresses in increasing flat order. -/
 def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × GF128) := do
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)
@@ -72,7 +72,7 @@ variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
 three fold paths and the reconstructed terminal column. -/
-def verify (x : Public) (proof : Proof) : RSM2.Game Exits := do
+def verify (x : Public) (proof : Proof) : RSM3.Game Exits := do
   let circuit := binary dims x
   let a := stamp x proof.first
   let points ← atKey (.first a) (ask (O := Online.Reply (.first a)) .entry)
@@ -221,4 +221,4 @@ theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
     work.witnessReads = 342 := by
   exact ⟨measured groups privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
 
-end Ironwood.Boundary.RSM2.Reference
+end Ironwood.Boundary.RSM3.Reference
