@@ -15,47 +15,33 @@ pub(crate) struct Evaluation {
     pub value: F128,
 }
 
-pub(crate) fn build_evaluations(points: &[Vec<F128>], values: &[F128]) -> Vec<Evaluation> {
-    let mut out = Vec::with_capacity(points.len());
-    let mut i = 0usize;
-    while i < points.len() {
-        out.push(Evaluation {
-            point: crate::inner::copy_f128_slice(&points[i]),
-            value: values[i],
-        });
-        i += 1;
-    }
-    out
+pub(super) fn build_evaluations(points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
+    assert_eq!(points.len(), values.len());
+    points
+        .into_iter()
+        .zip(values)
+        .map(|(point, value)| Evaluation { point, value })
+        .collect()
 }
 
-pub(crate) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {
-    let mut i = 0usize;
-    while i < live.len() {
-        let a = live[i].point[0];
-        let tail = crate::inner::copy_f128_slice(&live[i].point[1..]);
-        live[i].point = tail;
-        live[i].value = live[i].value.xor(r.xor(a).mul(slopes[i]));
-        i += 1;
+pub(super) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {
+    assert_eq!(live.len(), slopes.len());
+    for (e, &slope) in live.iter_mut().zip(slopes) {
+        let a = e.point.remove(0);
+        e.value = e.value.xor(r.xor(a).mul(slope));
     }
 }
 
-pub(crate) fn fresh_evaluations(
-    points: &[Vec<F128>],
-    answers: &[F128],
-    r: F128,
-) -> Vec<Evaluation> {
-    let mut out = Vec::with_capacity(points.len());
-    let mut i = 0usize;
-    while i < points.len() {
-        let v0 = answers[2 * i];
-        let v1 = answers[2 * i + 1];
-        out.push(Evaluation {
-            point: crate::inner::copy_f128_slice(&points[i]),
+pub(super) fn fresh(points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
+    assert_eq!(answers.len(), 2 * points.len());
+    points
+        .into_iter()
+        .zip(answers.as_chunks::<2>().0)
+        .map(|(point, &[v0, v1])| Evaluation {
+            point,
             value: v0.xor(r.mul(v0.xor(v1))),
-        });
-        i += 1;
-    }
-    out
+        })
+        .collect()
 }
 
 // Contract all high variables once. All later slopes use only this short
@@ -107,7 +93,7 @@ impl Anchors {
                 .collect()
         });
         let values = io.fields(s.anchors, sent)?;
-        let live = build_evaluations(&points, &values);
+        let live = build_evaluations(points, values);
         Ok(Self { live, summaries })
     }
 
@@ -156,10 +142,6 @@ pub(super) fn endpoints(word: &[F128], points: &[Vec<F128>]) -> Vec<F128> {
         })
         .collect::<Vec<_>>()
         .into_flattened()
-}
-
-pub(super) fn fresh(points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
-    fresh_evaluations(&points, answers, r)
 }
 
 #[cfg(test)]

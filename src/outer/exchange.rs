@@ -80,14 +80,9 @@ pub(crate) fn sample_points(
         Ok(v) => v,
         Err(e) => return Err(channel_error_msg(e)),
     };
-    let mut out = Vec::with_capacity(count);
-    let mut i = 0usize;
-    while i < count {
-        let start = i * dim;
-        out.push(crate::inner::copy_f128_slice(&flat[start..start + dim]));
-        i += 1;
-    }
-    Ok(out)
+    Ok((0..count)
+        .map(|i| flat[i * dim..(i + 1) * dim].to_vec())
+        .collect())
 }
 
 pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle>(

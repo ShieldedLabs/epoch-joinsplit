@@ -104,12 +104,6 @@ pub(crate) struct InnerReplay {
     pub square_weights: [F128; FROB_ROUNDS],
 }
 
-pub(crate) fn copy_f128_slice(s: &[F128]) -> Vec<F128> {
-    let mut out = Vec::with_capacity(s.len());
-    out.extend_from_slice(s);
-    out
-}
-
 pub(crate) fn replay_inner_algebraic(
     port_log: usize,
     chals: &InnerChals,
@@ -139,8 +133,8 @@ pub(crate) fn replay_inner_algebraic(
     );
     let func = PublicFunctional {
         lane_weights,
-        pkt_point: copy_f128_slice(&chals.x_sum),
-        port_point: copy_f128_slice(&y_pkt[..port_log]),
+        pkt_point: chals.x_sum.clone(),
+        port_point: y_pkt[..port_log].to_vec(),
         beta: chals.beta,
         gamma: chals.gamma.mul(e_m),
         delta: chals.delta,

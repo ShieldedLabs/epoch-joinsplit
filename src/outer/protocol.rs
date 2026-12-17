@@ -207,35 +207,16 @@ pub(crate) struct VerifiedOuterStages {
     pub h: Vec<F128>,
 }
 
-pub(crate) fn mix_evaluations(
+fn mix_evaluations(
     target: &mut F128,
     probes: &mut Vec<(Evaluation, F128)>,
-    eqs: &[Evaluation],
+    eqs: Vec<Evaluation>,
     weights: &[F128],
 ) {
-    let mut j = 0usize;
-    while j < eqs.len() {
-        let w = weights[j];
-        *target = target.xor(w.mul(eqs[j].value));
-        probes.push((
-            Evaluation {
-                point: crate::inner::copy_f128_slice(&eqs[j].point),
-                value: eqs[j].value,
-            },
-            w,
-        ));
-        j += 1;
-    }
-}
-
-pub(crate) fn append_evaluations(dst: &mut Vec<Evaluation>, src: &[Evaluation]) {
-    let mut k = 0usize;
-    while k < src.len() {
-        dst.push(Evaluation {
-            point: crate::inner::copy_f128_slice(&src[k].point),
-            value: src[k].value,
-        });
-        k += 1;
+    assert_eq!(eqs.len(), weights.len());
+    for (e, &w) in eqs.into_iter().zip(weights) {
+        *target = target.xor(w.mul(e.value));
+        probes.push((e, w));
     }
 }
 
@@ -249,7 +230,7 @@ pub(crate) fn verify_bind_entry<O: CompressionOracle>(
     channel.observe_digest(&root);
     let points = super::exchange::sample_points(channel, anchors_count, dim)?;
     let values = super::exchange::read_and_observe_fields(reader, channel, anchors_count)?;
-    let anchors = probes::build_evaluations(&points, &values);
+    let anchors = probes::build_evaluations(points, values);
     Ok(VerifiedEntry { root, anchors })
 }
 
@@ -285,11 +266,12 @@ pub(crate) fn verify_reduce_round<O: CompressionOracle>(
     probes::project_evaluations(anchors, r, slopes);
     *target = crate::sumcheck::evaluate_linear_round(*target, poly0, poly1, r);
     folds.push(r);
-    let fresh = probes::fresh_evaluations(&points, &pairs, r);
-    if !last {
-        mix_evaluations(target, probes, &fresh, &coins[1..]);
+    let fresh = probes::fresh(points, &pairs, r);
+    if last {
+        return Ok((r, fresh));
     }
-    Ok((r, fresh))
+    mix_evaluations(target, probes, fresh, &coins[1..]);
+    Ok((r, Vec::new()))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -336,7 +318,7 @@ pub(crate) fn verify_reduce_stage<O: CompressionOracle>(
         }
         i += 1;
     }
-    append_evaluations(&mut anchors, &final_fresh);
+    anchors.extend(final_fresh);
     Ok(VerifiedExit {
         pending: anchors,
         challenges,
@@ -455,7 +437,7 @@ pub(crate) fn verify_link_handoff<O: CompressionOracle>(
         None,
     )?;
     let split = exit.pending.len();
-    let weights = super::exchange::read_and_draw_bounded(
+    let mut weights = super::exchange::read_and_draw_bounded(
         reader,
         channel,
         LINK_BITS,
@@ -463,14 +445,13 @@ pub(crate) fn verify_link_handoff<O: CompressionOracle>(
         4,
         1u64 << 32,
     )?;
-    let ood = &weights[..split];
-    let leaves = &weights[split..];
-    mix_evaluations(target, probes, &exit.pending, ood);
-    *target = target.xor(dot(&values, leaves));
+    mix_evaluations(target, probes, exit.pending, &weights[..split]);
+    weights.drain(..split);
+    *target = target.xor(dot(&values, &weights));
     links.push(LinkRecord {
         stage_idx,
         positions,
-        weights: crate::inner::copy_f128_slice(leaves),
+        weights,
         depth: folds.len(),
     });
     Ok(next_entry)
