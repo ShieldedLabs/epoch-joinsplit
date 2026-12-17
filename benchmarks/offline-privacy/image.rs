@@ -6,6 +6,12 @@ pub mod shear;
 use super::*;
 use crate::{eq::eq_table_boolean, sumcheck::fold_layer_in_place};
 
+fn plain_transpose(code: &Encoder, positions: &[usize], weights: &[F128], folds: &[F128]) -> Row {
+    let mut out = vec![F128::ZERO; code.shape.k >> folds.len()];
+    crate::outer::encoder::accumulate_transpose(&mut out, &code.domain, positions, weights, folds);
+    out
+}
+
 const Z: F128 = F128::ZERO;
 type Matrix = Vec<Row>;
 
@@ -279,7 +285,7 @@ fn observations(
                 let weights = rng.point(shape.queries);
                 let link = match shear {
                     Some(z) => shear::transpose(code, z, &pos[s], &weights),
-                    None => code.transpose(&pos[s], &weights, &[]),
+                    None => plain_transpose(code, &pos[s], &weights, &[]),
                 };
                 axpy(&mut q, F128::ONE, &link);
             }

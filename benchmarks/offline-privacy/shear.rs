@@ -42,7 +42,7 @@ fn apply(s: usize, z: F128, word: &mut [F128]) {
 // correction. No unfolding or dense verifier coefficient vector.
 fn dual(code: &Encoder, z: F128, pos: &[usize], weights: &[F128], folds: &[F128]) -> Row {
     let s = code.id as usize;
-    let mut out = code.transpose(pos, weights, folds);
+    let mut out = plain_transpose(code, pos, weights, folds);
     let lambda = eq_table_boolean(folds);
     let taps = TAPS[s];
     let mut low = vec![Z; taps.len()];
@@ -177,7 +177,7 @@ pub fn run() {
             }
             assert_eq!(dot(&v, &weights), Z);
             assert_ne!(
-                v[masks.marked_addresses().binary_search(&405504).unwrap()],
+                v[masks.marked_addresses().position(|i| i == 405504).unwrap()],
                 Z
             );
         }

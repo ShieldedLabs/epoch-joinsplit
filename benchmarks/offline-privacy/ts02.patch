@@ -1,206 +1,191 @@
 --- a/src/outer/protocol.rs
 +++ b/src/outer/protocol.rs
-@@ -24,6 +24,7 @@
+@@ -21,17 +21,21 @@
  };
 
  struct Entry {
 +    z: F128,
-     root: Digest,
+     word: PhaseBuffer<F128>,
+     commitment: Commitment,
      anchors: Anchors,
-     local: Option<(PhaseBuffer<F128>, Commitment)>,
-@@ -34,14 +35,18 @@
-         io: &mut Exchange<'_>,
-         code: &Encoder,
-         word: Option<PhaseBuffer<F128>>,
-+        z: F128,
-     ) -> Result<Self, String> {
--        let local = word.map(|w| {
-+        let local = word.map(|mut w| {
-+            super::shear::apply(code.id as usize, z, &mut w);
-             let c = code.commit(&w);
-+            super::shear::apply(code.id as usize, z, &mut w);
-             (w, c)
-         });
-         let root = io.digest(local.as_ref().map(|(_, c)| c.root()))?;
-         let anchors = Anchors::enter(io, code.shape, local.as_ref().map(|(w, _)| &w[..]))?;
-         Ok(Self {
+ }
+
+ impl Entry {
+-    fn bind(io: &mut Exchange, code: &Encoder, word: PhaseBuffer<F128>) -> Self {
++    fn bind(io: &mut Exchange, code: &Encoder, mut word: PhaseBuffer<F128>, z: F128) -> Self {
++        super::shear::apply(code.id as usize, z, &mut word);
+         let commitment = code.commit(&word);
++        super::shear::apply(code.id as usize, z, &mut word);
+         io.digest(commitment.root());
+         let anchors = Anchors::enter(io, code.shape, &word);
+         Self {
 +            z,
-             root,
+             word,
+             commitment,
              anchors,
-             local,
-@@ -117,7 +122,10 @@
-         {
-             return Err("invalid outer query positions".into());
-         }
--        let opened = self.local.map(|(w, c)| c.open(code, &w, &positions));
-+        let opened = self.local.map(|(mut w, c)| {
-+            super::shear::apply(code.id as usize, self.z, &mut w);
-+            c.open(code, &w, &positions)
-+        });
-         let values = if let Some(h) = terminal {
-             positions
-                 .iter()
-@@ -654,6 +662,7 @@
-     responses: &crate::composition::Responses,
- ) -> Result<(), &'static str> {
-     let (packet_log, port_log, _) = circuit.verifier_dimensions();
-+    let z = super::exchange::read_and_observe_field(reader, channel)?;
-     let entry0 = verify_bind_entry(reader, channel, s0_anchors, s0_dim)?;
-     let chals = match crate::inner::verify_inner_transcript(packet_log, inner_proof, pow, channel) {
-         Ok(c) => c,
-@@ -679,6 +688,7 @@
-         &eq,
-     );
-     let outer_terms = eval_outer_terminal_terms(
-+        z,
-         enc0_k,
-         d0,
-         enc1_k,
-@@ -704,14 +714,16 @@
-         io: &mut Exchange<'_>,
-         word: Option<PhaseBuffer<F128>>,
-         app: impl FnOnce(&mut ChainedChannel, Option<&[F128]>) -> Result<Application<'a>, String>,
-+        z: F128,
-     ) -> Result<(), String> {
--        let entry = Entry::bind(io, &self.encoders[0], word)?;
-+        let z = io.fields(1, Some(vec![z]))?[0];
-+        let entry = Entry::bind(io, &self.encoders[0], word, z)?;
-         let application = app(&mut io.channel, entry.word())?;
-         let weights = MaskWeights::draw(self.masks, &mut io.channel)
-             .map_err(|e| String::from(super::exchange::channel_error_msg(e)))?;
-         let mu = io.fields(1, entry.word().map(|w| vec![weights.evaluate(|i| w[i])]))?[0];
-         let alpha = io.draw(MASK_BITS, 1)?[0];
--        let claim = Running::start(application, weights, mu, alpha)?;
-+        let claim = Running::start(application, weights, mu, alpha, z)?;
-         self.finish_stages(io, entry, claim)
+@@ -64,7 +68,6 @@
+                 return Err("singular leaf projection".into());
+             }
+
+-            claim.record(&self.anchors.live, &points, r)?;
+             challenges.push(r);
+             self.anchors.project(r, &slopes);
+             claim.fold(poly, r);
+@@ -91,13 +94,14 @@
      }
 
-@@ -724,7 +736,7 @@
+     fn open(
+-        self,
++        mut self,
+         io: &mut Exchange,
+         code: &Encoder,
+         folds: Option<&[F128]>,
+     ) -> Result<(Vec<usize>, Vec<F128>), String> {
+         let s = code.shape;
+         let positions = io.positions(s)?;
++        super::shear::apply(code.id as usize, self.z, &mut self.word);
+         let (leaves, path) = self.commitment.open(code, &self.word, &positions);
+         // Terminal values are reconstructed by the verifier and never sent.
+         let mut values = Vec::new();
+@@ -274,9 +278,11 @@
+         &self,
+         io: &mut Exchange,
+         word: PhaseBuffer<F128>,
++        z: F128,
+         app: impl FnOnce(&mut ChainedChannel, &[F128]) -> Result<LinearClaim, String>,
+     ) -> Result<(), String> {
+-        let mut entry = Entry::bind(io, &self.encoders[0], word);
++        io.fields(&[z]);
++        let mut entry = Entry::bind(io, &self.encoders[0], word, z);
+         let application = app(&mut io.channel, &entry.word)?;
+         let weights = MaskWeights::draw(self.masks, &mut io.channel)
+             .map_err(|e| String::from(super::exchange::channel_error_msg(e)))?;
+@@ -288,21 +294,20 @@
          for (i, code) in self.encoders.iter().enumerate() {
              let exit = entry.reduce(io, code, &mut claim)?;
              if let Some(next) = self.encoders.get(i + 1) {
--                let next_entry = Entry::bind(io, next, exit.folded)?;
-+                let next_entry = Entry::bind(io, next, exit.folded, entry.z)?;
-                 let (positions, values) = entry.open(io, code, &exit.challenges, None)?;
+-                let next_entry = Entry::bind(io, next, exit.folded);
++                let next_entry = Entry::bind(io, next, exit.folded, z);
+                 let (positions, values) = entry.open(io, code, Some(&exit.challenges))?;
 
-                 if let Some(audit) = &mut claim.audit {
+-                claim.audit.open(code, &positions)?;
+                 // A fresh simultaneous link draw binds the new root and
+                 // anchors, every old exit equation, and authenticated values.
+                 let weights = io.draw(LINK_BITS, exit.pending.len() + positions.len())?;
+                 let (ood, leaves) = weights.split_at(exit.pending.len());
+                 claim.mix(exit.pending, ood);
+-                claim.link(code, &positions, &values, leaves);
++                claim.link(code, &positions, &values, leaves, z);
+                 entry = next_entry;
+             } else {
+                 terminal::exchange(io, &exit.pending, &exit.folded)?;
+-                let (positions, _) = entry.open(io, code, None)?;
+-                claim.audit.open(code, &positions)?;
++                entry.open(io, code, None)?;
++
+                 return claim.finish(self, &exit.folded);
+             }
+         }
 --- a/src/outer/claim.rs
 +++ b/src/outer/claim.rs
-@@ -30,6 +30,7 @@
- }
+@@ -16,9 +16,8 @@
+ };
 
  pub(super) struct Running<'a> {
-+    z: F128,
-     pub(super) audit: Option<super::rank::Audit>,
-     app: Application<'a>,
-     target: F128,
-@@ -45,6 +46,7 @@
-         masks: MaskWeights<'a>,
-         mu: F128,
-         alpha: F128,
-+        z: F128,
-     ) -> Result<Self, String> {
-         if alpha == F128::ZERO {
-             return Err("zero mask coefficient".into());
-@@ -57,8 +59,8 @@
-             Application::Verify(c) => c.target,
-         };
+-    pub audit: super::rank::Audit,
+     claim: LinearClaim,
+-    masks: MaskWeights<'a>,
++    _masks: MaskWeights<'a>,
+ }
+
+ impl<'a> Running<'a> {
+@@ -34,19 +33,9 @@
+         masks.install(&mut claim.q, alpha)?;
+         claim.target = claim.target.xor(mu.mul(alpha));
          Ok(Self {
--            audit: matches!(app, Application::Prove(_))
--                .then(|| super::rank::Audit::new(masks.schedule)),
-+            audit: None,
-+            z,
-             app,
-             target: target.xor(mu.mul(alpha)),
-             alpha,
-@@ -124,7 +126,17 @@
-     ) {
-         self.target = self.target.xor(dot(values, weights));
-         if let Application::Prove(c) = &mut self.app {
--            xor_slice_into(&mut c.q, &code.transpose(&positions, weights, &[]));
-+            let mut link = code.transpose(&positions, weights, &[]);
-+            super::shear::correct(
-+                code.id as usize,
-+                &code.domain,
-+                self.z,
-+                &positions,
-+                weights,
-+                &[],
-+                &mut link,
-+            );
-+            xor_slice_into(&mut c.q, &link);
-         } else {
-             self.links.push(Link {
-                 code,
-@@ -152,9 +164,18 @@
-                     y = y.xor(w.mul(eq_eval(prefix, rem)).mul(dot(h, &eq_table(suffix))));
-                 }
-                 for l in self.links {
--                    let coeffs = l
--                        .code
--                        .transpose(&l.positions, &l.weights, &self.folds[l.depth..]);
-+                    let mut coeffs =
-+                        l.code
-+                            .transpose(&l.positions, &l.weights, &self.folds[l.depth..]);
-+                    super::shear::correct(
-+                        l.code.id as usize,
-+                        &l.code.domain,
-+                        self.z,
-+                        &l.positions,
-+                        &l.weights,
-+                        &self.folds[l.depth..],
-+                        &mut coeffs,
-+                    );
-                     y = y.xor(dot(h, &coeffs));
-                 }
-                 y
-@@ -169,6 +190,7 @@
+-            audit: super::rank::Audit::new(masks.schedule),
+             claim,
+-            masks,
++            _masks: masks,
+         })
+-    }
+-
+-    pub fn record(
+-        &mut self,
+-        anchors: &[Evaluation],
+-        fresh: &[Vec<F128>],
+-        r: F128,
+-    ) -> Result<(), String> {
+-        self.audit.record(&self.claim.q, anchors, fresh, r)
+     }
 
- #[allow(clippy::too_many_arguments)]
- pub(crate) fn eval_outer_terminal_terms(
-+    z: F128,
-     enc0_k: usize,
+     pub fn polynomial(&self, word: &[F128]) -> [F128; 2] {
+@@ -73,13 +62,28 @@
+         }
+     }
 
-     enc0_domain: &super::encoder::domain::Domain,
-@@ -207,7 +229,7 @@
-     let mut l_idx = 0usize;
-     while l_idx < links.len() {
-         let l = &links[l_idx];
--        let coeffs = if l.stage_idx == 0 {
-+        let mut coeffs = if l.stage_idx == 0 {
-             super::encoder::transpose_folded_raw(
-                 enc0_k,
-                 enc0_domain,
-@@ -224,6 +246,19 @@
-                 &folds[l.depth..],
-             )
-         };
+-    pub fn link(&mut self, code: &Encoder, positions: &[usize], values: &[F128], weights: &[F128]) {
++    pub fn link(
++        &mut self,
++        code: &Encoder,
++        positions: &[usize],
++        values: &[F128],
++        weights: &[F128],
++        z: F128,
++    ) {
+         self.claim.target = self.claim.target.xor(dot(values, weights));
+         accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights, &[]);
 +        super::shear::correct(
-+            l.stage_idx,
-+            if l.stage_idx == 0 {
-+                enc0_domain
-+            } else {
-+                enc1_domain
-+            },
++            code.id as usize,
++            &code.domain,
 +            z,
-+            &l.positions,
-+            &l.weights,
-+            &folds[l.depth..],
-+            &mut coeffs,
++            positions,
++            weights,
++            &[],
++            &mut self.claim.q,
 +        );
-         y = y.xor(dot(h, &coeffs));
-         l_idx += 1;
+     }
+
+-    pub fn finish(self, key: &super::Key, h: &[F128]) -> Result<(), String> {
+-        self.audit.finish(key, &self.masks)?;
++    pub fn finish(self, _key: &super::Key, h: &[F128]) -> Result<(), String> {
+         if dot(&self.claim.q, h) != self.claim.target {
+             return Err("outer final linear equation failed".into());
+         }
+@@ -142,6 +146,7 @@
+         alpha: F128,
+         h: &[F128],
+         eq: &[F128],
++        z: F128,
+     ) -> F128 {
+         let mut y = alpha.mul(mask_weights.terminal(h, eq));
+         for (e, w) in &self.probes {
+@@ -161,6 +166,15 @@
+                 &link.weights,
+                 &self.folds[link.depth..],
+             );
++            super::shear::correct(
++                link.code.id as usize,
++                &link.code.domain,
++                z,
++                &link.positions,
++                &link.weights,
++                &self.folds[link.depth..],
++                &mut coeffs,
++            );
+         }
+         y.xor(dot(h, &coeffs))
      }
 --- a/src/outer/mod.rs
 +++ b/src/outer/mod.rs
 @@ -8,13 +8,14 @@
  mod probes;
- pub(crate) mod protocol;
+ mod protocol;
  mod rank;
 +mod shear;
  mod terminal;
  use encoder::Encoder;
- pub(crate) use layout::{FoldedClaim, LinearClaim, MaskSchedule};
+ pub(crate) use layout::{LinearClaim, MaskSchedule};
 
  /// Domain for deriving the outer parameter digest. Benchmarks record this
  /// alongside the kernel digest and the Recovery wire prefix.
@@ -318,7 +303,16 @@
      }
      wire::read_inner(reader, packet_log, INNER)
  }
-@@ -75,7 +75,7 @@
+@@ -59,7 +59,7 @@
+ // The pinned inner prefix, first digest and its entry answers, mask evaluation
+ // and mask nonce must all fit before the verifier can start the channel.
+
+-const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
++const TAIL_START: usize = 1938 + 32 + 2 * 16 + 16 + 2;
+
+ // The only variable-length part is a whole number of 32-byte siblings.
+ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
+@@ -82,7 +82,7 @@
          || bytes.len() > MAX_PROOF_BYTES
          || bytes.len() % 32 != MAX_PROOF_BYTES % 32
      {
@@ -327,16 +321,7 @@
      }
      let mut reader = WireReader::new(bytes);
      let (inner, responses) = read_prefix(&mut reader, packet_log)?;
-@@ -109,7 +109,7 @@
-         || bytes.len() > MAX_PROOF_BYTES
-         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
-     {
--        return Err("invalid RSM2 length");
-+        return Err("invalid TS02 length");
-     }
-     let mut reader = WireReader::new(bytes);
-     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
-@@ -121,7 +121,7 @@
+@@ -94,7 +94,7 @@
      Ok((reader, channel, inner, responses))
  }
 
@@ -345,60 +330,38 @@
  pub fn generate_setup() -> Result<Vec<u8>, String> {
      Ok(Vec::new())
  }
-@@ -353,24 +353,34 @@
+@@ -201,6 +201,7 @@
+         let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
+         let (mut reader, mut channel, inner, responses) =
+             begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
++        let z = outer::exchange::read_and_observe_field(&mut reader, &mut channel)?;
+         let entry = self.outer.bind_first(&mut reader, &mut channel)?;
+         let chals = crate::inner::verify_inner_transcript(packet_log, &inner, INNER, &mut channel)
+             .map_err(|err| match err {
+@@ -228,7 +229,7 @@
+             &h,
+             &eq,
+         );
+-        let outer = claim.terminal(&crossing.mask_weights, crossing.alpha, &h, &eq);
++        let outer = claim.terminal(&crossing.mask_weights, crossing.alpha, &h, &eq, z);
+         if linear.xor(outer) != claim.target {
+             return Err("outer final linear equation failed");
+         }
+@@ -299,7 +300,12 @@
          let mut inner_bridge_ms = 0.;
          let mut proof = Vec::with_capacity(MAX_PROOF_BYTES);
          proof.extend_from_slice(MAGIC);
--        self.outer.execute(&mut io, Some(word), |channel, word| {
--            let witness = WitnessView::committed(word.expect("committed word"), &packed);
--            let t = Instant::now();
--            let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
--            let (claim, responses) = bridge::prove(
--                self.circuit,
--                self.layout,
--                &packed,
--                &inner.proof.wire(&inner.chals),
--                inner.q_full,
--                &pads,
--                helpers,
--                channel,
--            )?;
--            wire::write_inner(&mut proof, log, INNER, &inner.proof, &responses)?;
--            inner_bridge_ms = t.elapsed().as_secs_f64() * 1000.;
--            Ok(Application::Prove(claim))
--        })?;
+-        self.outer.execute(&mut io, word, |channel, word| {
 +        let seed_z = blake3::derive_key("epoch-joinsplit/lab-shear/z", seed);
 +        let z = F128::new(
 +            u64::from_le_bytes(seed_z[..8].try_into().unwrap()),
 +            u64::from_le_bytes(seed_z[8..16].try_into().unwrap()),
 +        );
-+        self.outer.execute(
-+            &mut io,
-+            Some(word),
-+            |channel, word| {
-+                let witness = WitnessView::committed(word.expect("committed word"), &packed);
-+                let t = Instant::now();
-+                let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
-+                let (claim, responses) = bridge::prove(
-+                    self.circuit,
-+                    self.layout,
-+                    &packed,
-+                    &inner.proof.wire(&inner.chals),
-+                    inner.q_full,
-+                    &pads,
-+                    helpers,
-+                    channel,
-+                )?;
-+                wire::write_inner(&mut proof, log, INNER, &inner.proof, &responses)?;
-+                inner_bridge_ms = t.elapsed().as_secs_f64() * 1000.;
-+                Ok(Application::Prove(claim))
-+            },
-+            z,
-+        )?;
-         let Wire::Write(outer) = io.wire else {
-             unreachable!()
-         };
-@@ -393,7 +403,7 @@
++        self.outer.execute(&mut io, word, z, |channel, word| {
+             let witness = WitnessView::committed(word, &packed);
+             let t = Instant::now();
+             let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
+@@ -336,7 +342,7 @@
      use super::*;
      use crate::recovery::parse_public_words;
 
@@ -407,7 +370,7 @@
 
      #[test]
      fn domain_seed_matches_fixture() {
-@@ -660,7 +670,7 @@
+@@ -609,7 +615,7 @@
          assert_eq!(vector, VECTOR);
          key.verify(&public, &proof)?;
          crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
@@ -416,7 +379,7 @@
              let mut wrong_tag = proof.clone();
              wrong_tag[..4].copy_from_slice(tag);
              assert!(key.verify(&public, &wrong_tag).is_err());
-@@ -676,7 +686,7 @@
+@@ -625,7 +631,7 @@
 
          // Magic, inner, bridge, root, anchor, mask, polynomial, slope,
          // fresh endpoints, fold nonce, later links, terminal and path.
@@ -425,7 +388,7 @@
          let anchor = root + 32;
          let mu = anchor + outer::STAGES[0].anchors * 16;
          let round = mu + 18;
-@@ -686,6 +696,7 @@
+@@ -635,6 +641,7 @@
          for at in [
              0,
              4,

@@ -26,7 +26,7 @@ fn check(key: &Key, pos: &[Vec<usize>; 3], rng: &mut Rng) -> Result<(), String> 
         weights: rng.point(schedule.total_masks),
     };
     let mut q = vec![F128::ZERO; schedule.word_len()];
-    let mut ids = schedule.marked_addresses();
+    let mut ids: Vec<_> = schedule.marked_addresses().collect();
     for (&i, &v) in ids.iter().zip(&weights.weights) {
         q[i] = v
     }

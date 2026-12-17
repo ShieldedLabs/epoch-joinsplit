@@ -205,17 +205,21 @@ witness and inner/bridge work.
 
 | Variant | Outer ms | Full prover ms | Verifier ms |
 |---|---:|---:|---:|
-| RSM2 with release check | 85.50 | 177.53 | 7.54 |
-| TS02 prototype without release check | 74.78 | 165.16 | 7.12 |
+| RSM2 with release check | 82.400 | 170.649 | 6.665 |
+| TS02 prototype without release check | 76.116 | 166.031 | 6.706 |
 
-The 32 measured runs per variant used fresh randomness. Treat the small
-verifier difference as noise. Unit tests include an extra full replay
-in the old audit, so timing those would overstate the savings.
+The 32 measured runs per variant used fresh randomness. In an earlier
+run that overlapped with other checks, the respective outer medians
+were 87.394 and 81.749 ms and the full medians were 180.295 and
+179.127 ms. The outer time improved in both runs. The end-to-end
+difference was small compared with run-to-run variation. Unit tests
+include an extra full replay in the RSM2 audit, so timing those would
+overstate the savings.
 
 [ts02.patch](ts02.patch) contains the isolated experiment, including a
 new domain, wire tag and fixture. It bypasses the audit in the scratch
 sender. The original rank module is deliberately left available for
-comparison and its unused constructor can produce a warning. Do not use
+comparison, which produces unused code warnings. Do not use
 this experimental wire to issue proofs. To repeat the comparison after
 `./check prepare`, run the following from the repository root.
 
