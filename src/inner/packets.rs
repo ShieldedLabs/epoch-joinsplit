@@ -6,7 +6,6 @@ use crate::field::F128;
 use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
 use crate::r1cs::circuit::CircuitLayout;
-use crate::r1cs::forward::ForwardSide;
 use rayon::prelude::*;
 
 /// Each column starts as packed u64 constraint values. The first fold replaces
@@ -20,12 +19,33 @@ impl PacketColumns {
     pub fn evaluate(circuit: &CircuitLayout, witness: WitnessView<'_>) -> Self {
         let mut columns =
             std::array::from_fn(|_| PhaseBuffer::zeroed_field(circuit.num_packets() / 2));
-        let plan = PacketPlan::new(circuit, witness);
-        plan.store(columns.each_mut().map(|v| F128::words_mut(v)));
-        Self {
-            columns,
-            live: plan.live,
+        // Invocation widths and starting offsets are dyadically aligned,
+        // so a tile at least as wide as each invocation never splits one.
+        let mut tile = 8192;
+        let mut live = 0;
+        for g in &circuit.groups {
+            let width = circuit.defs[g.chip_idx].packets();
+            tile = tile.max(width);
+            live = live.max(g.packet_base + g.invocations * width);
         }
+
+        // Fresh zeroed columns preserve gaps and trailing padding.
+        let [a, b, c] = columns.each_mut().map(|v| F128::words_mut(v));
+        (
+            a.par_chunks_mut(tile),
+            b.par_chunks_mut(tile),
+            c.par_chunks_mut(tile),
+        )
+            .into_par_iter()
+            .take(live.div_ceil(tile))
+            .enumerate()
+            .for_each_init(Vec::new, |scratch, (i, (a, b, c))| {
+                evaluate_tile(circuit, witness, i * tile, a, b, scratch);
+                for ((x, y), z) in a.iter().zip(b).zip(c) {
+                    *z = *x & *y;
+                }
+            });
+        Self { columns, live }
     }
 
     pub fn words(&self) -> [&[u64]; 3] {
@@ -33,152 +53,63 @@ impl PacketColumns {
     }
 }
 
-#[derive(Default)]
-struct FrameBatch {
-    eight: Vec<[u64; 8]>,
-    four: Vec<[u64; 4]>,
-    two: Vec<[u64; 2]>,
-}
+const BATCH: usize = 8;
 
-struct PacketPlan<'a> {
-    circuit: &'a CircuitLayout,
-    witness: WitnessView<'a>,
-    tile: usize,
-    live: usize,
-    programs: Vec<Option<[&'a ForwardSide; 2]>>,
-}
-impl<'a> PacketPlan<'a> {
-    fn new(circuit: &'a CircuitLayout, witness: WitnessView<'a>) -> Self {
-        // Both the invocation width and its logical base are dyadically aligned.
-        // A tile boundary therefore never splits an invocation.
-        let mut tile = 8192;
-        let mut live = 0;
-
-        let mut programs: Vec<_> = (0..circuit.defs.len()).map(|_| None).collect();
-        for g in &circuit.groups {
-            programs[g.chip_idx].get_or_insert_with(|| {
-                let chip = &circuit.defs[g.chip_idx];
-                [chip.local_a.forward(), chip.local_b.forward()]
-            });
-            let width = circuit.defs[g.chip_idx].packets();
-            tile = tile.max(width);
-            live = live.max(g.packet_base + g.invocations * width);
-        }
-        tile = tile.min(circuit.num_packets());
-        Self {
-            circuit,
-            witness,
-            tile,
-            live,
-            programs,
-        }
-    }
-    // Transpose a batch of frame invocations so each operand instruction
-    // reads all N witness values together. The output stays in packet order.
-    fn batch<const N: usize>(
-        &self,
-        g: &crate::r1cs::circuit::ChipGroup,
-        offset: usize,
-        unit: u64,
-        dst: [&mut [u64]; 2],
-        interleaved: &mut Vec<[u64; N]>,
-    ) {
-        let chip = &self.circuit.defs[g.chip_idx];
+fn evaluate_tile(
+    circuit: &CircuitLayout,
+    witness: WitnessView<'_>,
+    start: usize,
+    a: &mut [u64],
+    b: &mut [u64],
+    scratch: &mut Vec<[u64; BATCH]>,
+) {
+    let unit = witness.pair(0).lo() & 1;
+    for g in &circuit.groups {
+        let chip = &circuit.defs[g.chip_idx];
         let width = chip.packets();
-        let first = (offset - g.packet_base) / width;
-        interleaved.resize(chip.used_words, [0; N]);
-        for j in 0..N {
-            let frame = self.witness.frame_words(
-                g.word_base + (first + j) * chip.word_stride(),
+        let lo = start.max(g.packet_base);
+        let hi = (start + a.len()).min(g.packet_base + g.invocations * width);
+        if lo >= hi {
+            continue;
+        }
+        let first = (lo - g.packet_base) / width;
+        let count = (hi - lo) / width;
+        let frame = |i| {
+            witness.frame_words(
+                g.word_base + (first + i) * chip.word_stride(),
                 chip.used_words,
-            );
-            for (v, &w) in interleaved.iter_mut().zip(frame) {
-                v[j] = w;
-            }
-        }
-        let programs = self.programs[g.chip_idx].unwrap();
-        for (side, out) in programs.into_iter().zip(dst) {
-            side.emit_lanes(interleaved, unit, |k, values| {
-                for j in 0..N {
-                    out[j * width + k] = values[j];
-                }
-            });
-        }
-    }
+            )
+        };
+        let mut sides = [
+            (chip.local_a.forward(), &mut a[lo - start..hi - start]),
+            (chip.local_b.forward(), &mut b[lo - start..hi - start]),
+        ];
 
-    fn read(&self, index: usize, a: &mut [u64], b: &mut [u64], scratch: &mut FrameBatch) {
-        let unit = self.witness.pair(0).lo() & 1;
-        let start = index * self.tile;
-        for g in &self.circuit.groups {
-            let chip = &self.circuit.defs[g.chip_idx];
-            let width = chip.packets();
-            let lo = start.max(g.packet_base);
-            let hi = (start + self.tile).min(g.packet_base + g.invocations * width);
-            if lo >= hi {
-                continue;
+        // Transpose full batches so each instruction reads eight invocations
+        // together. A short tail uses the same compiled program directly.
+        let mut i = 0;
+        while i + BATCH <= count {
+            scratch.resize(chip.used_words, [0; BATCH]);
+            for j in 0..BATCH {
+                for (v, &w) in scratch.iter_mut().zip(frame(i + j)) {
+                    v[j] = w;
+                }
             }
-            let [side_a, side_b] = self.programs[g.chip_idx].as_ref().unwrap();
-            let mut offset = lo;
-            while hi - offset >= 8 * width {
-                let base = offset - start;
-                self.batch(
-                    g,
-                    offset,
-                    unit,
-                    [&mut a[base..], &mut b[base..]],
-                    &mut scratch.eight,
-                );
-                offset += 8 * width;
+            for (side, out) in &mut sides {
+                side.emit_lanes(scratch, unit, |k, values| {
+                    for j in 0..BATCH {
+                        out[(i + j) * width + k] = values[j];
+                    }
+                });
             }
-            if hi - offset >= 4 * width {
-                let base = offset - start;
-                self.batch(
-                    g,
-                    offset,
-                    unit,
-                    [&mut a[base..], &mut b[base..]],
-                    &mut scratch.four,
-                );
-                offset += 4 * width;
-            }
-            if hi - offset >= 2 * width {
-                let base = offset - start;
-                self.batch(
-                    g,
-                    offset,
-                    unit,
-                    [&mut a[base..], &mut b[base..]],
-                    &mut scratch.two,
-                );
-                offset += 2 * width;
-            }
-            if offset < hi {
-                let invocation = (offset - g.packet_base) / width;
-                let words = self.witness.frame_words(
-                    g.word_base + invocation * chip.word_stride(),
-                    chip.used_words,
-                );
-                let local = offset - start;
-                side_a.emit(words, unit, &mut a[local..local + width]);
-                side_b.emit(words, unit, &mut b[local..local + width]);
+            i += BATCH;
+        }
+        for j in i..count {
+            let words = frame(j);
+            for (side, out) in &mut sides {
+                side.emit(words, unit, &mut out[j * width..(j + 1) * width]);
             }
         }
-    }
-
-    /// Fresh zeroed columns preserve gaps between groups and trailing padding.
-    /// For an honest witness C equals A & B. The switch still binds the actual C forms.
-    fn store(&self, [a, b, c]: [&mut [u64]; 3]) {
-        a.par_chunks_mut(self.tile)
-            .zip(b.par_chunks_mut(self.tile))
-            .zip(c.par_chunks_mut(self.tile))
-            .take(self.live.div_ceil(self.tile))
-            .enumerate()
-            .for_each_init(FrameBatch::default, |interleaved, (i, ((a, b), c))| {
-                self.read(i, a, b, interleaved);
-                for ((x, y), z) in a.iter().zip(b).zip(c) {
-                    *z = *x & *y;
-                }
-            });
     }
 }
 
