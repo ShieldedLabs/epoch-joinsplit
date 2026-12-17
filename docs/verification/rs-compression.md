@@ -144,9 +144,30 @@ used by `Tree.batch`, checks the expected root and advances the reader by
 32 bytes per sibling. [Opening.lean](../../verification/Rust/Opening.lean)
 composes the production field read and authentication with any continuation
 of `Opening.authenticate`. The continuation sees the channel state after
-the fields and the shared history after the Merkle queries. The caller
-still needs to establish the path, positions, values and dimensions,
-and absorb the returned digests in order.
+the fields and the shared history after the Merkle queries.
+
+[StageCalls.lean](../../verification/Rust/StageCalls.lean) inverts a
+successful translated `verify_open_stage` call. [StageOpening.lean](../../verification/Rust/StageOpening.lean)
+proves that both branches use the correct lane count and resume the
+channel after [sibling absorption](../../verification/Rust/Siblings.lean).
+Given the schedule, path, root, prior message and aligned input,
+
+* [StageLink.lean](../../verification/Rust/StageLink.lean) matches both
+  nonterminal openings to `Linkage.disclose` up to the weight nonce.
+  It identifies the sorted positions, the values read from the proof,
+  the next unread byte and the complete oracle history.
+* [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
+  terminal opening to `Last.authenticate` given a pointwise identity
+  between Rust evaluation and the terminal RS code. It returns the
+  mathematical terminal test. The actual Rust equality check remains
+  to be connected. [Subfield.lean](../../verification/Rust/Subfield.lean)
+  and [TerminalValues.lean](../../verification/Rust/TerminalValues.lean)
+  prove the native weighted sum given the coordinates and weights,
+  including delayed reduction and the order of evaluations.
+
+The two loops over terminal positions and sibling digests are methods
+on the domain and channel. This isolates their borrows for Aeneas.
+The sibling slice borrows the original proof buffer throughout.
 
 ### Outstanding obligations
 

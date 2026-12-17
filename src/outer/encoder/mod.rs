@@ -165,10 +165,6 @@ impl Encoder {
         butterfly::descend(&self.domain, width, pos, 6, out);
     }
 
-    pub fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
-        self.domain.terminal_value(word, pos)
-    }
-
     #[cfg(test)]
     fn transpose(&self, q: &[usize], weights: &[F128], folds: &[F128]) -> Vec<F128> {
         let mut result = vec![F128::ZERO; self.shape.k >> folds.len()];

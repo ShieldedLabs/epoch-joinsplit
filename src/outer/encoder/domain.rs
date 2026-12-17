@@ -43,7 +43,17 @@ impl Domain {
         out
     }
 
-    pub fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
+    pub(crate) fn terminal_values(&self, word: &[F128], positions: &[usize]) -> Vec<F128> {
+        let mut values = Vec::with_capacity(positions.len());
+        let mut i = 0;
+        while i < positions.len() {
+            values.push(self.terminal_value(word, positions[i]));
+            i += 1;
+        }
+        values
+    }
+
+    fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
         let coords = self.coords(pos, 0, self.tw.len());
         let weights = crate::eq::monomial_weights_gf64(&coords);
         let mut acc = crate::field::PrecompGf64::new(0).mul_unred(F128::ZERO);

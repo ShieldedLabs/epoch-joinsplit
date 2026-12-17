@@ -44,6 +44,12 @@ roots=(
     --include crate::field::gf8::friendly_coords
     --start-from crate::inner::replay::verify_inner_transcript
     --start-from crate::composition::bridge::verify_crossing
+    --include crate::field::gf128::UnredGf64
+    --include crate::field::gf128::PrecompGf64
+    --include crate::field::gf128::Gf64Reducer
+    --include 'crate::field::gf128::_::add'
+    --include 'crate::field::gf128::_::mul_unred'
+    --start-from crate::outer::protocol::verify_open_stage
     --start-from crate::outer::opening::authenticate
     --start-from crate::outer::exchange::read_and_observe_fields
     --start-from crate::outer::exchange::read_fold_coins
@@ -89,6 +95,7 @@ for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields Ent
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire \
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
     Anchors First OuterFields OuterDraw Opening History Ordered Resume \
+    Subfield TerminalValues Siblings StageCalls StageOpening StageLink StageLast \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator InnerAlgebraic BridgeDraw Crossing Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"

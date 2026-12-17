@@ -455,6 +455,14 @@ impl<O: CompressionOracle> OracleChannel<O> {
         self.observe_bytes(digest);
     }
 
+    pub(crate) fn observe_digests(&mut self, siblings: &[[u8; 32]]) {
+        let mut i = 0;
+        while i < siblings.len() {
+            self.observe_digest(&siblings[i]);
+            i += 1;
+        }
+    }
+
     pub(crate) fn verify_positions(
         &mut self,
         nonce: u64,

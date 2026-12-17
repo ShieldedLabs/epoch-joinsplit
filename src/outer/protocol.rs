@@ -197,10 +197,7 @@ fn verify_open_stage<O: CompressionOracle>(
         return Err("invalid outer query positions");
     }
     let values = match terminal {
-        Some(h) => positions
-            .iter()
-            .map(|&i| code.terminal_value(h, i))
-            .collect(),
+        Some(h) => code.domain.terminal_values(h, &positions),
         None => exchange::read_and_observe_fields(reader, channel, s.queries)?,
     };
     let fronts = exchange::read_and_observe_fields(reader, channel, (s.width() - 1) * s.queries)?;
@@ -216,9 +213,7 @@ fn verify_open_stage<O: CompressionOracle>(
         root,
     )
     .ok_or("outer authentication failed")?;
-    for sibling in siblings {
-        channel.observe_digest(sibling);
-    }
+    channel.observe_digests(siblings);
     Ok((positions, values))
 }
 

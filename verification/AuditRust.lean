@@ -1,6 +1,7 @@
 import Checks
 import Rust.Knowledge
-import Rust.Opening
+import Rust.StageLink
+import Rust.StageLast
 import Rust.OuterFields
 import Rust.OuterDraw
 import Rust.FriendlyPoint
@@ -48,6 +49,12 @@ open Ironwood.Verifier.Rust
 #check OuterMerkle.inverse
 #check OuterMerkle.authenticate_eq
 #check OuterMerkle.opening
+#check Wire.query
+#check Native.terminal_value
+#check Native.terminal_values
+#print Stage.Parameters
+#check Stage.link
+#check Stage.last
 #check Wire.initial
 #check Wire.positions
 #check Wire.finish
@@ -87,6 +94,9 @@ run_cmd auditAxioms [
   ``OuterMerkle.toDigest_inj, ``OuterMerkle.digest_eq_spec, ``OuterMerkle.hash_parent_with_eq,
   ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,
   ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq, ``OuterMerkle.opening,
+  ``Wire.following_fields, ``Wire.query, ``OuterMerkle.resume_eq, ``OuterMerkle.reset,
+  ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
+  ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
