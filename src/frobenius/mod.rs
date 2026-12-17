@@ -7,15 +7,16 @@ pub(crate) mod evaluate;
 mod profile;
 
 use crate::eq::{eq_range, eq_table, eq_table_scaled};
-use crate::field::{F128, UnredAcc, apply_byte_table, build_byte_table, fill_byte_table};
+use crate::field::{F128, UnredAcc, apply_byte_table, build_byte_table, dot, fill_byte_table};
 use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
-use crate::r1cs::circuit::{CircuitLayout, Port};
+use crate::r1cs::circuit::CircuitLayout;
 use algebra::{
     FrobTables, bit_sums, encode_omega, switch_basis, tower_poly_mul, tower_poly_mul_adj,
 };
 use profile::LaneContext;
 use rayon::prelude::*;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug)]
 pub struct PublicFunctional {
@@ -34,12 +35,6 @@ struct ChannelAccum {
 }
 
 impl ChannelAccum {
-    pub fn with_capacity(cap: usize) -> Self {
-        Self {
-            entries: Vec::with_capacity(cap),
-        }
-    }
-
     #[inline]
     pub fn add(&mut self, m: usize, val: F128) {
         if val != F128::ZERO {
@@ -68,190 +63,91 @@ thread_local! {
         std::cell::RefCell::new(Box::new([[F128::ZERO; 256]; 16]));
 }
 
-const NUM_SHARED_CHANNELS: usize = 42;
-
-/// Build the 128-bit lane profile for shared Copy channel `ch_idx` (`0..42`):
-/// - `0`: bits `0..64`   <- `lw_a[0..64]` (`lo64`)
-/// - `1`: bits `64..128` <- `lw_a[0..64]` (`hi64`)
-/// - `2 + 2*q + d` (`q in 0..4`, `d in 0..2`): bits `32*q .. 32*(q+1)` <- `lw_a[32*d .. 32*(d+1)]`
-/// - `10 + 4*q8 + d4` (`q8 in 0..8`, `d4 in 0..4`): bits `16*q8 .. 16*(q8+1)` <- `lw_a[16*d4 .. 16*(d4+1)]`
-fn shared_channel_profile(lw_a: &[F128; 64], ch_idx: usize) -> [F128; 128] {
-    let mut prof = [F128::ZERO; 128];
-    match ch_idx {
-        0 => prof[0..64].copy_from_slice(lw_a),
-        1 => prof[64..128].copy_from_slice(lw_a),
-        2..=9 => {
-            let rem = ch_idx - 2;
-            let q = rem >> 1;
-            let d = rem & 1;
-            prof[32 * q..32 * (q + 1)].copy_from_slice(&lw_a[32 * d..32 * (d + 1)]);
-        }
-        _ => {
-            let rem = ch_idx - 10;
-            let q8 = rem >> 2;
-            let d4 = rem & 3;
-            prof[16 * q8..16 * (q8 + 1)].copy_from_slice(&lw_a[16 * d4..16 * (d4 + 1)]);
-        }
-    }
-    prof
-}
-
-fn channel_profile(circuit: &CircuitLayout, weights: &[F128; 64], channel: usize) -> [F128; 128] {
-    if channel < NUM_SHARED_CHANNELS {
-        return shared_channel_profile(weights, channel);
-    }
-    let [src, dst, len] = circuit.extra_copy_shapes[channel - NUM_SHARED_CHANNELS].map(usize::from);
-    let mut profile = [F128::ZERO; 128];
-    profile[src..src + len].copy_from_slice(&weights[dst..dst + len]);
-    profile
-}
-
 type Tile = (usize, [F128; 128]);
 const EMPTY_TILE: Tile = (0, [F128::ZERO; 128]);
 
-struct CopyDecomposition {
-    pub channels: Vec<ChannelAccum>,
-    pub d_pin0: F128,
-    pub sparse_tiles: Vec<PhaseBuffer<Tile>>,
+/// A run copies consecutive bits of a packed witness word to packet lanes.
+/// Keep the actual mapping as the key, including for whole and half words.
+type Shape = [usize; 3]; // source bit, destination lane, length
+
+struct CopyProfiles {
+    aligned: BTreeMap<Shape, ChannelAccum>,
+    repeated: Vec<ChannelAccum>,
+    direct: PhaseBuffer<Tile>,
 }
 
-fn decompose_copy_ports(circuit: &CircuitLayout, func: &PublicFunctional) -> CopyDecomposition {
-    let weights = eq_table_scaled(&func.port_point, func.delta);
-    let ports = circuit.ports.iter();
-    let mut channels = empty_channels(circuit, circuit.whole_ports * 2 + 1024);
-    // Coalesce sparse bit copies by destination as we walk the ports.
-    // Zero in the index means unseen. Tile zero is the public unit.
-    const BLOCK: usize = 256;
-    let mut index = PhaseBuffer::filled(circuit.num_words() / 2, 0u32);
-    let mut sparse_tiles = vec![PhaseBuffer::filled(BLOCK, EMPTY_TILE)];
-    let mut used = 1;
-    let d_pin0 = visit_copy_terms(ports, &weights, func, |m, profile, weight| match profile {
-        CopyProfile::Channel(c) => channels[c].add(m, weight),
-        CopyProfile::Bit(bit) => {
-            if index[m] == 0 {
-                if used % BLOCK == 0 {
-                    sparse_tiles.push(PhaseBuffer::filled(BLOCK, EMPTY_TILE));
-                }
-                index[m] = used as u32;
-                sparse_tiles[used / BLOCK][used % BLOCK].0 = m;
-                used += 1;
-            }
-            let i = index[m] as usize;
-            let dst = &mut sparse_tiles[i / BLOCK][i % BLOCK].1[bit];
-            *dst = dst.xor(weight);
-        }
-    });
-    sparse_tiles
-        .last_mut()
-        .unwrap()
-        .truncate((used - 1) % BLOCK + 1);
-
-    CopyDecomposition {
-        channels,
-        d_pin0,
-        sparse_tiles,
-    }
-}
-
-enum CopyProfile {
-    Channel(usize),
-    Bit(usize),
-}
-
-fn visit_copy_terms<'a>(
-    ports: impl Iterator<Item = Port<'a>>,
-    weights: &[F128],
+fn copy_profiles(
+    circuit: &CircuitLayout,
     func: &PublicFunctional,
-    mut emit: impl FnMut(usize, CopyProfile, F128),
-) -> F128 {
-    let mut const_lane_acc = [F128::ZERO; 64];
-
-    for (port, &wp) in ports.zip(weights) {
+    ctx: &LaneContext,
+) -> CopyProfiles {
+    let weights = eq_table_scaled(&func.port_point, func.delta);
+    let mut aligned = BTreeMap::<Shape, ChannelAccum>::new();
+    let mut repeated: Vec<_> = circuit
+        .extra_copy_shapes
+        .iter()
+        .map(|_| ChannelAccum::default())
+        .collect();
+    let mut sparse = Vec::new();
+    let mut unit = UnredAcc::default();
+    for (port, weight) in circuit.ports.iter().zip(weights) {
         if port.const_mask != 0 {
-            let mut m = port.const_mask;
-            while m != 0 {
-                let k = m.trailing_zeros() as usize;
-                const_lane_acc[k] = const_lane_acc[k].xor(wp);
-                m &= m - 1;
-            }
+            unit.mac(weight, ctx.lane_sum(port.const_mask));
         }
-        for &w in port.words {
-            let wu = w as usize;
-            emit(wu >> 1, CopyProfile::Channel(wu & 1), wp);
+        for &word in port.words {
+            let w = word as usize;
+            aligned
+                .entry([64 * (w % 2), 0, 64])
+                .or_default()
+                .add(w / 2, weight);
         }
-        for r in port.runs.iter() {
-            let wu = r.word as usize;
-            if let Some(id) = r.shared_shape {
-                emit(
-                    wu >> 1,
-                    CopyProfile::Channel(NUM_SHARED_CHANNELS + usize::from(id.get()) - 1),
-                    wp,
-                );
+        for run in port.runs.iter() {
+            let w = run.word as usize;
+            if let Some(id) = run.shared_shape {
+                repeated[usize::from(id.get()) - 1].add(w / 2, weight);
                 continue;
             }
-            let mut src = r.src_bit as usize;
-            let mut dst = r.dst_lane as usize;
-            let mut remaining = r.len as usize;
-            while remaining > 0 {
-                // A long copy can cross several of the existing shared channels.
-                // A 48-bit aligned copy uses one 32-bit and one 16-bit channel.
-                let aligned = src | dst;
-                let (len, channel) = if remaining == 64 {
-                    (64, wu & 1)
-                } else if remaining >= 32 && aligned & 31 == 0 {
-                    (32, 2 + 2 * (((wu & 1) << 1) + src / 32) + dst / 32)
-                } else if remaining >= 16 && aligned & 15 == 0 {
-                    (16, 10 + 4 * (((wu & 1) << 2) + src / 16) + dst / 16)
-                } else {
-                    let w_bit = wp.mul(func.lane_weights[dst]);
-                    emit(wu >> 1, CopyProfile::Bit(((wu & 1) << 6) + src), w_bit);
-                    src += 1;
-                    dst += 1;
-                    remaining -= 1;
-                    continue;
-                };
-                emit(wu >> 1, CopyProfile::Channel(channel), wp);
-                src += len;
-                dst += len;
-                remaining -= len;
-            }
-        }
-    }
-
-    let mut d_pin0 = F128::ZERO;
-    for k in 0..64 {
-        if const_lane_acc[k] != F128::ZERO {
-            d_pin0 = d_pin0.xor(const_lane_acc[k].mul(func.lane_weights[k]));
-        }
-    }
-
-    d_pin0
-}
-
-fn empty_channels(circuit: &CircuitLayout, whole_capacity: usize) -> Vec<ChannelAccum> {
-    (0..NUM_SHARED_CHANNELS + circuit.extra_copy_shapes.len())
-        .map(|idx| {
-            if idx < 2 {
-                ChannelAccum::with_capacity(whole_capacity)
+            let src = 64 * (w % 2) + run.src_bit as usize;
+            let dst = run.dst_lane as usize;
+            let len = run.len as usize;
+            let shape = [src, dst, len];
+            if matches!(len, 16 | 32 | 64) && (src | dst) % len == 0 {
+                aligned.entry(shape).or_default().add(w / 2, weight);
             } else {
-                ChannelAccum::default()
+                sparse.push((w / 2, shape, weight));
             }
-        })
-        .collect()
+        }
+    }
+
+    // Rare shapes share a tile by word instead of a table by shape. Sorting
+    // lets us allocate exactly one tile per distinct word, plus the unit.
+    sparse.sort_unstable_by_key(|&(m, ..)| m);
+    let runs = || sparse.chunk_by(|a, b| a.0 == b.0);
+    let mut direct = PhaseBuffer::filled(1 + runs().count(), EMPTY_TILE);
+    direct[0].1[0] = unit.reduce();
+    for ((m, tile), group) in direct[1..].iter_mut().zip(runs()) {
+        *m = group[0].0;
+        for &(_, [src, dst, len], weight) in group {
+            for i in 0..len {
+                tile[src + i] = tile[src + i].xor(weight.mul(func.lane_weights[dst + i]));
+            }
+        }
+    }
+    CopyProfiles {
+        aligned,
+        repeated,
+        direct,
+    }
 }
 
-// ============================================================================
-// Two-Phase `PreparedFrobenius` State & Kernels
-// ============================================================================
-
-struct FactoredGroupPrep {
+struct RepeatedGroup {
     base_m: usize,
     stride_m: usize,
     alpha: Vec<F128>,
-    active_p_hloc: PhaseBuffer<Tile>,
+    tiles: PhaseBuffer<Tile>,
 }
 
-struct SharedChannelPrep {
+struct SharedProfile {
     active_weights: Vec<(usize, F128)>,
     h_lane: [F128; 128],
 }
@@ -260,9 +156,9 @@ struct SharedChannelPrep {
 /// the seven switching challenges. The retained profiles contain no witness values.
 pub struct PreparedFrobenius {
     n128: usize,
-    factored_groups: Vec<FactoredGroupPrep>,
-    channels: Vec<SharedChannelPrep>,
-    h_tiles: Vec<PhaseBuffer<Tile>>,
+    repeated_groups: Vec<RepeatedGroup>,
+    channels: Vec<SharedProfile>,
+    direct_tiles: Vec<PhaseBuffer<Tile>>,
 }
 
 fn xor_columns(mut a: [F128; 128], b: [F128; 128]) -> [F128; 128] {
@@ -279,125 +175,82 @@ pub(crate) fn prepare_frobenius(
     witness: WitnessView<'_>,
     func: &PublicFunctional,
 ) -> ([F128; 128], PreparedFrobenius) {
-    let copy = decompose_copy_ports(circuit, func);
-    let lane_ctx = LaneContext::new(func);
-    let ft = FrobTables::global();
-    let n128 = circuit.num_words() / 2;
     assert_eq!(func.pkt_point.len(), circuit.packet_log as usize);
     assert_eq!(func.port_point.len(), circuit.port_log as usize);
-    let CopyDecomposition {
-        channels: mut ch_accums,
-        mut d_pin0,
-        mut sparse_tiles,
-    } = copy;
-
+    let lane_ctx = LaneContext::new(func);
+    let ft = FrobTables::global();
+    let CopyProfiles {
+        mut aligned,
+        repeated,
+        mut direct,
+    } = copy_profiles(circuit, func, &lane_ctx);
     let mut h_global = [F128::ZERO; 128];
-    let mut factored_groups = Vec::new();
-    let mut h_tiles = Vec::new();
+    let mut repeated_groups = Vec::new();
+    let mut direct_tiles = Vec::new();
 
-    // Each group can transpose and consume its local operands independently.
-    // The indexed collection preserves circuit order for the shared channels.
-    const FACTORED_MIN: usize = 6;
+    // Each group consumes its local operands independently. Keep the
+    // indexed collection in circuit order when merging shared profiles.
     let groups: Vec<_> = circuit
         .groups
         .par_iter()
         .map(|g| {
             let chip = &circuit.defs[g.chip_idx];
-            let base_m = g.word_base / 2;
-            let stride_m = chip.word_stride() / 2;
-            let m_invs = g.invocations;
-
-            let cp_log = chip.packet_log as usize;
-            let x_loc = eq_table(&func.pkt_point[..cp_log]);
-            let high_base = g.packet_base >> cp_log;
-            let alpha = eq_range(&func.pkt_point[cp_log..], high_base, m_invs);
-
-            let (prof, frame) = lane_ctx.transpose(chip, &x_loc);
-            let pair = |f: usize, p: usize| witness.values[base_m + f * stride_m + p];
-            if m_invs >= FACTORED_MIN {
-                let mut tiles = frame.into_active_words();
-                let mut part = [F128::ZERO; 128];
-                for batch in tiles.chunks_mut(4) {
-                    let sums = bit_sums(alpha.iter().enumerate().map(|(f, &a)| {
-                        let words: [F128; 4] = std::array::from_fn(|i| {
-                            batch.get(i).map_or(F128::ZERO, |t| pair(f, t.0))
-                        });
-                        (a, words)
-                    }));
-                    for ((_, tile), sum) in batch.iter_mut().zip(&sums) {
-                        *tile = ft.dual_bit_columns(tile);
-                        part = xor_columns(part, tower_poly_mul(sum, tile));
-                    }
-                }
-                return (prof, alpha, part, tiles);
-            }
-
-            // Short groups retain one scaled tile per invocation.
-            let active_words = frame.active_words();
-            let mut tiles = PhaseBuffer::filled(active_words.len() * m_invs, EMPTY_TILE);
-            let mut acc = [UnredAcc::default(); 128];
-            for (i, &(p, ref lanes)) in active_words.iter().enumerate() {
-                for (f, &a) in alpha.iter().enumerate() {
-                    let tile = &mut tiles[i * m_invs + f];
-                    let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
-                    *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
-                    let w = pair(f, p);
-                    if w != F128::ZERO {
-                        for (sum, &v) in acc.iter_mut().zip(&tile.1) {
-                            sum.mac(w, v);
-                        }
-                    }
-                }
-            }
-            (prof, alpha, acc.map(|a| a.reduce()), tiles)
-        })
-        .collect();
-    for (g, (prof, alpha, part, tiles)) in circuit.groups.iter().zip(groups) {
-        let chip = &circuit.defs[g.chip_idx];
-        let m_invs = g.invocations;
-        if prof.d_pin0 != F128::ZERO {
-            let sum_a = alpha.iter().fold(F128::ZERO, |a, &x| a.xor(x));
-            d_pin0 = d_pin0.xor(sum_a.mul(prof.d_pin0));
-        }
-
-        for (f, &af) in alpha.iter().enumerate() {
-            let offset = g.word_base + f * chip.word_stride();
-            for &(word, scale) in &prof.whole64_words {
-                let w = offset + word;
-                ch_accums[w & 1].add(w >> 1, af.mul(scale));
-            }
-            for &(word, scale) in &prof.lo32_words {
-                let w = offset + word;
-                ch_accums[2 + 4 * (w & 1)].add(w >> 1, af.mul(scale));
-            }
-        }
-        if tiles.is_empty() {
-            continue;
-        }
-        h_global = xor_columns(h_global, part);
-        if m_invs >= FACTORED_MIN {
-            factored_groups.push(FactoredGroupPrep {
+            let cp = chip.packet_log as usize;
+            let local = eq_table(&func.pkt_point[..cp]);
+            let alpha = eq_range(&func.pkt_point[cp..], g.packet_base >> cp, g.invocations);
+            let (prof, frame) = lane_ctx.transpose(chip, &local);
+            let mut group = RepeatedGroup {
                 base_m: g.word_base / 2,
                 stride_m: chip.word_stride() / 2,
                 alpha,
-                active_p_hloc: tiles,
-            });
+                tiles: frame.into_active_words(),
+            };
+            // Short groups cost less as explicit tiles than as a polynomial
+            // product and a switch table for each distinct local word.
+            let contribution = (g.invocations >= 6).then(|| group.prepare(witness));
+            (prof, group, contribution)
+        })
+        .collect();
+    for (g, (prof, group, contribution)) in circuit.groups.iter().zip(groups) {
+        let stride = circuit.defs[g.chip_idx].word_stride();
+        let scale = group.alpha.iter().copied().fold(F128::ZERO, F128::xor);
+        direct[0].1[0] = direct[0].1[0].xor(scale.mul(prof.d_pin0));
+        for (words, len) in [(prof.whole64_words, 64), (prof.lo32_words, 32)] {
+            for (word, scale) in words {
+                for (f, &a) in group.alpha.iter().enumerate() {
+                    let w = g.word_base + f * stride + word;
+                    aligned
+                        .entry([64 * (w % 2), 0, len])
+                        .or_default()
+                        .add(w / 2, a.mul(scale));
+                }
+            }
+        }
+        if group.tiles.is_empty() || group.alpha.is_empty() {
+            continue;
+        }
+        if let Some(part) = contribution {
+            h_global = xor_columns(h_global, part);
+            repeated_groups.push(group);
         } else {
-            h_tiles.push(tiles);
+            direct_tiles.push(group.expand());
         }
     }
 
-    sparse_tiles[0][0].1[0] = d_pin0;
-
-    let prepared: Vec<_> = ch_accums
+    let shapes = circuit
+        .extra_copy_shapes
+        .iter()
+        .map(|shape| shape.map(usize::from));
+    let profiles: Vec<_> = aligned.into_iter().chain(shapes.zip(repeated)).collect();
+    let prepared: Vec<_> = profiles
         .into_par_iter()
-        .enumerate()
-        .filter_map(|(index, channel)| {
+        .filter_map(|([src, dst, len], channel)| {
             let active_weights = channel.into_coalesced();
             if active_weights.is_empty() {
                 return None;
             }
-            let profile = channel_profile(circuit, &func.lane_weights, index);
+            let mut profile = [F128::ZERO; 128];
+            profile[src..src + len].copy_from_slice(&func.lane_weights[dst..dst + len]);
             let h_lane = ft.dual_bit_columns(&profile);
             let sums = active_weights
                 .par_chunks(4096)
@@ -406,7 +259,7 @@ pub(crate) fn prepare_frobenius(
                 .expect("nonempty channel");
             Some((
                 tower_poly_mul(&sums, &h_lane),
-                SharedChannelPrep {
+                SharedProfile {
                     active_weights,
                     h_lane,
                 },
@@ -421,8 +274,9 @@ pub(crate) fn prepare_frobenius(
         })
         .collect();
 
-    // Convert each copy tile in place, then move it into the retained part.
-    let transpose = |tiles: &mut [(usize, [F128; 128])]| {
+    // Sparse copies and short groups are both explicit word profiles.
+    direct_tiles.push(direct);
+    let transpose = |tiles: &mut [Tile]| {
         let mut acc = [UnredAcc::default(); 128];
         for (m, tile) in tiles {
             *tile = ft.dual_bit_columns(tile);
@@ -435,40 +289,60 @@ pub(crate) fn prepare_frobenius(
         }
         acc.map(|a| a.reduce())
     };
-    let sparse = sparse_tiles
+    let sums = direct_tiles
         .par_iter_mut()
-        .map(|block| transpose(block))
-        .reduce_with(xor_columns);
-    if let Some(sums) = sparse {
-        h_global = xor_columns(h_global, sums);
-    }
-    h_tiles.extend(sparse_tiles);
+        .flat_map(|tiles| tiles.par_chunks_mut(128).map(transpose))
+        .reduce_with(xor_columns)
+        .expect("at least the public unit");
+    h_global = xor_columns(h_global, sums);
+    let trace = std::array::from_fn(|k| dot(&ft.frob_inv_e[k], &h_global));
     (
-        trace_coordinates(&h_global),
+        trace,
         PreparedFrobenius {
-            n128,
-            factored_groups,
+            n128: circuit.num_words() / 2,
+            repeated_groups,
             channels,
-            h_tiles,
+            direct_tiles,
         },
     )
 }
 
-fn trace_coordinates(h_global: &[F128; 128]) -> [F128; 128] {
-    let ft = FrobTables::global();
-    let mut u_k = [F128::ZERO; 128];
-    for k in 0..128 {
-        let mut acc = UnredAcc::default();
-        for b in 0..128 {
-            acc.mac(ft.frob_inv_e[k][b], h_global[b]);
+impl RepeatedGroup {
+    fn expand(self) -> PhaseBuffer<Tile> {
+        let n = self.alpha.len();
+        let mut expanded = PhaseBuffer::filled(self.tiles.len() * n, EMPTY_TILE);
+        for ((p, lanes), words) in self.tiles.iter().zip(expanded.chunks_exact_mut(n)) {
+            for (f, &a) in self.alpha.iter().enumerate() {
+                let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
+                words[f] = (self.base_m + f * self.stride_m + p, scaled);
+            }
         }
-        u_k[k] = acc.reduce();
+        expanded
     }
 
-    u_k
-}
+    /// Combine four local words at a time under the same invocation scales.
+    /// Retain only their dual basis columns for the switch after sampling rho.
+    fn prepare(&mut self, witness: WitnessView<'_>) -> [F128; 128] {
+        let ft = FrobTables::global();
+        let mut part = [F128::ZERO; 128];
+        for batch in self.tiles.chunks_mut(4) {
+            let sums = bit_sums(self.alpha.iter().enumerate().map(|(f, &a)| {
+                let base = self.base_m + f * self.stride_m;
+                let words: [F128; 4] = std::array::from_fn(|i| {
+                    batch
+                        .get(i)
+                        .map_or(F128::ZERO, |(p, _)| witness.values[base + p])
+                });
+                (a, words)
+            }));
+            for ((_, tile), sum) in batch.iter_mut().zip(&sums) {
+                *tile = ft.dual_bit_columns(tile);
+                part = xor_columns(part, tower_poly_mul(sum, tile));
+            }
+        }
+        part
+    }
 
-impl FactoredGroupPrep {
     /// A local word shares one switch table across all invocations.
     fn column(
         &self,
@@ -489,7 +363,7 @@ impl FactoredGroupPrep {
     fn add_to(self, output: &mut [F128], omega: &algebra::EncodedOmega) {
         let n = self.alpha.len();
         let stride = self.stride_m;
-        let tiles = &self.active_p_hloc;
+        let tiles = &self.tiles;
         let dst = &mut output[self.base_m..];
         // Direct accumulation needs no workspace. It also handles layouts
         // in which a local word extends past the invocation's stride.
@@ -533,39 +407,24 @@ impl PreparedFrobenius {
         let omega = switch_basis(ft, rho);
         let enc_omega = encode_omega(&omega);
 
-        let parallel = rayon::current_num_threads() > 1;
         let mut q_out = PhaseBuffer::zeroed_field(self.n128);
 
         // Reduce retained tiles first, while the output is still demand-zero.
         // Release them before allocating the factored groups' workspace.
         // Tiles from distinct profiles may contribute to the same word.
-        let eval = |(m, tile): &Tile| {
-            let mut sum = UnredAcc::default();
-            for (&v, &w) in tile.iter().zip(&omega) {
-                sum.mac(v, w);
-            }
-            (*m, sum.reduce())
-        };
-        let add = |(m, v): (usize, F128)| q_out[m] = q_out[m].xor(v);
-        if parallel {
-            let parts: Vec<_> = self
-                .h_tiles
-                .par_iter()
-                .flat_map(|slab| slab.par_iter().map(eval))
-                .collect();
-            drop(self.h_tiles);
-            parts.into_iter().for_each(add);
-        } else {
-            self.h_tiles
-                .iter()
-                .flat_map(|slab| slab.iter().map(eval))
-                .for_each(add);
-            drop(self.h_tiles);
+        let parts: Vec<_> = self
+            .direct_tiles
+            .par_iter()
+            .flat_map(|slab| slab.par_iter().map(|(m, tile)| (*m, dot(tile, &omega))))
+            .collect();
+        drop(self.direct_tiles);
+        for (m, value) in parts {
+            q_out[m] = q_out[m].xor(value);
         }
 
         // Repeated frame profiles. Allocate only the current group's
         // columns and release them before processing the next group.
-        for group in self.factored_groups {
+        for group in self.repeated_groups {
             group.add_to(&mut q_out, &enc_omega);
         }
 
@@ -623,18 +482,18 @@ mod tests {
         // Eight local words, including a partial final stride and a layout
         // where adjacent invocations contribute to some of the same words.
         for stride in [16, 4] {
-            let group = FactoredGroupPrep {
+            let group = RepeatedGroup {
                 base_m: 1,
                 stride_m: stride,
                 alpha: (0..129).map(value).collect(),
-                active_p_hloc: (0..8)
+                tiles: (0..8)
                     .map(|p| (p, std::array::from_fn(|i| value(128 * p + i))))
                     .collect::<Vec<_>>()
                     .into(),
             };
             let mut expected = vec![F128::ONE; 1 + 128 * stride + 8];
             let mut actual = expected.clone();
-            for (p, h) in group.active_p_hloc.iter() {
+            for (p, h) in group.tiles.iter() {
                 let table = build_byte_table(&tower_poly_mul_adj(h, &omega));
                 for (f, &a) in group.alpha.iter().enumerate() {
                     let slot = &mut expected[1 + f * stride + p];
