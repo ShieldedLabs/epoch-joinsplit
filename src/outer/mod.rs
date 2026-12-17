@@ -14,7 +14,7 @@ pub(crate) use layout::{FoldedClaim, LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-ironwood/RSM2/rs/v1";
+pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-bijective/v1";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -96,72 +96,42 @@ pub(crate) const LINK_BITS: u32 = 13;
 
 pub const METADATA_BYTES: usize = 400;
 
-#[inline]
-fn write_u64_le(buf: &mut [u8; METADATA_BYTES], pos: &mut usize, val: usize) {
-    let b = (val as u64).to_le_bytes();
-    let p = *pos;
-    let mut j = 0;
-    while j < 8 {
-        buf[p + j] = b[j];
-        j += 1;
-    }
-    *pos = p + 8;
-}
-
-pub(crate) fn stage_reserve(s: Stage) -> usize {
-    let mut max_fresh = 0usize;
-    let mut j = 0usize;
-    while j < s.fresh.len() {
-        if s.fresh[j] > max_fresh {
-            max_fresh = s.fresh[j];
-        }
-        j += 1;
-    }
-    s.queries + s.anchors + 2 * max_fresh
-}
-
-pub(crate) fn mask_specs() -> [(usize, usize); 3] {
-    [
-        (STAGES[0].fresh.len(), stage_reserve(STAGES[0])),
-        (STAGES[1].fresh.len(), stage_reserve(STAGES[1])),
-        (STAGES[2].fresh.len(), stage_reserve(STAGES[2])),
-    ]
-}
-
-#[inline]
-fn write_slice_u64_le(buf: &mut [u8; METADATA_BYTES], pos: &mut usize, vals: &[usize]) {
-    let mut j = 0usize;
-    while j < vals.len() {
-        write_u64_le(buf, pos, vals[j]);
-        j += 1;
-    }
-}
-
-fn write_stage_metadata(out: &mut [u8; METADATA_BYTES], pos: &mut usize, s: Stage) {
-    let reserve = stage_reserve(s);
-    write_u64_le(out, pos, s.k);
-    write_u64_le(out, pos, s.log_n);
-    // RSM2 reserves three zero words in each stage descriptor.
-    write_slice_u64_le(out, pos, &[0; 3]);
-    write_u64_le(out, pos, s.anchors);
-    write_u64_le(out, pos, s.fresh.len());
-    write_u64_le(out, pos, s.queries);
-    write_u64_le(out, pos, s.fold_bits as usize);
-    write_u64_le(out, pos, s.query_bits as usize);
-    write_u64_le(out, pos, reserve);
-    write_slice_u64_le(out, pos, s.fresh);
-}
-
-pub(crate) fn metadata_header() -> [u8; METADATA_BYTES] {
+// Serialize the fixed RSM2 stage descriptors. The capacity word is part
+// of the stage encoding. The actual mask prefixes are bound separately.
+fn metadata_header() -> [u8; METADATA_BYTES] {
     let mut out = [0u8; METADATA_BYTES];
-    let mut pos = 0usize;
-    write_u64_le(&mut out, &mut pos, WORD_LOG);
-    write_u64_le(&mut out, &mut pos, TERMINAL);
-    write_u64_le(&mut out, &mut pos, MASK_BITS as usize);
-    write_u64_le(&mut out, &mut pos, LINK_BITS as usize);
-    write_stage_metadata(&mut out, &mut pos, STAGES[0]);
-    write_stage_metadata(&mut out, &mut pos, STAGES[1]);
-    write_stage_metadata(&mut out, &mut pos, STAGES[2]);
+    let mut words = out.chunks_exact_mut(8);
+    let mut put = |n: usize| {
+        words
+            .next()
+            .unwrap()
+            .copy_from_slice(&(n as u64).to_le_bytes())
+    };
+    for n in [WORD_LOG, TERMINAL, MASK_BITS as usize, LINK_BITS as usize] {
+        put(n);
+    }
+    for s in STAGES {
+        let capacity = s.queries + s.anchors + 2 * s.fresh.iter().max().unwrap();
+        for n in [
+            s.k,
+            s.log_n,
+            0,
+            0,
+            0,
+            s.anchors,
+            s.fresh.len(),
+            s.queries,
+            s.fold_bits as usize,
+            s.query_bits as usize,
+            capacity,
+        ] {
+            put(n);
+        }
+        for &n in s.fresh {
+            put(n);
+        }
+    }
+    assert_eq!(words.len(), 0);
     out
 }
 
@@ -169,11 +139,16 @@ pub(crate) fn setup_digest(bytes: &[u8]) -> Option<[u8; 32]> {
     if bytes.len() != SETUP_BYTES {
         return None;
     }
-    let header = metadata_header();
+    let digest = crate::compression::derive_key_concat(
+        "epoch-ironwood/RSM2/rs/v1",
+        &metadata_header(),
+        bytes,
+    );
+    let counts = MaskSchedule::COUNTS.map(|n| (n as u32).to_le_bytes());
     Some(crate::compression::derive_key_concat(
         PROTOCOL_DOMAIN,
-        &header,
-        bytes,
+        &digest,
+        counts.as_flattened(),
     ))
 }
 
@@ -185,20 +160,7 @@ pub(crate) struct Key<'a> {
 }
 impl<'a> Key<'a> {
     pub(crate) fn new(bytes: &'a [u8], masks: &'a MaskSchedule) -> Option<Self> {
-        let Some(digest) = setup_digest(bytes) else {
-            return None;
-        };
-        #[cfg(feature = "rs-bijective")]
-        let digest = if *masks == MaskSchedule::bijective() {
-            let counts = MaskSchedule::BIJECTIVE_COUNTS.map(|n| (n as u32).to_le_bytes());
-            crate::compression::derive_key_concat(
-                "epoch-joinsplit/rs-bijective/v1",
-                &digest,
-                counts.as_flattened(),
-            )
-        } else {
-            digest
-        };
+        let digest = setup_digest(bytes)?;
         let encoders = std::array::from_fn(|i| Encoder::new(i as u16, STAGES[i]));
         Some(Self {
             masks,
@@ -246,10 +208,8 @@ fn schedule_matches_search() {
 /// An odd child needs a matching even child to vary at fixed successor.
 #[test]
 fn privacy_mask_prefixes() {
-    let masks = MaskSchedule::build(WORD_LOG, &mask_specs()).unwrap();
-
-    let counts = [534, 269, 137, 72, 457, 229, 115, 58, 823, 412, 206, 103, 54];
-
+    let masks = MaskSchedule::build();
+    let counts = MaskSchedule::COUNTS;
     assert_eq!(masks.total_masks, TERMINAL + counts.iter().sum::<usize>());
     assert_eq!(masks.total_folds, counts.len());
     for (depth, count) in counts.into_iter().enumerate() {

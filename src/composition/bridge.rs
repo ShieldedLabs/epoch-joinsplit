@@ -382,7 +382,7 @@ mod tests {
     use super::*;
     use crate::{
         inner::{InnerPowConfig, prove_inner},
-        outer::{self, MaskSchedule},
+        outer::MaskSchedule,
         r1cs::{KernelCircuit, WitnessView, pack_witness_f128, witness::write_private},
         transcript::ChainedChannel,
     };
@@ -390,10 +390,7 @@ mod tests {
     #[test]
     #[ignore = "needs the pinned circuits/recovery.iwk"]
     fn masked_batch_agrees_with_unmasked_inner() -> Result<(), String> {
-        check_batch(MaskSchedule::build(outer::WORD_LOG, &outer::mask_specs())?)
-    }
-
-    fn check_batch(schedule: MaskSchedule) -> Result<(), String> {
+        let schedule = MaskSchedule::build();
         let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
         let mut circuit = kernel.into_layout();
         let layout = CompositionLayout::compile(&mut circuit, &schedule)?;

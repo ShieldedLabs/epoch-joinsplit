@@ -16,9 +16,9 @@ set_option maxRecDepth 4096
 
 abbrev Scalar := Word →ₗ[F] F
 
-def scatter (z : Mask.Profile) : Masks z →ₗ[F] Word :=
-  (Mask.scatter z).comp (LinearMap.pi fun i : Mask.Addresses z 16 4 13 =>
-    LinearMap.proj (Mask.Weights.slot z i))
+def scatter : Masks →ₗ[F] Word :=
+  Mask.scatter.comp (LinearMap.pi fun i : Mask.Addresses 16 4 13 =>
+    LinearMap.proj (Mask.Weights.slot i))
 
 abbrev Layer (m n : ℕ) := Word →ₗ[F] Table F m n
 
@@ -99,17 +99,16 @@ abbrev S₁ := Outer.RS.initial
 abbrev S₂ := Outer.RS.middle
 abbrev S₃ := Outer.Third.schedule
 
-variable {profile : Mask.Profile}
-structure Plan (profile : Mask.Profile) where
+structure Plan where
   parent : Trees.Parent
-  weights : Masks profile
+  weights : Masks
   first : Coins S₁
   second : Coins S₂
   third : Coins S₃
 
 abbrev View := F × Disclosure S₁ × Disclosure S₂ × Disclosure S₃ × Table F 7 0
 namespace Plan
-variable (p : Plan profile)
+variable (p : Plan)
 
 def start : Input S₁ := LinearMap.id
 def middle : Input S₂ :=
@@ -119,7 +118,7 @@ def last : Input S₃ :=
 def terminal : Layer 7 0 := reduce p.third.r 0 5 le_rfl p.last
 
 def view : Word →ₗ[F] View :=
-  (Equation.dot (scatter profile p.weights)).prod
+  (Equation.dot (scatter p.weights)).prod
     ((disclose p.first Outer.RS.primary start).prod
     ((disclose p.second Outer.RS.secondary p.middle).prod
     ((disclose p.third Outer.RS.exitCode p.last).prod p.terminal)))
@@ -138,9 +137,9 @@ def tree (c : Coins s) (code : Outer.RS.Code s F) (t : Input s)
     rw [dite_eq_left hi,reads]
     exact congrArg (leaves code t w) hi.choose_spec.symm
 
-def tape : Tape profile View where
+def tape : Tape View where
   parent := p.parent
-  scatter := scatter profile
+  scatter := scatter
   view := p.view
   first := p.tree p.first Outer.RS.primary start (fun v => v.2.1) (fun _ => rfl)
   middle := p.tree p.second Outer.RS.secondary p.middle (fun v => v.2.2.1) (fun _ => rfl)
@@ -182,27 +181,4 @@ theorem solves (x : Word) (hx : c.form x = c.target) : c.form c.dummy = c.target
 
 end Claim
 
-namespace Plan
-variable (p : Plan profile) (c : Claim)
-
-/-- Compare the image of all input displacements that preserve the claim
-with the mask image. This is a rank comparison on concrete linear maps.
-It includes redundant coordinates, so no full-output-rank premise occurs. -/
-def covered : Prop :=
-  LinearMap.range (p.view.comp (LinearMap.ker c.form).subtype) ≤
-    LinearMap.range (p.view.comp (scatter profile))
-
-def pass : Prop := p.covered c ∧ p.tape.Protected
-
-/-- Once the two conditions hold, no release policy enters the argument. -/
-theorem privacy (ok : p.pass c) (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
-    (x : Word) (hx : c.form x = c.target)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
-    |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ ((a:ℝ) + b) / (2:ℝ)^128 := by
-  apply p.tape.between l D x c.dummy ok.2 _ prior cap
-  have same : x - c.dummy ∈ LinearMap.ker c.form := by
-    rw [LinearMap.mem_ker,map_sub,hx,c.solves x hx,sub_self]
-  exact ok.1 ⟨⟨_,same⟩,map_sub p.view x c.dummy⟩
-
-end Plan
 end Ironwood.Privacy.RS.Concrete

@@ -58,7 +58,6 @@ impl Entry {
         io: &mut Exchange<'_>,
         code: &Encoder,
         claim: &mut Running<'_>,
-        masks: &super::MaskSchedule,
     ) -> Result<Exit, String> {
         let s = code.shape;
         let mut folded = None;
@@ -76,7 +75,7 @@ impl Entry {
                 return Err("singular leaf projection".into());
             }
 
-            claim.record(masks, &self.anchors.live, &points, r, s.width() >> (i + 1))?;
+            claim.record(&self.anchors.live, &points, r)?;
             challenges.push(r);
             self.anchors.project(r, &slopes);
             claim.fold(&poly, r);
@@ -723,7 +722,7 @@ impl Key<'_> {
         mut claim: Running<'a>,
     ) -> Result<(), String> {
         for (i, code) in self.encoders.iter().enumerate() {
-            let exit = entry.reduce(io, code, &mut claim, self.masks)?;
+            let exit = entry.reduce(io, code, &mut claim)?;
             if let Some(next) = self.encoders.get(i + 1) {
                 let next_entry = Entry::bind(io, next, exit.folded)?;
                 let (positions, values) = entry.open(io, code, &exit.challenges, None)?;

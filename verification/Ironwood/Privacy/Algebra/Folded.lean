@@ -9,13 +9,11 @@ open DriftLab Binary Ironwood.Commitment.Address
 open scoped Classical
 variable {F Ω : Type} [Field F] [AddCommGroup Ω] [Module F Ω] {m n k : ℕ}
 
-variable (z : Profile)
-
 abbrev Addresses (m n k : ℕ) :=
-  {p : Bits n × Bits m // marked z k (flat p.1 p.2)}
+  {p : Bits n × Bits m // marked k (flat p.1 p.2)}
 
-def scatter : (Addresses z m n k → F) →ₗ[F] Table F m n where
-  toFun w i j := if h : marked z k (flat i j) then w ⟨(i,j),h⟩ else 0
+def scatter : (Addresses m n k → F) →ₗ[F] Table F m n where
+  toFun w i j := if h : marked k (flat i j) then w ⟨(i,j),h⟩ else 0
   map_add' := by intros; funext i j; split <;> simp_all
   map_smul' := by intros; funext i j; split <;> simp_all
 

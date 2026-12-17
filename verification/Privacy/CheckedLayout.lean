@@ -28,7 +28,7 @@ private theorem injective {L : Layout} : Function.Injective (key (L := L)) := by
     | congr 1 <;> omega
     | rename_i i b j d; cases b <;> cases d <;> simp_all [Bool.toNat] <;> omega
 
-variable {z : Ironwood.Privacy.Mask.Profile} (p : Checked z)
+variable (p : Checked)
 
 private theorem valid_key (j : Part p.layout) : key j < size ∧ p.entry (key j) ≠ N := by
   have aux (k : ℕ) (lo : N ≤ k) (hi : k < N+117) : k < size ∧ p.entry k ≠ N :=
@@ -55,7 +55,7 @@ private theorem physical (j : Part p.layout) : j.slot = p.slot (key j) := by
   | frob i => fin_cases i <;> rfl
   | _ => rfl
 
-theorem distinct : Distinct z p.layout := by
+theorem distinct : Distinct p.layout := by
   have addr (i : Part p.layout) : Commitment.Address.flat i.slot.1 i.slot.2 = p.entry (key i) := by
     rw [p.physical i]
     exact p.address (p.valid_key i).1 (p.valid_key i).2

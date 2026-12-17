@@ -30,13 +30,15 @@ evaluations.
 
 ## Transcript
 
-The parameter digest uses `epoch-ironwood/RSM2/rs/v1` and the
-[stage metadata](../../src/outer/mod.rs). The [channel](../../src/transcript/channel.rs)
+The parameter digest first binds the [stage metadata](../../src/outer/mod.rs)
+under `epoch-ironwood/RSM2/rs/v1`, then binds the thirteen mask prefix counts
+as little-endian 32-bit words under `epoch-joinsplit/rs-bijective/v1`.
+The [channel](../../src/transcript/channel.rs)
 binds the wire tag, kernel digest, parameter digest and inner work bits.
 The domain strings in the transcript and blinding code are fixed protocol
 inputs. Changing them would invalidate the published vector.
 The first root and two entry answers precede the inner challenges.
-The public mask weights and the private masks each cover 3,597 marked
+The public mask weights and the private masks each cover 2,248 marked
 addresses in increasing order.
 
 ## Wire
@@ -49,7 +51,7 @@ Run `python3 benchmarks/codes/recovery.py` to reproduce the cost calculation.
 
 With the [fixture](../../fixtures/recovery/README.md) and 32 private seed
 bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/rsm2.txt)
-has 80,748 bytes. Run `./check integration` after `./check prepare` to
+has 80,652 bytes. Run `./check integration` after `./check prepare` to
 reproduce this vector. These tests cover execution and rejection cases.
 
 ## Why the extra 928 bytes?
@@ -76,16 +78,15 @@ covers the new schedule in the typed Fiat–Shamir model.
 
 The prover [checks rank](../verification/rs-rank.md) on the realized
 public tape before releasing proof bytes. Failure returns an error.
-Build with `--features rs-privacy-trial` to replay the full randomized
-check as well. The wire and verifier stay the same. The
-[privacy theorem](../../verification/Privacy/RSEndToEnd.lean) assumes
-ideal challenges and Merkle oracles.
+The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean) assumes
+ideal challenges and an ideal oracle for indexed leaves. The parent hash
+can be any public deterministic function for privacy.
 
 ## Packing
 
 The committed word contains 1,048,576 field elements. The layout reserves
-the first 16,384, uses 981,904 private pairs, 1,662 mask addresses outside
-the prefix, 114 pads and three bridge helpers. This leaves 48,509 unused
+the first 16,384, uses 981,904 private pairs, 624 mask addresses outside
+the prefix, 114 pads and three bridge helpers. This leaves 49,547 unused
 elements. The public statement has 200 bytes. Its 13 packed elements are
 restored from public input. The [placement test](../../src/composition/recovery.rs)
 compares the placed witness with a dense evaluation.

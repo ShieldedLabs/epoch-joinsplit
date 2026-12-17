@@ -25,102 +25,39 @@ pub struct MaskSchedule {
 }
 
 impl MaskSchedule {
-    /// Each stage supplies its binary depth and disclosure allowance.
-    pub fn build(log_word_len: usize, stages: &[(usize, usize)]) -> Result<Self, &'static str> {
-        let mut total_folds = 0usize;
-        let mut s_idx = 0usize;
-        while s_idx < stages.len() {
-            total_folds += stages[s_idx].0;
-            s_idx += 1;
-        }
-        if total_folds == 0 || total_folds >= log_word_len || log_word_len >= usize::BITS as usize {
-            return Err("invalid mask dimensions");
-        }
-        let mut counts = Vec::with_capacity(total_folds);
-        let mut previous = 0usize;
-        // The layout budgets four common slots per fold, an entry allowance
-        // (including the preceding link) and one extra slot at each exit.
-        s_idx = 0;
-        while s_idx < stages.len() {
-            let (depth, reserve) = stages[s_idx];
-            let entry = if previous == 0 { 2 } else { 3 + previous };
-            let mut i = 0usize;
-            while i < depth {
-                let pre = if i == 0 { entry } else { 1 };
-                let exit = if i + 1 == depth { 1 } else { 0 };
-                let need = 4 + pre + (reserve << (depth - i - 1)) + exit;
-                let carry = if counts.is_empty() {
-                    0usize
-                } else {
-                    (counts[counts.len() - 1] + 1) / 2
-                };
-                let chosen = if need >= carry { need } else { carry };
-                counts.push(chosen);
-                i += 1;
-            }
-            previous = reserve;
-            s_idx += 1;
-        }
-        Self::from_counts(log_word_len, &counts)
-    }
-
-    #[cfg(feature = "rs-bijective")]
-    pub(crate) fn bijective() -> Self {
-        Self::from_counts(super::WORD_LOG, &Self::BIJECTIVE_COUNTS).expect("fixed RS prefixes")
-    }
-
-    #[cfg(feature = "rs-bijective")]
-    pub(crate) const BIJECTIVE_COUNTS: [usize; 13] =
+    pub(crate) const COUNTS: [usize; 13] =
         [456, 236, 124, 68, 319, 194, 105, 58, 216, 143, 89, 62, 50];
 
-    fn from_counts(log_word_len: usize, counts: &[usize]) -> Result<Self, &'static str> {
+    pub(crate) fn build() -> Self {
+        let counts = Self::COUNTS;
         let total_folds = counts.len();
-        let word_len = 1usize << log_word_len;
-        let terminal_len = word_len >> total_folds;
-        let block_size = 1usize << total_folds;
-        if counts.windows(2).any(|m| m[0].div_ceil(2) > m[1]) {
-            return Err("odd mask lacks even partner");
-        }
-        let last_count = counts[counts.len() - 1];
-        let minimal_window = block_size * last_count;
-        if minimal_window >= word_len {
-            return Err("mask window consumes entire word");
-        }
+        assert!(counts.windows(2).all(|m| m[0].div_ceil(2) <= m[1]));
         let mut runs = Vec::with_capacity(total_folds + 1);
-        let mut cur = 0usize;
-        let mut s = 0usize;
-        let mut sum_counts = 0usize;
-        while s < counts.len() {
-            let cnt = counts[s];
-            sum_counts += cnt;
-            let end = cnt << (s + 1);
-            if end > cur {
+        let mut start = 0;
+        for (log_stride, count) in counts.into_iter().enumerate() {
+            let end = count << (log_stride + 1);
+            if start < end {
                 runs.push(MarkRun {
-                    start: cur,
+                    start,
                     end,
-                    log_stride: s,
+                    log_stride,
                 });
-                cur = end;
+                start = end;
             }
-            s += 1;
         }
-        if word_len > cur {
-            runs.push(MarkRun {
-                start: cur,
-                end: word_len,
-                log_stride: total_folds,
-            });
-        }
-
-        let total_masks = terminal_len + sum_counts;
-
-        Ok(Self {
-            log_word_len,
+        assert!(start < super::WORD_LEN);
+        runs.push(MarkRun {
+            start,
+            end: super::WORD_LEN,
+            log_stride: total_folds,
+        });
+        Self {
+            log_word_len: super::WORD_LOG,
             total_folds,
-            minimal_window,
-            total_masks,
+            minimal_window: start,
+            total_masks: super::TERMINAL + counts.iter().sum::<usize>(),
             runs,
-        })
+        }
     }
 
     #[inline]
@@ -282,19 +219,12 @@ impl<'a> MaskWeights<'a> {
 mod tests {
     use super::*;
     use crate::{
-        eq::eq_table,
-        outer::{WORD_LOG, mask_specs, probes::dot},
-        sumcheck::fold_layer_in_place,
-        transcript::ChainedChannel,
+        eq::eq_table, outer::probes::dot, sumcheck::fold_layer_in_place, transcript::ChainedChannel,
     };
 
     #[test]
     fn public_weights_match_dense_folds() {
-        let schedule = MaskSchedule::build(WORD_LOG, &mask_specs()).unwrap();
-        check_weights(schedule, 3597);
-    }
-
-    fn check_weights(schedule: MaskSchedule, count: usize) {
+        let schedule = MaskSchedule::build();
         let mut prover = ChainedChannel::new([17; 32]);
         let mut verifier = prover;
         let weights = MaskWeights::draw(&schedule, &mut prover).unwrap();
@@ -302,7 +232,7 @@ mod tests {
         let indices: Vec<_> = (0..schedule.word_len())
             .filter(|&i| schedule.is_marked(i))
             .collect();
-        assert_eq!(indices.len(), count);
+        assert_eq!(indices.len(), 2248);
         assert!(
             schedule
                 .marked_addresses()

@@ -71,14 +71,12 @@ impl<'a> Running<'a> {
 
     pub fn record(
         &mut self,
-        masks: &MaskSchedule,
         anchors: &[Evaluation],
         fresh: &[Vec<F128>],
         r: F128,
-        lanes: usize,
     ) -> Result<(), String> {
         if let (Some(audit), Application::Prove(c)) = (&mut self.audit, &self.app) {
-            audit.record(masks, &c.q, anchors, fresh, r, lanes)?;
+            audit.record(&c.q, anchors, fresh, r)?;
         }
         Ok(())
     }

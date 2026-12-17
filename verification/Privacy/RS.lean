@@ -1,5 +1,4 @@
 import Privacy.Price
-import Ironwood.Privacy.Inversion.Mask
 import Mathlib.Tactic.Abel
 import Ironwood.Privacy.Simulation.Inner
 
@@ -13,8 +12,7 @@ open scoped Classical Bridge
 set_option synthInstance.maxSize 4096
 
 abbrev F := GF128
-abbrev Masks (profile : Mask.Profile) := Fin profile.size → F
-variable {profile : Mask.Profile}
+abbrev Masks := Fin 2248 → F
 
 variable {Y : Type} [AddCommGroup Y] [Module F Y]
 
@@ -66,16 +64,16 @@ theorem rare (move : s.Moves v) : (s.tree tag x v hv).Rare (Draw.uniform F) := b
 
 end Stage
 
-structure Tape (profile : Mask.Profile) (Y : Type) [AddCommGroup Y] [Module F Y] where
+structure Tape (Y : Type) [AddCommGroup Y] [Module F Y] where
   parent : Parent
-  scatter : Masks profile →ₗ[F] Word
+  scatter : Masks →ₗ[F] Word
   view : Word →ₗ[F] Y
   first : Stage view 20 4
   middle : Stage view 18 4
   last : Stage view 17 5
 
 namespace Tape
-variable (p : Tape profile Y)
+variable (p : Tape Y)
 
 def forest (x v : Word) (hv : p.view v = 0) : Forest F F :=
   ⟨p.parent,p.first.tree 0 x v hv,p.middle.tree 1 x v hv,p.last.tree 2 x v hv⟩
@@ -110,7 +108,7 @@ theorem line (x v : Word) (hv : p.view v = 0)
   exact bound
 
 def real (x : Word) :=
-    (Draw.uniform (Masks profile)).mean (fun r => p.realAt l D (x + p.scatter r))
+    (Draw.uniform Masks).mean (fun r => p.realAt l D (x + p.scatter r))
 
 theorem average {A : Type} (d : Draw A) (f g : A → ℝ) {cost : ℝ}
     (le : ∀ i, |f i - g i| ≤ cost) : |d.mean f - d.mean g| ≤ cost := by
@@ -126,7 +124,7 @@ theorem permutation {A : Type} [Fintype A] [Nonempty A] (e : A ≃ A) (f : A →
 /-- For a redundant transcript only the difference of the two offsets
 has to lie in the image. The word z may be any public solution. -/
 def simulateFrom (z : Word) :=
-  (Draw.uniform (Masks profile)).mean (fun r => p.idealAt l D (z + p.scatter r))
+  (Draw.uniform Masks).mean (fun r => p.idealAt l D (z + p.scatter r))
 
 def Protected := ∃ r, let v := p.scatter r
                       p.view v = 0 ∧ p.first.Moves v ∧ p.middle.Moves v ∧ p.last.Moves v
@@ -139,15 +137,15 @@ theorem between (x z : Word) (move : p.Protected)
   obtain ⟨u,hv,h₁,h₂,h₃⟩ := move
   obtain ⟨w,hw⟩ := cover
   let f := fun r => p.realAt l D (x + p.scatter r)
-  have shift (c : F) : (Draw.uniform (Masks profile)).mean f = (Draw.uniform (Masks profile)).mean
+  have shift (c : F) : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean
       (fun r => p.realAt l D (x + p.scatter r + c • p.scatter u)) := by
     simpa only [f,Equiv.coe_addRight,map_add,map_smul,add_assoc] using
       permutation (Equiv.addRight (c • u)) f
-  have extra : (Draw.uniform (Masks profile)).mean f = (Draw.uniform (Masks profile)).mean (fun r =>
+  have extra : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean (fun r =>
       (Draw.uniform F).mean (fun c => p.realAt l D (x + p.scatter r + c • p.scatter u))) := by
     rw [Draw.mean_comm]
     simp_rw [← shift,Draw.mean_const]
-  change |(Draw.uniform (Masks profile)).mean f - _| ≤ _
+  change |(Draw.uniform Masks).mean f - _| ≤ _
   rw [extra,permutation (Equiv.addRight w) (fun r => p.idealAt l D (z + p.scatter r))]
   apply average
   intro r

@@ -9,7 +9,7 @@ namespace Ironwood.Boundary.Placement.Checked
 open Ironwood.Composition Ironwood.Privacy Ironwood.Privacy.Bridge Ironwood.Inner
 open scoped Classical
 
-variable {z : Ironwood.Privacy.Mask.Profile} (p : Checked z) {C : R1CS.ChipCircuit} (kernel : Certified C)
+variable (p : Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
     (x : Security.Public) (w : R1CS.Witness C.numWords)
 
 def rsBits {n : ℕ} (v : R1CS.Witness n) := unpackWords (trim p.data v)
@@ -17,17 +17,17 @@ def rsBits {n : ℕ} (v : R1CS.Witness n) := unpackWords (trim p.data v)
 def rsWord {n : ℕ} (v : R1CS.Witness n) :=
   place p.layout (DriftLab.Frobenius.pack gf128TraceBasis (p.rsBits v))
 
-theorem rsSeparated : Separated z p.layout := p.distinct.separated
+theorem rsSeparated : Separated p.layout := p.distinct.separated
 
 /-- Opening data at all private, pad and helper addresses are unchanged
 by adding the mask. The mask functional itself may change. -/
 theorem rsMasked {I : Circuit} {v : Packed} {t : Seeds → Word}
-    (clear : Placed p.layout I v t) (r : Seeds → RS.Masks z) :
-    Placed p.layout I v (fun a => t a + RS.Concrete.scatter z (r a)) := by
-  have same (a : Seeds) (j : Slot) (h : Bridge.Available z j) :
-      get (t a + RS.Concrete.scatter z (r a)) j = get (t a) j := by
-    change get (t a) j + (if h : Mask.marked z 13 (Commitment.Address.flat j.1 j.2)
-      then r a (Mask.Weights.slot z ⟨j,h⟩) else 0) = _
+    (clear : Placed p.layout I v t) (r : Seeds → RS.Masks) :
+    Placed p.layout I v (fun a => t a + RS.Concrete.scatter (r a)) := by
+  have same (a : Seeds) (j : Slot) (h : Bridge.Available j) :
+      get (t a + RS.Concrete.scatter (r a)) j = get (t a) j := by
+    change get (t a) j + (if h : Mask.marked 13 (Commitment.Address.flat j.1 j.2)
+      then r a (Mask.Weights.slot ⟨j,h⟩) else 0) = _
     rw [dite_eq_right h,add_zero]
   have sep := p.rsSeparated
   constructor
@@ -46,16 +46,16 @@ theorem rsMasked {I : Circuit} {v : Packed} {t : Seeds → Word}
   · exact fun a => (same a _ sep.s).trans (clear.second a)
   · exact fun a => (same a _ sep.c).trans (clear.helper a)
 
-theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : RS.Masks z)
-    (i : Mask.Addresses z 16 4 13) :
-    get (p.rsWord v a + RS.Concrete.scatter z r) i.val = r (Mask.Weights.slot z i) := by
+theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : RS.Masks)
+    (i : Mask.Addresses 16 4 13) :
+    get (p.rsWord v a + RS.Concrete.scatter r) i.val = r (Mask.Weights.slot i) := by
   have disjoint : ¬∃ j : Part p.layout, j.slot = i.val := by
     rintro ⟨j,eq⟩
     exact p.distinct.free j (eq.symm ▸ i.property)
   have zero : get (p.rsWord v a) i.val = 0 := by
     exact Function.extend_apply' _ _ _ disjoint
-  change get (p.rsWord v a) i.val + (if h : Mask.marked z 13
-    (Commitment.Address.flat i.val.1 i.val.2) then r (Mask.Weights.slot z ⟨i.val,h⟩) else 0) = _
+  change get (p.rsWord v a) i.val + (if h : Mask.marked 13
+    (Commitment.Address.flat i.val.1 i.val.2) then r (Mask.Weights.slot ⟨i.val,h⟩) else 0) = _
   rw [zero,zero_add,dite_eq_left i.property]
 
 variable (coverage : covers p.data C)

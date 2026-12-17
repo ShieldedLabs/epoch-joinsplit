@@ -15,7 +15,7 @@ end Simulator.Flow.Tagged
 namespace Placement.Checked
 open Ironwood.Composition Ironwood.Privacy Simulator.Flow.Tagged
 
-variable {z : Ironwood.Privacy.Mask.Profile} (p : Checked z)
+variable (p : Checked)
 
 /-- Only used at occupied indices. The bound below rules out wraparound. -/
 def slot (i : ℕ) : Slot := (Mask.address 16 4).symm (Fin.ofNat _ (p.entry i))

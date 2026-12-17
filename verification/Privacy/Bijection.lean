@@ -12,7 +12,7 @@ The replay check below protects all omitted coordinates.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open DriftLab Binary Ironwood.Composition
+open Drift.Core DriftLab Binary Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -69,7 +69,7 @@ def linkLane {s : Outer.Schedule} (c : Coins s) (j : Fin (2^s.shape.depth)) :
     ∑ i : Bits s.shape.depth, basis (c.r ∘ Fin.rev) i • (LinearMap.proj i : Leaf s →ₗ[F] F)
   else LinearMap.proj ((Ironwood.Coding.index _).symm j)
 
-def independent (p : Plan .tight) : View →ₗ[F] Wire where
+def independent (p : Plan) : View →ₗ[F] Wire where
   toFun v := Sum.elim (stage (s := S₁) (linkLane p.first) v.2.1)
     (Sum.elim (stage (s := S₂) (linkLane p.second) v.2.2.1)
       (Sum.elim (stage (s := S₃) (fun j => LinearMap.proj ((Ironwood.Coding.index 5).symm j.succ)) v.2.2.2.1)
@@ -86,9 +86,9 @@ def independent (p : Plan .tight) : View →ₗ[F] Wire where
       Prod.smul_fst,map_smul,Pi.smul_apply,RingHom.id_apply] <;> rfl
 
 /-- Flat address 99 × 4096, in the same increasing order as the weights. -/
-def spare : Fin Mask.Profile.tight.size :=
-  (Mask.Weights.order .tight).symm ⟨⟨405504,by decide⟩,
-    (Boundary.Placement.reserved_iff .tight 13 405504).mp (by decide +kernel)⟩
+def spare : Fin 2248 :=
+  Mask.Weights.order.symm ⟨⟨405504,by decide⟩,
+    (Boundary.Placement.reserved_iff 13 405504).mp (by decide +kernel)⟩
 
 private theorem square_size (K I : Type) [Fintype K] [Fintype I] [DecidableEq I]
     (n : ℕ) (h : Fintype.card I + 1 = n) :
@@ -96,63 +96,73 @@ private theorem square_size (K I : Type) [Fintype K] [Fintype I] [DecidableEq I]
   rw [Fintype.card_prod,Fintype.card_fun,Fintype.card_fun,Fintype.card_fin,← pow_succ,h]
 
 namespace Plan
-variable (p : Plan .tight) (c : Claim)
+variable (p : Plan) (c : Claim)
 
 def wire := (independent p).comp p.view
 
-def square : Masks .tight →ₗ[F] Wire × F :=
-  (p.wire.comp (scatter .tight)).prod (LinearMap.proj spare)
+def square : Masks →ₗ[F] Wire × F :=
+  (p.wire.comp scatter).prod (LinearMap.proj spare)
+
+/-- The field test alone. No leaf or hash assumption enters. -/
+def FullRank : Prop := ∀ r, p.square r = 0 → r = 0
 
 /-- All conditions concern public linear maps on a fixed tape.
 Full rank alone says nothing about movement at an unopened leaf. -/
 structure Check : Prop where
-  rank : ∀ r, p.square r = 0 → r = 0
-  replay : ∀ x, c.form x = 0 → ∀ r, p.wire (x - scatter .tight r) = 0 →
-    p.view (x - scatter .tight r) = 0
+  rank : p.FullRank
+  replay : ∀ x, c.form x = 0 → ∀ r, p.wire (x - scatter r) = 0 →
+    p.view (x - scatter r) = 0
   moves : ∀ r, p.square r = (0,1) →
-    let v := scatter .tight r
+    let v := scatter r
     p.tape.first.Moves v ∧ p.tape.middle.Moves v ∧ p.tape.last.Moves v
 
 variable {p c}
-namespace Check
-variable (ok : p.Check c)
+namespace FullRank
+variable (ok : p.FullRank)
 include ok
 
 theorem bijective : Function.Bijective p.square := by
   apply (Fintype.bijective_iff_injective_and_card _).mpr
   constructor
   · intro x y h
-    exact sub_eq_zero.mp (ok.rank _ (by rw [map_sub,h,sub_self]))
-  · exact square_size F Index _ (by rw [wire_size]; decide)
+    exact sub_eq_zero.mp (ok _ (by rw [map_sub,h,sub_self]))
+  · exact square_size F Index _ (by rw [wire_size])
 
 /-- For every offset, fixing the spare leaves exactly one assignment
 of the other masks for each possible independent transcript. -/
 theorem unique (x : Word) (y : Wire) (a : F) :
-    ∃! r : Masks .tight, p.wire (x + scatter .tight r) = y ∧ r spare = a := by
+    ∃! r : Masks, p.wire (x + scatter r) = y ∧ r spare = a := by
   obtain ⟨r,hr⟩ := ok.bijective.2 (y - p.wire x,a)
-  change (p.wire (scatter .tight r),r spare) = _ at hr
+  change (p.wire (scatter r),r spare) = _ at hr
   obtain ⟨h,e⟩ := Prod.mk.inj hr
   refine ⟨r,⟨by rw [map_add,h,add_sub_cancel],e⟩,?_⟩
   rintro s ⟨hs,ha⟩
   apply ok.bijective.1
   rw [map_add] at hs
-  exact Prod.ext (show p.wire (scatter .tight s) = p.wire (scatter .tight r) by rw [h,← hs,add_sub_cancel_left])
+  exact Prod.ext (show p.wire (scatter s) = p.wire (scatter r) by rw [h,← hs,add_sub_cancel_left])
     (ha.trans e.symm)
 
-theorem pass : p.pass c := by
-  constructor
-  · rintro _ ⟨x,rfl⟩
-    obtain ⟨r,e⟩ := ok.bijective.2 (p.wire x,0)
-    have h : p.wire (scatter .tight r) = p.wire x := congrArg Prod.fst e
-    have full := ok.replay x x.property r (by rw [map_sub,h,sub_self])
-    rw [map_sub,sub_eq_zero] at full
-    exact ⟨r,full.symm⟩
-  · obtain ⟨r,e⟩ := ok.bijective.2 (0,1)
-    have h : p.wire (scatter .tight r) = 0 := congrArg Prod.fst e
+end FullRank
+
+/-- Translate the dummy word's masks to match the real field view.
+The solution at (0,1) gives one shared hidden direction for all trees. -/
+theorem Check.privacy (ok : p.Check c) (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
+    (x : Word) (hx : c.form x = c.target)
+    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
+    |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ ((a:ℝ) + b) / (2:ℝ)^128 := by
+  apply p.tape.between l D x c.dummy _ _ prior cap
+  · obtain ⟨r,e⟩ := ok.rank.bijective.2 (0,1)
+    have h : p.wire (scatter r) = 0 := congrArg Prod.fst e
     have full := ok.replay 0 (map_zero _) r (by rw [map_sub,map_zero,h,sub_self])
     rw [zero_sub,map_neg,neg_eq_zero] at full
     exact ⟨r,full,ok.moves r e⟩
+  · let delta := x - c.dummy
+    have same : c.form delta = 0 := by unfold delta; rw [map_sub,hx,c.solves x hx,sub_self]
+    obtain ⟨r,e⟩ := ok.rank.bijective.2 (p.wire delta,0)
+    have h : p.wire (scatter r) = p.wire delta := congrArg Prod.fst e
+    have full := ok.replay delta same r (by rw [map_sub,h,sub_self])
+    rw [map_sub,sub_eq_zero] at full
+    exact ⟨r,full.symm.trans (map_sub p.view x c.dummy)⟩
 
-end Check
 end Plan
 end Ironwood.Privacy.RS.Concrete

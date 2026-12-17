@@ -56,16 +56,14 @@ def Part.value (w : Packed) (p : Seeds) : Part L → GF128
   | .s => p.2.2
   | .c => p.2.1^2 + p.2.2*p.1.b
 
-structure Distinct (profile : Mask.Profile) (L : Layout) : Prop where
+structure Distinct (L : Layout) : Prop where
   unique : Function.Injective (Part.slot (L := L))
-  free : ∀ j : Part L, Available profile j.slot
+  free : ∀ j : Part L, Available j.slot
 
 def place (L : Layout) (w : Packed) (p : Seeds) : Word := fun i j =>
   Function.extend (Part.slot (L := L)) (Part.value w p) 0 (i,j)
 
-variable {profile : Mask.Profile}
-
-theorem placed_at (ok : Distinct profile L) (w : Packed) (p : Seeds) (j : Part L) :
+theorem placed_at (ok : Distinct L) (w : Packed) (p : Seeds) (j : Part L) :
     get (place L w p) j.slot = j.value w p :=
   ok.unique.extend_apply _ _ j
 
@@ -87,7 +85,7 @@ private theorem at_gather {A B : Type} (f : A → B) (n : ℕ) (x : Messages A n
     obtain ⟨x,xs⟩ := x
     exact Fin.cases rfl (fun j => ih xs j) i
 
-theorem Distinct.separated (ok : Distinct profile L) : Separated profile L := by
+theorem Distinct.separated (ok : Distinct L) : Separated L := by
   refine ⟨?_,?_,ok.free .r,ok.free .s,ok.free .c⟩
   · intro i j h
     have active : (L.privateAt i).isSome := by simp [h]
@@ -120,7 +118,7 @@ private theorem public_word (pub : Layout.Public I) (h : R1CS.publicHolds I () x
     omega
   rw [h.2 _ le]
 
-theorem Distinct.placed (ok : Distinct profile L) (pub : Layout.Public I)
+theorem Distinct.placed (ok : Distinct L) (pub : Layout.Public I)
     (valid : R1CS.statement I (fun _ => x) () x)
     (supp : Supported L (Frobenius.pack gf128TraceBasis x)) (k : InnerTape) :
     Placed L I (k.proof I x).2 (place L (Frobenius.pack gf128TraceBasis x)) := by

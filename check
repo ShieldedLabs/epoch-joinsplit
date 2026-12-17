@@ -47,23 +47,19 @@ case "${1:-}" in
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
         trap 'rm -rf "$tmp"' EXIT
         JOINSPLIT_PLACEMENT="$tmp/table" cargo test --release --locked --lib recovery_placement -- --ignored
-        JOINSPLIT_PLACEMENT="$tmp/tight" cargo test --release --locked --features rs-bijective --lib recovery_tight_placement -- --ignored
-        test -s "$tmp/table" && test -s "$tmp/tight"
+        test -s "$tmp/table"
         lake --wfail build check_recovery
         .lake/build/bin/check_recovery --placement "$tmp/table"
-        .lake/build/bin/check_recovery --placement "$tmp/tight"
         cd verification
         lake --wfail build Boundary.Placement
-        lake env lean -DwarningAsError=true --run CheckPlacement.lean standard "$tmp/table"
-        lake env lean -DwarningAsError=true --run CheckPlacement.lean tight "$tmp/tight"
+        lake env lean -DwarningAsError=true --run CheckPlacement.lean "$tmp/table"
         ;;
     rs-privacy)
-        cargo test --release --locked --features rs-bijective --lib outer::rank
+        cargo test --release --locked --lib outer::rank
         cargo test --release --locked --lib outer::privacy_mask_prefixes
-        cargo test --release --locked --features rs-bijective --lib recovery_bijective -- --ignored --nocapture
-        cargo test --release --locked --features rs-bijective,rs-privacy-trial --lib recovery_ -- --ignored --nocapture
+        cargo test --release --locked --lib recovery_vector -- --ignored --nocapture
         cd verification
-        lake --wfail build Privacy.RSReduction Checks
+        lake --wfail build Privacy.RSEndToEnd Checks
         mkdir -p ../target
         lake env lean -DwarningAsError=true AuditRSM2.lean > ../target/privacy-review.txt || {
             cat ../target/privacy-review.txt

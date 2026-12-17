@@ -52,21 +52,21 @@ structure Proof where
   stages : Stages
 
 /-- Compute the bridge equation from public answers. Draw its weights
-on the 3,597 reserved addresses in increasing flat order. -/
+on the 2,248 reserved addresses in increasing flat order. -/
 def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × GF128) := do
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)
   let response : Response := ⟨plan,u,m.first,m.second⟩
   let mix ← ask (O := Composition.Answer) (.mix response)
   let weights ← ask (O := Composition.Answer) (.weights m.weightId)
-  let word : Word := Privacy.Mask.scatter .standard (fun i : Privacy.Mask.Addresses .standard 16 4 13 =>
-    weights (Privacy.Mask.Weights.slot .standard i))
+  let word : Word := Privacy.Mask.scatter (fun i : Privacy.Mask.Addresses 16 4 13 =>
+    weights (Privacy.Mask.Weights.slot i))
   let batch : Batch := ⟨response,mix.1,mix.2,word,m.mu⟩
   let challenge ← ask (O := Composition.Answer) (.mask batch m.nonce)
   require (challenge.1 = 0 ∧ challenge.2 ≠ 0)
   pure (batch,challenge.2)
 
-variable {C : R1CS.ChipCircuit} (kernel : Certified C) (p : Placement.Checked .standard)
+variable {C : R1CS.ChipCircuit} (kernel : Certified C) (p : Placement.Checked)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
 three fold paths and the reconstructed terminal column. -/

@@ -48,11 +48,11 @@ in structured oracle keys. Connecting this to the Rust byte parser and
 challenge generation remains open.
 
 The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
-experiments. The default RSM2 profile uses 3,597 masks and supports an
-[optional randomized trial](docs/verification/rs-rank.md). The opt-in
-[tight profile](docs/verification/rs-tight.md) uses 2,248 masks and a
-deterministic rank check. Both privacy proofs permit any deterministic
-parent hash. The typed knowledge theorem still selects standard RSM2.
+experiments. The prover uses 2,248 masks and a [deterministic rank
+check](docs/verification/rs-rank.md). Fixing one spare mask gives a
+bijection onto 2,247 independent field coordinates. That one spare
+protects every unopened leaf across all three trees. The privacy and
+knowledge theorems use the same layout.
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
@@ -64,8 +64,8 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
 | `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
-| `./check rs-placement` | Checks both Rust allocations against the circuit, transfer addresses and mask layouts after preparation. |
-| `./check rs-privacy` | Checks both ideal privacy theorems, rank tests and fixture replays after preparation. |
+| `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
+| `./check rs-privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, RS knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the RS schedule and calculates wire costs with Python 3. |

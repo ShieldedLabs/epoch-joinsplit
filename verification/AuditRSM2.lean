@@ -1,17 +1,17 @@
 import Checks
-import Privacy.RSReduction
+import Privacy.RSEndToEnd
 
 /-!
 # Start here for Recovery privacy
 
-Read `tightPrivacy` for the experiment and `uniqueFields` for the
+Read `privacy` for the experiment and `uniqueFields` for the
 bijection. Use Go to Definition on the names below. The simulator sees
 the public input and public challenges. Rejection is observable. Neither
 result bounds the chance of rejection or verifies a Rust implementation.
 -/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
-#check RSM2.tightPrivacy
+#check RSM2.privacy
 #check PublicTape.uniqueFields
 #print PublicTape.real
 #print PublicTape.simulate
@@ -30,7 +30,6 @@ of omitted fields and movement at every unopened position. The proof
 does not identify the optimized matrices with these linear maps.
 -/
 #print PublicTape.publish
-#print Gate.release
 #print Mask.counts
 #print scatter
 #print Plan.view
@@ -42,9 +41,10 @@ does not identify the optimized matrices with these linear maps.
 #check wire_size
 #print spare
 #print Plan.square
+#print Plan.FullRank
+#check Plan.FullRank.unique
 #print Plan.Check
-#check Plan.Check.unique
-#check Plan.Check.pass
+#check Plan.Check.privacy
 
 /-!
 ## What protects the Merkle openings
@@ -62,11 +62,6 @@ samples the remaining digests. The observer can query adaptively.
 #print Drift.Core.Merkle.tree
 #check Drift.Core.Hides.average
 
--- The standard 3,597-mask profile retains its separate release rules.
-#check RSM2.privacy
-#check PublicTape.publish_reduced
-#check Plan.false_accept
-
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
     if (`Drift.LinearZK).isPrefixOf n || n == `Drift.Core.MerkleHiding then
@@ -74,8 +69,5 @@ run_cmd do
 
 run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
-  ``Plan.Check.bijective, ``Plan.Check.unique, ``Plan.Check.pass, ``PublicTape.uniqueFields,
-  ``Tape.line, ``Tape.between, ``Plan.privacy, ``RSM2.tightPrivacy,
-  ``Plan.false_accept, ``Plan.private_release, ``RSM2.privacy,
-  ``Blocks.Directions.entry, ``Blocks.fill, ``Concrete.Certificate.replay,
-  ``Concrete.Reduction.pass, ``PublicTape.publish_reduced]
+  ``Plan.FullRank.bijective, ``Plan.FullRank.unique, ``PublicTape.uniqueFields,
+  ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy]

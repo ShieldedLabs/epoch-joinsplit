@@ -91,13 +91,7 @@ impl Encoder {
     }
 
     // Stream the commitment blocks again without hashing or retaining the tree.
-    #[cfg(any(feature = "rs-privacy-trial", feature = "rs-bijective"))]
-    pub(in crate::outer) fn check_leaves(
-        &self,
-        msg: &[F128],
-        positions: &[usize],
-        hidden: bool,
-    ) -> bool {
+    pub(in crate::outer) fn check_leaves(&self, msg: &[F128], positions: &[usize]) -> bool {
         let width = self.shape.width();
         let block = self.block_leaves();
         let mut buf = vec![F128::ZERO; block * width];
@@ -105,7 +99,7 @@ impl Encoder {
             self.encode_block(msg, pos, &mut buf);
             for (i, leaf) in buf.chunks_exact(width).enumerate() {
                 let opened = positions.binary_search(&(pos + i)).is_ok();
-                if (opened || hidden) && opened != leaf.iter().all(|&x| x == F128::ZERO) {
+                if opened != leaf.iter().all(|&x| x == F128::ZERO) {
                     return false;
                 }
             }
