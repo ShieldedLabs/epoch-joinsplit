@@ -16,7 +16,7 @@ use crate::sumcheck::RoundPoly;
 use crate::transcript::ChannelError;
 pub use prover::prove_inner;
 pub use replay::verify_inner_transcript;
-pub(crate) use replay::{InnerReplay, copy_f128_slice, replay_inner_algebraic};
+pub(crate) use replay::{InnerReplay, replay_inner_algebraic};
 use skip::SKIP_LANES;
 
 /// Number of Frobenius switching rounds (`s = 64, 32, 16, 8, 4, 2, 1`).

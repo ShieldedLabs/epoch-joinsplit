@@ -80,11 +80,6 @@ impl<'a> WireReader<'a> {
         self.bytes[self.pos..].as_chunks::<32>().0
     }
 
-    /// Copy all remaining complete 32-byte digest slots starting at `self.pos`.
-    pub(crate) fn collect_digest_window(&self) -> Vec<Digest> {
-        collect_digests_from(self.bytes, self.pos)
-    }
-
     pub(crate) fn advance_digests(&mut self, count: usize) -> bool {
         if count > (self.bytes.len() - self.pos) / 32 {
             return false;
@@ -129,30 +124,6 @@ fn limb_at(bytes: &[u8], offset: usize) -> u64 {
 #[inline]
 fn field_at(bytes: &[u8], offset: usize) -> F128 {
     F128::new(limb_at(bytes, offset), limb_at(bytes, offset + 8))
-}
-
-#[inline]
-fn digest_at(bytes: &[u8], offset: usize) -> Digest {
-    let mut out = [0u8; 32];
-    let mut j = 0usize;
-    while j < 32 {
-        out[j] = bytes[offset + j];
-        j += 1;
-    }
-    out
-}
-
-pub(crate) fn collect_digests_from(bytes: &[u8], pos: usize) -> Vec<Digest> {
-    let count = (bytes.len() - pos) / 32;
-    let mut out = Vec::with_capacity(count);
-    let mut i = 0usize;
-    let mut offset = pos;
-    while i < count {
-        out.push(digest_at(bytes, offset));
-        offset += 32;
-        i += 1;
-    }
-    out
 }
 
 /// Decode one complete field message. A short message leaves both the

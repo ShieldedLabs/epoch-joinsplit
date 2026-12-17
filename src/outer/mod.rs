@@ -6,11 +6,11 @@ pub(crate) mod layout;
 mod leaf;
 mod opening;
 mod probes;
-pub(crate) mod protocol;
+mod protocol;
 mod rank;
 mod terminal;
 use encoder::Encoder;
-pub(crate) use layout::{FoldedClaim, LinearClaim, MaskSchedule};
+pub(crate) use layout::{LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
@@ -202,8 +202,7 @@ fn fold(values: &mut crate::phase_buffer::PhaseBuffer<crate::F128>, r: crate::F1
     values.truncate(values.len() / 2);
 }
 
-pub(crate) use claim::Application;
-pub(crate) use exchange::{Exchange, Wire};
+pub(crate) use exchange::Exchange;
 
 #[test]
 fn schedule_matches_search() {

@@ -97,13 +97,15 @@ impl MaskSchedule {
 
         let total_masks = terminal_len + sum_counts;
 
-        Ok(Self {
+        let schedule = Self {
             log_word_len,
             total_folds,
             minimal_window,
             total_masks,
             runs,
-        })
+        };
+        assert_eq!(schedule.marked_addresses().count(), total_masks);
+        Ok(schedule)
     }
 
     #[inline]
@@ -135,20 +137,10 @@ impl MaskSchedule {
     }
 
     /// Canonical transcript order. Runs are disjoint and increasing.
-    pub(crate) fn marked_addresses(&self) -> Vec<usize> {
-        let mut out = Vec::with_capacity(self.total_masks);
-        let mut r = 0usize;
-        while r < self.runs.len() {
-            let run = self.runs[r];
-            let step = 1usize << run.log_stride;
-            let mut addr = run.start;
-            while addr < run.end {
-                out.push(addr);
-                addr += step;
-            }
-            r += 1;
-        }
-        out
+    pub(crate) fn marked_addresses(&self) -> impl Iterator<Item = usize> + '_ {
+        self.runs
+            .iter()
+            .flat_map(|run| (run.start..run.end).step_by(1 << run.log_stride))
     }
 
     pub fn fill_masks_from_seed(&self, word: &mut [F128], seed: &[u8; 32]) {
@@ -166,46 +158,11 @@ pub struct LinearClaim {
     pub target: F128,
 }
 
-/// Terminal evaluation includes the contribution of the public prefix.
-pub struct FoldedClaim<'a> {
-    pub eval_linear_terminal: Box<dyn Fn(&[F128], &[F128]) -> F128 + 'a>,
-    pub target: F128,
-}
-
-pub(crate) fn draw_mask_weights(
-    schedule: &MaskSchedule,
-    channel: &mut impl VerifierChannel,
-) -> Result<Vec<F128>, ChannelError> {
-    channel.verify_and_sample_vec(0, 0, schedule.total_masks)
-}
-
-pub(crate) fn eval_mask_terminal(
-    schedule: &MaskSchedule,
-    weights: &[F128],
-    h: &[F128],
-    eq: &[F128],
-) -> F128 {
-    let e = schedule.total_folds;
-    let mask = (1usize << e) - 1;
-    assert_eq!(eq.len(), 1usize << e);
-    assert_eq!(h.len(), schedule.terminal_len());
-    let addrs = schedule.marked_addresses();
-    assert_eq!(addrs.len(), weights.len());
-    let mut sum = UnredAcc::default();
-    let mut idx = 0usize;
-    while idx < addrs.len() {
-        let addr = addrs[idx];
-        sum.mac(weights[idx], h[addr >> e].mul(eq[addr & mask]));
-        idx += 1;
-    }
-    sum.reduce()
-}
-
 /// One fresh public field per marked address, including possible zeros.
 /// The same draw determines μ, the prover coefficients and the terminal check.
 pub(crate) struct MaskWeights<'a> {
     pub(crate) schedule: &'a MaskSchedule,
-    pub(crate) weights: Vec<F128>,
+    weights: Vec<F128>,
 }
 
 impl<'a> MaskWeights<'a> {
@@ -213,31 +170,21 @@ impl<'a> MaskWeights<'a> {
         schedule: &'a MaskSchedule,
         channel: &mut impl VerifierChannel,
     ) -> Result<Self, ChannelError> {
-        let weights = draw_mask_weights(schedule, channel)?;
+        let weights = channel.verify_and_sample_vec(0, 0, schedule.total_masks)?;
+        assert_eq!(weights.len(), schedule.total_masks);
         Ok(Self { schedule, weights })
     }
 
     fn entries(&self) -> impl Iterator<Item = (usize, F128)> + '_ {
         self.schedule
             .marked_addresses()
-            .into_iter()
             .zip(self.weights.iter().copied())
     }
 
     pub fn evaluate(&self, at: impl Fn(usize) -> F128) -> F128 {
         let mut sum = UnredAcc::default();
-        let mut idx = 0usize;
-        let mut r = 0usize;
-        while r < self.schedule.runs.len() {
-            let run = self.schedule.runs[r];
-            let step = 1usize << run.log_stride;
-            let mut addr = run.start;
-            while addr < run.end {
-                sum.mac(self.weights[idx], at(addr));
-                idx += 1;
-                addr += step;
-            }
-            r += 1;
+        for (addr, weight) in self.entries() {
+            sum.mac(weight, at(addr));
         }
         sum.reduce()
     }
@@ -257,7 +204,10 @@ impl<'a> MaskWeights<'a> {
 
     /// Pull the terminal word back through the same folds used by the bridge.
     pub fn terminal(&self, h: &[F128], eq: &[F128]) -> F128 {
-        eval_mask_terminal(self.schedule, &self.weights, h, eq)
+        let e = self.schedule.total_folds;
+        assert_eq!(eq.len(), self.schedule.block_size());
+        assert_eq!(h.len(), self.schedule.terminal_len());
+        self.evaluate(|addr| h[addr >> e].mul(eq[addr & (eq.len() - 1)]))
     }
 }
 
@@ -286,12 +236,7 @@ mod tests {
             .filter(|&i| schedule.is_marked(i))
             .collect();
         assert_eq!(indices.len(), count);
-        assert!(
-            schedule
-                .marked_addresses()
-                .into_iter()
-                .eq(indices.iter().copied())
-        );
+        assert!(schedule.marked_addresses().eq(indices.iter().copied()));
         assert_eq!(weights.weights, replay.weights);
         assert_eq!(prover, verifier);
         let mut dense = vec![F128::ZERO; schedule.word_len()];

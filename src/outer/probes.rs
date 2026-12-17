@@ -15,47 +15,33 @@ pub(crate) struct Evaluation {
     pub value: F128,
 }
 
-pub(crate) fn build_evaluations(points: &[Vec<F128>], values: &[F128]) -> Vec<Evaluation> {
-    let mut out = Vec::with_capacity(points.len());
-    let mut i = 0usize;
-    while i < points.len() {
-        out.push(Evaluation {
-            point: crate::inner::copy_f128_slice(&points[i]),
-            value: values[i],
-        });
-        i += 1;
-    }
-    out
+pub(super) fn build_evaluations(points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
+    assert_eq!(points.len(), values.len());
+    points
+        .into_iter()
+        .zip(values)
+        .map(|(point, value)| Evaluation { point, value })
+        .collect()
 }
 
-pub(crate) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {
-    let mut i = 0usize;
-    while i < live.len() {
-        let a = live[i].point[0];
-        let tail = crate::inner::copy_f128_slice(&live[i].point[1..]);
-        live[i].point = tail;
-        live[i].value = live[i].value.xor(r.xor(a).mul(slopes[i]));
-        i += 1;
+pub(super) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {
+    assert_eq!(live.len(), slopes.len());
+    for (e, &slope) in live.iter_mut().zip(slopes) {
+        let a = e.point.remove(0);
+        e.value = e.value.xor(r.xor(a).mul(slope));
     }
 }
 
-pub(crate) fn fresh_evaluations(
-    points: &[Vec<F128>],
-    answers: &[F128],
-    r: F128,
-) -> Vec<Evaluation> {
-    let mut out = Vec::with_capacity(points.len());
-    let mut i = 0usize;
-    while i < points.len() {
-        let v0 = answers[2 * i];
-        let v1 = answers[2 * i + 1];
-        out.push(Evaluation {
-            point: crate::inner::copy_f128_slice(&points[i]),
+pub(super) fn fresh(points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
+    assert_eq!(answers.len(), 2 * points.len());
+    points
+        .into_iter()
+        .zip(answers.as_chunks::<2>().0)
+        .map(|(point, &[v0, v1])| Evaluation {
+            point,
             value: v0.xor(r.mul(v0.xor(v1))),
-        });
-        i += 1;
-    }
-    out
+        })
+        .collect()
 }
 
 // Contract all high variables once. All later slopes use only this short
@@ -87,52 +73,48 @@ fn summary(word: &[F128], width: usize, suffix: &[F128]) -> Vec<F128> {
 
 pub(super) struct Anchors {
     pub live: Vec<Evaluation>,
-    summaries: Option<Vec<Vec<F128>>>,
+    summaries: Vec<Vec<F128>>,
 }
 
 impl Anchors {
-    pub fn enter(io: &mut Exchange<'_>, s: Stage, word: Option<&[F128]>) -> Result<Self, String> {
+    pub fn enter(io: &mut Exchange, s: Stage, word: &[F128]) -> Self {
         let points = io.points(s.anchors, s.dim());
         let depth = s.fresh.len();
-        let summaries: Option<Vec<Vec<_>>> = word.map(|w| {
-            points
-                .par_iter()
-                .map(|p| summary(w, s.width(), &p[depth..]))
-                .collect()
-        });
-        let sent = summaries.as_ref().map(|v| {
-            v.iter()
-                .zip(&points)
-                .map(|(a, p)| dot(a, &eq_table(&p[..depth])))
-                .collect()
-        });
-        let values = io.fields(s.anchors, sent)?;
-        let live = build_evaluations(&points, &values);
-        Ok(Self { live, summaries })
+        let summaries: Vec<_> = points
+            .par_iter()
+            .map(|p| summary(word, s.width(), &p[depth..]))
+            .collect();
+        let values: Vec<_> = summaries
+            .iter()
+            .zip(&points)
+            .map(|(a, p)| dot(a, &eq_table(&p[..depth])))
+            .collect();
+        io.fields(&values);
+        Self {
+            live: build_evaluations(points, values),
+            summaries,
+        }
     }
 
-    pub fn slopes(&self) -> Option<Vec<F128>> {
-        self.summaries.as_ref().map(|v| {
-            v.iter()
-                .zip(&self.live)
-                .map(|(a, e)| {
-                    let weights = eq_table(&e.point[1..a.len().ilog2() as usize]);
-                    let mut acc = UnredAcc::default();
-                    for (pair, w) in a.chunks_exact(2).zip(weights) {
-                        acc.mac(pair[0].xor(pair[1]), w);
-                    }
-                    acc.reduce()
-                })
-                .collect()
-        })
+    pub fn slopes(&self) -> Vec<F128> {
+        self.summaries
+            .iter()
+            .zip(&self.live)
+            .map(|(a, e)| {
+                let weights = eq_table(&e.point[1..a.len().ilog2() as usize]);
+                let mut acc = UnredAcc::default();
+                for (pair, w) in a.chunks_exact(2).zip(weights) {
+                    acc.mac(pair[0].xor(pair[1]), w);
+                }
+                acc.reduce()
+            })
+            .collect()
     }
 
     pub fn project(&mut self, r: F128, slopes: &[F128]) {
         project_evaluations(&mut self.live, r, slopes);
-        if let Some(v) = &mut self.summaries {
-            for a in v {
-                fold_layer_in_place(a, r, false);
-            }
+        for a in &mut self.summaries {
+            fold_layer_in_place(a, r, false);
         }
     }
 }
@@ -158,10 +140,6 @@ pub(super) fn endpoints(word: &[F128], points: &[Vec<F128>]) -> Vec<F128> {
         .into_flattened()
 }
 
-pub(super) fn fresh(points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
-    fresh_evaluations(&points, answers, r)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,7 +161,7 @@ mod tests {
                     value: dot(&a, &eq_table(&p[..stage.fresh.len()])),
                     point: p,
                 }],
-                summaries: Some(vec![a]),
+                summaries: vec![a],
             };
             for j in 0..stage.fresh.len() {
                 let e = &anchors.live[0];
@@ -192,7 +170,7 @@ mod tests {
                 let pairs = endpoints(&w, &points);
                 let r = F128::new(101, j as u64);
                 let fresh = fresh(points, &pairs, r);
-                anchors.project(r, &anchors.slopes().unwrap());
+                anchors.project(r, &anchors.slopes());
                 fold_layer_in_place(&mut w, r, false);
                 assert_eq!(fresh[0].value, anchors.live[0].value);
                 assert_eq!(fresh[0].value, dot(&w, &eq_table(&fresh[0].point)));

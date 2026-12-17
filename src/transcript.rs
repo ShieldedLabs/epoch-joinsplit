@@ -404,6 +404,7 @@ impl ChainedChannel {
 
     /// Check one candidate using the same acceptance rule as grind_from_nonce.
     /// Only commit the candidate on success. A preceding full block may already be consumed.
+    #[cfg(test)]
     pub(crate) fn verify_from_nonce<T>(
         &mut self,
         nonce: u64,
