@@ -1,4 +1,7 @@
-# Recovery JoinSplit knowledge soundness
+# Recovery JoinSplit knowledge soundness in the typed game
+
+For proof bytes and a single compression oracle, start with the
+[compression theorem](compression.md). The query units and bounds differ.
 
 For the application claim, run `./check review` after preparation and read
 `target/knowledge.md`. The [knowledge experiment](../../verification/Review/Knowledge.lean)
@@ -37,8 +40,11 @@ verification. The maximum also ranges over branches with inconsistent
 answers to repeated queries, which can make the bound conservative.
 Each new key gets an independent uniform answer. One trial can return
 many field elements. For example,
-a position trial returns a work tag and an ordered sample of distinct
-positions. Each Merkle compression costs one call.
+a position trial reserves a work tag, an ordered sample of distinct
+positions and a tape of 64 candidate words. The typed verifier sees the
+tag and sample through [`reveal`](../../verification/Ironwood/Outer/Link.lean).
+The tape supports the simulation of duplicate draws and exhaustion.
+Each Merkle compression costs one call.
 
 ## How is the proof organized?
 

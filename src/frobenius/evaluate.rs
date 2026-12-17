@@ -11,21 +11,139 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+/// Sum the weights selected by each of the 128 bits of the input words.
+/// Repeated frame invocations and trace-dual lane profiles use the same
+/// operation. Four bits per bucket group keep the scratch at 8 KiB.
+fn columns(n: usize, pair: impl Fn(usize) -> (F128, F128)) -> [F128; 128] {
+    let mut buckets = [[F128::ZERO; 16]; 32];
+    let mut i = 0;
+    while i < n {
+        let (word, weight) = pair(i);
+        if word != F128::ZERO && weight != F128::ZERO {
+            let bits = (word.lo() as u128) | ((word.hi() as u128) << 64);
+            let mut c = 0;
+            while c < 32 {
+                let digit = ((bits >> (4 * c)) & 15) as usize;
+                buckets[c][digit] = buckets[c][digit].xor(weight);
+                c += 1;
+            }
+        }
+        i += 1;
+    }
+    let mut out = [F128::ZERO; 128];
+    let mut c = 0;
+    while c < 32 {
+        let b = &mut buckets[c];
+        out[4 * c + 3] = fold_digit(b, 8);
+        out[4 * c + 2] = fold_digit(b, 4);
+        out[4 * c + 1] = fold_digit(b, 2);
+        out[4 * c] = b[1];
+        c += 1;
+    }
+    out
+}
+
+/// The upper half sums to the column for this bit. Merge it into
+/// the lower half before considering the remaining bits.
+#[inline(always)]
+fn fold_digit(b: &mut [F128; 16], half: usize) -> F128 {
+    let mut total = F128::ZERO;
+    let mut j = 0;
+    while j < half {
+        let high = b[half + j];
+        total = total.xor(high);
+        b[j] = b[j].xor(high);
+        j += 1;
+    }
+    total
+}
+
+/// A profile can span a flat frame or a sequence of relocated copy
+/// batches. Fold in source order without flattening the batches.
+trait Pairs {
+    fn fold(self, init: UnredAcc, step: impl Fn(UnredAcc, F128, F128) -> UnredAcc) -> UnredAcc;
+}
+
+struct Indexed<F>(usize, F);
+
+impl<F: Fn(usize) -> (F128, F128)> Pairs for Indexed<F> {
+    #[inline]
+    fn fold(self, mut sum: UnredAcc, step: impl Fn(UnredAcc, F128, F128) -> UnredAcc) -> UnredAcc {
+        let mut i = 0;
+        while i < self.0 {
+            let (a, w) = self.1(i);
+            sum = step(sum, a, w);
+            i += 1;
+        }
+        sum
+    }
+}
+
+struct CopyRun<'a, W>(crate::r1cs::ColumnUses<'a>, &'a [F128], W);
+
+impl<W: Fn(usize) -> F128> Pairs for CopyRun<'_, W> {
+    #[inline]
+    fn fold(self, init: UnredAcc, step: impl Fn(UnredAcc, F128, F128) -> UnredAcc) -> UnredAcc {
+        self.0
+            .fold(init, |sum, p, m| step(sum, self.1[p], self.2(m)))
+    }
+}
+
 struct Switch {
-    ft: &'static FrobTables,
+    tau: [F128; 128],
     common: Box<[[F128; 256]; 16]>,
     encoded: EncodedOmega,
 }
 
 impl Switch {
     fn new(rho: &[F128; 7]) -> Self {
-        let ft = FrobTables::global();
+        Self::prepare(FrobTables::global(), rho)
+    }
+
+    fn prepare(ft: &FrobTables, rho: &[F128; 7]) -> Self {
         let basis = switch_basis(ft, rho);
         Self {
-            ft,
+            tau: ft.tau,
             common: build_byte_table(&basis),
             encoded: encode_omega(&basis),
         }
+    }
+
+    fn table(&self, n: usize, pair: impl Fn(usize) -> (F128, F128)) -> Box<[[F128; 256]; 16]> {
+        let image = tower_poly_mul_adj(&columns(n, pair), &self.encoded);
+        build_byte_table(&image)
+    }
+
+    fn lane_table(&self, start: usize, lanes: &[F128]) -> Box<[[F128; 256]; 16]> {
+        self.table(lanes.len(), |j| (lanes[j], self.tau[start + j]))
+    }
+
+    fn invocation_table(
+        &self,
+        first: usize,
+        alpha: &[F128],
+        h: &[F128],
+        high: &[F128],
+    ) -> Box<[[F128; 256]; 16]> {
+        self.table(alpha.len(), |i| {
+            let addr = first + i;
+            (alpha[i], h[addr / high.len()].mul(high[addr % high.len()]))
+        })
+    }
+
+    /// Pack the switched lanes with the trace-dual basis.
+    #[inline]
+    fn coefficient(&self, start: usize, lanes: &[F128], image: impl Fn(F128) -> F128) -> F128 {
+        let mut coeff = UnredAcc::default();
+        let mut j = 0;
+        while j < lanes.len() {
+            let d = lanes[j];
+            if d != F128::ZERO {
+                coeff.mac(self.tau[start + j], image(d));
+            }
+            j += 1;
+        }
+        coeff.reduce()
     }
 
     /// Combine the frame invocations once for all local words.
@@ -47,28 +165,15 @@ impl Switch {
         let stride = low.len();
         let first = base / stride;
         let offset = base % stride;
-        // Column b sums w[i] over invocations with bit b set in alpha[i].
-        // This is the same adjoint as in contract, with invocations in
-        // place of lanes and the terminal weights in place of tau.
-        let columns = subset_sum_6b_pairs(alpha.iter().enumerate().map(|(i, &a)| {
-            let addr = first + i;
-            (a, h[addr / high.len()].mul(high[addr % high.len()]))
-        }));
-        let image = tower_poly_mul_adj(&columns, &self.encoded);
-        let table = build_byte_table(&image);
+        let table = self.invocation_table(first, alpha, h, high);
         tiles
             .par_iter()
             .with_min_len(16)
             .fold(UnredAcc::default, |mut sum, (p, lanes)| {
                 let w = low[offset + p];
                 if w != F128::ZERO {
-                    let mut coeff = UnredAcc::default();
-                    for (&d, &tau) in lanes.iter().zip(&self.ft.tau) {
-                        if d != F128::ZERO {
-                            coeff.mac(tau, apply_byte_table(&table, d));
-                        }
-                    }
-                    sum.mac(w, coeff.reduce());
+                    let coeff = self.coefficient(0, lanes, |d| apply_byte_table(&table, d));
+                    sum.mac(w, coeff);
                 }
                 sum
             })
@@ -76,46 +181,52 @@ impl Switch {
             .reduce(|| F128::ZERO, F128::xor)
     }
 
-    /// Each pair consists of the profile scale and the corresponding
-    /// terminal weight. No intermediate vector indexed by invocation.
-    fn contract(
+    fn copies(
+        &self,
+        start: usize,
+        lanes: &[F128],
+        uses: crate::r1cs::ColumnUses<'_>,
+        ports: &[F128],
+        weight: impl Fn(usize) -> F128,
+    ) -> F128 {
+        self.contract(start, lanes, uses.len(), CopyRun(uses, ports, weight))
+    }
+
+    fn indexed(
         &self,
         start: usize,
         lanes: &[F128],
         count: usize,
-        pairs: impl Iterator<Item = (F128, F128)>,
+        pair: impl Fn(usize) -> (F128, F128),
     ) -> F128 {
-        let mut sum = UnredAcc::default();
-        // Amortize the 128-bit transpose, polynomial product and byte table
+        self.contract(start, lanes, count, Indexed(count, pair))
+    }
+
+    /// Each pair consists of the profile scale and the corresponding
+    /// terminal weight. No intermediate vector indexed by invocation.
+    fn contract(&self, start: usize, lanes: &[F128], count: usize, pairs: impl Pairs) -> F128 {
+        let init = UnredAcc::default();
+        // Amortize the column sums, polynomial product and byte table
         // over the full run. The M4 crossover is about 2K lane evaluations.
         const DIRECT_LANES: usize = 2048;
-        if count * lanes.len() <= DIRECT_LANES {
-            let dual = &self.ft.tau[start..start + lanes.len()];
-            pairs.for_each(|(a, weight)| {
-                if a == F128::ZERO || weight == F128::ZERO {
-                    return;
+        let sum = if count * lanes.len() <= DIRECT_LANES {
+            pairs.fold(init, |mut sum, a, weight| {
+                if a != F128::ZERO && weight != F128::ZERO {
+                    let mult = PrecompR::new(a);
+                    let coeff = self.coefficient(start, lanes, |d| {
+                        apply_byte_table(&self.common, mult.mul(d))
+                    });
+                    sum.mac(weight, coeff);
                 }
-                let a_pre = PrecompR::new(a);
-                let mut coeff = UnredAcc::default();
-                for (&d, &tau) in lanes.iter().zip(dual) {
-                    if d != F128::ZERO {
-                        coeff.mac(tau, apply_byte_table(&self.common, a_pre.mul(d)));
-                    }
-                }
-                sum.mac(weight, coeff.reduce());
-            });
+                sum
+            })
         } else {
-            let mut tile = [F128::ZERO; 128];
-            tile[start..start + lanes.len()].copy_from_slice(lanes);
-            let image = tower_poly_mul_adj(&self.ft.dual_bit_columns(&tile), &self.encoded);
-            TLS_BYTE_TBL.with(|cell| {
-                let mut table = cell.borrow_mut();
-                fill_byte_table(&image, &mut table);
-                pairs.for_each(|(a, weight)| {
-                    sum.mac(weight, apply_byte_table(&table, a));
-                });
-            });
-        }
+            let table = self.lane_table(start, lanes);
+            pairs.fold(init, |mut sum, a, weight| {
+                sum.mac(weight, apply_byte_table(&table, a));
+                sum
+            })
+        };
         sum.reduce()
     }
 }
@@ -197,7 +308,7 @@ pub(crate) fn contract(
                     F128::ZERO
                 } else {
                     let scale = alpha.iter().copied().fold(F128::ZERO, F128::xor);
-                    switch.contract(0, &[prof.d_pin0], 1, std::iter::once((scale, weight(0))))
+                    switch.indexed(0, &[prof.d_pin0], 1, |_| (scale, weight(0)))
                 };
                 let base = g.word_base / 2;
                 let stride = chip.word_stride() / 2;
@@ -218,15 +329,9 @@ pub(crate) fn contract(
                     .par_iter()
                     .with_min_len(8)
                     .map(|(p, d)| {
-                        switch.contract(
-                            0,
-                            d,
-                            alpha.len(),
-                            alpha
-                                .iter()
-                                .enumerate()
-                                .map(|(i, &a)| (a, weight(base + i * stride + p))),
-                        )
+                        switch.indexed(0, d, alpha.len(), |i| {
+                            (alpha[i], weight(base + i * stride + p))
+                        })
                     })
                     .reduce(|| F128::ZERO, F128::xor);
                 unit.xor(body)
@@ -246,11 +351,12 @@ pub(crate) fn contract(
             .map(|(kind, uses)| match kind {
                 CopyColumn::Run { source, lane, len } => {
                     let first = lane as usize;
-                    let v = switch.contract(
+                    let v = switch.copies(
                         source as usize,
                         &func.lane_weights[first..first + len as usize],
-                        uses.len(),
-                        uses.pairs().map(|(p, m)| (ports[p], weight(m))),
+                        uses,
+                        &ports,
+                        weight,
                     );
                     (v, F128::ZERO)
                 }
@@ -258,9 +364,7 @@ pub(crate) fn contract(
                     // All unit terms address bit zero of the public unit word, so
                     // their scaled weights sum before the single L_rho switch.
                     let d = ctx.lane_sum(mask);
-                    let a = uses
-                        .pairs()
-                        .fold(F128::ZERO, |sum, (p, _)| sum.xor(ports[p]));
+                    let a = uses.fold(F128::ZERO, |sum, p, _| sum.xor(ports[p]));
                     (F128::ZERO, a.mul(d))
                 }
             })
@@ -271,7 +375,7 @@ pub(crate) fn contract(
         if unit_sum == F128::ZERO {
             runs
         } else {
-            runs.xor(switch.contract(0, &[unit_sum], 1, std::iter::once((F128::ONE, weight(0)))))
+            runs.xor(switch.indexed(0, &[unit_sum], 1, |_| (F128::ONE, weight(0))))
         }
     };
     let (a, b) = rayon::join(frames, copies);
@@ -314,11 +418,11 @@ mod tests {
                 let h: Vec<_> = (0..=n).map(|i| x(i + 100)).collect();
                 let alpha: Vec<_> = (0..n).map(|i| x(i + 200)).collect();
                 let expected = tiles.iter().fold(F128::ZERO, |acc, (p, lanes)| {
-                    let pairs = alpha.iter().enumerate().map(|(i, &a)| {
+                    acc.xor(switch.indexed(0, lanes, n, |i| {
+                        let a = alpha[i];
                         let m = base + i * stride + p;
                         (a, h[m / eq.len()].mul(eq[m % eq.len()]))
-                    });
-                    acc.xor(switch.contract(0, lanes, n, pairs))
+                    }))
                 });
                 assert_eq!(
                     switch.repeated_frame(&tiles, base, &alpha, &h, &axes),
@@ -343,16 +447,17 @@ mod tests {
             (73, 28, 80),
         ] {
             let lanes: Vec<_> = (0..len).map(|j| x(j as u64)).collect();
-            let pairs = (0..n).map(|j| (x(j as u64 + 100), x(j as u64 + 200)));
-            let expected = pairs.clone().fold(F128::ZERO, |s, (a, w)| {
+            let pair = |j: usize| (x(j as u64 + 100), x(j as u64 + 200));
+            let expected = (0..n).map(pair).fold(F128::ZERO, |s, (a, w)| {
                 lanes.iter().enumerate().fold(s, |s, (j, &d)| {
-                    s.xor(
-                        w.mul(switch.ft.tau[first + j])
-                            .mul(algebra::apply_switch_map(switch.ft, &rho, a.mul(d))),
-                    )
+                    s.xor(w.mul(switch.tau[first + j]).mul(algebra::apply_switch_map(
+                        FrobTables::global(),
+                        &rho,
+                        a.mul(d),
+                    )))
                 })
             });
-            assert_eq!(switch.contract(first, &lanes, n, pairs), expected);
+            assert_eq!(switch.indexed(first, &lanes, n, pair), expected);
         }
     }
 

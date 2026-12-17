@@ -19,7 +19,7 @@ set_option synthInstance.maxSize 2048
 
 abbrev Request (F : Type) := Exit F × Tail F × Trial
 abbrev Draw := Sample Third.schedule.Position Third.schedule.queries
-abbrev Coins (F : Type) (_ : Request F) := Draw
+abbrev Coins (F : Type) (_ : Request F) := Reservation Third.schedule.Position Third.schedule.queries
 abbrev Message (F : Type) := Tail F × Trial
 abbrev View₃ (F : Type) [Field F] := View F Third.schedule.Position 7 5
 abbrev Decoder (F : Type) := (Third.schedule.Position → Option F) → Option (Cube 7 F)
@@ -34,7 +34,7 @@ def accept (x : Exit F) (h : Column F) (c : Draw) :=
   c.1 = 0 ∧ Disclosure.passes v x h c.2
 
 def ask (x : Exit F) (t : Tail F) (i : Trial) : Algo (Join (Coins F) O) Draw :=
-  .query (.inl (x,t,i)) .done
+  .query (.inl (x,t,i)) fun c => .done (reveal c)
 
 def finish : Reduction (pinnedBoundary (s := Third.shape) (R := Join (Coins F) O) v 0)
     (.output id) (Message F) where
@@ -55,7 +55,7 @@ def rate : Request F ⊕ D → ℝ
 
 def loss : Entry (Join (Coins F) O) → ℝ
   | ⟨.inl (x,t,_),c⟩ =>
-    if c.1 = 0 then Disclosure.loss v decode x (reconstruct x t) c.2 else 0
+    if c.1 = 0 then Disclosure.loss v decode x (reconstruct x t) c.2.1 else 0
   | ⟨.inr _,_⟩ => 0
 
 theorem sound [DecidableEq D] [∀ d, Fintype (O d)] [∀ d, Nonempty (O d)]
@@ -72,8 +72,10 @@ theorem sound [DecidableEq D] [∀ d, Fintype (O d)] [∀ d, Nonempty (O d)]
     · exact le_rfl
   have avg (k) : (𝔼 c, loss O v decode ⟨k,c⟩) ≤ rate k := by
     rcases k with ⟨x,t,i⟩ | d
-    · exact Disclosure.average (s := Third.shape) (j := Third.schedule.queries)
-        v decode x (reconstruct x t) dec le_rfl price
+    · exact reveal_bound (p := 1 / q F) (I := Third.schedule.Position) (j := Third.schedule.queries)
+        (fun c => if c.1 = 0 then Disclosure.loss v decode x (reconstruct x t) c.2 else 0)
+        (Disclosure.average (s := Third.shape) (j := Third.schedule.queries)
+          v decode x (reconstruct x t) dec le_rfl price)
     · simp [loss,rate]
   let d : Loss (Join (Coins F) O) rate := ⟨loss O v decode,nn,avg⟩
   refine ⟨d.account,?_⟩
@@ -101,13 +103,13 @@ theorem sound [DecidableEq D] [∀ d, Fintype (O d)] [∀ d, Nonempty (O d)]
       obtain ⟨tag,pass⟩ := hy
       have bound := d.single (Log.mem_of_lookup raw)
       dsimp only [d] at bound
-      change Draw at c
+      change Reservation Third.schedule.Position Third.schedule.queries at c
       have tag' : c.1 = 0 := tag
       simp only [loss,tag',ite_true,found] at bound
       apply le_trans _ bound
       simp only [Boundary.output,Boundary.input,finish,pinnedBoundary,found,
         Option.bind_some,id_eq,accept,tag,pass,and_self]
-      exact Disclosure.covers v decode x h c.2 pass
+      exact Disclosure.covers v decode x h c.2.1 pass
   · apply le_trans _ (d.account.nonneg l)
     exact sub_nonpos.mpr ((ite_eq_right win).le.trans base)
 

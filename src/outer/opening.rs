@@ -3,11 +3,7 @@ use super::leaf::{inverse_first_weight, reconstruct_leaf};
 use crate::{
     F128,
     codec::WireReader,
-    commitment::merkle::{
-        Digest,
-        blake3::{hash_leaf_with, hash_parent_with},
-        digest_eq, frontier,
-    },
+    commitment::merkle::{Digest, blake3::hash_leaf_with, digest_eq, frontier},
     compression::CompressionOracle,
 };
 
@@ -42,9 +38,7 @@ pub(super) fn authenticate<'a>(
         nodes.push((pos, hash_leaf_with(oracle, stage_id, pos as u64, leaf)));
     }
     let window = reader.digest_window();
-    let (root, used) = frontier::prefix(&mut nodes, levels, window, |left, right| {
-        hash_parent_with(oracle, left, right)
-    })?;
+    let (root, used) = frontier::prefix(&mut nodes, levels, window, oracle)?;
     if !digest_eq(&root, expected_root) || !reader.advance_digests(used) {
         return None;
     }

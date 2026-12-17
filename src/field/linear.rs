@@ -7,19 +7,36 @@ use std::sync::OnceLock;
 
 use super::F128;
 
+// Each byte contributes the sum of the basis elements selected by its bits.
+// Doubling the initialized prefix adds one new bit at a time.
+#[inline]
+fn fill_byte<const B: usize>(basis: &[F128; B], start: usize, out: &mut [F128; 256]) {
+    out[0] = F128::ZERO;
+    let mut i = 0;
+    while i < 8 {
+        let bit = 1usize << i;
+        let bi = basis[start + i];
+        let mut m = 0;
+        while m < bit {
+            out[bit + m] = out[m].xor(bi);
+            m += 1;
+        }
+        i += 1;
+    }
+}
+
+#[inline]
+fn fill<const B: usize, const N: usize>(basis: &[F128; B], tbl: &mut [[F128; 256]; N]) {
+    let mut g = 0;
+    while g < N {
+        fill_byte(basis, 8 * g, &mut tbl[g]);
+        g += 1;
+    }
+}
+
 #[inline]
 pub fn fill_byte_table(basis: &[F128; 128], tbl: &mut [[F128; 256]; 16]) {
-    for byte_idx in 0..16 {
-        tbl[byte_idx][0] = F128::ZERO;
-        let b = &basis[8 * byte_idx..8 * byte_idx + 8];
-        for i in 0..8 {
-            let bit = 1usize << i;
-            let bi = b[i];
-            for m in 0..bit {
-                tbl[byte_idx][bit | m] = tbl[byte_idx][m].xor(bi);
-            }
-        }
-    }
+    fill(basis, tbl);
 }
 
 pub fn build_byte_table(basis: &[F128; 128]) -> Box<[[F128; 256]; 16]> {
@@ -30,17 +47,7 @@ pub fn build_byte_table(basis: &[F128; 128]) -> Box<[[F128; 256]; 16]> {
 
 #[inline]
 pub fn fill_u64_byte_table(basis: &[F128; 64], tbl: &mut [[F128; 256]; 8]) {
-    for byte_idx in 0..8 {
-        tbl[byte_idx][0] = F128::ZERO;
-        let b = &basis[8 * byte_idx..8 * byte_idx + 8];
-        for i in 0..8 {
-            let bit = 1usize << i;
-            let bi = b[i];
-            for m in 0..bit {
-                tbl[byte_idx][bit | m] = tbl[byte_idx][m].xor(bi);
-            }
-        }
-    }
+    fill(basis, tbl);
 }
 
 pub fn build_u64_byte_table(basis: &[F128; 64]) -> Box<[[F128; 256]; 8]> {
@@ -50,51 +57,25 @@ pub fn build_u64_byte_table(basis: &[F128; 64]) -> Box<[[F128; 256]; 8]> {
 }
 
 #[inline(always)]
+fn apply_limb<const N: usize>(tbl: &[[F128; 256]; N], start: usize, mask: u64) -> F128 {
+    let bytes = mask.to_le_bytes();
+    let mut acc = F128::ZERO;
+    let mut g = 0;
+    while g < 8 {
+        acc = acc.xor(tbl[start + g][bytes[g] as usize]);
+        g += 1;
+    }
+    acc
+}
+
+#[inline(always)]
 pub fn apply_u64_byte_table(tbl: &[[F128; 256]; 8], mask: u64) -> F128 {
-    #[cfg(target_arch = "aarch64")]
-    unsafe {
-        let bytes = mask.to_le_bytes();
-        let load = |g: usize| tbl[g][bytes[g] as usize].0;
-        let a0 = veor3q_u64(load(0), load(1), load(2));
-        let a1 = veor3q_u64(load(3), load(4), load(5));
-        F128(veor3q_u64(a0, a1, veorq_u64(load(6), load(7))))
-    }
-    #[cfg(not(target_arch = "aarch64"))]
-    {
-        let mut acc = F128::ZERO;
-        let bytes = mask.to_le_bytes();
-        for g in 0..8 {
-            acc = acc.xor(tbl[g][bytes[g] as usize]);
-        }
-        acc
-    }
+    apply_limb(tbl, 0, mask)
 }
 
 #[inline(always)]
 pub fn apply_byte_table(tbl: &[[F128; 256]; 16], x: F128) -> F128 {
-    #[cfg(target_arch = "aarch64")]
-    unsafe {
-        let bytes: [u8; 16] = std::mem::transmute(x.0);
-        let load = |g: usize| tbl[g][bytes[g] as usize].0;
-        let a0 = veor3q_u64(load(0), load(1), load(2));
-        let a1 = veor3q_u64(load(3), load(4), load(5));
-        let a2 = veor3q_u64(load(6), load(7), load(8));
-        let a3 = veor3q_u64(load(9), load(10), load(11));
-        let a4 = veor3q_u64(load(12), load(13), load(14));
-        let b0 = veor3q_u64(a0, a1, a2);
-        F128(veor3q_u64(b0, a3, veorq_u64(a4, load(15))))
-    }
-    #[cfg(not(target_arch = "aarch64"))]
-    {
-        let mut acc = F128::ZERO;
-        let lo = x.lo.to_le_bytes();
-        let hi = x.hi.to_le_bytes();
-        for g in 0..8 {
-            acc = acc.xor(tbl[g][lo[g] as usize]);
-            acc = acc.xor(tbl[8 + g][hi[g] as usize]);
-        }
-        acc
-    }
+    apply_limb(tbl, 0, x.lo()).xor(apply_limb(tbl, 8, x.hi()))
 }
 
 #[cfg(target_arch = "aarch64")]
@@ -166,45 +147,62 @@ impl GaloisTables {
     }
 
     fn build() -> Self {
-        let mut lhs = [0u128; 128];
-        let mut rhs = [0u128; 128];
-        for m in 0..128 {
-            let em = F128::basis(m);
-            let mut row = 0u128;
-            for l in 0..128 {
-                if em.mul(F128::basis(l)).trace() != 0 {
-                    row |= 1u128 << l;
-                }
-            }
-            lhs[m] = row;
-            rhs[m] = 1u128 << m;
-        }
-        for col in 0..128 {
-            let piv = (col..128)
-                .find(|&r| ((lhs[r] >> col) & 1) != 0)
-                .expect("invertible trace");
-            lhs.swap(col, piv);
-            rhs.swap(col, piv);
-            for r in 0..128 {
-                if r != col && ((lhs[r] >> col) & 1) != 0 {
-                    lhs[r] ^= lhs[col];
-                    rhs[r] ^= rhs[col];
-                }
+        Self::from_dual(Self::trace_dual())
+    }
+
+    /// For f(X) = X^64 + X^4 + X^3 + X + 1, the trace dual is the
+    /// coefficient vector of f(T)/(T + X), divided by f'(X) = X^2 + 1.
+    /// The quadratic extension contributes (Y + X)/X and 1/X. Fold
+    /// that extra denominator into the initial scale.
+    fn trace_dual() -> [F128; 128] {
+        let x = F128::basis(1);
+        let y = F128::basis(64);
+        let scale = x.mul(x.sq().xor(F128::ONE)).inv().expect("separable tower");
+        let mut dual = [F128::ZERO; 128];
+        let mut t = scale;
+        let mut j = 64;
+        while j > 0 {
+            j -= 1;
+            dual[j] = t.mul(y.xor(x));
+            dual[64 + j] = t;
+            t = t.mul(x);
+            if j == 4 || j == 3 || j == 1 {
+                t = t.xor(scale);
             }
         }
-        let tau: [F128; 128] = std::array::from_fn(|j| {
-            let bits = rhs[j];
-            F128::new(bits as u64, (bits >> 64) as u64)
-        });
+        dual
+    }
+
+    fn word_basis() -> [F128; 128] {
+        let mut out = [F128::ZERO; 128];
+        let mut j = 0;
+        while j < 128 {
+            out[j] = F128::basis(j);
+            j += 1;
+        }
+        out
+    }
+
+    fn square_basis(mut image: [F128; 128]) -> [F128; 128] {
+        let mut j = 0;
+        while j < 128 {
+            image[j] = image[j].sq();
+            j += 1;
+        }
+        image
+    }
+
+    fn from_dual(tau: [F128; 128]) -> Self {
         let tau_byte_tbl = build_byte_table(&tau);
         let mut frob_e = Box::new([[F128::ZERO; 128]; 128]);
         let mut frob_inv_e = Box::new([[F128::ZERO; 128]; 128]);
-        frob_e[0] = std::array::from_fn(F128::basis);
-        for k in 1..128 {
-            frob_e[k] = frob_e[k - 1].map(F128::sq);
-        }
-        for k in 0..128 {
-            frob_inv_e[k] = frob_e[(128 - k) & 127];
+        let mut image = Self::word_basis();
+        let mut k = 0;
+        while k < 128 {
+            frob_e[k] = image;
+            frob_inv_e[(128 - k) & 127] = image;
+            image = Self::square_basis(image);
+            k += 1;
         }
         Self {
             tau,

@@ -3,7 +3,6 @@
 //! The separate challenge draws keep both proof layers oblivious to this reduction.
 use super::CompositionLayout;
 use crate::blinding::BlindingStream;
-use crate::codec::WireReader;
 use crate::field::{F128, UnredAcc, dot};
 use crate::frobenius::PublicFunctional;
 use crate::frobenius::algebra::frob_inv_direct;
@@ -11,7 +10,7 @@ use crate::inner::skip::SKIP_LANES;
 use crate::inner::{
     FROB_ROUNDS, InnerChals, InnerCts, InnerPads, InnerReplay, InnerWire, replay_inner_algebraic,
 };
-use crate::outer::exchange::{channel_error_msg, read_and_draw_bounded, read_and_observe_field};
+use crate::outer::exchange::channel_error_msg;
 use crate::outer::layout::MaskWeights;
 use crate::outer::{LinearClaim, MASK_BITS, MaskSchedule};
 use crate::r1cs::CircuitLayout;
@@ -289,19 +288,37 @@ pub(crate) struct VerifiedCrossing<'a> {
     pub target: F128,
 }
 
+pub(crate) struct MaskOpening {
+    pub value: F128,
+    pub nonce: u16,
+}
+
 pub(crate) fn verify_crossing<'a>(
     port_log: usize,
     masks: &'a MaskSchedule,
     chals: &InnerChals,
     cts: &InnerCts,
     responses: &Responses,
-    reader: &mut WireReader<'_>,
+    mask: MaskOpening,
     ch: &mut impl VerifierChannel,
 ) -> Result<VerifiedCrossing<'a>, &'static str> {
     let batch = verify_batch(port_log, chals, cts, responses, ch)?;
-    let mask_weights = MaskWeights::draw(masks, ch).map_err(channel_error_msg)?;
-    let mu = read_and_observe_field(reader, ch)?;
-    let alpha_vec = read_and_draw_bounded(reader, ch, MASK_BITS, 1, 2, 1u64 << 16)?;
+    let mask_weights = match MaskWeights::draw(masks, ch) {
+        Ok(weights) => weights,
+        Err(e) => return Err(channel_error_msg(e)),
+    };
+    let mu = mask.value;
+    ch.observe_slice(&[mu]);
+    let alpha_vec = match ch.verify_and_sample_filtered_vec(
+        u64::from(mask.nonce),
+        MASK_BITS,
+        1u64 << 16,
+        1,
+        |_| true,
+    ) {
+        Ok(values) => values,
+        Err(e) => return Err(channel_error_msg(e)),
+    };
     let alpha = alpha_vec[0];
     if alpha == F128::ZERO {
         return Err("zero mask coefficient");
@@ -315,8 +332,39 @@ pub(crate) fn verify_crossing<'a>(
     })
 }
 
+/// The deterministic circuit calculation has no access to the transcript.
+/// The public Recovery key always uses the compiled circuit layout.
+pub(crate) trait CircuitEvaluation {
+    fn verifier_dimensions(&self) -> (usize, usize, usize);
+    fn contract(
+        &self,
+        func: &PublicFunctional,
+        rho: &[F128; 7],
+        public: &[F128],
+        h: &[F128],
+        eq: &[F128],
+    ) -> F128;
+}
+
+impl CircuitEvaluation for CircuitLayout {
+    fn verifier_dimensions(&self) -> (usize, usize, usize) {
+        CircuitLayout::verifier_dimensions(self)
+    }
+
+    fn contract(
+        &self,
+        func: &PublicFunctional,
+        rho: &[F128; 7],
+        public: &[F128],
+        h: &[F128],
+        eq: &[F128],
+    ) -> F128 {
+        crate::frobenius::evaluate::contract(self, func, rho, public, h, eq)
+    }
+}
+
 pub(crate) fn eval_linear_terminal(
-    circuit: &CircuitLayout,
+    circuit: &impl CircuitEvaluation,
     layout: &CompositionLayout,
     public: &[F128],
     batch: &Batched,
@@ -324,14 +372,7 @@ pub(crate) fn eval_linear_terminal(
     eq: &[F128],
 ) -> F128 {
     let sum = batch.eval_pads_and_helpers(layout, h, eq);
-    let term = crate::frobenius::evaluate::contract(
-        circuit,
-        &batch.base.func,
-        &batch.base.rho,
-        public,
-        h,
-        eq,
-    );
+    let term = circuit.contract(&batch.base.func, &batch.base.rho, public, h, eq);
     sum.xor(term)
 }
 

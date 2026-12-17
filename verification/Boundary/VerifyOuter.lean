@@ -41,7 +41,8 @@ def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracl
   let points ← port (ask (O := transition s b) .entry)
   -- The next stage’s points and claimed values enter the sampling key.
   let pin : Link.Context GF128 s.shape b := (x,⟨points,values⟩)
-  let sample ← port (ask (O := transition s b) (.outside (.positions pin positionId)))
+  let reservation ← port (ask (O := transition s b) (.outside (.positions pin positionId)))
+  let sample := Link.reveal reservation
   let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,positionId.1,sample⟩
   -- Check the old fold state and the work tag before hashing any openings.
   require (x.ok ∧ Wire.linear x ∧ sample.1 = 0)
@@ -58,7 +59,8 @@ def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
   let (coordinates,nonce) := m
   -- Fix the whole column before asking which positions to check.
   let col ← need (solve z coordinates)
-  let draw ← atKey (.terminal a b c) (ask (O := Online.Reply (.terminal a b c)) (.inl (z,coordinates,nonce)))
+  let reservation ← atKey (.terminal a b c) (ask (O := Online.Reply (.terminal a b c)) (.inl (z,coordinates,nonce)))
+  let draw := Link.reveal reservation
   require (draw.1 = 0 ∧ z.exact col)
   -- We know all 128 coefficients now, so we can compute the sampled symbols.
   let values := fun j => encode (col Fin.elim0) (draw.2 j).val
@@ -101,7 +103,7 @@ theorem link_ok (port : ∀ {A : Type}, Check (transition s b) A → Check Onlin
   rw [sound,folds,pass_use] at rest
   rw [eq_true checked] at auth
   let pin : Link.Context GF128 s.shape b := (x,⟨u,m.1.1⟩)
-  refine ⟨pin,⟨pin,m.1.2.1.1,z⟩,c,?_,?_,ready,linear,tag,auth,hc,mix,rest⟩
+  refine ⟨pin,⟨pin,m.1.2.1.1,Link.reveal z⟩,c,?_,?_,ready,linear,tag,auth,hc,mix,rest⟩
   · simp only [Link.pinNext,EntryPoint.pin,Algo.replay,hu,Option.bind_some,pin]
     rfl
   · simp only [Link.sample,Algo.replay,hz,Option.bind_some,pin]
@@ -116,10 +118,10 @@ theorem close_ok (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message
   rw [eq_true checked] at auth
   have code (t : Cube 7 GF128) (i : Third.schedule.Position) :
       encode t i.val = RS.exitCode.encode t i := encode_eq (s := Third.schedule) (by decide) (by decide) t i
-  erw [show (fun j => encode (v Fin.elim0) (d.2 j).val) = _ from
-    funext fun j => code (v Fin.elim0) (d.2 j)] at auth
+  erw [show (fun j => encode (v Fin.elim0) ((Link.reveal d).2 j).val) = _ from
+    funext fun j => code (v Fin.elim0) ((Link.reveal d).2 j)] at auth
   erw [authenticate_eq] at auth
-  refine ⟨h,v,d,h,?_,tag,exact,auth⟩
+  refine ⟨h,v,Link.reveal d,h,?_,tag,exact,auth⟩
   simp only [Terminal.ask,Algo.replay,hd,Option.bind_some]
 
 def Stages.transcript (m : Stages) (a b c : Stamp) (claim : Claim)

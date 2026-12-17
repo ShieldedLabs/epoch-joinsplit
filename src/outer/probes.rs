@@ -15,33 +15,45 @@ pub(crate) struct Evaluation {
     pub value: F128,
 }
 
-pub(super) fn build_evaluations(points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
+pub(super) fn build_evaluations(mut points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
     assert_eq!(points.len(), values.len());
-    points
-        .into_iter()
-        .zip(values)
-        .map(|(point, value)| Evaluation { point, value })
-        .collect()
+    let mut out = Vec::with_capacity(points.len());
+    let mut i = 0;
+    while i < points.len() {
+        out.push(Evaluation {
+            point: std::mem::replace(&mut points[i], Vec::new()),
+            value: values[i],
+        });
+        i += 1;
+    }
+    out
 }
 
 pub(super) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {
     assert_eq!(live.len(), slopes.len());
-    for (e, &slope) in live.iter_mut().zip(slopes) {
+    let mut i = 0;
+    while i < live.len() {
+        let e = &mut live[i];
         let a = e.point.remove(0);
-        e.value = e.value.xor(r.xor(a).mul(slope));
+        e.value = e.value.xor(r.xor(a).mul(slopes[i]));
+        i += 1;
     }
 }
 
-pub(super) fn fresh(points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
+pub(super) fn fresh(mut points: Vec<Vec<F128>>, answers: &[F128], r: F128) -> Vec<Evaluation> {
     assert_eq!(answers.len(), 2 * points.len());
-    points
-        .into_iter()
-        .zip(answers.as_chunks::<2>().0)
-        .map(|(point, &[v0, v1])| Evaluation {
-            point,
-            value: v0.xor(r.mul(v0.xor(v1))),
-        })
-        .collect()
+    let mut out = Vec::with_capacity(points.len());
+    let mut i = 0;
+    while i < points.len() {
+        let a = answers[2 * i];
+        let b = answers[2 * i + 1];
+        out.push(Evaluation {
+            point: std::mem::replace(&mut points[i], Vec::new()),
+            value: a.xor(r.mul(a.xor(b))),
+        });
+        i += 1;
+    }
+    out
 }
 
 // Contract all high variables once. All later slopes use only this short

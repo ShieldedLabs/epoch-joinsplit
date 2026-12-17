@@ -8,6 +8,7 @@ use super::{
     probes::{self, Anchors, Evaluation, dot},
     terminal,
 };
+use crate::transcript::VerifierChannel;
 use crate::{
     F128,
     codec::WireReader,
@@ -145,14 +146,15 @@ pub(crate) struct VerifiedEntry {
 
 impl VerifiedEntry {
     fn bind<O: CompressionOracle>(
-        reader: &mut WireReader<'_>,
+        root: Digest,
+        values: Vec<F128>,
         channel: &mut OracleChannel<O>,
         s: Stage,
     ) -> Result<Self, &'static str> {
-        let root = reader.read_digest()?;
+        debug_assert_eq!(values.len(), s.anchors);
         channel.observe_digest(&root);
         let points = exchange::sample_points(channel, s.anchors, s.dim())?;
-        let values = exchange::read_and_observe_fields(reader, channel, s.anchors)?;
+        channel.observe_slice(&values);
         Ok(Self {
             root,
             anchors: probes::build_evaluations(points, values),
@@ -160,37 +162,70 @@ impl VerifiedEntry {
     }
 }
 
-impl Deferred<'_> {
+/// The public parameters for one fold. Only the last round retains fresh
+/// answers for the stage transition or terminal reconstruction.
+struct FoldRound {
+    anchors: usize,
+    bits: u32,
+    probes: usize,
+    dim: usize,
+    last: bool,
+}
+
+impl Deferred {
     fn reduce<O: CompressionOracle>(
         &mut self,
         reader: &mut WireReader<'_>,
         channel: &mut OracleChannel<O>,
         s: Stage,
-        mut anchors: Vec<Evaluation>,
-    ) -> Result<Vec<Evaluation>, &'static str> {
-        for (i, &z) in s.fresh.iter().enumerate() {
-            let header = exchange::read_and_observe_fields(reader, channel, 2 + s.anchors)?;
-            let points = exchange::sample_points(channel, z, s.dim() - 1 - i)?;
-            let pairs = exchange::read_and_observe_fields(reader, channel, 2 * z)?;
-            let last = i + 1 == s.fresh.len();
-            let coins =
-                exchange::read_fold_coins(reader, channel, s, if last { 1 } else { 1 + z })?;
-            let r = coins[0];
-            if r == F128::ONE {
-                return Err("singular leaf projection");
-            }
-            probes::project_evaluations(&mut anchors, r, &header[2..]);
-            self.target =
-                crate::sumcheck::evaluate_linear_round(self.target, header[0], header[1], r);
-            self.folds.push(r);
-            let fresh = probes::fresh(points, &pairs, r);
-            if last {
-                anchors.extend(fresh);
-                return Ok(anchors);
-            }
+        anchors: &mut Vec<Evaluation>,
+    ) -> Result<(), &'static str> {
+        if s.fresh.is_empty() {
+            return Err("empty stage schedule");
+        }
+        let dim = s.dim();
+        let mut i = 0;
+        while i < s.fresh.len() {
+            let round = FoldRound {
+                anchors: s.anchors,
+                bits: s.fold_bits,
+                probes: s.fresh[i],
+                dim: dim - 1 - i,
+                last: i + 1 == s.fresh.len(),
+            };
+            self.fold_round(reader, channel, round, anchors)?;
+            i += 1;
+        }
+        Ok(())
+    }
+
+    fn fold_round<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        s: FoldRound,
+        anchors: &mut Vec<Evaluation>,
+    ) -> Result<(), &'static str> {
+        let z = s.probes;
+        let header = exchange::read_and_observe_fields(reader, channel, 2 + s.anchors)?;
+        let points = exchange::sample_points(channel, z, s.dim)?;
+        let pairs = exchange::read_and_observe_fields(reader, channel, 2 * z)?;
+        let coins =
+            exchange::read_fold_coins(reader, channel, s.bits, if s.last { 1 } else { 1 + z })?;
+        let r = coins[0];
+        if r == F128::ONE {
+            return Err("singular leaf projection");
+        }
+        probes::project_evaluations(anchors, r, &header[2..]);
+        self.target = crate::sumcheck::evaluate_linear_round(self.target, header[0], header[1], r);
+        self.folds.push(r);
+        let mut fresh = probes::fresh(points, &pairs, r);
+        if s.last {
+            anchors.append(&mut fresh);
+        } else {
             self.mix(fresh, &coins[1..]);
         }
-        Err("empty stage schedule")
+        Ok(())
     }
 }
 
@@ -208,10 +243,7 @@ fn verify_open_stage<O: CompressionOracle>(
         return Err("invalid outer query positions");
     }
     let values = match terminal {
-        Some(h) => positions
-            .iter()
-            .map(|&i| code.terminal_value(h, i))
-            .collect(),
+        Some(h) => code.domain.terminal_values(h, &positions),
         None => exchange::read_and_observe_fields(reader, channel, s.queries)?,
     };
     let fronts = exchange::read_and_observe_fields(reader, channel, (s.width() - 1) * s.queries)?;
@@ -227,60 +259,82 @@ fn verify_open_stage<O: CompressionOracle>(
         root,
     )
     .ok_or("outer authentication failed")?;
-    for sibling in siblings {
-        channel.observe_digest(sibling);
-    }
+    channel.observe_digests(siblings);
     Ok((positions, values))
+}
+
+impl Deferred {
+    /// Bind the next root and all entry answers before opening this word.
+    fn transition<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        code: &Encoder,
+        next: &Encoder,
+        entry: VerifiedEntry,
+    ) -> Result<VerifiedEntry, &'static str> {
+        let depth = self.folds.len();
+        let mut pending = entry.anchors;
+        self.reduce(reader, channel, code.shape, &mut pending)?;
+        let root = reader.read_digest()?;
+        let answers = exchange::take_fields(reader, next.shape.anchors)?;
+        let next_entry = VerifiedEntry::bind(root, answers, channel, next.shape)?;
+        let folds = &self.folds[depth..];
+        let (positions, values) =
+            verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
+        let weights = exchange::read_and_draw_bounded(
+            reader,
+            channel,
+            LINK_BITS,
+            pending.len() + positions.len(),
+            4,
+            1u64 << 32,
+        )?;
+        self.combine(pending, positions, &values, weights);
+        Ok(next_entry)
+    }
+
+    fn disclose<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        code: &Encoder,
+        entry: VerifiedEntry,
+    ) -> Result<Vec<F128>, &'static str> {
+        let depth = self.folds.len();
+        let mut pending = entry.anchors;
+        self.reduce(reader, channel, code.shape, &mut pending)?;
+        let tail = exchange::read_and_observe_fields(reader, channel, TERMINAL - pending.len())?;
+        let h = terminal::reconstruct(&pending, &tail)?;
+        let folds = &self.folds[depth..];
+        verify_open_stage(reader, channel, code, &entry.root, folds, Some(&h))?;
+        Ok(h)
+    }
 }
 
 impl Key<'_> {
     pub(crate) fn bind_first<O: CompressionOracle>(
         &self,
-        reader: &mut WireReader<'_>,
+        root: Digest,
+        answers: [F128; 2],
         channel: &mut OracleChannel<O>,
     ) -> Result<VerifiedEntry, &'static str> {
-        VerifiedEntry::bind(reader, channel, self.encoders[0].shape)
+        VerifiedEntry::bind(root, answers.to_vec(), channel, self.encoders[0].shape)
     }
 
     pub(crate) fn verify_stages<O: CompressionOracle>(
         &self,
         reader: &mut WireReader<'_>,
         channel: &mut OracleChannel<O>,
-        mut entry: VerifiedEntry,
+        entry: VerifiedEntry,
         target: F128,
-    ) -> Result<(Deferred<'_>, Vec<F128>), &'static str> {
+    ) -> Result<(Deferred, Vec<F128>), &'static str> {
         let mut claim = Deferred::new(target);
-        for (i, code) in self.encoders.iter().enumerate() {
-            let depth = claim.folds.len();
-            let pending = claim.reduce(reader, channel, code.shape, entry.anchors)?;
-            let folds = &claim.folds[depth..];
-            if let Some(next) = self.encoders.get(i + 1) {
-                // Bind the next root and all entry answers before opening this word.
-                let next_entry = VerifiedEntry::bind(reader, channel, next.shape)?;
-                let (positions, values) =
-                    verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
-                let split = pending.len();
-                let mut weights = exchange::read_and_draw_bounded(
-                    reader,
-                    channel,
-                    LINK_BITS,
-                    split + positions.len(),
-                    4,
-                    1u64 << 32,
-                )?;
-                claim.mix(pending, &weights[..split]);
-                weights.drain(..split);
-                claim.link(code, positions, &values, weights);
-                entry = next_entry;
-            } else {
-                let tail =
-                    exchange::read_and_observe_fields(reader, channel, TERMINAL - pending.len())?;
-                let h = terminal::reconstruct(&pending, &tail)?;
-                verify_open_stage(reader, channel, code, &entry.root, folds, Some(&h))?;
-                return Ok((claim, h));
-            }
-        }
-        unreachable!("fixed nonempty schedule")
+        let [first, second, third] = &self.encoders;
+        let entry = claim.transition(reader, channel, first, second, entry)?;
+        let entry = claim.transition(reader, channel, second, third, entry)?;
+        let h = claim.disclose(reader, channel, third, entry)?;
+        Ok((claim, h))
     }
 
     pub(crate) fn execute(

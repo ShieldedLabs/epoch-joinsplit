@@ -46,7 +46,7 @@ def monbijouFriendlyPt (i : Fin 7) : GF128 :=
   let g := ![a, a^2, a^4, x, x^2, x^4, monbijouY128] i
   g / (1 + g)
 
-private theorem friendly_eq (i : Fin 7) :
+theorem friendly_eq (i : Fin 7) :
     monbijouFriendlyPt i = monbijouFriendlyGen i / (1 + monbijouFriendlyGen i) := by
   unfold monbijouFriendlyGen monbijouFriendlyPt
   simp only [map_pow,embedded_root]
@@ -108,7 +108,7 @@ private theorem monbijouFriendlyGen_ne_one (i : Fin 7) : monbijouFriendlyGen i �
       rw [pow_one]; exact h
     exact root_pow_ne_one_of_lt hm2 (k := 1) (by decide) (by rw [monbijouQuadPoly_monic_and_deg.2]; decide) hr
 
-private theorem generator_unit : ∀ i : Fin 7, 1 + monbijouFriendlyGen i ≠ 0 := by
+theorem generator_unit : ∀ i : Fin 7, 1 + monbijouFriendlyGen i ≠ 0 := by
   intro i h0
   have heq : monbijouFriendlyGen i = 1 := by
     have h1 := CharTwo.add_eq_zero.mp h0

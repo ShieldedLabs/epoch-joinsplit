@@ -38,7 +38,9 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
+| [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
+| [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
+| [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the public rank certificate, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
 
 For a human review, run `./check review` after preparation and open
@@ -46,9 +48,8 @@ For a human review, run `./check review` after preparation and open
 `target/knowledge.html` lets you follow verifier calls, toggle the source
 comments and expand Lean signatures. The [guide](review/Knowledge.md) follows the
 [knowledge experiment](verification/Review/Knowledge.lean), [verifier](verification/Review/Verifier.lean)
-and [witness relation](lean/Spec/RecoveryJoinSplit.lean). The model binds
-the public bytes directly in structured oracle keys. Connecting this to
-the Rust byte parser and challenge generation remains open.
+and [witness relation](lean/Spec/RecoveryJoinSplit.lean). For the shared compression function
+and the production correspondence, see the [single-oracle guide](docs/verification/compression.md).
 
 The [privacy audit](verification/AuditPrivacy.lean) starts with the two
 experiments and identifies the human assumptions. The prover uses 2,696
@@ -68,6 +69,8 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check outer` | Audits the Reed–Solomon agreement bound and its dependencies. |
 | `./check review` | Matches the Recovery kernel and parameters, audits the costed theorem and builds the reader. Run after preparation. |
 | `./check reference` | For maintainers, audits the reference implementation behind the knowledge theorem. |
+| `./check compression` | Audits the single-oracle byte verifier, extractor and implementation transfer theorem. |
+| `./check rust` | Regenerates the Rust translation, checks correspondence lemmas and audits the conditional bound. Requires [Charon and Aeneas](docs/verification/compression.md). |
 | `./check placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |

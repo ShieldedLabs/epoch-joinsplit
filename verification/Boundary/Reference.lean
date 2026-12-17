@@ -150,7 +150,7 @@ theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
   rfl
 
 private def policy : Adaptive.Policy :=
-  fun a => (binary dims (statement a),layout)
+  fun _ a _ => (binary dims (statement a),layout)
 
 /-- Use the same table as the composition proof. On a safe log,
 discarding non-tree calls and waiting for verification to finish

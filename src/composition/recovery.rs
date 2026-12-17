@@ -33,10 +33,11 @@ pub(crate) const fn inner_pow_bytes() -> [u8; 5] {
 
 /// Recovery transcript seed for the pinned circuit and fixed parameters.
 pub fn domain_from_setup(kernel_digest: &[u8; 32], setup: &[u8]) -> Option<[u8; 32]> {
-    match outer::setup_digest(setup) {
-        None => None,
-        Some(key_digest) => Some(domain_from_digests(kernel_digest, &key_digest)),
-    }
+    setup.is_empty().then(|| fixed_domain(kernel_digest))
+}
+
+fn fixed_domain(kernel_digest: &[u8; 32]) -> [u8; 32] {
+    domain_from_digests(kernel_digest, &outer::setup_digest())
 }
 
 pub(crate) fn domain_from_digests(kernel_digest: &[u8; 32], key_digest: &[u8; 32]) -> [u8; 32] {
@@ -61,23 +62,17 @@ fn read_prefix(
 
 const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
 
-// The only variable-length part is a whole number of 32-byte siblings.
-pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
-    seed: [u8; 32],
-    expected: usize,
-    public: &[u64],
-    bytes: &'a [u8],
-    packet_log: usize,
-    oracle: O,
-) -> Result<
-    (
-        WireReader<'a>,
-        crate::transcript::OracleChannel<O>,
-        InnerProof,
-        Responses,
-    ),
-    &'static str,
-> {
+struct Frame {
+    inner: InnerProof,
+    responses: Responses,
+    root: [u8; 32],
+    answers: [F128; 2],
+    mask: bridge::MaskOpening,
+}
+
+// Parsing has no oracle effects. Replay absorbs each value only at its
+// transcript position, after drawing all challenges that precede it.
+fn parse_frame(bytes: &[u8], packet_log: usize) -> Result<(WireReader<'_>, Frame), &'static str> {
     if bytes.len() < TAIL_START
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
@@ -86,12 +81,39 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
+    let root = reader.read_digest()?;
+    let answers = [reader.read_f128()?, reader.read_f128()?];
+    let mask = bridge::MaskOpening {
+        value: reader.read_f128()?,
+        nonce: reader.read_u16()?,
+    };
+    Ok((
+        reader,
+        Frame {
+            inner,
+            responses,
+            root,
+            answers,
+            mask,
+        },
+    ))
+}
+
+fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
+    seed: [u8; 32],
+    expected: usize,
+    public: &[u64],
+    bytes: &'a [u8],
+    packet_log: usize,
+    oracle: O,
+) -> Result<(WireReader<'a>, crate::transcript::OracleChannel<O>, Frame), &'static str> {
+    let (reader, frame) = parse_frame(bytes, packet_log)?;
     let Some(channel) =
         crate::transcript::OracleChannel::from_public(seed, expected, public, oracle)
     else {
         return Err("invalid public statement");
     };
-    Ok((reader, channel, inner, responses))
+    Ok((reader, channel, frame))
 }
 
 /// Recovery has no public setup bytes.
@@ -100,11 +122,14 @@ pub fn generate_setup() -> Result<Vec<u8>, String> {
 }
 
 /// Pinned IWK1 circuit with the Recovery witness placement.
-pub struct RecoveryCircuit {
-    circuit: CircuitLayout,
+pub type RecoveryCircuit = Compiled<CircuitLayout>;
+
+pub struct Compiled<C> {
+    circuit: C,
     layout: CompositionLayout,
     masks: outer::MaskSchedule,
     digest: [u8; 32],
+    domain: [u8; 32],
 }
 impl RecoveryCircuit {
     pub fn compile(kernel: KernelCircuit) -> Result<Self, String> {
@@ -125,11 +150,15 @@ impl RecoveryCircuit {
             return Err("missing packed copies".into());
         }
         let layout = CompositionLayout::compile(&mut circuit, &masks)?;
+        // Recovery has no variable setup. Bind the seed to the pinned
+        // digest once, alongside the compiled circuit and placement.
+        let domain = fixed_domain(&digest);
         Ok(Self {
             circuit,
             layout,
             masks,
             digest,
+            domain,
         })
     }
 
@@ -144,26 +173,29 @@ impl RecoveryCircuit {
 }
 
 /// The verifier and prover share one circuit, one placement and one mask schedule.
-pub struct RecoveryKey<'c> {
-    circuit: &'c CircuitLayout,
+pub type RecoveryKey<'c> = Key<'c, CircuitLayout>;
+
+pub struct Key<'c, C> {
+    circuit: &'c C,
     layout: &'c CompositionLayout,
     outer: outer::Key<'c>,
     domain: [u8; 32],
 }
-impl<'c> RecoveryKey<'c> {
-    pub(crate) fn new_checked(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Option<Self> {
-        let Some(key) = outer::Key::new(setup, &kernel.masks) else {
+impl<'c, C> Key<'c, C> {
+    pub(crate) fn new_checked(kernel: &'c Compiled<C>, setup: &[u8]) -> Option<Self> {
+        if !setup.is_empty() {
             return None;
-        };
-        let domain = domain_from_digests(&kernel.digest, &key.digest);
+        }
         Some(Self {
             circuit: &kernel.circuit,
             layout: &kernel.layout,
-            outer: key,
-            domain,
+            outer: outer::Key::new(&kernel.masks),
+            domain: kernel.domain,
         })
     }
+}
 
+impl<'c> RecoveryKey<'c> {
     pub fn new(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Result<Self, String> {
         Self::new_checked(kernel, setup).ok_or_else(|| String::from("wrong outer setup length"))
     }
@@ -192,16 +224,27 @@ impl<'c> RecoveryKey<'c> {
             pool: super::build_qos_pool(workers),
         })
     }
+}
+
+impl<C> Key<'_, C> {
+    /// The returned oracle includes every call made through the last opening.
+    /// The concrete BLAKE3 oracle is stateless and is discarded by verify_checked.
     pub(crate) fn verify_with_oracle<O: crate::compression::CompressionOracle>(
         &self,
         public: &[u64],
         bytes: &[u8],
         oracle: O,
-    ) -> Result<(), &'static str> {
+    ) -> Result<O, &'static str>
+    where
+        C: bridge::CircuitEvaluation,
+    {
         let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
-        let (mut reader, mut channel, inner, responses) =
+        let (mut reader, mut channel, frame) =
             begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
-        let entry = self.outer.bind_first(&mut reader, &mut channel)?;
+        let entry = self
+            .outer
+            .bind_first(frame.root, frame.answers, &mut channel)?;
+        let inner = frame.inner;
         let chals = crate::inner::verify_inner_transcript(packet_log, &inner, INNER, &mut channel)
             .map_err(|err| match err {
                 crate::inner::InnerError::Channel(e) => outer::exchange::channel_error_msg(e),
@@ -212,8 +255,8 @@ impl<'c> RecoveryKey<'c> {
             self.outer.masks,
             &chals,
             &inner.cts,
-            &responses,
-            &mut reader,
+            &frame.responses,
+            frame.mask,
             &mut channel,
         )?;
         let (claim, h) =
@@ -228,15 +271,25 @@ impl<'c> RecoveryKey<'c> {
             &h,
             &eq,
         );
-        let outer = claim.terminal(&crossing.mask_weights, crossing.alpha, &h, &eq);
+        let outer = claim.terminal(
+            &self.outer.encoders,
+            &crossing.mask_weights,
+            crossing.alpha,
+            &h,
+            &eq,
+        );
         if linear.xor(outer) != claim.target {
             return Err("outer final linear equation failed");
         }
-        reader.finish()
+        reader.finish()?;
+        Ok(channel.oracle)
     }
+}
 
+impl RecoveryKey<'_> {
     pub(crate) fn verify_checked(&self, public: &[u64], bytes: &[u8]) -> Result<(), &'static str> {
         self.verify_with_oracle(public, bytes, crate::compression::Blake3Compression)
+            .map(|_| ())
     }
 
     pub fn verify(&self, public: &[u64], bytes: &[u8]) -> Result<(), String> {
@@ -401,10 +454,12 @@ mod tests {
         reject(&[0; 26], &bytes);
         bytes[1922] = 42;
         let mut calls = 0;
-        let (mut reader, _, _, _) =
+        let (mut reader, _, frame) =
             begin_with_oracle([0; 32], 26, &public, &bytes, 21, PrefixOracle(&mut calls)).unwrap();
         assert_eq!(calls, 3);
-        assert_eq!(reader.read_digest().unwrap()[0], 42);
+        assert_eq!(frame.root[0], 42);
+        assert_eq!(reader.take(LEN - TAIL_START).unwrap(), &bytes[TAIL_START..]);
+        reader.finish().unwrap();
     }
 
     #[test]

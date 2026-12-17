@@ -1,11 +1,12 @@
 //! R1CS-agnostic 7-round Frobenius switching algebra, Karatsuba `K[U, V]` polynomial
 //! convolution (`tower_poly_mul`, `tower_poly_mul_adj`), and 6-bit M4R subset sums.
 
-use crate::field::{F128, GaloisTables, UnredAcc};
+use crate::field::{F128, GaloisTables, UnredAcc, apply_byte_table, fill_byte_table};
 
 pub type FrobTables = GaloisTables;
 
 /// Apply the 7-round public Frobenius switching map `L_rho(x)` (`m = 64, 32, 16, 8, 4, 2, 1`).
+#[cfg(test)]
 pub fn apply_switch_map(ft: &GaloisTables, rho: &[F128; 7], mut s: F128) -> F128 {
     for (idx, &m) in [64usize, 32, 16, 8, 4, 2, 1].iter().enumerate() {
         let conj = ft.frob_inv(s, m);
@@ -16,19 +17,58 @@ pub fn apply_switch_map(ft: &GaloisTables, rho: &[F128; 7], mut s: F128) -> F128
 
 /// Images of the word basis under the seven-round switch.
 pub fn switch_basis(ft: &GaloisTables, rho: &[F128; 7]) -> [F128; 128] {
-    std::array::from_fn(|b| apply_switch_map(ft, rho, F128::basis(b)))
+    // All 128 inputs use the same inverse Frobenius at each round.
+    // Build its byte table once and reuse the scratch for the next round.
+    let mut image = ft.frob_e[0];
+    let mut table = Box::new([[F128::ZERO; 256]; 16]);
+    let mut round = 0;
+    while round < 7 {
+        let width = 1usize << (6 - round);
+        fill_byte_table(&ft.frob_inv_e[width], &mut table);
+        let r = rho[round];
+        let mut j = 0;
+        while j < 128 {
+            let x = image[j];
+            image[j] = x.xor(r.mul(apply_byte_table(&table, x)));
+            j += 1;
+        }
+        round += 1;
+    }
+    image
 }
 
 #[inline(always)]
 fn times4_unred(a: &[F128], b: &[F128], out: &mut [UnredAcc]) {
-    for x in out.iter_mut().take(8) {
-        *x = UnredAcc::default();
-    }
-    for i in 0..4 {
+    // Every product starts with a zeroed output buffer.
+    let mut i = 0;
+    while i < 4 {
         let ai = a[i];
-        for j in 0..4 {
+        let mut j = 0;
+        while j < 4 {
             out[i + j].mac(ai, b[j]);
+            j += 1;
         }
+        i += 1;
+    }
+}
+
+#[inline(always)]
+fn halves<const H: usize>(a: &[F128]) -> [F128; H] {
+    std::array::from_fn(|i| a[i].xor(a[H + i]))
+}
+
+// Recover the cross term before overwriting the overlapping middle.
+#[inline(always)]
+fn combine<const N: usize>(mid: &mut [UnredAcc; N], out: &mut [UnredAcc]) {
+    let mut i = 0;
+    while i < N {
+        mid[i] = mid[i].add(out[i].add(out[N + i]));
+        i += 1;
+    }
+    i = 0;
+    while i < N {
+        out[N / 2 + i] = out[N / 2 + i].add(mid[i]);
+        i += 1;
     }
 }
 
@@ -36,18 +76,11 @@ macro_rules! karatsuba_unred {
     ($name:ident, $h:literal, $sub:ident) => {
         fn $name(a: &[F128], b: &[F128], out: &mut [UnredAcc]) {
             const H: usize = $h;
-            let xa: [F128; H] = std::array::from_fn(|i| a[i].xor(a[H + i]));
-            let xb: [F128; H] = std::array::from_fn(|i| b[i].xor(b[H + i]));
             let mut mid = [UnredAcc::default(); 2 * H];
-            $sub(&xa, &xb, &mut mid);
+            $sub(&halves::<H>(a), &halves::<H>(b), &mut mid);
             $sub(&a[..H], &b[..H], &mut out[..2 * H]);
             $sub(&a[H..], &b[H..], &mut out[2 * H..]);
-            for i in 0..2 * H {
-                mid[i] = mid[i].add(out[i].add(out[2 * H + i]));
-            }
-            for i in 0..2 * H {
-                out[H + i] = out[H + i].add(mid[i]);
-            }
+            combine(&mut mid, out);
         }
     };
 }
@@ -62,14 +95,16 @@ pub fn poly64_mul(a: &[F128; 64], b: &[F128; 64]) -> [F128; 64] {
     let mut wide = [UnredAcc::default(); 128];
     times64_unred(a, b, &mut wide);
     let mut red: [F128; 128] = std::array::from_fn(|i| wide[i].reduce());
-    for i in (64..127).rev() {
+    let mut i = 127;
+    while i > 64 {
+        i -= 1;
         let v = red[i];
         red[i - 64] = red[i - 64].xor(v);
         red[i - 64 + 1] = red[i - 64 + 1].xor(v);
         red[i - 64 + 3] = red[i - 64 + 3].xor(v);
         red[i - 64 + 4] = red[i - 64 + 4].xor(v);
     }
-    red[..64].try_into().unwrap()
+    std::array::from_fn(|j| red[j])
 }
 
 #[inline]
@@ -116,24 +151,22 @@ pub struct EncodedOmega {
 pub fn encode64(r: &[F128; 64]) -> [F128; 64] {
     let mut b = *r;
     b.reverse();
-    for k in [1usize, 3, 4] {
-        for i in 0..k {
-            b[k - 1 - i] = b[k - 1 - i].xor(r[i]);
-        }
-    }
+    // The three nonconstant low terms of X^64 + X^4 + X^3 + X + 1.
+    b[0] = b[0].xor(r[0]).xor(r[2]).xor(r[3]);
+    b[1] = b[1].xor(r[1]).xor(r[2]);
+    b[2] = b[2].xor(r[0]).xor(r[1]);
+    b[3] = b[3].xor(r[0]);
     b
 }
 
 #[inline]
-fn decode64(b: [F128; 64]) -> [F128; 64] {
-    let mut r = b;
-    r.reverse();
-    for k in [1usize, 3, 4] {
-        for i in 0..k {
-            r[64 - k + i] = r[64 - k + i].xor(b[63 - i]);
-        }
-    }
-    r
+fn decode64(mut b: [F128; 64]) -> [F128; 64] {
+    b.reverse();
+    b[60] = b[60].xor(b[0]);
+    b[61] = b[61].xor(b[0]).xor(b[1]);
+    b[62] = b[62].xor(b[1]).xor(b[2]);
+    b[63] = b[63].xor(b[0]).xor(b[2]).xor(b[3]);
+    b
 }
 
 #[inline]
@@ -156,7 +189,8 @@ pub fn tower_poly_mul_adj(h: &[F128; 128], enc: &EncodedOmega) -> [F128; 128] {
         let q11 = decode64(poly64_mul(h1, &enc.e1));
         let qmid_raw = decode64(poly64_mul(&h01, &enc.e01));
         let mut out = [F128::ZERO; 128];
-        for u in 0..64 {
+        let mut u = 0;
+        while u < 64 {
             out[u] = q00[u].xor(q11[u]);
             let qmid = qmid_raw[u].xor(q00[u]).xor(q11[u]);
             let shift_q11 = if u < 63 {
@@ -165,6 +199,7 @@ pub fn tower_poly_mul_adj(h: &[F128; 128], enc: &EncodedOmega) -> [F128; 128] {
                 q11[0].xor(q11[1]).xor(q11[3]).xor(q11[4])
             };
             out[64 + u] = qmid.xor(shift_q11);
+            u += 1;
         }
         out
     }

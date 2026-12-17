@@ -98,6 +98,12 @@ pub fn hash_parent_with<O: CompressionOracle>(
     cv_to_bytes(&cv)
 }
 
+impl<O: CompressionOracle> super::frontier::Parent<Digest> for O {
+    fn hash_parent(&mut self, left: &Digest, right: &Digest) -> Digest {
+        hash_parent_with(self, left, right)
+    }
+}
+
 pub fn hash_parent_portable(left: &Digest, right: &Digest) -> Digest {
     let mut oracle = Blake3Compression;
     hash_parent_with(&mut oracle, left, right)

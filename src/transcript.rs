@@ -115,7 +115,7 @@ pub trait VerifierChannel {
 
     #[inline]
     fn observe(&mut self, elem: F128) {
-        self.observe_slice(std::slice::from_ref(&elem));
+        self.observe_slice(&[elem]);
     }
 
     /// Verify `nonce < max_nonce`, `pow_bits`, and `accept(&chals)`, returning `count` `F128` challenges.
@@ -131,9 +131,8 @@ pub trait VerifierChannel {
     /// Check `nonce` against `pow_bits` and squeeze one `F128` challenge.
     #[inline]
     fn verify_and_sample(&mut self, nonce: u64, pow_bits: u32) -> Result<F128, ChannelError> {
-        let mut v =
-            self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, unfiltered())?;
-        Ok(v.pop().unwrap())
+        let v = self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, unfiltered())?;
+        Ok(v[0])
     }
 
     /// Check `nonce` against `pow_bits` and `accept`, squeezing one `F128` challenge.
@@ -144,9 +143,9 @@ pub trait VerifierChannel {
         pow_bits: u32,
         accept: impl Fn(F128) -> bool,
     ) -> Result<F128, ChannelError> {
-        let mut v =
+        let v =
             self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, |s| accept(s[0]))?;
-        Ok(v.pop().unwrap())
+        Ok(v[0])
     }
 
     /// Check `nonce` against `pow_bits` and squeeze `count` `F128` challenges.
@@ -440,8 +439,10 @@ impl<O: CompressionOracle> OracleChannel<O> {
         words: &[u64],
         mut oracle: O,
     ) -> Option<Self> {
-        let channel = ChainedChannel::from_public(seed, expected, words, &mut oracle)?;
-        Some(Self { channel, oracle })
+        match ChainedChannel::from_public(seed, expected, words, &mut oracle) {
+            Some(channel) => Some(Self { channel, oracle }),
+            None => None,
+        }
     }
 
     #[inline]
@@ -454,6 +455,14 @@ impl<O: CompressionOracle> OracleChannel<O> {
         self.observe_bytes(digest);
     }
 
+    pub(crate) fn observe_digests(&mut self, siblings: &[[u8; 32]]) {
+        let mut i = 0;
+        while i < siblings.len() {
+            self.observe_digest(&siblings[i]);
+            i += 1;
+        }
+    }
+
     pub(crate) fn verify_positions(
         &mut self,
         nonce: u64,
@@ -462,13 +471,14 @@ impl<O: CompressionOracle> OracleChannel<O> {
         log_n: usize,
         count: usize,
     ) -> Result<Vec<usize>, ChannelError> {
-        self.channel.verify(
-            nonce,
-            pow_bits,
-            max_nonce,
-            &mut self.oracle,
-            |cursor, oracle| cursor.positions(log_n, count, oracle),
-        )
+        let mut cursor =
+            self.channel
+                .checked_cursor(nonce, pow_bits, max_nonce, &mut self.oracle)?;
+        let positions = cursor
+            .positions(log_n, count, &mut self.oracle)
+            .ok_or(ChannelError::ChallengeRejected)?;
+        self.channel.commit_squeeze(cursor.next_cv);
+        Ok(positions)
     }
 }
 

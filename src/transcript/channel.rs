@@ -89,17 +89,22 @@ impl ChainedChannel {
             return None;
         }
         let mut channel = Self::new(seed);
-        for word in words {
-            channel.absorb(&word.to_le_bytes(), oracle);
+        let mut i = 0;
+        while i < words.len() {
+            channel.absorb(&words[i].to_le_bytes(), oracle);
+            i += 1;
         }
         Some(channel)
     }
 
     #[inline]
     pub(super) fn absorb_fields<O: CompressionOracle>(&mut self, elems: &[F128], oracle: &mut O) {
-        for e in elems {
+        let mut i = 0;
+        while i < elems.len() {
+            let e = elems[i];
             let raw = (u128::from(e.lo()) | (u128::from(e.hi()) << 64)).to_le_bytes();
             self.absorb(&raw, oracle);
+            i += 1;
         }
     }
 
@@ -117,14 +122,13 @@ impl ChainedChannel {
 
     /// Check bounds before any compression and the tag before any refill.
     /// Only an accepted draw advances the chaining value past the squeeze.
-    pub(super) fn verify<O: CompressionOracle, T>(
+    pub(super) fn checked_cursor<O: CompressionOracle>(
         &mut self,
         nonce: u64,
         pow_bits: u32,
         max_nonce: u64,
         oracle: &mut O,
-        decode: impl FnOnce(&mut XofCursor, &mut O) -> Option<T>,
-    ) -> Result<T, ChannelError> {
+    ) -> Result<XofCursor, ChannelError> {
         if pow_bits == 0 && nonce != 0 {
             return Err(ChannelError::NonZeroNonceWithoutPow);
         }
@@ -135,11 +139,7 @@ impl ChainedChannel {
         if pow_bits > 0 {
             block = with_nonce(block, nonce);
         }
-        let mut cursor =
-            XofCursor::start(cv, block, pow_bits, oracle).ok_or(ChannelError::InvalidPowNonce)?;
-        let result = decode(&mut cursor, oracle).ok_or(ChannelError::ChallengeRejected)?;
-        self.commit_squeeze(cursor.next_cv);
-        Ok(result)
+        XofCursor::start(cv, block, pow_bits, oracle).ok_or(ChannelError::InvalidPowNonce)
     }
 
     pub(super) fn verify_fields(
@@ -151,10 +151,13 @@ impl ChainedChannel {
         accept: impl Fn(&[F128]) -> bool,
         oracle: &mut impl CompressionOracle,
     ) -> Result<Vec<F128>, ChannelError> {
-        self.verify(nonce, pow_bits, max_nonce, oracle, |cursor, oracle| {
-            let values = cursor.fields(count, oracle);
-            accept(&values).then_some(values)
-        })
+        let mut cursor = self.checked_cursor(nonce, pow_bits, max_nonce, oracle)?;
+        let values = cursor.fields(count, oracle);
+        if !accept(&values) {
+            return Err(ChannelError::ChallengeRejected);
+        }
+        self.commit_squeeze(cursor.next_cv);
+        Ok(values)
     }
 }
 

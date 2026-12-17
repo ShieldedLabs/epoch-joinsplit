@@ -4,10 +4,10 @@ use crate::{
     transcript::{ChannelError, VerifierChannel},
 };
 
-/// Contiguous strided run `[start, end)` with mark condition `(addr & ((1 << log_stride) - 1)) == 0`.
+/// Strided run from the previous endpoint (initially zero) to `end`, exclusive.
+/// Both endpoints are multiples of the stride.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MarkRun {
-    pub start: usize,
     pub end: usize,
     pub log_stride: usize,
 }
@@ -24,6 +24,35 @@ pub struct MaskSchedule {
     pub runs: Vec<MarkRun>,
 }
 
+pub(crate) struct Marked<'a> {
+    runs: &'a [MarkRun],
+    next: usize,
+}
+
+impl Marked<'_> {
+    fn dot(self, weights: &[F128], at: impl Fn(usize) -> F128) -> F128 {
+        let mut sum = UnredAcc::default();
+        for (i, addr) in self.enumerate() {
+            sum.mac(weights[i], at(addr));
+        }
+        sum.reduce()
+    }
+}
+
+impl Iterator for Marked<'_> {
+    type Item = usize;
+
+    fn next(&mut self) -> Option<usize> {
+        let (run, rest) = self.runs.split_first()?;
+        let addr = self.next;
+        self.next += 1 << run.log_stride;
+        if self.next == run.end {
+            self.runs = rest;
+        }
+        Some(addr)
+    }
+}
+
 impl MaskSchedule {
     pub(crate) const COUNTS: [usize; 13] =
         [520, 260, 130, 69, 520, 260, 130, 65, 272, 144, 88, 60, 50];
@@ -31,23 +60,24 @@ impl MaskSchedule {
     pub(crate) fn build() -> Self {
         let counts = Self::COUNTS;
         let total_folds = counts.len();
-        assert!(counts.windows(2).all(|m| m[0].div_ceil(2) <= m[1]));
         let mut runs = Vec::with_capacity(total_folds + 1);
         let mut start = 0;
-        for (log_stride, count) in counts.into_iter().enumerate() {
+        let mut total_masks = super::TERMINAL;
+        let mut log_stride = 0;
+        while log_stride < total_folds {
+            let count = counts[log_stride];
             let end = count << (log_stride + 1);
+            // Each even child needed by the previous prefix is still covered.
+            assert!(start <= end);
             if start < end {
-                runs.push(MarkRun {
-                    start,
-                    end,
-                    log_stride,
-                });
+                runs.push(MarkRun { end, log_stride });
                 start = end;
             }
+            total_masks += count;
+            log_stride += 1;
         }
         assert!(start < super::WORD_LEN);
         runs.push(MarkRun {
-            start,
             end: super::WORD_LEN,
             log_stride: total_folds,
         });
@@ -55,10 +85,14 @@ impl MaskSchedule {
             log_word_len: super::WORD_LOG,
             total_folds,
             minimal_window: start,
-            total_masks: super::TERMINAL + counts.iter().sum::<usize>(),
+            total_masks,
             runs,
         };
-        assert_eq!(schedule.marked_addresses().count(), schedule.total_masks);
+        let mut marks = 0;
+        for _ in schedule.marked_addresses() {
+            marks += 1;
+        }
+        assert_eq!(marks, schedule.total_masks);
         schedule
     }
 
@@ -83,7 +117,7 @@ impl MaskSchedule {
             return (addr & (self.block_size() - 1)) == 0;
         }
         for &run in &self.runs {
-            if addr >= run.start && addr < run.end {
+            if addr < run.end {
                 return (addr & ((1usize << run.log_stride) - 1)) == 0;
             }
         }
@@ -91,10 +125,11 @@ impl MaskSchedule {
     }
 
     /// Canonical transcript order. Runs are disjoint and increasing.
-    pub(crate) fn marked_addresses(&self) -> impl Iterator<Item = usize> + '_ {
-        self.runs
-            .iter()
-            .flat_map(|run| (run.start..run.end).step_by(1 << run.log_stride))
+    pub(crate) fn marked_addresses(&self) -> Marked<'_> {
+        Marked {
+            runs: &self.runs,
+            next: 0,
+        }
     }
 
     pub fn fill_masks_from_seed(&self, word: &mut [F128], seed: &[u8; 32]) {
@@ -129,25 +164,15 @@ impl<'a> MaskWeights<'a> {
         Ok(Self { schedule, weights })
     }
 
-    fn entries(&self) -> impl Iterator<Item = (usize, F128)> + '_ {
-        self.schedule
-            .marked_addresses()
-            .zip(self.weights.iter().copied())
-    }
-
     pub fn evaluate(&self, at: impl Fn(usize) -> F128) -> F128 {
-        let mut sum = UnredAcc::default();
-        for (addr, weight) in self.entries() {
-            sum.mac(weight, at(addr));
-        }
-        sum.reduce()
+        self.schedule.marked_addresses().dot(&self.weights, at)
     }
 
     pub fn install(&self, q: &mut [F128], alpha: F128) -> Result<(), String> {
         if q.len() != self.schedule.word_len() {
             return Err("LinearClaim q length mismatch".into());
         }
-        for (i, w) in self.entries() {
+        for (i, &w) in self.schedule.marked_addresses().zip(&self.weights) {
             if q[i] != F128::ZERO {
                 return Err(format!("q[{i}] is nonzero on reserved ZK mask slot"));
             }

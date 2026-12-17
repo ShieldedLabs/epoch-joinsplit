@@ -14,9 +14,6 @@ impl SlotSet {
             0,
         ))
     }
-    fn has(&self, i: usize) -> bool {
-        self.0[i / 64] & (1 << (i % 64)) != 0
-    }
     fn mark(&mut self, i: usize) {
         self.0[i / 64] |= 1 << (i % 64);
     }
@@ -39,6 +36,48 @@ impl SlotSet {
     }
     fn overlaps(&self, range: std::ops::Range<usize>) -> bool {
         Self::chunks(range).any(|(i, mask)| self.0[i] & mask != 0)
+    }
+}
+
+/// Consume the free addresses in increasing order. The circuit and
+/// mask placement only enter through this bitmap.
+struct FreeSlots<'a> {
+    taken: &'a [u64],
+    cursor: usize,
+    end: usize,
+}
+
+impl FreeSlots<'_> {
+    fn next(&mut self) -> Result<usize, &'static str> {
+        while self.cursor < self.end {
+            let i = self.cursor;
+            self.cursor += 1;
+            if self.taken[i / 64] & (1 << (i % 64)) == 0 {
+                return Ok(i);
+            }
+        }
+        Err("no space for Recovery pads and helpers")
+    }
+
+    fn take<const N: usize>(&mut self) -> Result<[usize; N], &'static str> {
+        let mut out = [0; N];
+        let mut i = 0;
+        while i < N {
+            out[i] = self.next()?;
+            i += 1;
+        }
+        Ok(out)
+    }
+
+    fn pairs(&mut self, count: usize) -> Result<Vec<(usize, usize)>, &'static str> {
+        let mut out = Vec::with_capacity(count);
+        let mut i = 0;
+        while i < count {
+            let [a, b] = self.take()?;
+            out.push((a, b));
+            i += 1;
+        }
+        Ok(out)
     }
 }
 
@@ -121,33 +160,21 @@ impl CompositionLayout {
             .as_mut()
             .ok_or("missing copy walk")?
             .rebase(&bases)?;
-        Self::extras(circuit.packet_log as usize, schedule, &taken)
+        Self::extras(circuit.packet_log as usize, schedule, &taken.0).map_err(String::from)
     }
 
-    fn extras(m_pkt: usize, schedule: &MaskSchedule, taken: &SlotSet) -> Result<Self, String> {
-        let outer_n = schedule.word_len();
-        let mut free = (2 * schedule.block_size()..outer_n).filter(|&i| !taken.has(i));
-        let mut next = || free.next().ok_or("no space for Recovery pads and helpers");
-
-        let addr_pad_a = next()?;
-        let addr_pad_b = next()?;
-        let mut addr_pad_frob = [0; FROB_ROUNDS];
-        for addr in &mut addr_pad_frob {
-            *addr = next()?;
-        }
-        let helpers = [next()?, next()?, next()?];
-        let mut addr_pad_skip = [0usize; SKIP_LANES - 1];
-        for slot in &mut addr_pad_skip {
-            *slot = next()?;
-        }
-
-        let mut addr_pad_sumcheck = Vec::with_capacity(m_pkt);
-        for _ in 0..m_pkt {
-            let s1 = next()?;
-            let s2 = next()?;
-            addr_pad_sumcheck.push((s1, s2));
-        }
-
+    fn extras(m_pkt: usize, schedule: &MaskSchedule, taken: &[u64]) -> Result<Self, &'static str> {
+        let mut free = FreeSlots {
+            taken,
+            cursor: 2 * schedule.block_size(),
+            end: schedule.word_len(),
+        };
+        let addr_pad_a = free.next()?;
+        let addr_pad_b = free.next()?;
+        let addr_pad_frob = free.take()?;
+        let helpers = free.take()?;
+        let addr_pad_skip = free.take()?;
+        let addr_pad_sumcheck = free.pairs(m_pkt)?;
         Ok(Self {
             log_block_size: schedule.total_folds,
             helpers,

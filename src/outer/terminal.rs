@@ -23,16 +23,17 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
     let n = eqs.len();
     // Move the disclosed coordinates to the right-hand side. Reuse each
     // equality table for the unknown coefficients and the adjusted answer.
-    let mut system: Vec<_> = eqs
-        .iter()
-        .map(|eq| {
-            let mut weights = eq_table_boolean(&eq.point);
-            let rhs = eq.value.xor(dot(&weights[n..], tail));
-            weights.truncate(n);
-            weights.push(rhs);
-            weights
-        })
-        .collect();
+    let mut system = Vec::with_capacity(n);
+    let mut i = 0;
+    while i < n {
+        let probe = &eqs[i];
+        let mut weights = eq_table_boolean(&probe.point);
+        let rhs = probe.value.xor(dot(&weights[n..], tail));
+        weights.truncate(n);
+        weights.push(rhs);
+        system.push(weights);
+        i += 1;
+    }
     if !echelon(&mut system, n) {
         return Err("singular terminal OOD system");
     }
@@ -40,7 +41,10 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
     // Full rank in a square system gives a unit diagonal.
     let mut word = Vec::with_capacity(n + tail.len());
     word.resize(n, F128::ZERO);
-    for (i, line) in system.iter().enumerate().rev() {
+    let mut i = n;
+    while i > 0 {
+        i -= 1;
+        let line = &system[i];
         word[i] = line[n].xor(dot(&line[i + 1..n], &word[i + 1..]));
     }
     word.extend_from_slice(tail);
@@ -55,28 +59,45 @@ pub(super) fn echelon(a: &mut [Vec<F128>], columns: usize) -> bool {
         return true;
     }
     let mut i = 0;
-    for j in 0..columns {
-        let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
-            continue;
-        };
-        a.swap(i, k);
-        let (pivot, rest) = a[i..].split_first_mut().unwrap();
-        let inv = PrecompR::new(pivot[j].inv().unwrap());
-        for x in &mut pivot[j..] {
-            *x = inv.mul(*x);
+    let mut j = 0;
+    while j < columns {
+        let mut k = i;
+        while k < a.len() && a[k][j] == F128::ZERO {
+            k += 1;
         }
-        for line in rest {
-            let c = PrecompR::new(line[j]);
-            for (x, &y) in line[j..].iter_mut().zip(&pivot[j..]) {
-                *x = x.xor(c.mul(y));
+        if k < a.len() {
+            a.swap(i, k);
+            eliminate(a, i, j);
+            i += 1;
+            if i == a.len() {
+                return true;
             }
         }
-        i += 1;
-        if i == a.len() {
-            return true;
-        }
+        j += 1;
     }
     false
+}
+
+fn eliminate(a: &mut [Vec<F128>], i: usize, j: usize) {
+    let (top, rest) = a.split_at_mut(i + 1);
+    let pivot = &mut top[i];
+    let inv = PrecompR::new(pivot[j].inv().unwrap());
+    let mut k = j;
+    while k < pivot.len() {
+        pivot[k] = inv.mul(pivot[k]);
+        k += 1;
+    }
+    let mut r = 0;
+    while r < rest.len() {
+        let line = &mut rest[r];
+        let c = PrecompR::new(line[j]);
+        let mut k = j;
+        while k < pivot.len() {
+            line[k] = line[k].xor(c.mul(pivot[k]));
+            k += 1;
+        }
+        r += 1;
+    }
 }
 
 #[cfg(test)]

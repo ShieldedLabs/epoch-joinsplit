@@ -32,9 +32,8 @@ for extraction, including every interpretation of the inner pads.
 
 Structured trials bind the full statement in their keys. Merkle
 compression occupies a separate random domain. A masked inner key
-includes a function of possible pads. These are ideal mathematical
-objects. The theorem leaves open how serialized proofs, transcript
-hashing, domain separation and challenge sampling realize this experiment.
+includes a function of possible pads. These are intermediate objects used in the
+[typed proof](docs/verification/knowledge.md).
 
 For a certified circuit and any fixed layout shared by verification
 and extraction, the probability of
@@ -45,6 +44,24 @@ oracle call, including retries and verification, in `q`. The
 units under the [circuit model](verification/Review/Cost.lean), including
 decoder arithmetic. Verification and the one-time scan to index the
 compression log are separate. Each retained entry takes 256 trie edges.
+
+The [single-oracle theorem](verification/Boundary/Compression.lean) takes
+arbitrary proof bytes. The adversary, transcript and Merkle checks share one
+ideal random compression function. Fix the certified circuit, layout and
+domain digest before the attack. For `q` adversary calls and `N = q + 2^20`,
+the same joint failure event has probability at most
+`N / 2^128 + 8 N (N + 1) / 2^256`. The verifier allowance is included in
+`N`. Extraction sees the ordered first-answer history. The theorem gives no
+time bound for that computation.
+
+The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
+**conditional on suffix correspondence**. The production frame reader,
+public absorption, first entry binding, inner transcript, algebraic replay,
+bridge and final length check are connected. Successful execution from the outer stages
+through the terminal equation must match the Lean continuation and its
+history. The [review guide](docs/verification/compression.md)
+lists the unproved call sites and representation assumptions. This does
+not prove security for the concrete BLAKE3 function or compiled machine code.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
@@ -63,10 +80,10 @@ before relying on this bound. The theorem does not bound honest rejection.
 
 For the knowledge claim, run `./check review` after preparation and follow
 the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
-expands the internal construction for maintainers. Applying these results
-to Rust requires checking correspondence of the verifier, allocation and
-seed, as well as the concrete hash and randomness assumptions. The extra raw-compression privacy and completeness
-definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
+expands the internal construction for maintainers. See the
+[compression](verification/AuditCompression.lean) and [Rust](verification/AuditRust.lean)
+audits for the exact single-oracle statements. The raw-compression privacy
+and completeness definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test
 inputs. The example generates fresh proving randomness on each invocation.
