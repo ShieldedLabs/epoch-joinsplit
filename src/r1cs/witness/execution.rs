@@ -4,8 +4,7 @@
 use super::{
     FrameWriter, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
     deferred::defer_call,
-    eval_fast_affine, eval_form, fill_blake3_compress_words, fill_blake3_compress_xof_words,
-    get_pin,
+    eval_form, fill_blake3_compress_words, fill_blake3_compress_xof_words, get_pin,
     hints::{eisenstein_split, point_mul},
     read_integer, read_limbs, set_pin, write_bus, write_chunk, write_difference, write_integer,
     write_limbs, write_products, write_sum,
@@ -88,9 +87,26 @@ impl FrameWriter<'_> {
                         write_bus(witness, unit, w_base, *out_pin, chosen, true);
                     }
                 }
-                Step::AffineLookup(tables) => {
-                    for table in tables {
-                        eval_fast_affine(unit, witness, w_base, table);
+                Step::AffineLookup {
+                    out_pin,
+                    first,
+                    bits,
+                } => {
+                    let mut at = *first;
+                    let end = first + bits;
+                    while at < end {
+                        let pin = out_pin + (at - first) as u32;
+                        let n = (end - at).min(64 - at % 64);
+                        let packet =
+                            chip.local_b
+                                .forward()
+                                .lookup_packet(at / 64, &witness[w_base..], unit);
+                        // B encodes form XOR output. Cancel the current output,
+                        // even if this frame already contains witness values.
+                        let value =
+                            (packet >> (at % 64)) ^ read_chunk(witness, w_base, pin, n as u32);
+                        write_chunk(witness, w_base, pin, n as u32, value);
+                        at += n;
                     }
                 }
                 Step::Affine { out_pin, vals } => {

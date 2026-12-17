@@ -169,7 +169,7 @@ fn linear_frame(chip: &ChipDef) -> Option<FieldFrame> {
     let output = chip.output_start_pin?;
     let mut modulus: Option<&num_bigint::BigUint> = None;
     let mut combinations = Vec::new();
-    for step in &chip.steps {
+    for step in chip.steps.iter() {
         let Step::LinearDivRem {
             rem_pin,
             modulus: m,

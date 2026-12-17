@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 17,682,551 bytes |
+| Rust deployment image | 17,677,119 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -162,13 +162,20 @@ placements. The loader derives all 70,578 ports from them.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table
-positions share a 2,944-byte template. Their B programs take 7,494,151 bytes
-in total. Each affine lookup identifies the first gate of its materialization
-in B. The packer checks that those columns reconstruct the original witness
-masks exactly. At load time the prover builds its three-word masks once from
-those columns. Keeping both views in memory avoids transposing them during
-witness generation. Matrix sides with noncanonical pin order retain a
-lossless representation for the reference evaluator.
+positions share a 2,911-byte template. Their B programs take 7,494,151 bytes
+in total. The loader shares the immutable witness instructions as well as
+the A and C programs across chips that use one template.
+
+The IWK1 reader checks each affine instruction against consecutive gates
+in B. Every gate must contain the original inputs in order followed by the
+corresponding output pin. Inputs must precede the entire output range. A
+match lets the instruction store just the first gate, output pin and bit count.
+Otherwise the writer keeps the original forms and evaluates them in order.
+
+All 241 affine instructions in Recovery match. For each, the witness writer
+evaluates the relevant packets of B and XORs out the current output bits.
+It uses the same coefficients as the prover. Matrix sides with noncanonical
+pin order retain a lossless representation for the reference evaluator.
 
 The [image pin](../../fixtures/recovery/packed.blake3) authenticates the exact
 Rust encoding before decoding. The image embeds the IWK1 digest, which remains

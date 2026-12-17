@@ -5,10 +5,9 @@ mod packed;
 
 use super::{
     AddChunk, AddWord, ArgRun, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout,
-    CopyShape, DefHead, FastAffineTable, FlatPorts, Form, Invocations, MuxBits, PortTable, Step,
-    index_copy_shapes,
+    CopyShape, DefHead, FlatPorts, Form, Invocations, MuxBits, PortTable, Step, index_copy_shapes,
 };
-use crate::r1cs::stored_matrix::{SideJobs, StoredCsr};
+use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::Path;
@@ -36,7 +35,7 @@ struct DefBody {
     local_a: StoredCsr,
     local_b: StoredCsr,
     local_c: StoredCsr,
-    steps: Vec<Step>,
+    steps: std::sync::Arc<[Step]>,
 }
 
 impl DefHead {
@@ -315,28 +314,10 @@ impl<'a> Reader<'a> {
                 a: self.u32_vec()?,
                 b: self.u32_vec()?,
             }),
-            3 => {
-                let out_pin = self.u32()?;
-                // The lookup tables are built from the stored forms. A bus that they replace
-                // is never read, so it is not made.
-                let (ends, pins) = self.forms()?;
-                let fast_tables = ends
-                    .chunks(192)
-                    .enumerate()
-                    .map(|(i, block)| {
-                        let start = i * 192;
-                        let first = if start == 0 { 0 } else { ends[start - 1] };
-                        FastAffineTable::build(out_pin + start as u32, first, block, &pins)
-                    })
-                    .collect::<Option<Vec<_>>>()
-                    .unwrap_or_default();
-                if fast_tables.is_empty() {
-                    let vals = Bus::from_parts(ends, pins);
-                    Ok(Step::Affine { out_pin, vals })
-                } else {
-                    Ok(Step::AffineLookup(fast_tables))
-                }
-            }
+            3 => Ok(Step::Affine {
+                out_pin: self.u32()?,
+                vals: self.bus()?,
+            }),
             4 => {
                 let out_pin = self.u32()?;
                 let x = self.bus()?;
@@ -665,9 +646,9 @@ impl CircuitLayout {
             .checked_shl(packet_log)
             .filter(|&n| n != 0)
             .ok_or("packet domain too large")?;
-        let local_a = jobs.read(r, rows)?;
-        let local_b = jobs.read(r, rows)?;
-        let local_c = jobs.read(r, rows)?;
+        let local_a = jobs.compile(Matrix::read(r, rows)?);
+        let b = Matrix::read(r, rows)?;
+        let local_c = jobs.compile(Matrix::read(r, rows)?);
         let output = r.bus()?;
         let output_start_pin = output.contiguous();
         let output_pins = output.leading_pins();
@@ -704,11 +685,23 @@ impl CircuitLayout {
                 expected,
             });
         }
+        let mut steps = r.def_steps()?;
+        for step in &mut steps {
+            if let Step::Affine { out_pin, vals } = step
+                && let Some(first) = b.lookup(*out_pin, vals)
+            {
+                *step = Step::AffineLookup {
+                    out_pin: *out_pin,
+                    first,
+                    bits: vals.len(),
+                };
+            }
+        }
         let body = DefBody {
             local_a,
-            local_b,
+            local_b: jobs.compile(b),
             local_c,
-            steps: r.def_steps()?,
+            steps: steps.into(),
         };
         let head = DefHead {
             name,
@@ -1051,22 +1044,6 @@ mod tests {
             assert!(r.at_end().unwrap());
             assert_eq!(got, tail);
         }
-    }
-
-    #[test]
-    fn affine_blocks_use_absolute_offsets_and_respect_dependencies() {
-        // Start after a preceding block. Unit pins have their own output mask.
-        let mut pins = vec![1, 2, 3, 0];
-        pins.extend(65..=576);
-        let table = FastAffineTable::build(600, 3, &[515, 516], &pins).unwrap();
-        assert_eq!((table.min_word, table.max_word), (1, 8));
-        assert_eq!(table.unit_mask, [1, 0, 0]);
-        assert_eq!(table.bit_masks[0], [1, 0, 0]);
-        assert_eq!(table.bit_masks[511], [2, 0, 0]);
-        pins[515] = 600;
-        assert!(FastAffineTable::build(600, 3, &[515, 516], &pins).is_none());
-        pins[3..].fill(0);
-        assert!(FastAffineTable::build(600, 3, &[515, 516], &pins).is_none());
     }
 
     #[test]

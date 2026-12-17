@@ -2,8 +2,8 @@
 
 Run `./check prepare` once to generate the public parameter tables and circuit
 files. Each fresh prover process reads `circuits/recovery.bin`, checks its
-digest, decodes the operand programs, derives the copy wiring and prepares
-the lookup masks. The offline conversion from the Lean export is excluded.
+digest, decodes the operand programs and derives the copy wiring. The offline
+conversion from the Lean export is excluded.
 
 ## Epoch and Hinoki
 

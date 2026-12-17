@@ -13,7 +13,7 @@ mod execution;
 mod hints;
 
 use crate::F128;
-use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, FastAffineTable};
+use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout};
 pub use blake3::{
     fill_blake3_compress_4x, fill_blake3_compress_words, fill_blake3_compress_xof_words,
 };
@@ -259,24 +259,6 @@ fn copy_priv_span(
         d_bit += take;
         rem -= take;
     }
-}
-
-#[inline]
-fn eval_fast_affine(unit: u64, witness: &mut [u64], w_base: usize, ft: &FastAffineTable) {
-    let mut acc = if unit != 0 { ft.unit_mask } else { [0u64; 3] };
-    for lw in ft.min_word..=ft.max_word {
-        let mut word = witness[w_base + lw];
-        let row_base = (lw - ft.min_word) * 64;
-        while word != 0 {
-            let b = word.trailing_zeros() as usize;
-            let m = ft.bit_masks[row_base + b];
-            acc[0] ^= m[0];
-            acc[1] ^= m[1];
-            acc[2] ^= m[2];
-            word &= word - 1;
-        }
-    }
-    write_limbs(witness, w_base, ft.out_pin, ft.out_bits as u32, &acc);
 }
 
 /// Pass returned witness bits to the caller or directly to another callee.

@@ -106,67 +106,6 @@ impl ArgRun {
     }
 }
 
-/// Transposed masks for dense affine lookups with at most 192 output bits.
-/// Each set input bit contributes three words to the output by XOR.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub struct FastAffineTable {
-    pub out_pin: u32,
-    pub out_bits: usize,
-    pub unit_mask: [u64; 3],
-    pub min_word: usize,
-    pub max_word: usize,
-    /// Indexed by `(local_word - min_word) * 64 + bit`
-    pub bit_masks: Vec<[u64; 3]>,
-}
-
-impl FastAffineTable {
-    /// The block's ends are absolute offsets in the original flat pin array.
-    fn build(out_pin: u32, mut first: u32, ends: &[u32], pins: &[u32]) -> Option<Self> {
-        let block = &pins[first as usize..*ends.last()? as usize];
-        if block.len() < 512 {
-            return None;
-        }
-        let mut min = u32::MAX;
-        let mut max = 0;
-        for &p in block {
-            // The unit (pin zero) has a separate mask.
-            min = min.min(p.wrapping_sub(1));
-            max = max.max(p);
-        }
-        let min_word = min as usize / 64;
-        let max_word = max.checked_sub(1)? as usize / 64;
-        let span_words = max_word - min_word + 1;
-        if span_words > 64 {
-            return None;
-        }
-        let mut unit_mask = [0u64; 3];
-        let mut bit_masks = vec![[0u64; 3]; span_words * 64];
-        for (i, &end) in ends.iter().enumerate() {
-            for &p in &pins[first as usize..end as usize] {
-                // Reads of earlier outputs require the sequential writer.
-                if p >= out_pin && p - out_pin < i as u32 {
-                    return None;
-                }
-                let mask = if p == 0 {
-                    &mut unit_mask
-                } else {
-                    &mut bit_masks[(p - 1) as usize - min_word * 64]
-                };
-                mask[i / 64] ^= 1 << (i % 64);
-            }
-            first = end;
-        }
-        Some(Self {
-            out_pin,
-            out_bits: ends.len(),
-            unit_mask,
-            min_word,
-            max_word,
-            bit_masks,
-        })
-    }
-}
-
 /// An addition operand assembled from up to two contiguous pin spans and a
 /// constant mask. Common carry and partial-product buses fit in one machine word.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -350,7 +289,12 @@ pub enum Step {
         out_pin: u32,
         vals: Bus,
     },
-    AffineLookup(Vec<FastAffineTable>),
+    /// Each of these B gates is the desired XOR plus its output pin.
+    AffineLookup {
+        out_pin: u32,
+        first: usize,
+        bits: usize,
+    },
     ProductRun {
         out_pin: u32,
         x_pin: u32,
@@ -488,7 +432,7 @@ pub struct ChipDef {
     pub local_c: StoredCsr,
     pub output: Bus,
     pub calls: Vec<CallSite>,
-    pub steps: Vec<Step>,
+    pub steps: std::sync::Arc<[Step]>,
 }
 
 impl ChipDef {

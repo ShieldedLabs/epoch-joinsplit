@@ -41,38 +41,6 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     codec().deserialize(&raw).map_err(|e| e.to_string())
 }
 
-fn lookups(steps: &mut [Step]) -> impl Iterator<Item = &mut FastAffineTable> {
-    steps.iter_mut().flat_map(|step| match step {
-        Step::AffineLookup(tables) => tables.as_mut_slice(),
-        _ => &mut [],
-    })
-}
-
-// Locate the materialization gates in B once at export. Only elide
-// coefficient masks if the packed columns recover them exactly.
-fn bindings(b: &StoredCsr, steps: &mut [Step]) -> Result<Vec<usize>, String> {
-    let mut tables = lookups(steps).peekable();
-    if tables.peek().is_none() {
-        return Ok(vec![]);
-    }
-    let (offsets, pins) = b.decode();
-    let mut gates = offsets.windows(2).enumerate();
-    let mut starts = Vec::new();
-    for table in tables {
-        let (first, _) = gates
-            .find(|(_, bounds)| {
-                pins[bounds[0] as usize..bounds[1] as usize].last() == Some(&table.out_pin)
-            })
-            .ok_or("missing materialization gate")?;
-        if b.forward().lookup(first, table) != table.bit_masks {
-            return Err(format!("inconsistent B lookup at {}", table.out_pin));
-        }
-        table.bit_masks = Vec::new();
-        starts.push(first);
-    }
-    Ok(starts)
-}
-
 impl KernelCircuit {
     /// Offline only. The reference loader checked the serialized ports
     /// against the wiring generated from this invocation tree.
@@ -87,8 +55,6 @@ impl KernelCircuit {
             .defs
             .into_par_iter()
             .map(|d| {
-                let mut steps = d.steps;
-                let starts = bindings(&d.local_b, &mut steps)?;
                 let head = DefHead {
                     name: String::new(),
                     is_blake3: d.is_blake3,
@@ -109,12 +75,11 @@ impl KernelCircuit {
                     head,
                     d.local_a.compiled(),
                     d.local_c.compiled(),
-                    steps,
-                    starts,
+                    d.steps.as_ref(),
                 ));
-                Ok((d.name, template, encode(d.local_b.compiled())))
+                (d.name, template, encode(d.local_b.compiled()))
             })
-            .collect::<Result<Vec<_>, String>>()?;
+            .collect::<Vec<_>>();
         let mut templates = Vec::new();
         let mut chips = Vec::new();
         for (name, template, b) in blocks {
@@ -180,76 +145,65 @@ fn authenticate(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-type Template = (DefHead, Side, Side, Vec<Step>, Vec<usize>);
+type Template = (DefHead, Side, Side, Vec<Step>);
 
 impl Image<&[u8]> {
     fn compile(self) -> Result<KernelCircuit, String> {
-        let templates = self
-            .templates
-            .par_iter()
-            .map(|block| {
-                let (head, a, c, steps, starts): Template = decode(block)?;
-                Ok(Arc::new((
-                    head,
-                    StoredCsr::from_side(a),
-                    StoredCsr::from_side(c),
-                    steps,
-                    starts,
-                )))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        // Only the repeated templates need copies of their witness plans.
-        let chips: Vec<_> = self
-            .chips
-            .into_iter()
-            .map(|(name, i, b)| (name, templates[i].clone(), b))
-            .collect();
-        drop(templates);
-        let (heads, programs): (Vec<_>, Vec<_>) = chips
-            .into_iter()
-            .map(|(name, template, b)| {
-                let (mut head, a, c, steps, starts) = Arc::unwrap_or_clone(template);
-                head.name = name;
-                (head, (a, b, c, steps, starts))
-            })
-            .unzip();
-        let (bodies, wiring) = rayon::join(
+        let (templates, sides) = rayon::join(
             || {
-                programs
-                    .into_par_iter()
-                    .map(|(local_a, block, local_c, mut steps, starts)| {
-                        let local_b = StoredCsr::from_side(decode(block)?);
-                        for (table, first) in lookups(&mut steps).zip(starts) {
-                            table.bit_masks = local_b.forward().lookup(first, table);
-                        }
-                        Ok(DefBody {
-                            local_a,
-                            local_b,
-                            local_c,
-                            steps,
-                        })
+                self.templates
+                    .par_iter()
+                    .map(|block| {
+                        let (head, a, c, steps): Template = decode(block)?;
+                        Ok((
+                            head,
+                            StoredCsr::from_side(a),
+                            StoredCsr::from_side(c),
+                            Arc::<[Step]>::from(steps),
+                        ))
                     })
                     .collect::<Result<Vec<_>, String>>()
             },
             || {
-                let shape = CopyShape {
-                    defs: &heads,
-                    nodes: &self.nodes,
-                    groups: &self.groups,
-                    group_of_chip: &self.group_of_chip,
-                    whole_ports: self.whole_ports,
-                };
-                let mut ports =
-                    crate::r1cs::copy_walk::compile(&shape, self.whole_ports + self.run_ports)?;
-                let extra = index_copy_shapes(&mut ports);
-                ports.walk.as_mut()?.build_columns(&ports.patterns);
-                Some((ports, extra))
+                self.chips
+                    .par_iter()
+                    .map(|(_, _, block)| decode(block).map(StoredCsr::from_side))
+                    .collect::<Result<Vec<_>, _>>()
             },
         );
-        let (ports, extra_copy_shapes) = wiring.ok_or("invalid Recovery copy wiring")?;
+        let templates = templates?;
+        let (heads, bodies): (Vec<_>, Vec<_>) = self
+            .chips
+            .into_iter()
+            .zip(sides?)
+            .map(|((name, i, _), local_b)| {
+                let (mut head, local_a, local_c, steps) = templates[i].clone();
+                head.name = name;
+                (
+                    head,
+                    DefBody {
+                        local_a,
+                        local_b,
+                        local_c,
+                        steps,
+                    },
+                )
+            })
+            .unzip();
+        let shape = CopyShape {
+            defs: &heads,
+            nodes: &self.nodes,
+            groups: &self.groups,
+            group_of_chip: &self.group_of_chip,
+            whole_ports: self.whole_ports,
+        };
+        let mut ports = crate::r1cs::copy_walk::compile(&shape, self.whole_ports + self.run_ports)
+            .ok_or("invalid Recovery copy wiring")?;
+        let extra_copy_shapes = index_copy_shapes(&mut ports);
+        ports.walk.as_mut().unwrap().build_columns(&ports.patterns);
         let defs = heads
             .into_iter()
-            .zip(bodies?)
+            .zip(bodies)
             .map(|(head, body)| head.finish(body))
             .collect();
         Ok(KernelCircuit {
@@ -310,7 +264,7 @@ mod tests {
                 );
             }
             assert!(
-                codec().serialize(&x.steps).unwrap() == codec().serialize(&y.steps).unwrap(),
+                codec().serialize(&*x.steps).unwrap() == codec().serialize(&*y.steps).unwrap(),
                 "witness program mismatch in {}",
                 x.name
             );

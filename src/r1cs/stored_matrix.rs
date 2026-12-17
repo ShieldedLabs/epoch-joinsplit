@@ -158,12 +158,16 @@ pub(super) struct SideJobs<'a, 's> {
     pub pending: &'s AtomicUsize,
 }
 
-impl SideJobs<'_, '_> {
+pub(super) struct Matrix {
+    offsets: Vec<u32>,
+    pins: Vec<u32>,
+}
+
+impl Matrix {
     pub(super) fn read(
-        &self,
         r: &mut super::circuit::Reader<'_>,
         num_rows: usize,
-    ) -> Result<StoredCsr, String> {
+    ) -> Result<Self, String> {
         let n = r.vector_len()?;
         if n != num_rows.checked_add(1).ok_or("matrix size overflow")? {
             return Err("matrix offset count mismatch".into());
@@ -176,9 +180,35 @@ impl SideJobs<'_, '_> {
         }
         let mut pins = Vec::with_capacity(num_pins);
         r.extend_u32s(num_pins, &mut pins)?;
+        Ok(Self { offsets, pins })
+    }
+
+    /// Match every operand, in order, including unit pins and duplicates.
+    /// An earlier output feeding a later form requires the sequential writer.
+    pub(super) fn lookup(&self, out: u32, vals: &super::circuit::Bus) -> Option<usize> {
+        let gate = |i: usize| &self.pins[self.offsets[i] as usize..self.offsets[i + 1] as usize];
+        let first = (0..self.offsets.len() - 1).find(|&i| gate(i).last() == Some(&out))?;
+        if vals.len() > self.offsets.len() - 1 - first {
+            return None;
+        }
+        for (i, form) in vals.iter().enumerate() {
+            let (&result, inputs) = gate(first + i).split_last()?;
+            if result != out.checked_add(i as u32)?
+                || inputs != &*form
+                || inputs.iter().any(|&p| p >= out)
+            {
+                return None;
+            }
+        }
+        Some(first)
+    }
+}
+
+impl SideJobs<'_, '_> {
+    pub(super) fn compile(&self, Matrix { offsets, pins }: Matrix) -> StoredCsr {
         let side = Arc::<OnceLock<Side>>::default();
         let dest = Arc::clone(&side);
-        let bytes = 4 * (n + num_pins);
+        let bytes = 4 * (offsets.len() + pins.len());
         let compile = move || {
             dest.set(Side::compile(&offsets, &pins))
                 .expect("one compiler per matrix side");
@@ -193,7 +223,7 @@ impl SideJobs<'_, '_> {
                 compile();
             });
         }
-        Ok(StoredCsr(side))
+        StoredCsr(side)
     }
 }
 
@@ -217,7 +247,27 @@ impl StoredCsr {
 
 #[cfg(test)]
 mod tests {
-    use super::Side;
+    use super::{Matrix, Side};
+    use crate::r1cs::circuit::Bus;
+
+    #[test]
+    fn lookup_requires_the_same_forms_and_independent_outputs() {
+        let mut b = Matrix {
+            offsets: vec![0, 1, 5, 7],
+            pins: vec![1, 0, 3, 3, 70, 68, 71],
+        };
+        let vals = Bus::from_parts(vec![3, 4], vec![0, 3, 3, 68]);
+        assert_eq!(b.lookup(70, &vals), Some(1));
+        b.pins[2] = 4;
+        assert_eq!(b.lookup(70, &vals), None);
+        b.pins[2] = 3;
+        b.pins[6] = 72;
+        assert_eq!(b.lookup(70, &vals), None);
+        b.pins[6] = 71;
+        b.pins[5] = 70;
+        let dependent = Bus::from_parts(vec![3, 4], vec![0, 3, 3, 70]);
+        assert_eq!(b.lookup(70, &dependent), None);
+    }
 
     #[test]
     fn dense_program_restores_pins_and_trailing_empty_packet() {

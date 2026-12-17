@@ -226,44 +226,6 @@ impl ForwardSide {
         }
     }
 
-    /// Materializing a table constrains each result bit to its XOR form.
-    /// Extract the input part of those columns directly from B, in the
-    /// three-word layout used by the witness writer.
-    pub(super) fn lookup(
-        &self,
-        first: usize,
-        table: &super::circuit::FastAffineTable,
-    ) -> Vec<[u64; 3]> {
-        let mut masks = vec![[0; 3]; (table.max_word + 1 - table.min_word) * 64];
-        let end = first + table.out_bits;
-        for (i, packet) in self
-            .packets()
-            .enumerate()
-            .take(end.div_ceil(64))
-            .skip(first / 64)
-        {
-            let from = first.saturating_sub(64 * i);
-            let to = (end - 64 * i).min(64);
-            let shift = 64 * i + from - first;
-            self.columns(packet, |pin, mask| {
-                if pin == 0 || pin >= table.out_pin {
-                    return;
-                }
-                let bit = (pin - 1) as usize;
-                if bit / 64 < table.min_word || bit / 64 > table.max_word {
-                    return;
-                }
-                let dst = &mut masks[bit - 64 * table.min_word];
-                let part = u128::from((mask & (u64::MAX >> (64 - to))) >> from) << (shift % 64);
-                dst[shift / 64] ^= part as u64;
-                if shift / 64 < 2 {
-                    dst[shift / 64 + 1] ^= (part >> 64) as u64;
-                }
-            });
-        }
-        masks
-    }
-
     /// Recover a canonical side with pins in strictly increasing order.
     pub(super) fn restore(&self, num_rows: usize, num_pins: usize) -> (Vec<u32>, Vec<u32>) {
         let mut offsets = Vec::with_capacity(num_rows + 1);
@@ -289,9 +251,20 @@ impl ForwardSide {
     }
 
     pub(crate) fn packets(&self) -> impl Iterator<Item = (u64, [&[Term]; 3], &[DenseWord])> {
-        let mut start = 0;
-        let mut dense = 0;
-        self.packets.iter().map(move |p| {
+        self.packets_from(0)
+    }
+
+    fn packets_from(
+        &self,
+        first: usize,
+    ) -> impl Iterator<Item = (u64, [&[Term]; 3], &[DenseWord])> {
+        let (mut start, mut dense) = if first == 0 {
+            (0, 0)
+        } else {
+            let prev = &self.packets[first - 1];
+            (prev.ends[2] as usize, prev.dense_end as usize)
+        };
+        self.packets[first..].iter().map(move |p| {
             let [a, b, c] = p.ends.map(|x| x as usize);
             let parts = [&self.terms[start..a], &self.terms[a..b], &self.terms[b..c]];
             start = c;
@@ -318,40 +291,66 @@ impl ForwardSide {
         unit: u64,
         mut write: impl FnMut(usize, [u64; N]),
     ) {
-        for (i, (mask, [rotate, broadcast, parity], maps)) in self.packets().enumerate() {
-            let mut acc = [mask & 0u64.wrapping_sub(unit & 1); N];
-            for term in rotate {
-                let word = words[(term.address >> 6) as usize];
-                let mask = self.mask(term);
-                for j in 0..N {
-                    acc[j] ^= word[j].rotate_left(term.address & 63) & mask;
-                }
+        for (i, packet) in self.packets().enumerate() {
+            write(i, self.evaluate::<N, false>(packet, words, unit));
+        }
+    }
+
+    pub(super) fn lookup_packet(&self, index: usize, words: &[u64], unit: u64) -> u64 {
+        self.evaluate::<1, true>(
+            self.packets_from(index).next().unwrap(),
+            words.as_chunks::<1>().0,
+            unit,
+        )[0]
+    }
+
+    #[inline]
+    fn evaluate<const N: usize, const SPARSE: bool>(
+        &self,
+        (mask, [rotate, broadcast, parity], maps): (u64, [&[Term]; 3], &[DenseWord]),
+        words: &[[u64; N]],
+        unit: u64,
+    ) -> [u64; N] {
+        let mut acc = [mask & 0u64.wrapping_sub(unit & 1); N];
+        for term in rotate {
+            let word = words[(term.address >> 6) as usize];
+            let mask = self.mask(term);
+            for j in 0..N {
+                acc[j] ^= word[j].rotate_left(term.address & 63) & mask;
             }
-            for term in broadcast {
-                let word = words[(term.address >> 6) as usize];
-                let mask = self.mask(term);
-                for j in 0..N {
-                    let bit = (word[j] >> (term.address & 63)) & 1;
-                    acc[j] ^= 0u64.wrapping_sub(bit) & mask;
-                }
+        }
+        for term in broadcast {
+            let word = words[(term.address >> 6) as usize];
+            let mask = self.mask(term);
+            for j in 0..N {
+                let bit = (word[j] >> (term.address & 63)) & 1;
+                acc[j] ^= 0u64.wrapping_sub(bit) & mask;
             }
-            for term in parity {
-                let word = words[(term.address >> 6) as usize];
-                let mask = self.mask(term);
-                for j in 0..N {
-                    acc[j] ^= u64::from((word[j] & mask).count_ones() & 1) << (term.address & 63);
-                }
+        }
+        for term in parity {
+            let word = words[(term.address >> 6) as usize];
+            let mask = self.mask(term);
+            for j in 0..N {
+                acc[j] ^= u64::from((word[j] & mask).count_ones() & 1) << (term.address & 63);
             }
-            for map in maps {
-                let word = words[map.word as usize];
-                for (bit, &mask) in map.masks.iter().enumerate() {
-                    for j in 0..N {
-                        acc[j] ^= 0u64.wrapping_sub((word[j] >> bit) & 1) & mask;
+        }
+        for map in maps {
+            let word = words[map.word as usize];
+            if SPARSE {
+                for j in 0..N {
+                    for bit in bits(word[j]) {
+                        acc[j] ^= map.masks[bit as usize];
                     }
                 }
+                continue;
             }
-            write(i, acc);
+            for (bit, &mask) in map.masks.iter().enumerate() {
+                for j in 0..N {
+                    acc[j] ^= 0u64.wrapping_sub((word[j] >> bit) & 1) & mask;
+                }
+            }
         }
+        acc
     }
 }
 
@@ -365,6 +364,13 @@ mod tests {
         for unit in [0, 1] {
             let mut got = vec![0; (offsets.len() - 1).div_ceil(64)];
             program.emit(words, unit, &mut got);
+            for (i, &value) in got[..program.packets.len()].iter().enumerate() {
+                assert_eq!(
+                    program.lookup_packet(i, words, unit),
+                    value,
+                    "{name} packet {i}"
+                );
+            }
             for (i, bounds) in offsets.windows(2).enumerate() {
                 let mut bit = 0;
                 for &pin in &pins[bounds[0] as usize..bounds[1] as usize] {
