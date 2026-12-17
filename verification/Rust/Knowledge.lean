@@ -64,7 +64,7 @@ theorem refines {u : Security.Setup}
     (config : Stage.Configured key.outer) (prepared : MaskRuns.Prepared key.outer.masks)
     (dims : ev.verifier_dimensions key.circuit = ok (21#usize,17#usize,26#usize))
     (place : PadSum.Placed key.layout layout)
-    (pairing : CircuitPairing kernel.dimensions layout ev key.circuit) :
+    (pairing : CircuitPairing kernel.dimensions ev key.circuit layout.privateAt) :
     Refines (acceptsCall ev key)
       (verifier kernel layout (Channel.seed (bytes key.domain.val))) u := by
   rintro f _ _ calls ⟨b,input,w,rfl,rfl,pub,pass⟩ m consistent
@@ -106,7 +106,7 @@ theorem knowledge_bound (u : Security.Setup)
     (built : outer.Key.new masks = ok key.outer)
     (dims : ev.verifier_dimensions key.circuit = ok (21#usize,17#usize,26#usize))
     (place : PadSum.Placed key.layout layout)
-    (pairing : CircuitPairing kernel.dimensions layout ev key.circuit)
+    (pairing : CircuitPairing kernel.dimensions ev key.circuit layout.privateAt)
     (q : ℕ) (adv : Security.Game (Security.Public × Security.Proof)) (cap : adv.within q) :
     failure (acceptsCall ev key)
       (extractor kernel layout (Channel.seed (bytes key.domain.val))) u adv ≤

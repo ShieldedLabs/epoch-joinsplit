@@ -2,10 +2,10 @@
 
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
-[Rust bound](../../verification/Rust/Knowledge.lean) takes a successful
-call to the **translated verifier driver**. It is conditional on the
-circuit pairing, placement, dimensions and construction of the outer key.
-The concrete Recovery circuit has yet to discharge those hypotheses.
+[Rust bound](../../verification/Rust/Prepared.lean) covers successful calls
+to the **translated verifier driver** with a key from the translated
+constructor. The remaining hypotheses concern circuit preparation,
+dimensions and the deterministic pairing computed by the circuit evaluator.
 
 ## Read the claim first
 
@@ -78,6 +78,19 @@ The implementation uses static dispatch. The audit translates the
 generic driver and prints the exact mathematical obligation for the
 circuit implementation. It does not yet prove the implementation
 that calls `frobenius::evaluate::contract`.
+
+[Prepared.lean](../../verification/Rust/Prepared.lean) starts with a
+compiled instance whose mask schedule and auxiliary addresses came from
+the translated Rust constructors. It proves that a successful
+`Key::new_checked` requires an empty setup, builds the outer key from
+that schedule and copies the circuit, layout and domain unchanged.
+[FreeSlots.lean](../../verification/Rust/FreeSlots.lean) and
+[Extras.lean](../../verification/Rust/Extras.lean) prove address bounds for
+every occupancy bitmap on which allocation succeeds. [Addresses.lean](../../verification/Rust/Addresses.lean)
+decodes those addresses into one Lean layout for all adversaries. The
+private circuit addresses are a separate input to the pairing identity.
+Soundness needs agreement on what is read, even if two addresses coincide.
+Completeness and privacy have separate placement requirements.
 
 The [production entry point](../../src/composition/recovery.rs) shares
 `begin_with_oracle` with the [translated prefix proof](../../verification/Rust/Begin.lean).
@@ -376,12 +389,13 @@ function so the translation exposes its arithmetic and slice updates.
   It has no oracle or verifier acceptance hypothesis. The copy traversal,
   frame operand programs, switch arithmetic and parallel reductions in
   the circuit path remain outside the translation.
-* Connect the loaded circuit, addresses, dimensions and domain derivation
-  to the fixed Lean parameters. The Rust theorem takes any fixed seed
-  and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
-  must supply the same seed and use the schedule from `MaskSchedule::build`.
-  The placement and circuit checks provide
-  evidence for one artifact. The theorem starts with canonical
+* Connect the loaded circuit, private addresses and dimensions to the
+  certified circuit. Show that compilation uses `MaskSchedule::build`
+  and the returned `CompositionLayout::extras` for that circuit. The
+  placement and circuit checks compare one artifact. The domain digest
+  is computed once during circuit preparation. The bound holds for
+  every fixed digest, and the digest derivation itself is outside the
+  translation. The theorem starts with canonical
   `public_words` input and makes no promise for arbitrary limb slices.
 * Review Charon and Aeneas translation and the external definitions for
   [field values](../../verification/Rust/Leaf/TypesExternal.lean) and

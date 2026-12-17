@@ -135,21 +135,15 @@ fn metadata_header() -> [u8; METADATA_BYTES] {
     out
 }
 
-pub(crate) fn setup_digest(bytes: &[u8]) -> Option<[u8; 32]> {
-    if bytes.len() != SETUP_BYTES {
-        return None;
-    }
+pub(crate) fn setup_digest() -> [u8; 32] {
+    let setup: &[u8; SETUP_BYTES] = &[];
     let digest = crate::compression::derive_key_concat(
         "epoch-joinsplit/RSM3/rs/v1",
         &metadata_header(),
-        bytes,
+        setup,
     );
     let counts = MaskSchedule::COUNTS.map(|n| (n as u32).to_le_bytes());
-    Some(crate::compression::derive_key_concat(
-        PROTOCOL_DOMAIN,
-        &digest,
-        counts.as_flattened(),
-    ))
+    crate::compression::derive_key_concat(PROTOCOL_DOMAIN, &digest, counts.as_flattened())
 }
 
 /// The public parameters are fixed by the protocol.

@@ -33,10 +33,11 @@ pub(crate) const fn inner_pow_bytes() -> [u8; 5] {
 
 /// Recovery transcript seed for the pinned circuit and fixed parameters.
 pub fn domain_from_setup(kernel_digest: &[u8; 32], setup: &[u8]) -> Option<[u8; 32]> {
-    match outer::setup_digest(setup) {
-        None => None,
-        Some(key_digest) => Some(domain_from_digests(kernel_digest, &key_digest)),
-    }
+    setup.is_empty().then(|| fixed_domain(kernel_digest))
+}
+
+fn fixed_domain(kernel_digest: &[u8; 32]) -> [u8; 32] {
+    domain_from_digests(kernel_digest, &outer::setup_digest())
 }
 
 pub(crate) fn domain_from_digests(kernel_digest: &[u8; 32], key_digest: &[u8; 32]) -> [u8; 32] {
@@ -121,11 +122,14 @@ pub fn generate_setup() -> Result<Vec<u8>, String> {
 }
 
 /// Pinned IWK1 circuit with the Recovery witness placement.
-pub struct RecoveryCircuit {
-    circuit: CircuitLayout,
+pub type RecoveryCircuit = Compiled<CircuitLayout>;
+
+pub struct Compiled<C> {
+    circuit: C,
     layout: CompositionLayout,
     masks: outer::MaskSchedule,
     digest: [u8; 32],
+    domain: [u8; 32],
 }
 impl RecoveryCircuit {
     pub fn compile(kernel: KernelCircuit) -> Result<Self, String> {
@@ -146,11 +150,15 @@ impl RecoveryCircuit {
             return Err("missing packed copies".into());
         }
         let layout = CompositionLayout::compile(&mut circuit, &masks)?;
+        // Recovery has no variable setup. Bind the seed to the pinned
+        // digest once, alongside the compiled circuit and placement.
+        let domain = fixed_domain(&digest);
         Ok(Self {
             circuit,
             layout,
             masks,
             digest,
+            domain,
         })
     }
 
@@ -173,17 +181,21 @@ pub struct Key<'c, C> {
     outer: outer::Key<'c>,
     domain: [u8; 32],
 }
-impl<'c> RecoveryKey<'c> {
-    pub(crate) fn new_checked(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Option<Self> {
-        let domain = domain_from_setup(&kernel.digest, setup)?;
+impl<'c, C> Key<'c, C> {
+    pub(crate) fn new_checked(kernel: &'c Compiled<C>, setup: &[u8]) -> Option<Self> {
+        if !setup.is_empty() {
+            return None;
+        }
         Some(Self {
             circuit: &kernel.circuit,
             layout: &kernel.layout,
             outer: outer::Key::new(&kernel.masks),
-            domain,
+            domain: kernel.domain,
         })
     }
+}
 
+impl<'c> RecoveryKey<'c> {
     pub fn new(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Result<Self, String> {
         Self::new_checked(kernel, setup).ok_or_else(|| String::from("wrong outer setup length"))
     }

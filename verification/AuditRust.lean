@@ -1,5 +1,5 @@
 import Checks
-import Rust.Knowledge
+import Rust.Prepared
 import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
@@ -171,6 +171,10 @@ open Ironwood.Verifier.Rust
 #check verified_calls
 #check application
 #check knowledge_bound
+#check PadSum.extras
+#check PadSum.place
+#check assembled
+#check knowledge_checked
 
 run_cmd auditAxioms [
   ``Native.xor_eq, ``Native.compare_eq, ``Native.mul_ok, ``Native.inv_eq, ``Native.sq_ok,
@@ -213,4 +217,4 @@ run_cmd auditAxioms [
   ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
   ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,
   ``CompressionWords.encoded, ``Framing.read_encode, ``verified_calls, ``application,
-  ``refines, ``knowledge_bound]
+  ``refines, ``knowledge_bound, ``PadSum.extras, ``PadSum.place, ``assembled, ``knowledge_checked]

@@ -71,11 +71,11 @@ theorem total_eq (L : Layout) (v : Word) {port t schedule vc b alpha}
 
 /-- Before the final pairing, only public word pairs are multiplied by
 the all-ones coefficient of the equality table. -/
-def circuitWord (L : Layout) (I : Circuit) (v : Word) (factor : F128) (i : Fin N) :=
-  if i.val < 13 then factor * L.words I 0 i else (L.privateAt i).elim 0 (get v)
+def circuitWord (p : Fin N → Option Slot) (I : Circuit) (v : Word) (factor : F128) (i : Fin N) :=
+  if i.val < 13 then factor * Layout.restore p (I.publicBits ()) 0 i else (p i).elim 0 (get v)
 
 private theorem split_pairing (L : Layout) (I : Circuit) (v : Word) (b : Batch) (f : F128) :
-    pairing b.response.plan.coeff (circuitWord L I v f) =
+    pairing b.response.plan.coeff (circuitWord L.privateAt I v f) =
       pairing b.response.plan.coeff (L.words I v) - Fold.publicTerm L I b +
         Fold.publicTerm L I b * f := by
   rw [Fold.publicTerm,pairing,pairing,pairing,Finset.sum_mul,← Finset.sum_sub_distrib,
@@ -115,7 +115,7 @@ private theorem mixed_dot (L : Layout) (I : Circuit) (v : Word) (b : Batch) :
 theorem linear (L : Layout) (I : Circuit) (word rs : List F128) (b : Batch) :
     Fold.linearValue L I b word rs =
       contribution L (Fold.pulledTable word rs) b +
-        pairing b.response.plan.coeff (circuitWord L I (Fold.pulledTable word rs) rs.prod) := by
+        pairing b.response.plan.coeff (circuitWord L.privateAt I (Fold.pulledTable word rs) rs.prod) := by
   rw [Fold.linearValue,mixed_dot,split_pairing,add_assoc]
 
 end Ironwood.Verifier.Rust.PadSum

@@ -17,6 +17,8 @@ mkdir -p verification/.lake
 build=$(mktemp -d "$PWD/verification/.lake/extract.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 roots=(
+    --start-from 'crate::composition::recovery::_::new_checked'
+    --start-from 'crate::composition::layout::_::extras'
     --start-from 'crate::composition::recovery::_::verify_with_oracle'
     --opaque crate::field
     --include 'crate::field::gf128::_::new'
@@ -108,7 +110,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
-    PublicPairs PadSum PadArrays PadEval PadClaim Verification Application Knowledge; do
+    PublicPairs PadSum PadArrays PadEval PadClaim Addresses FreeSlots Extras Verification Application Knowledge Prepared; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

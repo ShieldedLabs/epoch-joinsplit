@@ -16,7 +16,7 @@ variable {C : R1CS.ChipCircuit} (d : Dimensions C) (L : Layout)
 /-- The contraction is a pairing against the switched binary coefficients.
 The input contains 13 public pairs, a column of length 128 and its 8192
 weights. The head coefficient of a low coordinate is 1-r, the other r. -/
-def CircuitPairing : Prop :=
+def CircuitPairing (privateAt : Fin N → Option Slot) : Prop :=
   ∀ (x : Security.Public) (t : InnerTape) (pads : Pads) (p : Expansion)
     (pub h eq : Slice F128) (rs : List F128) (term : F128),
   let I := binary d x
@@ -26,9 +26,9 @@ def CircuitPairing : Prop :=
   h.val.length = 128 → rs.length = 13 →
   MaskRuns.Values eq 8192 (Native.Equality.weight (Native.lookup rs) 13) →
   ev.contract circuit p.func p.rho pub h eq = ok term →
-  term = pairing plan.coeff (PadSum.circuitWord L I (Fold.pulledTable h.val rs) rs.prod)
+  term = pairing plan.coeff (PadSum.circuitWord privateAt I (Fold.pulledTable h.val rs) rs.prod)
 
-theorem application (contract : CircuitPairing d L ev circuit)
+theorem application (contract : CircuitPairing d ev circuit L.privateAt)
     {l} (place : PadSum.Placed l L)
     {b : Statement.Input} {w : Statement.Words} (parse : recovery.public_words b = ok w)
     {packed} (pack : r1cs.witness.pack_witness_f128 w.to_slice = ok packed)
