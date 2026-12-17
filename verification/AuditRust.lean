@@ -55,8 +55,9 @@ open Ironwood.Verifier.Rust
 #check Native.terminal_value
 #check Native.terminal_values
 #check Native.coordinates
-#print Native.Normalized
-#check Native.Normalized.evaluate
+#check Ironwood.Verifier.Subspace.recurrence
+#print Native.Table
+#check Native.Table.evaluate
 #print Stage.Parameters
 #print Stage.Descriptor
 #check Stage.first
@@ -104,7 +105,7 @@ run_cmd auditAxioms [
   ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,
   ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq, ``OuterMerkle.opening,
   ``Wire.following_fields, ``Wire.query, ``OuterMerkle.resume_eq, ``OuterMerkle.reset,
-  ``Native.coordinates, ``Native.Normalized.evaluate, ``Stage.first, ``Stage.second, ``Stage.third,
+  ``Ironwood.Verifier.Subspace.recurrence, ``Native.coordinates, ``Native.Table.evaluate, ``Stage.first, ``Stage.second, ``Stage.third,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,

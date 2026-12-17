@@ -82,7 +82,7 @@ extract_kernel() {
 }
 extract_kernel crate::recovery::public_words public
 cd verification
-lake --wfail build Checks Boundary.Compression.Implementation
+lake --wfail build Checks Boundary.Compression.Implementation Ironwood.Verifier.Subspace
 export LEAN_PATH="$build:$backend/.lake/build/lib/lean:$(lake env printenv LEAN_PATH)"
 for part in TypesExternal Types FunsExternal Funs; do
     case "$part" in

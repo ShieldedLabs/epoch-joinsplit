@@ -174,8 +174,10 @@ Given the schedule, path, root, prior message and aligned input,
   [Coordinates.lean](../../verification/Rust/Coordinates.lean) checks the
   table lookup and addition of the selected address bit. [Evaluation.lean](../../verification/Rust/Evaluation.lean)
   identifies the resulting weighted sum with the ordinary RS encoding
-  for every word, assuming the prepared table gives the normalized
-  subspace factors. Proving this property of `Domain::new` remains open.
+  for every word. [Subspace.lean](../../verification/Ironwood/Verifier/Subspace.lean)
+  proves the recurrence and lookup identity from the product over the
+  subspace. The remaining setup condition is a length and value for
+  every layer of `Domain::new`. It is independent of the proof and word.
 
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.

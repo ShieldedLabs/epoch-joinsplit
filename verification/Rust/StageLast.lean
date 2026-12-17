@@ -19,8 +19,7 @@ set_option synthInstance.maxSize 6400
 
 variable {code : outer.encoder.Encoder} (p : Parameters code Third.schedule 8)
     {word : Slice F128} {h : Last.Column}
-    (table : Native.Normalized (s := Third.schedule)
-      (RS.domain Third.schedule (by decide)) (by decide) code.domain)
+    (table : Native.Table Third.shape.m Third.schedule.logN code.domain)
     (packed : word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm))
 
 include p table packed in
@@ -39,7 +38,8 @@ private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
     intro i hi
     obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hi
     rw [at_index]
-    exact table.evaluate (pos j) _ rfl word (h Fin.elim0) packed
+    exact table.evaluate (s := Third.schedule) (by decide) (by decide) (by decide)
+      (pos j) _ rfl word (h Fin.elim0) packed
   have eq := Draw.post run (Native.terminal_values _ _ _ eval spec)
   simpa only [data,List.map_ofFn,Function.comp_def,at_index] using eq
 

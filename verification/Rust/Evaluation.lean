@@ -1,5 +1,5 @@
 import Rust.Coordinates
-import Ironwood.Outer.Additive
+import Ironwood.Verifier.Subspace
 
 /-! Identify the native monomial vector with the normalized product
 basis of the ordinary additive Reed–Solomon code. The table obligation
@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.encoder.domain
-open Ironwood.Inner Ironwood.Outer DriftLab.Binary Monomials
+open Ironwood.Inner Ironwood.Outer DriftLab.Binary Monomials Ironwood.Verifier.Arithmetic
 open scoped Classical
 set_option maxHeartbeats 1400000
 set_option maxRecDepth 6000
@@ -92,22 +92,36 @@ theorem evaluation {s : Outer.Schedule} (points : s.Position ↪ GF128)
     smul_eq_mul,RS.Additive.element,eval_prod,apply_ite (eval (points i)),eval_one,factors]
   exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
 
-/-- A property of the prepared domain alone. No message, claim or
-prover-supplied value enters the table specification. -/
-structure Normalized {s : Outer.Schedule} (points : s.Position ↪ GF128)
-    (fits : s.shape.m ≤ s.logN) (d : Domain) : Prop where
-  depth : d.tw.val.length = s.shape.m
-  layers : ∀ (i : s.Position) (pos : Usize), pos.val = i.val →
-    ∃ x, Coordinates d pos x ∧ ∀ j : Fin s.shape.m, algebraMap GF64 GF128 (x j.val) =
-      eval (points i) (RS.Additive.factor points fits j)
+structure Table (m n : ℕ) (d : Domain) : Prop where
+  depth : d.tw.val.length = m
+  length : ∀ j (hj : j < d.tw.val.length), d.tw.val[j].val.length = 2^(n-(j+1))
+  cell : ∀ j (hj : j < d.tw.val.length) k (hk : k < d.tw.val[j].val.length),
+    word d.tw.val[j].val[k] = Subspace.value j (evalWord (k <<< (j+1)))
 
-theorem Normalized.evaluate {s : Outer.Schedule} {points : s.Position ↪ GF128}
-    {fits : s.shape.m ≤ s.logN} {d : Domain} (table : Normalized points fits d)
+theorem Table.coordinates {d : Domain} {m n : ℕ} (t : Table m n d)
+    (fits : m ≤ n) (small : m < 32) (pos : Usize) (bound : pos.val < 2^n) :
+    Coordinates d pos (fun j => Subspace.value j (evalWord pos.val)) := by
+  have depth := t.depth
+  have space : ∀ j (hj : j < d.tw.val.length),
+      pos.val >>> (j+1) < d.tw.val[j].val.length := by
+    intro j hj
+    rw [Nat.shiftRight_eq_div_pow,t.length j hj,Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _),
+      ← pow_add,Nat.sub_add_cancel (by omega)]
+    exact bound
+  refine ⟨by omega,space,?_⟩
+  intro j hj
+  rw [t.cell j hj _ (space j hj)]
+  exact (Subspace.lookup (by omega : j < 64) pos.val).symm
+
+theorem Table.evaluate {s : Outer.Schedule} {d : Domain} (t : Table s.shape.m s.logN d)
+    (size : s.logN ≤ 64) (fits : s.shape.m ≤ s.logN) (small : s.shape.m < 32)
     (i : s.Position) (pos : Usize) (index : pos.val = i.val)
     (v : Slice F128) (a : s.Column GF128)
     (data : v.val = List.ofFn (a ∘ (Coding.index s.shape.m).symm)) :
-    d.terminal_value v pos ⦃ z => z = (RS.Additive.code points fits).encode a i ⦄ := by
-  obtain ⟨x,coords,factors⟩ := table.layers i pos index
-  exact evaluation points fits i coords table.depth factors v a data
+    d.terminal_value v pos ⦃ z =>
+      z = (RS.Additive.code (RS.domain s size) fits).encode a i ⦄ := by
+  have coord := t.coordinates fits small pos (by rw [index]; exact i.isLt)
+  rw [index] at coord
+  exact evaluation _ fits i coord t.depth (Subspace.factor size fits i) v a data
 
 end Ironwood.Verifier.Rust.Native
