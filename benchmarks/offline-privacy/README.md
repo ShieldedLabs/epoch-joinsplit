@@ -152,3 +152,72 @@ the degree calculation, the reconstruction of omitted fields, the
 challenge distribution or correspondence to Lean or Rust. Before
 removing the current release check, the new basis must be integrated
 with the actual sender, verifier, extraction and privacy experiments.
+
+## Can the encoder stay unchanged?
+
+Run `python3 benchmarks/offline-privacy/alternatives.py` for a comparison
+under the affine-view assumption. These are experiments only.
+
+**Unmodified protocol.** At an old position below twice the next width w,
+the upper basis coordinates evaluate exactly as at position zero or one
+of the next domain, according to the quotient by w. This follows from
+the normalized subspace polynomials vanishing on lower basis directions
+and taking value one on their own direction. So if the old sample includes
+an index in [w,2w) and the next sample contains 1, the old folded opening
+is a known combination of the next leaf's lanes. The same holds for
+[0,w) and 0. The observer reconstructs lane zero from the folded opening
+(or terminal table). These are dependencies for any layout. They prevent
+the desired square bijection. They do not demonstrate witness leakage.
+
+With independent uniform subsets within the ideal experiment, the union
+of these two events has probability about 2.48e-7 at the first link and
+7.77e-7 at the second. Excluding zero alone misses the second fiber.
+Changing the sampler to exclude all these events would still require
+proving the remaining sets sufficient and revisiting extraction's query law.
+
+**Domain scaling.** Collapsing the evaluation domain toward zero and
+interpolating gives low coefficients in the limit. With the identity
+links this test has rank 2,154. In fact the 94 folded low coefficients
+are redundant in this specialization. For each old index j below the
+old query count, the next stage's low nonzero lanes and its successor
+determine j by lane-zero recovery, working backwards from the terminal.
+This obstruction concerns that specialization only.
+
+**Change just the links.** Keep the RS code, domain, sampler and the
+word within each stage unchanged. Draw one nonzero public scalar z.
+Use the bit costs G in the script. Let g(i) denote the sum of costs
+of the set bits of i for the corresponding stage. On the possible mask
+addresses of each folded word, exchange each low j with TAPS[j], giving
+a permutation p. Both members of every pair are in this support.
+For next width w the new link transfers each such address by
+
+    next[p(j)] = z^(g_next(floor(p(j)/w)) - g_old(j)) * old[j].
+
+Other addresses pass through. The linear claim uses the reciprocal factor
+and the same permutation. Include the old-domain and projected OOD terms
+in the old coordinates before applying that dual map.
+
+To see the proposed specialization, write each lane coefficient at index
+i of a mask difference as z^g(i) times a new variable. Use reciprocal
+scaling on the top weight terms. The powers cancel in the pairings and
+commute with the within-stage folds. In these variables the link is a
+pure permutation. For OOD evaluation, each high bit of cost d can use a
+homogeneous pair (a,b z^(-d)) in place of (a,b), clearing the common
+normalization. Within-stage lane bits are unchanged. After interpolation
+on the t positions, every high coefficient j contributes to low coordinate
+i with a factor z^(g(j)-g(i)). The script checks that all those exponents
+are positive. Setting z formally to zero leaves the low coordinates.
+For movement, scaling each high coefficient index by its own nonzero
+factor preserves the rank of the high-coefficient minor.
+
+The script checks full rank and movement at this specialization and
+replays the spare independently on dense words. The link variant requires
+a separate degree analysis including negative powers and OOD denominators.
+The prefix proposal's bound does not carry over.
+
+The practical concern is verification. Changing 1,316 and 688 folded
+entries puts 176,128 initial addresses on paths through a changed link
+operation. This is a dependency count, not an operation count. The
+[terminal contraction](../../src/frobenius/evaluate.rs) currently exploits
+a product of fold weights. A link change needs a new contraction or
+corrections for those paths. The prefix proposal keeps that product intact.

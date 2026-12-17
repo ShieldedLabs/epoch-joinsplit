@@ -70,7 +70,15 @@ def vec(i):
     return np.eye(1, n, i, dtype=np.uint8)[0]
 
 
-def make(seed):
+def exchange(index, taps):
+    """Swap each low address with its distinct higher partner."""
+    perm = np.arange(index.max() + 1)
+    perm[: len(taps)] = taps
+    perm[taps] = np.arange(len(taps))
+    return perm[index]
+
+
+def make(seed, links=False):
     """Build pullbacks on just the 2248 scatter addresses at formal scale zero."""
     rng = np.random.default_rng(seed)
 
@@ -87,16 +95,24 @@ def make(seed):
     offset = 0
     J = I.copy()
     Q = weights
+    # mask maps an original mask to its current address. lam is the
+    # coefficient along that path, after the analytical rescaling.
+    mask = I.copy()
+    lam = np.ones(n, np.uint8)
     for t, w, a, ff in [
         (56, 16, 2, [4] * 4),
         (38, 16, 2, [4] * 4),
         (11, 32, 27, [3] * 4 + [5]),
     ]:
-        mask = I >> offset
-        lam = basis(R[:offset], I)
+        if links and stages:
+            taps = TAPS[len(stages) - 1]
+            perm = exchange(J, taps)
+            assert np.array_equal(np.sort(perm), J)
+            Q = Q[np.searchsorted(J, perm)]
+            mask = exchange(mask, taps)
         stages.append((t, w, J, mask, lam))
-        # At formal scale zero, all nonzero lanes have zero coefficients below t.
-        # Taps of next stage are beyond the support of every such lane.
+        # At the formal specialization these openings read the low
+        # coefficients directly. Only nonzero-index lanes are sent here.
         for j in range(t * w):
             if j % w:
                 A.append(np.where(mask == j, lam, 0))
@@ -107,8 +123,6 @@ def make(seed):
             # The latter becomes a constraint on the successor.
             d -= 1
             fresh = [rand(d) for _ in range(f)]
-            mask = I >> offset
-            lam = basis(R[:offset], I)
             assert np.array_equal(J, np.unique(mask))
             V = np.zeros(J[-1] + 2, dtype=np.uint8)
             V[J] = Q
@@ -127,14 +141,19 @@ def make(seed):
             r = R[offset]
             J = J[J % 2 == 0] // 2
             Q = M[1 ^ r, V[J * 2]] ^ M[r, V[J * 2 + 1]]
+            lam = M[lam, (1 ^ r) ^ (mask & 1).astype(np.uint8)]
+            mask = mask >> 1
             offset += 1
         pending += anchors
+        if links and offset < 13:
+            # These are old-domain openings, before the swap at the link.
+            for j in range(t):
+                A.append(np.where(mask == j, lam, 0))
     # Terminal head solves 32 projected OOD equations.
     head = np.array([basis(p, np.arange(32)) for p in pending])
     assert rank(head) == 32
-    lam = basis(R, I)
     for j in range(128):
-        A.append(np.where((I >> 13) == j, lam, 0))
+        A.append(np.where(mask == j, lam, 0))
     A.append(vec(spare))
     return np.array(A), stages
 
@@ -155,10 +174,10 @@ TAPS = (
 )
 
 
-def run(s, taps):
-    A, S = make(s)
+def run(s, links=False):
+    A, S = make(s, links)
     eq = list(A)
-    for i, h in enumerate(taps):
+    for i, h in enumerate(() if links else TAPS):
         t, w, J, mask, lam = S[i + 1]
         # A tap can affect only lane zero of the previous stage.
         prev_t, prev_w, prev_index, _, _ = S[i]
@@ -189,9 +208,10 @@ def run(s, taps):
             assert np.array_equal(J[J % w == lane] // w, np.arange(L[lane - 1]))
     assert checks == [(1, 1), (1, 1), (2, 2)]
     print("Terminal rank 32, augmented rank 2248, hidden-leaf minor sizes 1, 1, 2")
+    return x
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O to enable certificate checks.")
-    run(1, TAPS)
+    run(1)
