@@ -64,7 +64,7 @@ def Corresponds (key : outer.Key) (u : Security.Setup) (suffix : Suffix) : Prop 
     b.response.plan = t.plan (binary kernel.dimensions x) (Tagged.pads a) →
     InnerDraw.Clean cv c →
     suffix f w r c entry vc last calls →
-    ∃ used, Wire.Aligned last ⟨a.tailBytes,used⟩ ∧
+    ∃ used, Wire.Aligned a.tailBytes last ⟨a.tailBytes,used⟩ ∧
     ∀ m, Sampling.Consistent f m →
       InnerDraw.play f m c (report kernel layout u x a used p t cv b alpha) =
         (Channel.log f m calls,true)

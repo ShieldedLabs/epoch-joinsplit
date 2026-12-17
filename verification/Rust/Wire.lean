@@ -6,25 +6,26 @@ import Boundary.Compression.OuterStage
 original slice. Relate their unread bytes, including the end check. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result ControlFlow WP DriftLab
 open epoch_joinsplit epoch_joinsplit.codec epoch_joinsplit.transcript
 open Ironwood.Boundary Simulator.Flow EntryCodec
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 6000
 
-def Aligned (r : WireReader) (w : WireIn) :=
+def Aligned (origin : ByteArray) (r : WireReader) (w : WireIn) :=
   r.pos.val ≤ r.bytes.val.length ∧ w.offset ≤ w.bytes.size ∧
-    ∃ xs, w.bytes = proof xs ∧ xs.drop w.offset = r.bytes.val.drop r.pos.val
+    w.bytes = origin ∧ ∃ xs, w.bytes = proof xs ∧ xs.drop w.offset = r.bytes.val.drop r.pos.val
 
 theorem initial {π a r frame} (h : Decoded π a r frame) :
-    Aligned r ⟨a.tailBytes,0⟩ := by
-  refine ⟨?_,Nat.zero_le _,_,h.tail.symm,List.drop_zero⟩
+    Aligned a.tailBytes r ⟨a.tailBytes,0⟩ := by
+  refine ⟨?_,Nat.zero_le _,rfl,_,h.tail.symm,List.drop_zero⟩
   rw [h.offset,h.source]
   exact h.fits.1
 
-theorem finish {r w} (h : Aligned r w) :
+theorem finish {r w} (h : Aligned origin r w) :
     WireReader.finish r = ok (.Ok ()) ↔ w.offset = w.bytes.size := by
-  obtain ⟨valid,ok,bytes,same,rest⟩ := h
+  obtain ⟨valid,ok,_,bytes,same,rest⟩ := h
   have len := congrArg List.length rest
   simp only [List.length_drop] at len
   rw [same,size] at ok ⊢
@@ -66,32 +67,32 @@ private theorem read (r : WireReader) (valid : r.pos.val ≤ r.bytes.val.length)
   · cases h
     step*
 
-theorem nonce {r w} (h : Aligned r w) {v : U64} {next : WireReader}
+theorem nonce {r w} (h : Aligned origin r w) {v : U64} {next : WireReader}
     (run : WireReader.read_nonce r 4#usize = ok (.Ok v,next))
     {n : ℕ} (lt : v.val < n) :
-    ∃ u, w.nonce n = some (⟨v.val,lt⟩,u) ∧ Aligned next u := by
+    ∃ u, w.nonce n = some (⟨v.val,lt⟩,u) ∧ Aligned origin next u := by
   obtain ⟨fit,val,src,pos⟩ := Draw.post run (read r h.1) v rfl
   dsimp only at val fit src pos
-  obtain ⟨_,le,xs,same,rest⟩ := h
+  obtain ⟨_,le,orig,xs,same,rest⟩ := h
   have len := congrArg List.length rest
   simp only [List.length_drop] at len
   have enough : w.offset+4 ≤ w.bytes.size := by rw [same,size]; omega
   have eq : Recovery.little w.bytes w.offset 4 enough = v.val := by
     simp only [same,number,rest,val]
-  refine ⟨⟨w.bytes,w.offset+4⟩,?_,?_,enough,xs,same,?_⟩
+  refine ⟨⟨w.bytes,w.offset+4⟩,?_,?_,enough,orig,xs,same,?_⟩
   · simp only [WireIn.nonce,dite_eq_left enough,eq,dite_eq_left lt]; rfl
   · rw [src,pos]; omega
   · dsimp only
     rw [src,pos,← List.drop_drop,rest,List.drop_drop]
 
-theorem positions {r w} (h : Aligned r w) (f : Channel.Table)
+theorem positions {r w} (h : Aligned origin r w) (f : Channel.Table)
     {s : Channel.State} {c : ChainedChannel} (stored : Framing.Stored s c)
     (stage : outer.Stage) (bits : stage.query_bits = 18#u32)
     (small : stage.log_n.val < 32) (fit : stage.queries.val ≤ 2^stage.log_n.val)
     {v : alloc.vec.Vec Usize} {next : WireReader} {after : OracleChannel (List Security.Key)}
     (run : outer.exchange.read_and_verify_positions (Framing.keyOracle f) r ⟨c,s.calls⟩ stage =
       ok (.Ok v,next,after)) :
-    ∃ i u d p, w.nonce (2^32) = some (i,u) ∧ Aligned next u ∧
+    ∃ i u d p, w.nonce (2^32) = some (i,u) ∧ Aligned origin next u ∧
       Positions.wire small p = v.val ∧
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ l, Sampling.Consistent f l →

@@ -6,6 +6,7 @@ The transcript holds the packed lanes while the Merkle walk extends the
 oracle history. Sibling absorption starts at that extended history. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.OuterMerkle
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.codec
 open DriftLab Binary
@@ -16,14 +17,14 @@ set_option maxHeartbeats 1000000
 set_option maxRecDepth 6000
 
 private theorem fronts {s : Outer.Schedule} (f : Channel.Table)
-    {r w} (aligned : Wire.Aligned r w) {state : Channel.State} {c : Live}
+    {r w} (aligned : Wire.Aligned origin r w) {state : Channel.State} {c : Live}
     (tracked : First.Tracks state c) (k : Usize)
     (len : k.val = s.queries * Opening.stride s)
     {sent : alloc.vec.Vec F128} {mid : WireReader} {after : Live}
     (read : outer.exchange.read_and_observe_fields (First.methods f) r c k =
       ok (.Ok sent,mid,after)) :
     ∃ xs : Opening.Fronts s, ∃ u, w.take (s.queries * Opening.stride s) = some (xs,u) ∧
-      sent.val = List.ofFn xs ∧ Wire.Aligned mid u ∧
+      sent.val = List.ofFn xs ∧ Wire.Aligned origin mid u ∧
       First.Tracks (Channel.absorb f state (Entry.fields (List.ofFn xs))) after := by
   have h := Wire.receive aligned f tracked k read
   rw [len] at h
@@ -39,7 +40,7 @@ theorem opening (f : Channel.Table) {s : Outer.Schedule}
     (order : positions.val = List.ofFn ids)
     (y : Fin s.queries → F128) (values folds : Slice F128)
     (points : values.val = List.ofFn y) (coins : folds.val = Verifier.Leaf.draws path)
-    (root : Wire.Digest) {r w} (aligned : Wire.Aligned r w)
+    (root : Wire.Digest) {r w} (aligned : Wire.Aligned origin r w)
     {state : Channel.State} {c : Live} (tracked : First.Tracks state c)
     (k : Usize) (len : k.val = s.queries * Opening.stride s) (cap : k.val < Usize.max)
     {sent : alloc.vec.Vec F128} {mid last : WireReader} {after : Live}
@@ -51,7 +52,7 @@ theorem opening (f : Channel.Table) {s : Outer.Schedule}
     {l : Speculation.RawLog} (consistent : Sampling.Consistent f l) :
     let fmt := Commitment.LaneCodec.layout stage_id.bv s.shape.depth n width
     let ss := siblings.val.map toDigest
-    ∃ t v, Wire.Aligned last v ∧ Framing.Stored t after.channel ∧
+    ∃ t v, Wire.Aligned origin last v ∧ Framing.Stored t after.channel ∧
       ss.length = Opening.siblings pos ∧
       ∀ {X : Type} (next : Opening.Continue X),
         Table.play f (Raw.program (Opening.authenticate fmt (toDigest root) path pos y state w next))

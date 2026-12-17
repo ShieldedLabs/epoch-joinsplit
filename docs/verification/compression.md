@@ -4,6 +4,8 @@
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Knowledge.lean) still requires
 `Corresponds` for the production verifier from the outer stages through the terminal equation.
+[Fold.pipeline](../../verification/Rust/Pipeline.lean) proves the stage
+part. The final linear equation and the enclosing Rust call remain open.
 
 ## Read the claim first
 
@@ -283,6 +285,15 @@ Given the schedule, path, root, prior message and aligned input,
   composes them to prove all lengths and cell values of Rust's
   `Domain::new(2^h, 2^m)` for `6 ≤ m ≤ h < 32`.
 
+[Pipeline.lean](../../verification/Rust/Pipeline.lean) follows a successful
+translated `Key::verify_stages` from the parsed frame and bridge output.
+For any consistent prior compression log, it identifies the resulting log
+and the output of `Pipe.run` up to the ordinary linear test. The Lean
+reader and Rust reader have identical unread bytes, and all stages retain
+the original tail. Thus `Wire.finish` can relate the last Rust offset to
+the length of that exact tail. The proof records how each probe and link
+was inserted for use in verifying the final contraction.
+
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.
 The sibling slice borrows the original proof buffer throughout.
@@ -293,8 +304,9 @@ function so the translation exposes its arithmetic and slice updates.
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
   with the part of `verify_with_oracle` from `verify_stages` through
-  the terminal equation. Connect the three stage proofs, linear evaluation, final equality and reader
-  state to the game. The existing proof composes successful calls.
+  the terminal equation. Use the recorded folds, probes and links to
+  identify the Rust linear evaluation with the remaining ordinary test
+  in `Fold.pipeline`. The existing proof composes successful calls.
   Translating the top-level function must also justify that decomposition.
   In particular, each nonterminal stage appends one link. The terminal
   loop retrieves encoders by insertion order to avoid carrying borrowed

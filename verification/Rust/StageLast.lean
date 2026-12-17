@@ -6,6 +6,7 @@ import Boundary.Compression.OuterTerminal
 word and the prepared domain. No evaluation comes from the proof. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Stage
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open DriftLab Folding Binary Ironwood.Outer
@@ -44,7 +45,7 @@ private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
   simpa only [data,List.map_ofFn,Function.comp_def,at_index] using eq
 
 include p table packed in
-theorem last (fmtEq : layout p = Commitment.LaneCodec.third) (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
+theorem last (fmtEq : layout p = Commitment.LaneCodec.third) (f : Channel.Table) {r w} (aligned : Wire.Aligned origin r w)
     (fmt : Format (Terminal.Tail F128) 18) (tail : Terminal.Tail F128) (cv : Digest)
     {prior : List Key} {c : Live}
     (tracked : Wire.Following prior (Channel.absorb f (Channel.empty cv) (fmt.bytes tail)) c)
@@ -52,7 +53,7 @@ theorem last (fmtEq : layout p = Commitment.LaneCodec.third) (f : Channel.Table)
     {root : Wire.Digest} {ids : Indices} {ys : Values} {last out}
     (run : outer.protocol.verify_open_stage (Framing.keyOracle f) r c code root folds (some word) =
       ok (.Ok (ids,ys),last,out)) {l : Speculation.RawLog} (ok : Sampling.Consistent f l) :
-    ∃ u t, Wire.Aligned last u ∧ First.Tracks t out ∧
+    ∃ u t, Wire.Aligned origin last u ∧ First.Tracks t out ∧
       ∀ {X : Type} (finish : Last.End X),
         let trial := w.nonce (2^32)
         Table.play f (Raw.program (Flow.Query.game fmt Last.width

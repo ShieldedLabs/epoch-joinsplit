@@ -7,6 +7,7 @@ channel includes all calls, even the tree queries made while the field
 message was still pending. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Stage
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open DriftLab Binary
@@ -67,12 +68,12 @@ theorem Opened.play (f : Channel.Table) (path : Path F128 s.shape.depth 0)
     {ids : Indices} {ys : Values} {folds : Slice F128}
     (order : ids.val = List.ofFn fun j => Positions.index p.small (pos j))
     (values : ys.val = List.ofFn y) (coins : folds.val = Verifier.Leaf.draws path)
-    {root : Wire.Digest} {r w last} (aligned : Wire.Aligned r w)
+    {root : Wire.Digest} {r w last} (aligned : Wire.Aligned origin r w)
     {c out : Live} {state : Channel.State} {prior : List Key}
     (tracked : Wire.Following prior state c)
     (opened : Opened f code root folds ids ys r last c out)
     {l : Speculation.RawLog} (ok : Sampling.Consistent f l) :
-    ∃ u t, Wire.Aligned last u ∧ First.Tracks t out ∧
+    ∃ u t, Wire.Aligned origin last u ∧ First.Tracks t out ∧
       ∀ {X : Type} (go : WireIn → Channel.State → Game (Option X)),
         (∀ v z cs, go v {z with calls := cs} = go v z) →
         Table.play f (Raw.program

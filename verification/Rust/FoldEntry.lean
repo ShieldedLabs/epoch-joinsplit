@@ -6,6 +6,7 @@ import Rust.StageLink
 stage. In particular, the public term is fixed before the folds. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Composition Ironwood.Inner
@@ -31,42 +32,27 @@ theorem zip {k m n : ℕ} (p : Fin k → Binary.Point F128 m n) (y : Fin k → F
   rw [eq,List.getElem?_eq_getElem (by simp [len]),List.getElem_zipWith,List.getElem_ofFn]
   exact ⟨_,rfl,atI,rfl⟩
 
-theorem firstStage (circ : Security.Public → Circuit) (layout : Security.Public → Layout)
-    (q : Security.Public) {key : outer.Key} (config : Stage.Configured key)
-    {code : outer.encoder.Encoder} (get : key.encoders.index_usize 0#usize = ok code)
-    {input a r frame} (parsed : EntryCodec.Decoded input a r frame)
-    {p entry} (bound : First.Bound a p entry)
-    {vc batch alpha t} (cross : BridgeProof.Represents 17#usize t key.masks vc batch alpha)
-    {f : Channel.Table} {c : Live} {cv : Security.Digest} (clean : InnerDraw.Clean cv c)
-    {d : Deferred} (new : Deferred.new vc.target = ok d)
-    {out reader after next}
-    (run : outer.protocol.Deferred.reduce (Framing.keyOracle f) d r c code.shape entry.anchors =
-      ok (.Ok (),out,reader,after,next)) :
-    Finished (publicTerm (layout q) (circ q) batch) f d cv ⟨a.tailBytes,0⟩ c out reader after next
-      [] Outer.First.schedule.shape.depth
+theorem firstReady (circ : Security.Public → Circuit) (layout : Security.Public → Layout)
+    (q : Security.Public) {a p entry} (bound : First.Bound a p entry)
+    {vc batch alpha t masks} (cross : BridgeProof.Represents 17#usize t masks vc batch alpha)
+    {d : Deferred} (new : Deferred.new vc.target = ok d) :
+    Ready (publicTerm (layout q) (circ q) batch) d entry.anchors Outer.First.shape.depth
       (Pipe.initial circ layout q (Simulator.pin p a.answers) batch alpha) := by
-  have prepared : Stage.Prepared Outer.First.schedule 4 Commitment.LaneCodec.first code :=
-    by simpa only [show (0#usize).val = 0 by rfl,Stage.atIndex] using config 0#usize (by decide) code get
-  obtain ⟨base,folds,probes,_⟩ := Draw.post new (init vc.target)
-  rw [← folds]
-  apply reduce prepared.1 firstLimits _ _ _ _ (Wire.initial parsed)
-    ⟨clean.bound,clean.cv,clean.len,clean.data⟩ rfl run
-  · refine ⟨?_,?_⟩
-    · change d.target = (Layout.claim (layout q) (circ q) batch alpha).target +
-        (∑ i : Fin 0, _) + _
-      rw [Fintype.sum_empty,add_zero,base,cross.target,offset,
-        correction,folds,List.prod_nil,mul_one,add_assoc,CharTwo.add_self_eq_zero,add_zero]
-    · obtain ⟨ps,coords,eq⟩ := bound.2
-      exact zip p (fun i => Recovery.value (a.answers i)) entry.anchors ps coords eq
-  · rw [folds]; change 0 + 4 ≤ Usize.max; scalar_tac
-  · rw [probes]; change 0 + 5*4 ≤ Usize.max; scalar_tac
+  obtain ⟨base,folds,_,_⟩ := Draw.post new (init vc.target)
+  refine ⟨?_,?_⟩
+  · change d.target = (Layout.claim (layout q) (circ q) batch alpha).target +
+      (∑ i : Fin 0, _) + _
+    rw [Fintype.sum_empty,add_zero,base,cross.target,offset,
+      correction,folds,List.prod_nil,mul_one,add_assoc,CharTwo.add_self_eq_zero,add_zero]
+  · obtain ⟨ps,coords,eq⟩ := bound.2
+    exact zip p (fun i => Recovery.value (a.answers i)) entry.anchors ps coords eq
 
 /-- A later entry reads its root and all anchors from the proof. The
 successor game exposes the answer read to its continuation, while Rust
 has already absorbed those answers into the live channel. -/
 theorem successor {s : Outer.Schedule} {code : outer.encoder.Encoder} {k fmt}
     (param : Stage.Descriptor code s k fmt) (lim : Limits s.shape)
-    {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
+    {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     {root r₁ r₂ ys e after}
     (read : codec.WireReader.read_digest r = ok (.Ok root,r₁))
@@ -75,7 +61,7 @@ theorem successor {s : Outer.Schedule} {code : outer.encoder.Encoder} {k fmt}
       ok (.Ok e,after)) :
     ∃ (d : Security.Digest) (v u : WireIn) (p : Outer.Pins F128 s.shape)
         (y : Fin s.shape.anchors → F128) (prior : List Security.Key),
-      v.take s.shape.anchors = some (y,u) ∧ Wire.Aligned r₂ u ∧
+      v.take s.shape.anchors = some (y,u) ∧ Wire.Aligned origin r₂ u ∧
       All e.anchors.slice (fun i => ⟨p i,y i⟩) ∧
       Wire.Following prior (Channel.absorb f (Channel.empty d) (Entry.fields (List.ofFn y))) after ∧
       ∀ {X : Type} (go : Security.Digest → Security.Digest → WireIn → Outer.Pins F128 s.shape →

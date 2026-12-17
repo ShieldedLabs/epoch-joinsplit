@@ -6,6 +6,7 @@ import Boundary.Compression.OuterReserve
 continuation. Return the state just before reading the weight nonce. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Stage
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open DriftLab Folding Binary Ironwood.Outer
@@ -34,7 +35,7 @@ def weightFields (x : State F128 s.shape 0) (a : Link.Index x s.queries → F128
   List.ofFn (fun i => a (.inl i)) ++
     (List.ofFn (fun i => a (.inr (.inl i))) ++ List.ofFn (fun i => a (.inr (.inr i))))
 
-theorem drawWeights (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
+theorem drawWeights (f : Channel.Table) {r w} (aligned : Wire.Aligned origin r w)
     {t : Channel.State} {c : Live} (tracked : First.Tracks t c)
     (x : State F128 s.shape 0) (k : Usize)
     (size : k.val = s.shape.anchors + (x.count + s.queries))
@@ -42,7 +43,7 @@ theorem drawWeights (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
     (draw : outer.exchange.read_and_draw_bounded (First.methods f) r c 13#u32 k
       4#usize 4294967296#u64 = ok (.Ok v,last,out)) :
     ∃ (u : WireIn) (d : Digest) (a : Fin (2^13) × (Link.Index x s.queries → F128)),
-      Wire.Aligned last u ∧ Framing.Stored (Channel.empty d out.oracle) out.channel ∧
+      Wire.Aligned origin last u ∧ Framing.Stored (Channel.empty d out.oracle) out.channel ∧
       v.val = weightFields (s := s) x a.2 ∧
       ∀ {X : Type} (next : WireIn → Linkage.Next s x X) l, Sampling.Consistent f l →
         Table.play f (Raw.program (weights s x next w t)) (Channel.log f l t.calls) =
@@ -60,7 +61,7 @@ theorem drawWeights (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
     simp only [weights,nonce,Option.map_some,Option.getD_some]
     exact play (fun cv y => next u cv (y.1,y.2 ∘ index)) l ok
 
-theorem link (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
+theorem link (f : Channel.Table) {r w} (aligned : Wire.Aligned origin r w)
     {b : Shape} (anchors : Fin b.anchors → F128) (cv : Digest)
     {prior : List Key} {c : Live}
     (tracked : Wire.Following prior
@@ -71,7 +72,7 @@ theorem link (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
       ok (.Ok (ids,ys),last,out)) {l : Speculation.RawLog} (ok : Sampling.Consistent f l) :
     ∃ (pos : Fin s.queries ↪ s.Position) (y : Fin s.queries → F128) (u : WireIn) (t : Channel.State),
       ids.val = List.ofFn (fun j => Positions.index p.small (pos j)) ∧
-      ys.val = List.ofFn y ∧ Wire.Aligned last u ∧ First.Tracks t out ∧
+      ys.val = List.ofFn y ∧ Wire.Aligned origin last u ∧ First.Tracks t out ∧
       ∀ {K X : Type} (L : Link F128 s.Position K s.shape b s.queries) (next : Linkage.Resume b X),
         let trial := w.nonce (2^32)
         Table.play f (Raw.program (Flow.Query.game (Format.vector b.anchors)

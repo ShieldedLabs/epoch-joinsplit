@@ -7,6 +7,7 @@ The zero-copy digest view can extend into subsequent messages. Only its
 authenticated prefix advances the reader. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit.codec
 open Ironwood.Boundary Simulator.Flow EntryCodec
@@ -23,27 +24,27 @@ private theorem root_bytes (xs : List U8) (i : ℕ) (fit : i + 32 ≤ (proof xs)
   rw [field_bytes,field_bytes,← List.drop_drop,show 32 = 16+16 from rfl,List.take_add]
   exact List.map_append.symm
 
-variable {r : WireReader} {w : WireIn} (h : Aligned r w)
+variable {r : WireReader} {w : WireIn} (h : Aligned origin r w)
 
 include h in
 theorem remaining : w.bytes.size - w.offset = r.bytes.val.length - r.pos.val := by
-  obtain ⟨_,_,xs,same,rest⟩ := h
+  obtain ⟨_,_,_,xs,same,rest⟩ := h
   simpa [same,size] using congrArg List.length rest
 
 include h in
 theorem move {n : ℕ} (fit : w.offset + n ≤ w.bytes.size) {next : WireReader}
     (src : next.bytes = r.bytes) (inc : next.pos.val = r.pos.val + n) :
-    Aligned next ⟨w.bytes,w.offset + n⟩ := by
+    Aligned origin next ⟨w.bytes,w.offset + n⟩ := by
   have len := remaining h
-  obtain ⟨valid,_,xs,eq,rest⟩ := h
-  refine ⟨by rw [src,inc]; omega,fit,xs,eq,?_⟩
+  obtain ⟨valid,_,orig,xs,eq,rest⟩ := h
+  refine ⟨by rw [src,inc]; omega,fit,orig,xs,eq,?_⟩
   dsimp only
   rw [src,inc,← List.drop_drop,← List.drop_drop,rest]
 
 include h in
 theorem digest {a : Digest} {next : WireReader}
     (run : WireReader.read_digest r = ok (.Ok a,next)) :
-    ∃ d u, w.digest = some (d,u) ∧ bytes a.val = Entry.rootBytes d ∧ Aligned next u := by
+    ∃ d u, w.digest = some (d,u) ∧ bytes a.val = Entry.rootBytes d ∧ Aligned origin next u := by
   have fits : r.pos.val + 32 ≤ r.bytes.val.length := by
     by_contra bad
     unfold WireReader.read_digest at run
@@ -59,7 +60,7 @@ theorem digest {a : Digest} {next : WireReader}
   have fit : w.offset + 32 ≤ w.bytes.size := by omega
   rw [WireIn.digest,dite_eq_left fit]
   refine ⟨_,_,rfl,?_,move h fit src inc⟩
-  obtain ⟨_,_,xs,same,rest⟩ := h
+  obtain ⟨_,_,_,xs,same,rest⟩ := h
   rw [hv,← rest]
   cases w
   dsimp only at *
@@ -73,7 +74,7 @@ theorem window :
       ∀ n, (s.val.take n).map (fun d => bytes d.val) =
         (w.window n).map Entry.rootBytes ⦄ := by
   have len := remaining h
-  obtain ⟨valid,ok,xs,same,rest⟩ := h
+  obtain ⟨valid,ok,_,xs,same,rest⟩ := h
   unfold WireReader.digest_window
   step as ⟨tail,eq,sz⟩
   simp only [core.slice.Slice.as_chunks,show (32#usize).val = 32 from rfl,
@@ -98,7 +99,7 @@ theorem window :
 include h in
 theorem advance (count : Usize) (ss : List Security.Digest) (eq : ss.length = count.val)
     (fit : count.val ≤ (w.bytes.size-w.offset)/32) :
-    WireReader.advance_digests r count ⦃ z => z.1 = true ∧ Aligned z.2 (w.advance ss) ⦄ := by
+    WireReader.advance_digests r count ⦃ z => z.1 = true ∧ Aligned origin z.2 (w.advance ss) ⦄ := by
   have valid := h.1
   have enough := h.2.1
   have bound : w.offset + 32*ss.length ≤ w.bytes.size := by omega

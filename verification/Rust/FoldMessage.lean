@@ -5,6 +5,7 @@ import Rust.FoldDraw
 This direction starts from arbitrary bytes, including an empty reply. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -14,7 +15,7 @@ open DriftLab Folding
 set_option maxHeartbeats 800000
 set_option maxRecDepth 5500
 
-theorem message {r w} (aligned : Aligned r w) (f : Channel.Table)
+theorem message {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {prior : List Key} {state : Channel.State} {c : Live} (tracked : Following prior state c)
     {A : Type} {bits : ℕ} (a : Format A bits) (data : A → List F128)
     (bytes : ∀ y, a.bytes y = Entry.fields (data y))
@@ -23,7 +24,7 @@ theorem message {r w} (aligned : Aligned r w) (f : Channel.Table)
     {v : Anchors.Values} {next : codec.WireReader} {after : Live}
     (run : outer.exchange.read_and_observe_fields (First.methods f) r c k =
       ok (.Ok v,next,after)) :
-    ∃ y u, w.message a = some (y,u) ∧ v.val = data y ∧ Aligned next u ∧
+    ∃ y u, w.message a = some (y,u) ∧ v.val = data y ∧ Aligned origin next u ∧
       Following prior (Channel.absorb f state (a.bytes y)) after := by
   have h := following_fields aligned f tracked k run
   rw [len] at h

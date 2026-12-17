@@ -4,6 +4,7 @@ import Rust.FoldMessage
 nonce. The two squeezes see exactly the intervening answers in order. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -14,7 +15,7 @@ open DriftLab Folding
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 6400
 
-theorem foldTranscript {r w} (aligned : Aligned r w) (f : Channel.Table)
+theorem foldTranscript {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     (s : Shape) (n : ℕ) (small : s.workBits + 7 < 64) (positive : 0 < s.workBits)
     {head count dim width k : Usize} {bits : U32}
@@ -36,7 +37,7 @@ theorem foldTranscript {r w} (aligned : Aligned r w) (f : Channel.Table)
       header.val = headerData h ∧
       points.val.map alloc.vec.Vec.val = List.ofFn (fun i => coordinates (p i)) ∧
       answers.val = Fold.pairs e ∧ coins.val = coefficients (s := s) (n := n) z ∧
-      Aligned reader u ∧ Framing.Stored (Channel.empty d) after.channel ∧
+      Aligned origin reader u ∧ Framing.Stored (Channel.empty d) after.channel ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane s O) (x : State F128 s (n+1))
           (go : Lane.Then s n X) l, Sampling.Consistent f l →
         Table.play f (Raw.program (lane.oneGame x cv w go)) (Channel.log f l c.oracle) =

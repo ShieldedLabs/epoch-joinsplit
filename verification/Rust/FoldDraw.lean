@@ -6,6 +6,7 @@ weights. The final round has no weights. Its fresh answers pass to
 the next stage or to terminal reconstruction. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -28,7 +29,7 @@ theorem next_coefficients {s : Shape} {n : ℕ} (c : Coins F128 s (n+1)) :
   rw [List.ofFn_succ]
   rfl
 
-theorem foldDraw {r w} (aligned : Aligned r w) (f : Channel.Table)
+theorem foldDraw {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {prior : List Key} {c : Live} (cv : Security.Digest) (xs : Channel.Bytes)
     (tracked : Following prior (Channel.absorb f (Channel.empty cv) xs) c)
     (s : Shape) (n : ℕ) (bits : U32) (positive : 0 < s.workBits)
@@ -37,7 +38,7 @@ theorem foldDraw {r w} (aligned : Aligned r w) (f : Channel.Table)
     {v : Anchors.Values} {reader : codec.WireReader} {after : Live}
     (run : outer.exchange.read_fold_coins (First.methods f) r c bits k =
       ok (.Ok v,reader,after)) :
-    ∃ i u d z, w.nonce (2^(s.workBits+7)) = some (i,u) ∧ Aligned reader u ∧
+    ∃ i u d z, w.nonce (2^(s.workBits+7)) = some (i,u) ∧ Aligned origin reader u ∧
       v.val = coefficients (s := s) (n := n) z ∧
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Security.Digest → Coins F128 s n → Game (Option X)) l,

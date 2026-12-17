@@ -6,6 +6,7 @@ import Rust.StageLast
 the word used in the last Merkle check, with no independent input. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow Ironwood.Outer
@@ -19,7 +20,7 @@ set_option synthInstance.maxSize 6400
 theorem disclose {code : outer.encoder.Encoder}
     (p : Stage.Descriptor code Third.schedule 8 Commitment.LaneCodec.third)
     (table : Native.Table Third.shape.m Third.schedule.logN code.domain)
-    {off : F128} {d out : Deferred} {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
+    {off : F128} {d out : Deferred} {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     {e : outer.protocol.VerifiedEntry} {last after} {word : Stage.Values}
     (x : State F128 Third.shape Third.shape.depth) (path : x.path = .start)
@@ -33,7 +34,7 @@ theorem disclose {code : outer.encoder.Encoder}
       Chain off out z Third.shape.depth x d ∧ out.target = z.ordinary.target + correction off out ∧
       out.folds.val = d.folds.val ++ Verifier.Leaf.draws z.path ∧ out.links = d.links ∧
       word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm) ∧
-      Wire.Aligned last u ∧ First.Tracks t after ∧
+      Wire.Aligned origin last u ∧ First.Tracks t after ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane Third.shape O) (finish : Terminal.Exit F128 → Last.End X),
         Table.play f (Raw.program (lane.game (fun v w y => Last.game (Format.vector 96)
           y (OuterMerkle.toDigest e.root) (finish y) v w) Third.shape.depth cv w x))

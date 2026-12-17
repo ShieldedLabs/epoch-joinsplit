@@ -5,6 +5,7 @@ import Rust.Wire
 the production exchange. Both fold and link draws use this operation. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.codec epoch_joinsplit.transcript
 open Ironwood.Boundary FieldStream Simulator Simulator.Flow
@@ -16,7 +17,7 @@ open Ironwood.Security (Digest Game)
 set_option maxRecDepth 6000
 set_option maxHeartbeats 1200000
 
-variable {r w} (aligned : Aligned r w) (f : Channel.Table)
+variable {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {s : Channel.State} {c : Live} (tracked : Tracks s c)
     {v : Values} {after : Live} {reader : WireReader}
 
@@ -25,7 +26,7 @@ theorem bounded (bits : U32) (positive : 0 < bits.val) (le : bits.val ≤ 64)
     (k : Usize) (limit : U64)
     (run : outer.exchange.read_and_draw_bounded (methods f) r c bits k 4#usize limit =
       ok (.Ok v,reader,after)) :
-    ∃ i u d z, w.nonce limit.val = some (i,u) ∧ Aligned reader u ∧
+    ∃ i u d z, w.nonce limit.val = some (i,u) ∧ Aligned origin reader u ∧
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Digest → Fin (2^bits.val) × (Fin k.val → field.gf128.F128) →
           Game (Option X)) l, Sampling.Consistent f l →
@@ -100,7 +101,7 @@ theorem fold_coins (bits : U32) {work : ℕ} (width : bits.val = work) (positive
     (le : work + 7 < 64) (k : Usize)
     (run : outer.exchange.read_fold_coins (methods f) r c bits k =
       ok (.Ok v,reader,after)) :
-    ∃ i u d z, w.nonce (2^(work+7)) = some (i,u) ∧ Aligned reader u ∧
+    ∃ i u d z, w.nonce (2^(work+7)) = some (i,u) ∧ Aligned origin reader u ∧
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Digest → Fin (2^work) × (Fin k.val → field.gf128.F128) →
           Game (Option X)) l, Sampling.Consistent f l →

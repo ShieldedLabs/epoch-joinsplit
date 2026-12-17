@@ -5,6 +5,7 @@ import Rust.First
 On success, the unframed tail and original Rust slice advance in lockstep. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.codec epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator.Flow EntryCodec
@@ -86,10 +87,10 @@ private theorem fieldAt {xs ys : List U8} {i j : ℕ} (rest : xs.drop i = ys.dro
     rw [← List.drop_drop,← List.drop_drop,rest]
   rw [field_value,Fields.field,Recovery.value,Nat.add_assoc j,Nat.add_assoc i,limb,limb]
 
-theorem take_fields {r w} (aligned : Aligned r w) (n : Usize)
+theorem take_fields {r w} (aligned : Aligned origin r w) (n : Usize)
     {v : alloc.vec.Vec F128} {next : WireReader}
     (run : outer.exchange.take_fields r n = ok (.Ok v,next)) :
-    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned next u := by
+    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned origin next u := by
   unfold outer.exchange.take_fields at run
   simp only [F128.ZERO,bind_ok,lift,alloc.vec.Vec.deref_mut] at run
   obtain ⟨dst,init,run⟩ := bind_eq_ok run
@@ -115,19 +116,19 @@ theorem take_fields {r w} (aligned : Aligned r w) (n : Usize)
       rw [fields,Fields.decode]
       apply congrArg List.ofFn
       funext k
-      obtain ⟨_,_,xs,same,rest⟩ := aligned
+      obtain ⟨_,_,_,xs,same,rest⟩ := aligned
       cases w
       dsimp only at *
       subst_vars
       exact fieldAt rest k.val _
     · cases read
 
-theorem receive {r w} (aligned : Aligned r w) (f : Channel.Table)
+theorem receive {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {s : Channel.State} {c : Live} (tracked : First.Tracks s c) (n : Usize)
     {v : alloc.vec.Vec F128} {next : WireReader} {after : Live}
     (run : outer.exchange.read_and_observe_fields (First.methods f) r c n =
       ok (.Ok v,next,after)) :
-    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned next u ∧
+    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned origin next u ∧
       First.Tracks (Channel.absorb f s (Entry.fields (List.ofFn x))) after := by
   unfold outer.exchange.read_and_observe_fields at run
   obtain ⟨⟨res,reader⟩,get,run⟩ := bind_eq_ok run

@@ -7,6 +7,7 @@ The position sampler returns a set. Rust visits exactly the increasing
 enumeration used by the game, including when a candidate was repeated. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.codec
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -30,7 +31,7 @@ end Positions
 
 namespace Wire
 
-theorem query {r w} (aligned : Aligned r w) (f : Channel.Table)
+theorem query {r w} (aligned : Aligned origin r w) (f : Channel.Table)
     {A : Type} (fmt : Format A 18) (msg : A) (cv : Security.Digest)
     {prior : List Key} {c : Live}
     (tracked : Following prior (Channel.absorb f (Channel.empty cv) (fmt.bytes msg)) c)
@@ -40,7 +41,7 @@ theorem query {r w} (aligned : Aligned r w) (f : Channel.Table)
     {v : alloc.vec.Vec Usize} {next : WireReader} {after : Live}
     (run : outer.exchange.read_and_verify_positions (Framing.keyOracle f) r c stage =
       ok (.Ok v,next,after)) (len : v.val.length = k) :
-    ∃ u d, ∃ pos : Fin k ↪ Fin (2^b), Aligned next u ∧
+    ∃ u d, ∃ pos : Fin k ↪ Fin (2^b), Aligned origin next u ∧
       v.val = List.ofFn (fun i => Positions.index small (pos i)) ∧
       Framing.Stored (Channel.empty d) after.channel ∧
       ∀ {X : Type} (go : Security.Digest → WireIn → (Fin k ↪ Fin (2^b)) → Game (Option X))

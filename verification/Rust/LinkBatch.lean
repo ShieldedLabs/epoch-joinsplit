@@ -4,6 +4,7 @@ import Rust.FoldEntry
 The running claim is carried across the change in word shape. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open DriftLab Folding
@@ -150,7 +151,7 @@ correct target, probe list and retained position weights. -/
 theorem handoff {s b : Outer.Schedule} {code next : outer.encoder.Encoder} {j k fmt}
     (old : Stage.Parameters code s j) (param : Stage.Descriptor next b k fmt)
     (lim : Limits b.shape)
-    {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
+    {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     (x : State F128 s.shape 0) {folds : Slice F128} (coins : folds.val = Verifier.Leaf.draws x.path)
     {pending : Buffer} (exit : Exit pending x)
@@ -183,7 +184,7 @@ theorem handoff {s b : Outer.Schedule} {code next : outer.encoder.Encoder} {j k 
       weights.val.drop pending.len.val = List.ofFn (queryWeights (s := s) a) ∧
       ids.val = List.ofFn (fun j => Positions.index old.small (pos j)) ∧
       values.val = List.ofFn v ∧ weights.val = Stage.weightFields (s := s) x a ∧
-      Wire.Aligned last u ∧ Framing.Stored (Channel.empty digest) out.channel ∧
+      Wire.Aligned origin last u ∧ Framing.Stored (Channel.empty digest) out.channel ∧
       ∀ {X : Type}
           (route : Linkage s b.shape) (go : Linkage.After b.shape X),
         let z := OuterMerkle.toDigest e.root

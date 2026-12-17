@@ -4,6 +4,7 @@ import Rust.FoldStep
 one round, with the same cursor and completed compression history. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -24,7 +25,7 @@ private theorem sum {i j k : Usize} (h : i + j = ok k) : k.val = i.val + j.val :
   rw [h] at eq
   exact eq.2.1
 
-theorem round {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
+theorem round {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     {s : Shape} {n : ℕ} {cfg : outer.protocol.FoldRound} (param : Parameters cfg s n)
     (small : s.workBits + 7 < 64) (positive : 0 < s.workBits)
@@ -40,7 +41,7 @@ theorem round {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
       z ≠ 1 ∧ y.path = x.path.push z ∧ y.count = s.fresh n ∧
       y.ordinary.linear = Binary.fold z x.ready.linear ∧
       out.folds.val = d.folds.val ++ [z] ∧ out.links = d.links ∧
-      Updated offset d out next n y ∧ Wire.Aligned reader u ∧
+      Updated offset d out next n y ∧ Wire.Aligned origin reader u ∧
       Framing.Stored (Channel.empty b) after.channel ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane s O) (go : Lane.Then s n X)
           l, Sampling.Consistent f l →

@@ -4,6 +4,7 @@ import Rust.FoldLoop
 deferred probes is retained for the terminal equation. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -65,14 +66,14 @@ variable {code : outer.encoder.Encoder} {s : Outer.Schedule} {k : ℕ}
     {f : Channel.Table} {dim i : Usize} {d out : Deferred} {r reader : codec.WireReader}
     {c after : Live} {a next : Buffer} {cv : Security.Digest} {w : WireIn}
 
-def Finished (offset : F128) (f : Channel.Table) (d : Deferred) (cv : Security.Digest) (w : WireIn) (c : Live)
+def Finished (origin : ByteArray) (offset : F128) (f : Channel.Table) (d : Deferred) (cv : Security.Digest) (w : WireIn) (c : Live)
     (out : Deferred) (reader : codec.WireReader) (after : Live) (next : Buffer)
     (priorFolds : List F128) (n : ℕ) (x : State F128 shape n) :=
   ∃ (y : State F128 shape 0) (b : Security.Digest) (u : WireIn),
     out.target = y.ordinary.target + correction offset out ∧ Exit next y ∧
     out.folds.val = priorFolds ++ Verifier.Leaf.draws y.path ∧ out.links = d.links ∧
     out.probes.val.length ≤ d.probes.val.length + 5*n ∧ Chain offset out y n x d ∧
-    Wire.Aligned reader u ∧ Framing.Stored (Channel.empty b) after.channel ∧
+    Wire.Aligned origin reader u ∧ Framing.Stored (Channel.empty b) after.channel ∧
     ∀ {D X : Type} {O : D → Type} (lane : Lane shape O) (go : Lane.Then shape 0 X)
         l, Sampling.Consistent f l →
       Table.play f (Raw.program (lane.game go n cv w x)) (Channel.log f l c.oracle) =
@@ -85,9 +86,9 @@ private theorem sequence (size : dim.val = s.shape.m + s.shape.depth)
     (ready : Ready offset d a n x) (path : d.folds.val = priorFolds ++ Verifier.Leaf.draws x.path)
     (room : d.folds.val.length + n ≤ Usize.max)
     (fit : d.probes.val.length + 5*n ≤ Usize.max)
-    (aligned : Wire.Aligned r w) (start : Framing.Stored (Channel.empty cv) c.channel)
+    (aligned : Wire.Aligned origin r w) (start : Framing.Stored (Channel.empty cv) c.channel)
     (run : runLoop f code.shape dim d r c a i = ok (.Ok (),out,reader,after,next)) :
-    Finished offset f d cv w c out reader after next priorFolds n x := by
+    Finished origin offset f d cv w c out reader after next priorFolds n x := by
   induction n generalizing i d a c r cv w with
   | zero =>
     rw [stop (by rw [p.depth]; omega)] at run
@@ -117,11 +118,11 @@ theorem reduce (x : State F128 s.shape s.shape.depth)
     (ready : Ready offset d a s.shape.depth x)
     (room : d.folds.val.length + s.shape.depth ≤ Usize.max)
     (fit : d.probes.val.length + 5*s.shape.depth ≤ Usize.max)
-    (aligned : Wire.Aligned r w) (start : Framing.Stored (Channel.empty cv) c.channel)
+    (aligned : Wire.Aligned origin r w) (start : Framing.Stored (Channel.empty cv) c.channel)
     (path : x.path = .start)
     (run : outer.protocol.Deferred.reduce (Framing.keyOracle f) d r c code.shape a =
       ok (.Ok (),out,reader,after,next)) :
-    Finished offset f d cv w c out reader after next d.folds.val s.shape.depth x := by
+    Finished origin offset f d cv w c out reader after next d.folds.val s.shape.depth x := by
   unfold outer.protocol.Deferred.reduce at run
   obtain ⟨empty,_,run⟩ := bind_eq_ok run
   split at run

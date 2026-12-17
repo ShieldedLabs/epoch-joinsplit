@@ -4,6 +4,7 @@ import Rust.Stages
 of dimension and the retained probes needed at terminal evaluation. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -59,7 +60,7 @@ theorem transition {code next : outer.encoder.Encoder} {j k fmt fmt'}
     (old : Stage.Descriptor code s j fmt) (param : Stage.Descriptor next b k fmt')
     (lims : Limits s.shape) (limb : Limits b.shape) (hs : 0 < s.shape.depth)
     (hb : 0 < b.shape.depth) {off : F128} {d out : Deferred}
-    {r w} (aligned : Wire.Aligned r w) (f : Channel.Table)
+    {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     {c : Live} {cv : Security.Digest} (start : Framing.Stored (Channel.empty cv) c.channel)
     {e entry : outer.protocol.VerifiedEntry} {last after}
     (x : State F128 s.shape s.shape.depth) (path : x.path = .start)
@@ -77,7 +78,7 @@ theorem transition {code next : outer.encoder.Encoder} {j k fmt fmt'}
       out.links.val.length = d.links.val.length + 1 ∧
       out.probes.val.length ≤ d.probes.val.length + 5*s.shape.depth + (s.shape.anchors + 5) ∧
       Ready off out entry.anchors b.shape.depth y ∧ y.path = .start ∧
-      Wire.Aligned last u ∧ Framing.Stored (Channel.empty digest) after.channel ∧
+      Wire.Aligned origin last u ∧ Framing.Stored (Channel.empty digest) after.channel ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane s.shape O)
           (route : Security.Digest → Linkage s b.shape)
           (go : State F128 s.shape 0 → Linkage.After b.shape X),

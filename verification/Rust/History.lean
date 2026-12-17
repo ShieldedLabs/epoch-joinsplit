@@ -5,6 +5,7 @@ continues to record calls. Reconcile these representations by prepending
 the prior calls, without changing the chaining value or the pending bytes. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Channel
@@ -33,12 +34,12 @@ theorem following_iff {prior : List Key} {s : State} {c : Live} :
     Following prior s c ↔ First.Tracks (prepend prior s) c := by
   constructor <;> rintro ⟨h,calls⟩ <;> exact ⟨⟨h.bound,h.cv,h.len,h.data⟩,calls⟩
 
-theorem following_fields {r w} (aligned : Aligned r w) (f : Table)
+theorem following_fields {r w} (aligned : Aligned origin r w) (f : Table)
     {prior : List Key} {state : State} {c : Live} (tracked : Following prior state c)
     (n : Usize) {v : alloc.vec.Vec F128} {next : codec.WireReader} {after : Live}
     (run : outer.exchange.read_and_observe_fields (First.methods f) r c n =
       ok (.Ok v,next,after)) :
-    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned next u ∧
+    ∃ x u, w.take n.val = some (x,u) ∧ v.val = List.ofFn x ∧ Aligned origin next u ∧
       Following prior (absorb f state (Entry.fields (List.ofFn x))) after := by
   obtain ⟨x,u,read,data,moved,seen⟩ := Wire.receive aligned f (following_iff.mp tracked) n run
   rw [absorb_prepend] at seen

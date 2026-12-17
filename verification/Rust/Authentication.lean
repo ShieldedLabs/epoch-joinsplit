@@ -5,6 +5,7 @@ import Boundary.Compression.OuterAuthenticate
 the stage game, returns those digests to the transcript and checks the root. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.OuterMerkle
+variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.opening
 open DriftLab Binary
@@ -13,7 +14,7 @@ open Ironwood.Boundary Simulator Simulator.Flow
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 6000
 
-private theorem window_eq {r w} (aligned : Wire.Aligned r w) :
+private theorem window_eq {r w} (aligned : Wire.Aligned origin r w) :
     codec.WireReader.digest_window r ⦃ s =>
       s.val.length = (w.bytes.size-w.offset)/32 ∧
       ∀ n, (s.val.take n).map toDigest = w.window n ⦄ := by
@@ -39,14 +40,14 @@ theorem authenticate_eq (f : Channel.Table) {s : Outer.Schedule}
     (hys : values.val = List.ofFn y)
     (hsent : sent.val = List.ofFn f_fronts)
     (cap : sent.val.length < Usize.max) (levels : Usize) (height : levels.val = s.logN)
-    (root : Wire.Digest) {r w} (aligned : Wire.Aligned r w)
+    (root : Wire.Digest) {r w} (aligned : Wire.Aligned origin r w)
     (prior : List Key) {l : Speculation.RawLog} (consistent : Sampling.Consistent f l) :
     let fmt := Commitment.LaneCodec.layout stage_id.bv s.shape.depth n_blocks width
     let ss := w.window (Opening.siblings pos)
     authenticate (Framing.keyOracle f) r prior stage_id levels folds positions values sent root ⦃ z =>
       ∀ result, z.1 = some result →
         result.val.map toDigest = ss ∧ ss.length = Opening.siblings pos ∧
-        Wire.Aligned z.2.1 (w.advance ss) ∧
+        Wire.Aligned origin z.2.1 (w.advance ss) ∧
         Table.play f (Raw.program (Tree.batch fmt path pos y (Opening.sent f_fronts) ss))
           (Channel.log f l prior) = (Channel.log f l z.2.2,some (toDigest root)) ⦄ := by
   intro fmt ss
