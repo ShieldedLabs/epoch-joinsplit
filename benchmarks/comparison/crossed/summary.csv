@@ -1,0 +1,9 @@
+device,profile,launches,median_proof_bytes,max_proving_peak_bytes,workers_at_peak,max_through_proof_peak_bytes
+iPhone 16,R1CS + Mixing Fast,25,96090,233490248,10,233637704
+iPhone 16,R1CS + Mixing Compact,25,72762,239077216,8,239175520
+iPhone 16,R1CS + Mixing,25,80986,240289656,10,242026360
+iPhone 16,Hinoki + Placement,25,62822,640846144,6,828869096
+MacBook Air M4,R1CS + Mixing Fast,25,96090,248545904,8,248545904
+MacBook Air M4,R1CS + Mixing Compact,25,72762,250249864,6,250249864
+MacBook Air M4,R1CS + Mixing,25,80858,248824432,6,248824432
+MacBook Air M4,Hinoki + Placement,25,62886,680641856,10,684557416

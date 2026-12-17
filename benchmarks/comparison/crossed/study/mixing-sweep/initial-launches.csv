@@ -1,0 +1,3 @@
+device,profile,workers,prep_ms,prove_ms,verify_ms,first_proof_ms,proof_bytes
+iPhone 16,Hinoki + Mixing,6,1692.749125,208.510042,48.521667,1901.259167,63246
+MacBook Air M4,Hinoki + Mixing,6,1630.123542,203.341458,44.942042,1833.465,62382
