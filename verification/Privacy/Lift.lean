@@ -24,16 +24,18 @@ private theorem fits (a : Fin (recovery i).prefixSize) :
     by decide +kernel) i)⟩
 
 /-- The terminal column lifts through all thirteen even branches. -/
-def terminal : Fin 128 ↪ Fin 2696 := by
+def terminalAddress : Fin 128 ↪ Positions 13 := by
   let slot : Fin 128 → Positions 13 := fun j =>
     ⟨⟨_,Nat.mul_lt_mul_of_pos_right j.isLt (Nat.two_pow_pos 13)⟩,liftMarked 0 _ 13 rfl⟩
-  refine Function.Embedding.trans ⟨slot,?_⟩ Weights.order.symm.toEquiv.toEmbedding
+  refine ⟨slot,?_⟩
   intro a b e
   exact Fin.ext (Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos 13)
     (show a.val * 2^13 = b.val * 2^13 from congrArg (fun j => j.val.val) e))
 
+def terminal := terminalAddress.trans Weights.order.symm.toEquiv.toEmbedding
+
 /-- At fold i, entry a of endpoint b has original address (2a+b)·2^i. -/
-def pair : Fin 2 × Fin (recovery i).prefixSize ↪ Fin 2696 := by
+def pairAddress : Fin 2 × Fin (recovery i).prefixSize ↪ Positions 13 := by
   let pos := fun p : Fin 2 × Fin (recovery i).prefixSize => 2*p.2.val+p.1.val
   have legal (p) : marked 13 (pos p * 2^i.val) := by
     have m : marked (12-i.val+1) (pos p) := by
@@ -52,12 +54,14 @@ def pair : Fin 2 × Fin (recovery i).prefixSize ↪ Fin 2696 := by
     have h := Nat.mul_lt_mul_of_pos_right small (Nat.two_pow_pos i.val)
     rwa [Nat.mul_assoc 128,← pow_add,show 12-i.val+1+i.val = 13 by omega] at h
   let address (p) : Positions 13 := ⟨⟨_,bound p⟩,legal p⟩
-  refine Function.Embedding.trans ⟨address,?_⟩ Weights.order.symm.toEquiv.toEmbedding
+  refine ⟨address,?_⟩
   intro a b h
   have e : pos a * 2^i.val = pos b * 2^i.val := congrArg (fun p => p.val.val) h
   have eq := Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos i.val) e
   unfold pos at eq
   exact Prod.ext (Fin.ext (by omega)) (Fin.ext (by omega))
+
+def pair := (pairAddress i).trans Weights.order.symm.toEquiv.toEmbedding
 
 def lead : Fin (recovery i).free ↪ Fin (recovery i).prefixSize := by
   obtain ⟨_,_,_,_,_,_,inside,_⟩ := valid i

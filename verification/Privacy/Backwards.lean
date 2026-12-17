@@ -1,4 +1,5 @@
 import Privacy.Direct
+import Privacy.Propagation
 
 /-!
 # From local equations to a global solution
@@ -31,27 +32,31 @@ structure Steps (size : ℕ) (observe : Masks → Y) (blocks : ∀ i, Block n i)
     (A : ∀ i, Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F) where
   count : 128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) = size
   read : Y → (Fin 128 → F) × (∀ i, Coordinates (blocks i))
-  terminal : Masks →ₗ[F] (Fin 128 → F)
-  effect : ∀ i, Masks →ₗ[F] Coordinates (blocks i)
-  agrees : ∀ m, read (observe m) = (terminal m, fun i => effect i m)
-  finish : ∀ t, terminal (Fold.finish p t) = t
-  exit : ∀ i v, terminal (Fold.change i p v) = 0
-  later : ∀ i j, i < j → ∀ v, effect j (Fold.change i p v) = 0
-  direct : ∀ i v, (effect i (Fold.change i p v)).1 = (blocks i).read v
-  column : ∀ i l, (effect i (move (blocks i) p l)).2 = fun j => A i j l
+  localRead : ∀ i, (ℕ → F) →ₗ[F] Coordinates (blocks i)
+  agrees : ∀ m, read (observe m) = (terminalMap p m, fun i => localRead i (layerMap p i.val m))
+  direct : ∀ i v, (localRead i (layerMap p i.val (Fold.change i p v))).1 = (blocks i).read v
+  column : ∀ i l, (localRead i (layerMap p i.val (move (blocks i) p l))).2 = fun j => A i j l
 
-variable {size : ℕ}
+variable {size : ℕ} {c : Claim}
+
+def Steps.effect (s : Steps size observe blocks p A) (i : Fin 13) :=
+  (s.localRead i).comp (layerMap p i.val)
+
+private theorem Steps.later (s : Steps size observe blocks p A) (eq : Offline.Equations p c)
+    (i j : Fin 13) (lt : i < j) (v) : s.effect j (Fold.change i p v) = 0 := by
+  rw [effect,LinearMap.comp_apply,Fold.later i v eq j lt,map_zero]
 
 private theorem Steps.diagonal (s : Steps size observe blocks p A) (i)
     (v : Fin (recovery i).free → F) :
     s.effect i (∑ l, v l • move (blocks i) p l) = (0, A i *ᵥ v) := by
   have zero (l) : (s.effect i (move (blocks i) p l)).1 = 0 :=
     (s.direct _ _).trans ((blocks i).fixed l)
+  have column (l) : (s.effect i (move (blocks i) p l)).2 = fun j => A i j l := s.column i l
   rw [map_sum]
   apply Prod.ext
   · simp [Prod.fst_sum,zero]
   · funext j
-    simp [Prod.snd_sum,s.column,Finset.sum_apply,mulVec,dotProduct,mul_comm]
+    simp [Prod.snd_sum,column,Finset.sum_apply,mulVec,dotProduct,mul_comm]
 
 private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
     (good : ¬∀ cols, (M.submatrix id cols).det = 0) : Function.Surjective M.mulVec := by
@@ -66,15 +71,15 @@ private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
   simp [Finset.sum_apply,mulVec_single,mulVec,dotProduct,mul_comm]
 
 theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
-    (card : Fintype.card Y = Fintype.card F ^ size)
+    (eq : Offline.Equations p c) (card : Fintype.card Y = Fintype.card F ^ size)
     (good : ∀ i, ¬∀ cols, ((A i).submatrix id cols).det = 0) :
     Function.Surjective observe := by
   have reach : Function.Surjective (s.read ∘ observe) := by
     rintro ⟨t,y⟩
     have suffix (l : ℕ) (h : l ≤ 13) :
-        ∃ m, s.terminal m = t ∧ ∀ j : Fin 13, 13 ≤ j.val + l → s.effect j m = y j := by
+        ∃ m, terminalMap p m = t ∧ ∀ j : Fin 13, 13 ≤ j.val + l → s.effect j m = y j := by
       induction l with
-      | zero => exact ⟨Fold.finish p t,s.finish t,fun j _ => by omega⟩
+      | zero => exact ⟨Fold.finish p t,terminal_finish eq t,fun j _ => by omega⟩
       | succ l ih =>
         obtain ⟨m,ht,done⟩ := ih (by omega)
         let i : Fin 13 := ⟨12-l,by omega⟩
@@ -83,7 +88,7 @@ theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
         let a := Fold.change i p x
         obtain ⟨v,hv⟩ := onto (A i) (good i) (gap.2 - (s.effect i a).2)
         refine ⟨m + (a + ∑ l, v l • move (blocks i) p l),?_,?_⟩
-        · simp [a,move,ht,s.exit]
+        · simp [a,move,ht,terminal_change _ _ eq]
         intro j hj
         rw [map_add]
         by_cases e : i = j
@@ -91,10 +96,10 @@ theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
           rw [map_add,s.diagonal,hv]
           suffices h : s.effect i a + (0, gap.2 - (s.effect i a).2) = gap by
             rw [h]; exact add_sub_cancel _ _
-          exact Prod.ext (by simp [a,s.direct,hx]) (by simp)
+          exact Prod.ext (by simp only [Prod.fst_add,add_zero]; exact (s.direct i x).trans hx) (by simp)
         have pos : i.val = 12-l := rfl
         have lt : i < j := by omega
-        simp only [map_add,map_sum,map_smul,a,move,s.later i j lt,smul_zero,
+        simp only [map_add,map_sum,map_smul,a,move,s.later eq i j lt,smul_zero,
           Finset.sum_const_zero,add_zero]
         exact done j (by omega)
     obtain ⟨m,ht,hm⟩ := suffix 13 le_rfl

@@ -69,7 +69,7 @@ theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → 
   intro y a
   obtain ⟨steps⟩ := cert.steps z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
-  obtain ⟨m,h⟩ := steps.solve (output_size cert.keep) good (y,tail 9,tail 27,tail 6)
+  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (output_size cert.keep) good (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
   obtain ⟨one,rest⟩ := Prod.mk.inj rest
   obtain ⟨two,three⟩ := Prod.mk.inj rest
@@ -118,8 +118,10 @@ slots. Offline.interpolate proves the openings and the high k monomial
 coefficients identify that prefix uniquely. Block.onto adds inherited
 readings using Fold.PositionTest. Fold.finish sets the terminal word
 first. Fold.change then lifts each change through earlier folds using
-only their even slots, dividing by 1+r each time. Check the effect of
-these changes on the sender in Steps.finish, exit, direct and later.
+only their even slots, dividing by 1+r each time. Fold.terminal_finish
+and Fold.terminal_change verify the result at the terminal word.
+Fold.later proves that later fold inputs stay fixed. Check the local
+readings in Steps.direct and Steps.column.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 

@@ -79,7 +79,10 @@ selected public weights. Each normalized sumcheck coordinate is modeled
 as one selected weight plus a shift computed with the selected weights
 zeroed. [Translation](../../verification/Privacy/Translation.lean) proves
 these inputs are uniform before refusal, even when the shift depends on
-the OOD points. [Backwards](../../verification/Privacy/Backwards.lean)
+the OOD points. [Propagation](../../verification/Privacy/Propagation.lean)
+follows the masks across both stage boundaries, proves that all 128
+terminal values can be set and checks that a local change leaves every
+later fold input fixed. [Backwards](../../verification/Privacy/Backwards.lean)
 combines individual changes into a global solution.
 
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)

@@ -25,11 +25,14 @@ def round (p : Plan) : F × (ℕ → F) :=
   else if h₂ : i.val < 8 then layer p.second ⟨7-i.val,show 7-i.val < 4 by omega⟩
   else layer p.third ⟨12-i.val,show 12-i.val < 5 by omega⟩
 
-def gain (p : Plan) : F :=
-  ∏ j ∈ Finset.univ.filter (fun j : Fin 13 => j < i), (1 - (round j p).1)
+def challenge (p : Plan) (d : ℕ) := if h : d < 13 then (round ⟨d,h⟩ p).1 else 0
+
+def scale (p : Plan) (d : ℕ) := ∏ j ∈ Finset.range d, (1 - challenge p j)
+
+def gain (p : Plan) := scale p i.val
 
 def finish (p : Plan) (x : Fin 128 → F) : Masks :=
-  Function.extend terminal (fun a => x a / ∏ j : Fin 13, (1 - (round j p).1)) 0
+  Function.extend terminal (fun a => x a / scale p 13) 0
 
 def change (p : Plan) (v : Fin (recovery i).prefixSize → F) : Masks :=
   Function.extend (pair i) (fun x =>

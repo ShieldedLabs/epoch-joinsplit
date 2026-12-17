@@ -106,8 +106,8 @@ RS identity Covered for every omitted link. At each fold check that
   checker establishes Fold.PositionTest,
 * the draw labels and normalized readings match Block.inputs,
 * Steps.count and agrees identify the repacked outputs on mask differences,
-* Steps.finish, exit and later describe which words change, and
-* Steps.direct and column identify the local effects of those changes.
+  including the reconstructed terminal word, and
+* Steps.direct and column identify the local readings on each change.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -165,6 +165,9 @@ checked placement supplies the required bridge equation.
 #check Crossing.Leading.independent
 #check Query.Fold.pencils
 #check Query.Fold.rankLoss
+#check Query.Fold.terminal_finish
+#check Query.Fold.terminal_change
+#check Query.Fold.later
 #check Query.Fold.change_effect
 #check Query.uniform
 #check Query.Block.failure
@@ -205,6 +208,7 @@ run_cmd auditAxioms [
   ``Stage.opened_known, ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
+  ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
   ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
