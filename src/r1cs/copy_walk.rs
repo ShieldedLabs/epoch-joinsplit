@@ -63,7 +63,12 @@ impl ColumnUses<'_> {
     pub(crate) fn len(&self) -> usize {
         self.count
     }
+
     pub fn pairs(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
+        // Slot ids are delta-coded in program order. Keep the current
+        // instruction across uses. Each program is traversed at most once.
+        let mut program = 0;
+        let mut op = 0;
         let mut bytes = self.deltas.iter();
         let mut id = 0u32;
         std::iter::from_fn(move || {
@@ -79,28 +84,26 @@ impl ColumnUses<'_> {
             Some(id)
         })
         .flat_map(move |id| {
-            let program = self.index.starts.partition_point(|&b| b <= id) - 1;
-            let local = (id - self.index.starts[program]) as usize;
-            let p = &self.walk.programs[program];
-            // An instruction owns one slot for its constant and then all its words.
-            let mut lo = 0;
-            let mut hi = p.ports.len();
-            while hi - lo > 1 {
-                let mid = (lo + hi) / 2;
-                if mid + p.ports[mid].start as usize <= local {
-                    lo = mid
-                } else {
-                    hi = mid
-                }
+            let starts = &self.index.starts;
+            if starts.get(program + 1).is_some_and(|&next| next <= id) {
+                program += starts[program + 1..].partition_point(|&start| start <= id);
+                op = 0;
             }
-            let unit = local == lo + p.ports[lo].start as usize;
-            let addr = if unit { 0 } else { p.addresses[local - lo - 1] };
+            let local = (id - starts[program]) as usize;
+            let p = &self.walk.programs[program];
+            // Each instruction owns a constant slot followed by its words.
+            let slot = |i: usize| i + p.ports[i].start as usize;
+            while op + 1 < p.ports.len() && slot(op + 1) <= local {
+                op += 1;
+            }
+            let unit = local == slot(op);
+            let addr = if unit { 0 } else { p.addresses[local - op - 1] };
             self.index.by_program[program].iter().map(move |&b| {
                 let batch = &self.walk.batches[b as usize];
-                let port = if lo < p.whole {
-                    batch.whole_start + lo
+                let port = if op < p.whole {
+                    batch.whole_start + op
                 } else {
-                    batch.run_start + lo - p.whole
+                    batch.run_start + op - p.whole
                 };
                 let m = if unit {
                     0
