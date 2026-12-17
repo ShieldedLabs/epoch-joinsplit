@@ -5,6 +5,15 @@ Orchard implementation. The [runner](reproduce.py) measures one system
 at a time. See the [verification boundary](../../SECURITY.md) for the
 assumptions behind the Epoch results.
 
+## Four proof pairings
+
+The [Recovery JoinSplit slides](crossed/Recovery-JoinSplit-Four-Pairings.pdf)
+compare Hinoki and binary-field R1CS with both mixing and placement on
+iPhone 16 and Mac Air M4. The [data guide](crossed/study/mixing-sweep/README.md)
+identifies the worker sweeps behind each pairing and explains the timing
+boundaries. See the [experiment and replay instructions](crossed/README.md)
+for the benchmark revisions and experimental schedules.
+
 ## Getting Hinoki
 
 The runner fetches the public [Orchard benchmark fixture](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery/testing.rs)
