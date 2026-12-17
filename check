@@ -3,6 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 case "${1:-}" in
+    docs)
+        python3 tools/check_docs.py
+        ;;
     prepare)
         cargo run --release --locked --example parameters
         lake exe export_recovery
@@ -24,10 +27,51 @@ case "${1:-}" in
         lake --wfail build Boundary.InnerSoundness Checks
         lake env lean -DwarningAsError=true AuditInner.lean
         ;;
+    rs)
+        cd verification
+        lake --wfail build Ironwood.Outer.ReedSolomon Checks
+        lake env lean -DwarningAsError=true AuditRS.lean
+        ;;
+    rs-knowledge)
+        cd verification
+        lake --wfail build Boundary.Typed Checks
+        mkdir -p ../target
+        lake env lean -DwarningAsError=true AuditTyped.lean > ../target/typed-review.txt || {
+            cat ../target/typed-review.txt
+            exit 1
+        }
+        echo "Read verification/Boundary/Typed.lean and verification/AuditTyped.lean"
+        ;;
+    rs-placement)
+        mkdir -p target
+        tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
+        trap 'rm -rf "$tmp"' EXIT
+        JOINSPLIT_PLACEMENT="$tmp/table" cargo test --release --locked --lib recovery_placement -- --ignored
+        test -s "$tmp/table"
+        lake --wfail build check_recovery
+        .lake/build/bin/check_recovery --placement "$tmp/table"
+        cd verification
+        lake --wfail build Boundary.Placement
+        lake env lean -DwarningAsError=true --run CheckPlacement.lean "$tmp/table"
+        ;;
+    rs-privacy)
+        cargo test --release --locked --lib outer::rank
+        cargo test --release --locked --lib outer::privacy_mask_prefixes
+        cargo test --release --locked --features rs-privacy-trial --lib recovery_vector -- --ignored --nocapture
+        cd verification
+        lake --wfail build Privacy.RSReduction Checks
+        mkdir -p ../target
+        lake env lean -DwarningAsError=true AuditRSM2.lean > ../target/privacy-review.txt || {
+            cat ../target/privacy-review.txt
+            exit 1
+        }
+        echo "Read verification/AuditRSM2.lean and target/privacy-review.txt"
+        ;;
     proofs)
+        lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
         lake --wfail build
-        for name in AuditCircuit AuditInner; do
+        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditRSM2; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
         ;;
@@ -43,7 +87,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {prepare|circuit|inner|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

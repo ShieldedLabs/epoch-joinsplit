@@ -22,6 +22,10 @@ globs = ["Proofs.+"]
 name = "export_recovery"
 root = "ExportRecovery"
 
+[[lean_exe]]
+name = "export_merkle_bench"
+root = "Bench.Merkle"
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"

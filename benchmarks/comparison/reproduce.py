@@ -65,10 +65,21 @@ def replace(path, old, new, count=1):
 
 def stage_epoch(dest, profile):
     dest.mkdir()
-    for name in ("src", "fixtures"):
-        shutil.copytree(ROOT / name, dest / name)
-    for name in ("Cargo.toml", "Cargo.lock"):
-        shutil.copyfile(ROOT / name, dest / name)
+    if profile == "rsm2":
+        for name in ("src", "fixtures"):
+            shutil.copytree(ROOT / name, dest / name)
+        for name in ("Cargo.toml", "Cargo.lock"):
+            shutil.copyfile(ROOT / name, dest / name)
+        return
+    # Preserve the three measured variants, including their original rank policy.
+    base = "621562a2937939814017682dd7b204318a342828"
+    archive = dest.with_suffix(".tar")
+    subprocess.run(
+        ["git", "-C", ROOT, "archive", "-o", archive, base, "src", "fixtures", "Cargo.toml", "Cargo.lock"],
+        check=True,
+    )
+    subprocess.run(["tar", "-xf", archive, "-C", dest], check=True)
+    archive.unlink()
     if profile == "default":
         return
     tag, lengths, queries, work, size = VARIANTS[profile]
@@ -336,7 +347,7 @@ def iphone(work, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=["mac", "iphone", "android"])
-    parser.add_argument("profile", choices=["default", "fast", "compact", "hinoki"])
+    parser.add_argument("profile", choices=["rsm2", "default", "fast", "compact", "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--halo2", choices=["fork", "upstream"], default="fork")

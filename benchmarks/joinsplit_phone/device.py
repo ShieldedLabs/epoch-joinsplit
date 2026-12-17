@@ -13,7 +13,7 @@ parser = argparse.ArgumentParser(
     description="Install the Recovery app, then run the named cases sequentially."
 )
 parser.add_argument(
-    "cases", nargs="+", help="case/worker-count, for instance rsm1@1/1 rsm1@1/8"
+    "cases", nargs="+", help="case/worker-count, for instance rsm2@1/1 rsm2@1/8"
 )
 parser.add_argument("--work", type=Path, required=True)
 parser.add_argument("--output", type=Path, required=True)
@@ -32,7 +32,7 @@ parser.add_argument(
 )
 args = parser.parse_args()
 profile = args.cases[0].split("@")[0].split("/")[0]
-if profile not in {"rsm1", "fast", "compact", "hinoki"} or any(
+if profile not in {"rsm1", "rsm2", "fast", "compact", "hinoki"} or any(
     key.split("@")[0].split("/")[0] != profile for key in args.cases
 ):
     parser.error("select one profile per launch group")

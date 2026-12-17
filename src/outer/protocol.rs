@@ -58,6 +58,7 @@ impl Entry {
         io: &mut Exchange<'_>,
         code: &Encoder,
         claim: &mut Running<'_>,
+        masks: &super::MaskSchedule,
     ) -> Result<Exit, String> {
         let s = code.shape;
         let mut folded = None;
@@ -75,6 +76,7 @@ impl Entry {
                 return Err("singular leaf projection".into());
             }
 
+            claim.record(masks, &self.anchors.live, &points, r, s.width() >> (i + 1))?;
             challenges.push(r);
             self.anchors.project(r, &slopes);
             claim.fold(&poly, r);
@@ -721,11 +723,14 @@ impl Key<'_> {
         mut claim: Running<'a>,
     ) -> Result<(), String> {
         for (i, code) in self.encoders.iter().enumerate() {
-            let exit = entry.reduce(io, code, &mut claim)?;
+            let exit = entry.reduce(io, code, &mut claim, self.masks)?;
             if let Some(next) = self.encoders.get(i + 1) {
                 let next_entry = Entry::bind(io, next, exit.folded)?;
                 let (positions, values) = entry.open(io, code, &exit.challenges, None)?;
 
+                if let Some(audit) = &mut claim.audit {
+                    audit.open(code, &positions)?;
+                }
                 // A fresh simultaneous link draw binds the new root and
                 // anchors, every old exit equation, and authenticated values.
                 let weights = io.draw(LINK_BITS, exit.pending.len() + positions.len())?;
@@ -735,8 +740,11 @@ impl Key<'_> {
                 entry = next_entry;
             } else {
                 let h = terminal::exchange(io, &exit.pending, exit.folded.as_deref())?;
-                let (_positions, _) = entry.open(io, code, &exit.challenges, Some(&h))?;
+                let (positions, _) = entry.open(io, code, &exit.challenges, Some(&h))?;
 
+                if let Some(audit) = &mut claim.audit {
+                    audit.open(code, &positions)?;
+                }
                 return claim.finish(&h);
             }
         }

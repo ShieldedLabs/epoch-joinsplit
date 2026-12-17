@@ -42,11 +42,7 @@ def Game.mean (g : Game X) (h : History) (pay : History → X → ℝ) : ℝ :=
 
 def indicator (p : Prop) : ℝ := if p then 1 else 0
 
--- All three targets apply together outside one exceptional set of setups.
-def Usually (good : Setup → Prop) : Prop :=
-  (𝔼 u : Setup, indicator (¬good u)) ≤ 1 / 2^159
-
--- Proposed budgets. The adversary gets q calls in addition to verification.
+-- Query budgets. The adversary gets q calls in addition to verification.
 def verifierCalls : ℕ := 2^20
 
 def knowledgeError (q : ℕ) : ℝ :=

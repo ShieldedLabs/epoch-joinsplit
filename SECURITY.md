@@ -24,11 +24,33 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-The [RS outer protocol](docs/protocol/rs.md) uses additional out-of-domain
-evaluations at the last stage. Its cost calculations and execution tests
-do not prove knowledge extraction, zero knowledge or their composition
-with the inner theorem. The [Lean security definitions](lean/Security)
-describe targets. They are not release guarantees.
+The [typed RSM2 theorem](verification/Boundary/Typed.lean) assumes
+separate random oracles for structured trials and Merkle compression.
+A rule binds the public input using the history before the first inner
+or bridge trial on its branch. An adversary can select a branch after
+seeing all answers. The verifier supplies its public transcript,
+including the states checked by replay. Merkle words are reconstructed
+from the final hash log. Using this result alone leaves the transcript
+encoding, challenge generation and separation of the oracles to review.
+
+For a certified circuit and checked placement, the probability of any
+accepted transcript without recovery of a transfer opening its exact
+200-byte statement is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count
+all structured trials and Merkle calls, including verifier queries, in
+`q`. The [operation inventory](docs/verification/rs-knowledge.md) starts
+after verification and leaves solver costs to human review.
+
+The [privacy theorem](docs/verification/rs-rank.md) assumes a satisfying
+assignment, covering placement, ideal challenge tape and ideal Merkle
+oracles. It accounts for public rejection. The probability of an honest
+abort remains open. Relating the default reduced rank test to the full
+view requires a separate review. Privacy is independent of extraction.
+
+Read [AuditTyped.lean](verification/AuditTyped.lean) for the precise review
+boundary. Applying these results to Rust requires checking correspondence
+of the verifier, allocation and seed, as well as the concrete hash and
+randomness assumptions. The extra raw-compression privacy and completeness
+definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test
 inputs. The example generates fresh proving randomness on each invocation.

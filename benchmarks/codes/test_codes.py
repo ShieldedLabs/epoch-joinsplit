@@ -15,15 +15,18 @@ class Certificates(unittest.TestCase):
     def test_default_rs(self):
         stages = recovery.production()
         first, second, last = stages
-        self.assertEqual([s.ramp for s in stages], [194, 58, 4])
-        self.assertEqual(size.PREFIX + 32 + 16 * first.u, 1972)
+        self.assertEqual([s.ramp for s in stages], [197, 64, 4])
+        self.assertEqual(size.PREFIX + 32 + 16 * first.u, 2004)
         self.assertEqual(first.code.k, second.code.k << second.b)
         self.assertEqual(second.code.k, last.code.k << last.b)
         self.assertLess(last.code.a**2, last.code.n * (last.code.k - 1))
         self.assertEqual((last.u, last.t, last.fresh), (27, 11, (3, 3, 3, 3, 5)))
         self.assertEqual(
-            (round(size.size(stages)), size.size(stages, True)), (79919, 82636)
+            (round(size.size(stages)), size.size(stages, True)), (80847, 83564)
         )
+        previous = recovery.production(rsm1=True)
+        self.assertEqual([s.ramp for s in previous], [194, 58, 4])
+        self.assertEqual(size.size(stages, True) - size.size(previous, True), 928)
         self.check_csv(stages, "rs-schedule.csv")
 
     def check_csv(self, stages, name):
