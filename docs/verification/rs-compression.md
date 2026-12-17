@@ -150,6 +150,10 @@ the fields and the shared history after the Merkle queries.
 successful translated `verify_open_stage` call. [StageOpening.lean](../../verification/Rust/StageOpening.lean)
 proves that both branches use the correct lane count and resume the
 channel after [sibling absorption](../../verification/Rust/Siblings.lean).
+[Schedule.lean](../../verification/Rust/Schedule.lean) checks all three
+extracted Rust `STAGES` descriptors against the game, including the
+reversed indexing of fresh counts, work bits and digest layouts.
+The caller must still connect the prepared encoders to these descriptors.
 Given the schedule, path, root, prior message and aligned input,
 
 * [StageLink.lean](../../verification/Rust/StageLink.lean) matches both
@@ -157,13 +161,21 @@ Given the schedule, path, root, prior message and aligned input,
   It identifies the sorted positions, the values read from the proof,
   the next unread byte and the complete oracle history.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
-  terminal opening to `Last.authenticate` given a pointwise identity
-  between Rust evaluation and the terminal RS code. It returns the
-  mathematical terminal test. The actual Rust equality check remains
+  terminal opening to `Last.authenticate` given the packed reconstructed
+  word and a normalized domain table. It returns the mathematical
+  terminal test. The actual Rust equality check remains
   to be connected. [Subfield.lean](../../verification/Rust/Subfield.lean)
   and [TerminalValues.lean](../../verification/Rust/TerminalValues.lean)
   prove the native weighted sum given the coordinates and weights,
   including delayed reduction and the order of evaluations.
+  [Monomials.lean](../../verification/Rust/Monomials.lean) proves the
+  weight generator fills the upper half at each step with multiples of
+  the lower half. A zero coordinate leaves precisely those slots zero.
+  [Coordinates.lean](../../verification/Rust/Coordinates.lean) checks the
+  table lookup and addition of the selected address bit. [Evaluation.lean](../../verification/Rust/Evaluation.lean)
+  identifies the resulting weighted sum with the ordinary RS encoding
+  for every word, assuming the prepared table gives the normalized
+  subspace factors. Proving this property of `Domain::new` remains open.
 
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.

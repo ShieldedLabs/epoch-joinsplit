@@ -2,6 +2,7 @@ import Checks
 import Rust.Knowledge
 import Rust.StageLink
 import Rust.StageLast
+import Rust.Schedule
 import Rust.OuterFields
 import Rust.OuterDraw
 import Rust.FriendlyPoint
@@ -50,9 +51,17 @@ open Ironwood.Verifier.Rust
 #check OuterMerkle.authenticate_eq
 #check OuterMerkle.opening
 #check Wire.query
+#check Native.Monomials.weights
 #check Native.terminal_value
 #check Native.terminal_values
+#check Native.coordinates
+#print Native.Normalized
+#check Native.Normalized.evaluate
 #print Stage.Parameters
+#print Stage.Descriptor
+#check Stage.first
+#check Stage.second
+#check Stage.third
 #check Stage.link
 #check Stage.last
 #check Wire.initial
@@ -95,7 +104,8 @@ run_cmd auditAxioms [
   ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,
   ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq, ``OuterMerkle.opening,
   ``Wire.following_fields, ``Wire.query, ``OuterMerkle.resume_eq, ``OuterMerkle.reset,
-  ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
+  ``Native.coordinates, ``Native.Normalized.evaluate, ``Stage.first, ``Stage.second, ``Stage.third,
+  ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,

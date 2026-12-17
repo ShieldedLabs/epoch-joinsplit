@@ -1,9 +1,9 @@
 import Rust.StageOpening
-import Rust.TerminalValues
+import Rust.Evaluation
 import Boundary.Compression.OuterTerminal
 
-/-! The last opening computes its values locally. Separate the polynomial
-evaluation identity from the query, authentication and terminal test. -/
+/-! The last opening computes its values locally from the reconstructed
+word and the prepared domain. No evaluation comes from the proof. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Stage
 open Aeneas Aeneas.Std Result WP
@@ -19,10 +19,11 @@ set_option synthInstance.maxSize 6400
 
 variable {code : outer.encoder.Encoder} (p : Parameters code Third.schedule 8)
     {word : Slice F128} {h : Last.Column}
-    (point : ∀ i : Third.schedule.Position,
-      code.domain.terminal_value word (Positions.index p.small i) ⦃ z => z = Last.values h i ⦄)
+    (table : Native.Normalized (s := Third.schedule)
+      (RS.domain Third.schedule (by decide)) (by decide) code.domain)
+    (packed : word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm))
 
-include point in
+include p table packed in
 private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
     (order : ids.val = List.ofFn fun j => Positions.index p.small (pos j))
     (run : code.domain.terminal_values word ids.deref = ok ys) :
@@ -38,11 +39,11 @@ private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
     intro i hi
     obtain ⟨j,rfl⟩ := List.mem_ofFn.mp hi
     rw [at_index]
-    exact point _
+    exact table.evaluate (pos j) _ rfl word (h Fin.elim0) packed
   have eq := Draw.post run (Native.terminal_values _ _ _ eval spec)
   simpa only [data,List.map_ofFn,Function.comp_def,at_index] using eq
 
-include point in
+include p table packed in
 theorem last (id : code.id.bv = 2) (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
     (fmt : Format (Terminal.Tail F128) 18) (tail : Terminal.Tail F128) (cv : Digest)
     {prior : List Key} {c : Live}
@@ -65,7 +66,7 @@ theorem last (id : code.id.bv = 2) (f : Channel.Table) {r w} (aligned : Wire.Ali
       query (len.trans p.queries)
   have fresh : Wire.Following live.oracle (Channel.empty d) live := ⟨stored,(List.append_nil _).symm⟩
   obtain ⟨u,t,advanced,final,proof⟩ := Opened.play p f x.path pos (Last.values h ∘ pos)
-    order (computed p point pos order eval) coins move fresh opened ok
+    order (computed p table packed pos order eval) coins move fresh opened ok
   refine ⟨u,t,advanced,final,?_⟩
   intro X finish trial
   refine (play (Last.authenticate x (OuterMerkle.toDigest root) h finish) l ok).trans ?_
