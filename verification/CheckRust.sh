@@ -30,6 +30,8 @@ roots=(
     --include 'crate::field::gf128::_::basis'
     --include crate::field::linear::GaloisTables
     --start-from crate::frobenius::algebra::switch_basis
+    --start-from crate::frobenius::algebra::encode_omega
+    --start-from crate::frobenius::algebra::tower_poly_mul_adj
     --include crate::field::linear::apply_limb
     --include crate::field::linear::fill
     --include crate::field::linear::fill_byte
@@ -87,6 +89,7 @@ roots=(
     --start-from 'crate::outer::claim::_::terminal'
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
+    --include 'crate::field::gf128::{core::clone::Clone<crate::field::gf128::UnredAcc>}::clone'
     --include 'crate::field::gf128::_::default'
     --include 'crate::field::gf128::_::mac'
     --include 'crate::field::gf128::_::reduce'
@@ -131,7 +134,8 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
-    Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
+    Accumulator Convolution SmallProduct Middle Karatsuba PolyReduction PolyProduct \
+    Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
     PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual \

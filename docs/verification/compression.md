@@ -149,6 +149,15 @@ same basis. The table builder proof concerns the returned value.
 The global cache and use of the tables by the complete contraction
 still need to be connected.
 
+[Karatsuba.lean](../../verification/Rust/Karatsuba.lean) checks that the
+translated 64-coefficient product accumulates the ordinary convolution,
+including its zero final slot. [PolyReduction.lean](../../verification/Rust/PolyReduction.lean)
+checks reduction modulo `X^64 + X^4 + X^3 + X + 1`.
+[PolyProduct.lean](../../verification/Rust/PolyProduct.lean) proves that
+pairing the reduced result with any sequence satisfying that recurrence
+gives the double sum over the original inputs. This lets the adjoint use
+the same multiplication proof for every shift of the sequence.
+
 [Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
 `MaskSchedule::build` supplies the count and ordered addresses.
 [MaskRuns.lean](../../verification/Rust/MaskRuns.lean) checks the endpoints

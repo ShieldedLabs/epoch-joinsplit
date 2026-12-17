@@ -33,6 +33,13 @@ private theorem combine (l m h l' m' h' : V) (a : h.toNat < 2^127) (b : h'.toNat
   · simp only [value,BitVec.toNat_xor,eval_xor,pair,map_add,map_mul]
     ring
 
+theorem add_ok {s t : UnredAcc} {x y : GF128} (a : Represents s x) (b : Represents t y) :
+    s.add t ⦃ u => Represents u (x+y) ⦄ := by
+  obtain ⟨l,m,h,rfl,lh,rfl⟩ := a
+  obtain ⟨p,q,r,rfl,rh,rfl⟩ := b
+  simp [UnredAcc.add,registers,Aeneas.Std.Array.index_usize,Aeneas.Std.Array.make,vaddq_p64]
+  exact combine l m h p q r lh rh
+
 private theorem karatsuba (a b c d : Lane) :
     value (prod a c) (prod (a ^^^ b) (c ^^^ d)) (prod b d) =
       pair (evalWord a.toNat) (evalWord b.toNat) * pair (evalWord c.toNat) (evalWord d.toNat) := by
