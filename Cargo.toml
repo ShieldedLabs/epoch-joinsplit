@@ -6,6 +6,7 @@ publish = false
 
 [features]
 rs-privacy-trial = []
+rs-bijective = []
 merkle-bench = []
 
 [dependencies]

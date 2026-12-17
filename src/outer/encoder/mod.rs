@@ -91,7 +91,7 @@ impl Encoder {
     }
 
     // Stream the commitment blocks again without hashing or retaining the tree.
-    #[cfg(feature = "rs-privacy-trial")]
+    #[cfg(any(feature = "rs-privacy-trial", feature = "rs-bijective"))]
     pub(in crate::outer) fn check_leaves(
         &self,
         msg: &[F128],

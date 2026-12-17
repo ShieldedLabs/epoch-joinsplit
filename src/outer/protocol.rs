@@ -745,7 +745,7 @@ impl Key<'_> {
                 if let Some(audit) = &mut claim.audit {
                     audit.open(code, &positions)?;
                 }
-                return claim.finish(&h);
+                return claim.finish(self, &h);
             }
         }
         unreachable!("fixed nonempty schedule")

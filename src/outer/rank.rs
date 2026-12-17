@@ -9,7 +9,52 @@ use crate::{
 #[cfg(feature = "rs-privacy-trial")]
 mod replay;
 
+#[cfg(feature = "rs-bijective")]
+mod bijective;
+
 type Row = Vec<F128>;
+
+#[cfg(any(feature = "rs-privacy-trial", feature = "rs-bijective"))]
+// Solve a rectangular full-rank system with unused variables set to zero.
+fn solve(mut a: Vec<Row>, mut y: Row) -> Option<Row> {
+    if a.is_empty() || a.len() != y.len() || a.iter().any(|v| v.len() != a[0].len()) {
+        return None;
+    }
+    let mut x = vec![F128::ZERO; a[0].len()];
+    let mut pivot = Vec::new();
+    for j in 0..x.len() {
+        let i = pivot.len();
+        if i == a.len() {
+            break;
+        }
+        let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
+            continue;
+        };
+        a.swap(i, k);
+        y.swap(i, k);
+        let inv = a[i][j].inv().unwrap();
+        for v in &mut a[i][j..] {
+            *v = v.mul(inv);
+        }
+        y[i] = y[i].mul(inv);
+        let (top, rest) = a.split_at_mut(i + 1);
+        for (k, row) in rest.iter_mut().enumerate() {
+            let c = row[j];
+            y[i + 1 + k] = y[i + 1 + k].xor(c.mul(y[i]));
+            for (v, &u) in row[j..].iter_mut().zip(&top[i][j..]) {
+                *v = v.xor(c.mul(u));
+            }
+        }
+        pivot.push(j);
+    }
+    if pivot.len() != y.len() {
+        return None;
+    }
+    for (i, j) in pivot.into_iter().enumerate().rev() {
+        x[j] = y[i].xor(crate::field::dot(&a[i], &x));
+    }
+    Some(x)
+}
 
 /// The first n entries of the Boolean equality table in little-endian order.
 fn equality(p: &[F128], n: usize) -> Row {
@@ -138,6 +183,8 @@ impl Round {
 
 #[derive(Default)]
 pub(super) struct Audit {
+    #[cfg(feature = "rs-bijective")]
+    bijective: Option<bijective::Check>,
     #[cfg(feature = "rs-privacy-trial")]
     replay: replay::Tape,
     rounds: Vec<Round>,
@@ -146,6 +193,50 @@ pub(super) struct Audit {
 }
 
 impl Audit {
+    pub(super) fn new(_masks: &MaskSchedule) -> Self {
+        Self {
+            #[cfg(feature = "rs-bijective")]
+            bijective: (*_masks == MaskSchedule::bijective())
+                .then(|| bijective::Check::new(_masks)),
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn finish(
+        self,
+        _key: &super::Key,
+        _weights: &super::layout::MaskWeights,
+    ) -> Result<(), String> {
+        #[cfg(feature = "rs-bijective")]
+        if let Some(check) = self.bijective {
+            let _direction = check.verify(_key, _weights)?;
+            #[cfg(all(test, feature = "rs-privacy-trial"))]
+            {
+                let mut word = vec![F128::ZERO; super::WORD_LEN];
+                for (i, v) in _weights
+                    .schedule
+                    .marked_addresses()
+                    .into_iter()
+                    .zip(_direction)
+                {
+                    word[i] = v;
+                }
+                assert!(self.replay.forward(
+                    _key,
+                    _weights,
+                    vec![F128::ZERO; super::WORD_LEN],
+                    true,
+                    word
+                ));
+            }
+            return Ok(());
+        }
+        #[cfg(feature = "rs-privacy-trial")]
+        return self.replay(_weights);
+        #[cfg(not(feature = "rs-privacy-trial"))]
+        Ok(())
+    }
+
     pub(super) fn record(
         &mut self,
         masks: &MaskSchedule,
@@ -155,6 +246,12 @@ impl Audit {
         r: F128,
         lanes: usize,
     ) -> Result<(), String> {
+        #[cfg(feature = "rs-privacy-trial")]
+        self.capture(q, anchors, fresh, r);
+        #[cfg(feature = "rs-bijective")]
+        if let Some(check) = &mut self.bijective {
+            return check.record(q, anchors, fresh, r);
+        }
         let depth = masks.log_word_len - q.len().ilog2() as usize;
         let count = masks
             .runs
@@ -211,6 +308,12 @@ impl Audit {
     }
 
     pub(super) fn open(&mut self, code: &Encoder, positions: &[usize]) -> Result<(), String> {
+        #[cfg(feature = "rs-bijective")]
+        if let Some(check) = &mut self.bijective {
+            #[cfg(all(test, feature = "rs-privacy-trial"))]
+            self.replay.open(positions, &[]);
+            return check.open(code, positions);
+        }
         if !self.incoming.is_empty() {
             return Err("saturated incoming link".into());
         }

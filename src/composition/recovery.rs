@@ -141,6 +141,17 @@ impl RecoveryCircuit {
         )
     }
 
+    /// Experimental 2248-mask profile. Both peers must select it explicitly.
+    /// Its domain binds the new placement and is available via RecoveryKey::domain_seed.
+    #[cfg(feature = "rs-bijective")]
+    pub fn compile_bijective(kernel: KernelCircuit) -> Result<Self, String> {
+        Self::compile_with_masks(
+            kernel,
+            include_str!("../../fixtures/recovery/kernel.blake3").trim(),
+            outer::MaskSchedule::bijective(),
+        )
+    }
+
     fn compile_pinned(kernel: KernelCircuit, expected: &str) -> Result<Self, String> {
         let masks = outer::MaskSchedule::build(outer::WORD_LOG, &outer::mask_specs())?;
         Self::compile_with_masks(kernel, expected, masks)
@@ -464,6 +475,20 @@ mod tests {
     #[test]
     #[ignore = "needs the pinned circuits/recovery.iwk"]
     fn recovery_placement() -> Result<(), String> {
+        check_placement(RecoveryCircuit::compile, [1661, 117, 2749])
+    }
+
+    #[cfg(feature = "rs-bijective")]
+    #[test]
+    #[ignore = "needs the pinned circuits/recovery.iwk"]
+    fn recovery_tight_placement() -> Result<(), String> {
+        check_placement(RecoveryCircuit::compile_bijective, [623, 117, 3787])
+    }
+
+    fn check_placement(
+        compile: fn(KernelCircuit) -> Result<RecoveryCircuit, String>,
+        expected: [usize; 3],
+    ) -> Result<(), String> {
         let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
 
         use crate::r1cs::WitnessGenerator;
@@ -487,7 +512,7 @@ mod tests {
         let mut copies = Vec::new();
         old.ports.visit_words(|w| copies.push(w));
 
-        let kernel = RecoveryCircuit::compile(kernel)?;
+        let kernel = compile(kernel)?;
 
         let layout = &kernel.layout;
         let c = &kernel.circuit;
@@ -605,7 +630,6 @@ mod tests {
                 2
             }] += 1;
         }
-        let expected = [1661, 117, 2749];
         assert_eq!(kinds, expected);
         for i in 0..n {
             if !active[i] && !extras[i] && !masks.is_marked(i) {
@@ -623,6 +647,46 @@ mod tests {
                 .collect();
             std::fs::write(path, bytes).map_err(|e| e.to_string())?;
         }
+        Ok(())
+    }
+
+    #[cfg(feature = "rs-bijective")]
+    #[test]
+    #[ignore = "needs the pinned circuits/recovery.iwk"]
+    fn recovery_bijective() -> Result<(), String> {
+        let public = parse_public_words(include_bytes!("../../fixtures/recovery/public.bin"))?;
+        let private = include_bytes!("../../fixtures/recovery/private.bin");
+        let circuit =
+            RecoveryCircuit::compile_bijective(KernelCircuit::load("circuits/recovery.iwk")?)?;
+        let key = RecoveryKey::new(&circuit, &[])?;
+        assert_eq!(key.outer.masks.total_masks, 2248);
+        assert_ne!(
+            key.domain_seed(),
+            domain_from_setup(circuit.kernel_digest(), &[]).unwrap()
+        );
+        let prover = key.prover(8)?;
+        let (proof, time) = prover
+            .pool
+            .install(|| key.run(&public, private, &[0x5a; 32]))?;
+        key.verify(&public, &proof)?;
+        eprintln!(
+            "2248-mask proof: {} bytes, {:.1} ms, {}",
+            proof.len(),
+            time.total_ms,
+            blake3::hash(&proof)
+        );
+        assert_eq!(
+            blake3::hash(&proof).to_hex().as_str(),
+            "60127302fa02150c65659855abe364f80a7df45433564ab58daef47bb5071c39"
+        );
+        drop(prover);
+        drop(circuit);
+        let standard = RecoveryCircuit::compile(KernelCircuit::load("circuits/recovery.iwk")?)?;
+        assert!(
+            RecoveryKey::new(&standard, &[])?
+                .verify(&public, &proof)
+                .is_err()
+        );
         Ok(())
     }
 

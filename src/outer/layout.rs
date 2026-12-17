@@ -36,9 +36,6 @@ impl MaskSchedule {
         if total_folds == 0 || total_folds >= log_word_len || log_word_len >= usize::BITS as usize {
             return Err("invalid mask dimensions");
         }
-        let word_len = 1usize << log_word_len;
-        let terminal_len = word_len >> total_folds;
-        let block_size = 1usize << total_folds;
         let mut counts = Vec::with_capacity(total_folds);
         let mut previous = 0usize;
         // The layout budgets four common slots per fold, an entry allowance
@@ -63,6 +60,26 @@ impl MaskSchedule {
             }
             previous = reserve;
             s_idx += 1;
+        }
+        Self::from_counts(log_word_len, &counts)
+    }
+
+    #[cfg(feature = "rs-bijective")]
+    pub(crate) fn bijective() -> Self {
+        Self::from_counts(super::WORD_LOG, &Self::BIJECTIVE_COUNTS).expect("fixed RS prefixes")
+    }
+
+    #[cfg(feature = "rs-bijective")]
+    pub(crate) const BIJECTIVE_COUNTS: [usize; 13] =
+        [456, 236, 124, 68, 319, 194, 105, 58, 216, 143, 89, 62, 50];
+
+    fn from_counts(log_word_len: usize, counts: &[usize]) -> Result<Self, &'static str> {
+        let total_folds = counts.len();
+        let word_len = 1usize << log_word_len;
+        let terminal_len = word_len >> total_folds;
+        let block_size = 1usize << total_folds;
+        if counts.windows(2).any(|m| m[0].div_ceil(2) > m[1]) {
+            return Err("odd mask lacks even partner");
         }
         let last_count = counts[counts.len() - 1];
         let minimal_window = block_size * last_count;

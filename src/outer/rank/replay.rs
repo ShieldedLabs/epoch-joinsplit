@@ -36,6 +36,11 @@ impl Audit {
         fresh: &[Row],
         r: F128,
     ) {
+        // Dense replay of the bijective direction is a test-only cross-check.
+        #[cfg(all(feature = "rs-bijective", not(test)))]
+        if self.bijective.is_some() {
+            return;
+        }
         self.replay.steps.push(Step {
             q: q.to_vec(),
             anchors: anchors.iter().map(|a| a.point.clone()).collect(),
@@ -79,47 +84,6 @@ impl Audit {
         eprintln!("RSM2 full-view trial passed, including all three RS trees");
         Ok(())
     }
-}
-
-// Solve a rectangular full-rank system with unused variables set to zero.
-fn solve(mut a: Vec<Row>, mut y: Row) -> Option<Row> {
-    if a.len() != y.len() {
-        return None;
-    }
-    let mut x = vec![F128::ZERO; a[0].len()];
-    let mut pivot = Vec::new();
-    for j in 0..x.len() {
-        let i = pivot.len();
-        if i == a.len() {
-            break;
-        }
-        let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
-            continue;
-        };
-        a.swap(i, k);
-        y.swap(i, k);
-        let inv = a[i][j].inv().unwrap();
-        for v in &mut a[i][j..] {
-            *v = v.mul(inv);
-        }
-        y[i] = y[i].mul(inv);
-        let (top, rest) = a.split_at_mut(i + 1);
-        for (k, row) in rest.iter_mut().enumerate() {
-            let c = row[j];
-            y[i + 1 + k] = y[i + 1 + k].xor(c.mul(y[i]));
-            for (v, &u) in row[j..].iter_mut().zip(&top[i][j..]) {
-                *v = v.xor(c.mul(u));
-            }
-        }
-        pivot.push(j);
-    }
-    if pivot.len() != y.len() {
-        return None;
-    }
-    for (i, j) in pivot.into_iter().enumerate().rev() {
-        x[j] = y[i].xor(dot(&a[i], &x));
-    }
-    Some(x)
 }
 
 fn encoded(w: &[F128], coords: &[u64]) -> F128 {
@@ -245,9 +209,20 @@ impl Tape {
     }
 
     fn check(&self, key: &Key, weights: &MaskWeights, delta: Row, hidden: bool) -> bool {
-        let Some(mut w) = self.reverse(key, delta.clone(), hidden) else {
+        let Some(w) = self.reverse(key, delta.clone(), hidden) else {
             return false;
         };
+        self.forward(key, weights, delta, hidden, w)
+    }
+
+    pub(super) fn forward(
+        &self,
+        key: &Key,
+        weights: &MaskWeights,
+        delta: Row,
+        hidden: bool,
+        mut w: Row,
+    ) -> bool {
         // The solver returns d + scatter(r). Check support independently
         // against the actual mask enumeration, then check the entire view.
         if w.len() != WORD_LEN || weights.evaluate(|j| w[j]) != F128::ZERO {

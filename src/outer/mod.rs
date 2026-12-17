@@ -188,6 +188,17 @@ impl<'a> Key<'a> {
         let Some(digest) = setup_digest(bytes) else {
             return None;
         };
+        #[cfg(feature = "rs-bijective")]
+        let digest = if *masks == MaskSchedule::bijective() {
+            let counts = MaskSchedule::BIJECTIVE_COUNTS.map(|n| (n as u32).to_le_bytes());
+            crate::compression::derive_key_concat(
+                "epoch-joinsplit/rs-bijective/v1",
+                &digest,
+                counts.as_flattened(),
+            )
+        } else {
+            digest
+        };
         let encoders = std::array::from_fn(|i| Encoder::new(i as u16, STAGES[i]));
         Some(Self {
             masks,

@@ -57,7 +57,8 @@ impl<'a> Running<'a> {
             Application::Verify(c) => c.target,
         };
         Ok(Self {
-            audit: matches!(app, Application::Prove(_)).then(Default::default),
+            audit: matches!(app, Application::Prove(_))
+                .then(|| super::rank::Audit::new(masks.schedule)),
             app,
             target: target.xor(mu.mul(alpha)),
             alpha,
@@ -77,8 +78,6 @@ impl<'a> Running<'a> {
         lanes: usize,
     ) -> Result<(), String> {
         if let (Some(audit), Application::Prove(c)) = (&mut self.audit, &self.app) {
-            #[cfg(feature = "rs-privacy-trial")]
-            audit.capture(&c.q, anchors, fresh, r);
             audit.record(masks, &c.q, anchors, fresh, r, lanes)?;
         }
         Ok(())
@@ -138,10 +137,9 @@ impl<'a> Running<'a> {
         }
     }
 
-    pub fn finish(self, h: &[F128]) -> Result<(), String> {
-        #[cfg(feature = "rs-privacy-trial")]
+    pub fn finish(self, key: &super::Key, h: &[F128]) -> Result<(), String> {
         if let Some(audit) = self.audit {
-            audit.replay(&self.masks)?;
+            audit.finish(key, &self.masks)?;
         }
         let actual = match self.app {
             Application::Prove(c) => dot(&c.q, h),
