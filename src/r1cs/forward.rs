@@ -68,44 +68,6 @@ impl Masks {
     }
 }
 
-/// One matrix entry of a packet: the witness bit (pin - 1) above the six bits of its lane.
-const LANE_BITS: u32 = 6;
-const WORD_SHIFT: u32 = LANE_BITS + 6;
-
-/// Groups a packet's entries by witness word, in increasing word order. Only the grouping
-/// matters: each word's block is compiled from the set of its entries.
-fn group_by_word(entries: &mut Vec<u64>, spare: &mut Vec<u64>, counts: &mut Vec<u32>) {
-    if entries.is_sorted_by_key(|e| e >> WORD_SHIFT) {
-        return;
-    }
-    let n = entries.len();
-    let (lo, hi) = entries.iter().fold((u64::MAX, 0), |(lo, hi), &e| {
-        (lo.min(e >> WORD_SHIFT), hi.max(e >> WORD_SHIFT))
-    });
-    let range = (hi - lo + 1) as usize;
-    if range > 4 * n + 256 {
-        entries.sort_unstable();
-        return;
-    }
-    // A counting sort: linear in the entries and the span of words they touch.
-    counts.clear();
-    counts.resize(range + 1, 0);
-    for &e in entries.iter() {
-        counts[((e >> WORD_SHIFT) - lo) as usize + 1] += 1;
-    }
-    for i in 1..=range {
-        counts[i] += counts[i - 1];
-    }
-    spare.clear();
-    spare.resize(n, 0);
-    for &e in entries.iter() {
-        let slot = &mut counts[((e >> WORD_SHIFT) - lo) as usize];
-        spare[*slot as usize] = e;
-        *slot += 1;
-    }
-    std::mem::swap(entries, spare);
-}
-
 impl ForwardSide {
     pub(super) fn compile(offsets: &[u32], pins: &[u32]) -> (Self, bool) {
         let mut canonical = true;
@@ -113,44 +75,47 @@ impl ForwardSide {
         let mut terms = Vec::new();
         let mut dense = Vec::new();
         let mut masks = Masks::default();
-        let mut entries = Vec::new();
-        let (mut spare, mut word_counts) = (Vec::new(), Vec::new());
+        let mut runs = Vec::new();
         let mut packet_terms: [Vec<Term>; 3] = Default::default();
         for start in (0..offsets.len() - 1).step_by(64) {
             if offsets[start] as usize == pins.len() {
                 break;
             }
             let mut unit = 0;
-            entries.clear();
+            runs.clear();
             for (lane, bounds) in offsets[start..].windows(2).take(64).enumerate() {
                 let form = &pins[bounds[0] as usize..bounds[1] as usize];
                 canonical &= form.is_sorted_by(|a, b| a < b);
-                for &pin in form {
-                    if pin == 0 {
-                        unit ^= 1 << lane;
+                // Pin zero is the unit. Pins 1..=64 belong to word zero, and so on.
+                // One borrowed slice per run keeps individual pins out of the sort.
+                for run in form.chunk_by(|a, b| a.div_ceil(64) == b.div_ceil(64)) {
+                    if run[0] == 0 {
+                        unit ^= (run.len() as u64 & 1) << lane;
                     } else {
-                        entries.push(u64::from(pin - 1) << LANE_BITS | lane as u64);
+                        runs.push(((run[0] - 1) / 64, lane as u32, run));
                     }
                 }
             }
-            group_by_word(&mut entries, &mut spare, &mut word_counts);
-            for block in entries.chunk_by(|a, b| a >> WORD_SHIFT == b >> WORD_SHIFT) {
-                // Three descriptions of the same binary map. A diagonal is a
-                // rotation, a column broadcasts one input bit, and a row takes
-                // the parity of several input bits into one output lane.
+            runs.sort_unstable_by_key(|r| r.0);
+            for block in runs.chunk_by(|a, b| a.0 == b.0) {
+                let word = block[0].0;
+                let mut pin_count = 0;
+                // Count the rotations, broadcasts and output lanes touched by this word.
                 let mut active = [0u64; 3];
-                for &entry in block {
-                    let bit = (entry >> LANE_BITS) as u32 % 64;
-                    let lane = entry as u32 % 64;
-                    active[0] |= 1 << (lane.wrapping_sub(bit) % 64);
-                    active[1] |= 1 << bit;
+                for &(_, lane, run) in block {
+                    for &pin in run {
+                        let bit = (pin - 1) % 64;
+                        active[0] |= 1 << (lane.wrapping_sub(bit) % 64);
+                        active[1] |= 1 << bit;
+                    }
                     active[2] |= 1 << lane;
+                    pin_count += run.len();
                 }
                 // Dense maps cost one field multiply per set bit when transposed
                 // as rotations, versus one per source bit with a broadcast.
                 // For lookup tables use the byte-table contraction even when
                 // the rotation or parity representation has slightly fewer terms.
-                let mode = if block.len() >= 4 * active[1].count_ones() as usize
+                let mode = if pin_count >= 4 * active[1].count_ones() as usize
                     && active[0].count_ones() > 8
                 {
                     1
@@ -162,28 +127,29 @@ impl ForwardSide {
                         .min_by_key(|&i| {
                             let count = active[i].count_ones() as usize;
                             let cost = match i {
-                                0 => 2 * block.len(),
+                                0 => 2 * pin_count,
                                 1 => 5 * count,
-                                _ => 2 * count + block.len(),
+                                _ => 2 * count + pin_count,
                             };
                             (count, cost)
                         })
                         .unwrap()
                 };
                 let mut weights = [0u64; 64];
-                for &entry in block {
-                    let bit = (entry >> LANE_BITS) as u32 % 64;
-                    let lane = entry as u32 % 64;
-                    let (index, selected) = match mode {
-                        0 => (lane.wrapping_sub(bit) % 64, lane),
-                        1 => (bit, lane),
-                        _ => (lane, bit),
-                    };
-                    weights[index as usize] ^= 1 << selected;
+                for &(_, lane, run) in block {
+                    for &pin in run {
+                        let bit = (pin - 1) % 64;
+                        let (index, selected) = match mode {
+                            0 => (lane.wrapping_sub(bit) % 64, lane),
+                            1 => (bit, lane),
+                            _ => (lane, bit),
+                        };
+                        weights[index as usize] ^= 1 << selected;
+                    }
                 }
                 if mode == 1 && active[1].count_ones() >= 48 {
                     dense.push(DenseWord {
-                        word: (block[0] >> WORD_SHIFT) as u32,
+                        word,
                         masks: weights,
                     });
                     continue;
@@ -195,7 +161,7 @@ impl ForwardSide {
                     let weight = weights[i as usize];
                     if weight != 0 {
                         packet_terms[mode].push(Term {
-                            address: ((block[0] >> LANE_BITS) as u32 & !63) | i,
+                            address: word * 64 + i,
                             mask: masks.intern(weight),
                         });
                     }
@@ -369,6 +335,25 @@ mod tests {
                 }
                 assert_eq!((got[i / 64] >> (i % 64)) & 1, bit, "{name} equation {i}");
             }
+        }
+    }
+
+    #[test]
+    fn word_boundaries_and_repeated_runs() {
+        let pins = [0, 1, 64, 65, 128, 129];
+        let (program, canonical) = ForwardSide::compile(&[0, 6], &pins);
+        assert!(canonical);
+        assert_eq!(program.restore(1, pins.len()), (vec![0, 6], pins.to_vec()));
+
+        // Revisit word zero after word one. Duplicates cancel both within
+        // and across runs, including repeated occurrences of the unit.
+        let offsets = [0, 8, 14];
+        let pins = [0, 0, 1, 64, 65, 1, 0, 129, 128, 128, 64, 0, 65, 0];
+        assert!(!ForwardSide::compile(&offsets, &pins).1);
+        for bit in [0, 63, 64, 127, 128] {
+            let mut words = [0; 3];
+            words[bit / 64] = 1 << (bit % 64);
+            compare(&offsets, &pins, &words, "repeated runs");
         }
     }
 
