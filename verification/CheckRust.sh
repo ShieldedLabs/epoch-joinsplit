@@ -21,6 +21,29 @@ roots=(
     --include 'crate::field::gf128::_::new'
     --include 'crate::field::gf128::_::lo'
     --include 'crate::field::gf128::_::hi'
+    --include crate::field::gf128::clmul64
+    --include crate::field::gf128::gf64_mul
+    --include crate::field::gf128::reduce_monbijou_u128
+    --include crate::field::gf128::MONBIJOU_POLY
+    --include crate::field::gf128::gf64_inv
+    --include crate::field::gf128::clmul64_portable
+    --include 'crate::field::gf128::_::inv'
+    --include 'crate::field::gf128::_::xor'
+    --include 'crate::field::gf128::_::mul'
+    --include crate::field::gf128::fast_monbijou_reduce_neon
+    --include crate::field::gf128::monbijou_terms
+    --include crate::field::gf128::MONBIJOU_POLY_HI
+    --include crate::field::gf128::DIRECT_SPILL_TBL
+    --include crate::field::gf128::mul_x
+    --include 'crate::field::gf128::_::from_gf64'
+    --include 'crate::field::gf128::_::mul_gf64'
+    --include 'crate::field::gf128::_::eq'
+    --include 'crate::field::gf128::_::sq'
+    --include crate::field::gf8::ALPHA_8
+    --include crate::field::gf8::phi8_byte
+    --include crate::field::gf8::friendly_coords
+    --start-from crate::inner::replay::verify_inner_transcript
+    --start-from 'crate::field::gf128::_::sq'
     --start-from crate::composition::recovery::begin_with_oracle
     --start-from 'crate::transcript::_::verify_fields'
     --start-from crate::outer::exchange::read_and_verify_positions
@@ -32,6 +55,10 @@ CARGO_TARGET_DIR="$PWD/target/charon" "$tools/charon" cargo --preset=aeneas \
     --dest-file "$build/leaf.llbc" -- --lib --locked
 "$tools/aeneas" -backend lean -no-progress-bar -split-files -subdir Rust/Leaf \
     -dest "$build" "$build/leaf.llbc"
+if ! grep -q '^def field.gf128.fast_monbijou_reduce_neon' "$build/Rust/Leaf/Funs.lean"; then
+    echo 'Expected an AArch64 extraction with the NEON reduction kernel.' >&2
+    exit 1
+fi
 extract_kernel() {
     CARGO_TARGET_DIR="$PWD/target/charon" "$tools/charon" cargo --preset=aeneas \
         --start-from "$1" --dest-file "$build/$2.llbc" -- --lib --locked
@@ -49,7 +76,7 @@ for part in TypesExternal Types FunsExternal Funs; do
     lean -DwarningAsError=true -o "$build/Rust/Leaf/$part.olean" "$source_file"
 done
 lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lean"
-for part in Arithmetic Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
+for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Anchors First Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done

@@ -9,5 +9,11 @@ namespace epoch_joinsplit.field.gf128
 abbrev F128 := Ironwood.Inner.GF128
 end epoch_joinsplit.field.gf128
 
--- A NEON polynomial register contains two little-endian 64-bit lanes.
-abbrev core.core_arch.arm_shared.neon.poly64x2_t := BitVec 128
+-- Reinterpretation between these register types preserves all 128 bits.
+namespace core.core_arch.arm_shared.neon
+abbrev uint32x4_t := BitVec 128
+abbrev uint64x1_t := BitVec 64
+abbrev uint64x2_t := BitVec 128
+abbrev poly64x2_t := BitVec 128
+abbrev uint8x16_t := BitVec 128
+end core.core_arch.arm_shared.neon

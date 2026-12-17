@@ -1,3 +1,4 @@
+import Rust.Arithmetic
 import Rust.Absorption
 import Boundary.Compression.EntryBytes
 
@@ -88,18 +89,7 @@ theorem field_bytes (a b : BitVec 64) :
     simp only [le64,List.getElem_ofFn,BitVec.getLsbD_extractLsb',ite_eq_right (by omega : ¬8*i+j < 64),decide_eq_true hj',Bool.true_and]
     simp only [List.length_ofFn,show 8*(i-8)+j = 8*i+j-64 by omega]
 
-def low (x : F128) := (LaneCodec.bits x).extractLsb' 0 64
-def high (x : F128) := (LaneCodec.bits x).extractLsb' 64 64
-
-theorem packed (x : F128) : high x ++ low x = LaneCodec.bits x :=
-  BitVec.extractLsb'_append_extractLsb' (w := 64) (len := 64)
-
-theorem lo_eq (x : F128) : F128.lo x = ok ⟨low x⟩ := by
-  simp [F128.lo, F128.to_neon, core.core_arch.arm_shared.neon.generated.vgetq_lane_p64]
-  rfl
-theorem hi_eq (x : F128) : F128.hi x = ok ⟨high x⟩ := by
-  simp [F128.hi, F128.to_neon, core.core_arch.arm_shared.neon.generated.vgetq_lane_p64]
-  rfl
+open Native (lowLimb highLimb packed lo_eq hi_eq)
 
 theorem join (a b : BitVec 64) :
     (a.setWidth 128 ||| (b.setWidth 128 <<< 64)) = b ++ a := by
@@ -133,13 +123,13 @@ theorem fields_loop {s : State} {c : ChainedChannel} (stored : Stored s c) (xs :
       refine ⟨by scalar_tac,⟨_,record,same,?_⟩,by scalar_tac⟩
       rw [← rem,← Channel.append]
       congr 1
-      have enc : (high e).setWidth 128 <<< 64 = i6.bv := i6_post1.symm
+      have enc : (highLimb e).setWidth 128 <<< 64 = i6.bv := i6_post1.symm
       simp only [Array.val_to_slice,core.num.U128.to_le_bytes,Array.from_val,bytes,
         List.map_map,Function.comp_def,inc,Entry.fields]
       erw [List.map_id]
-      have bits : (low e).setWidth 128 ||| i6.bv = high e ++ low e := by
+      have bits : (lowLimb e).setWidth 128 ||| i6.bv = highLimb e ++ lowLimb e := by
         rw [← enc,join]
-      change ((low e).setWidth 128 ||| i6.bv).toLEBytes ++ _ = _
+      change ((lowLimb e).setWidth 128 ||| i6.bv).toLEBytes ++ _ = _
       rw [bits,field_bytes,packed,e_post]
       exact (suffix xs.val i.val bound (fun x => Entry.le128 (LaneCodec.bits x))).symm
     · rename_i ge

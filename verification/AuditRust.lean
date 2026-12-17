@@ -1,8 +1,17 @@
 import Checks
 import Rust.Knowledge
 import Rust.Wire
+import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
+#check Native.xor_eq
+#check Native.compare_eq
+#check Native.mul_ok
+#check Native.inv_eq
+#check Native.sq_ok
+#check Native.skip_domain_eq
+#check Native.skip_filter_eq
+#check Native.full_packet_initial
 #check EntryCodec.statement
 #check EntryCodec.parse_frame
 #print EntryCodec.Decoded
@@ -33,7 +42,10 @@ open Ironwood.Verifier.Rust
 #print Corresponds
 #check knowledge_bound
 
-run_cmd auditAxioms [``EntryCodec.statement, ``EntryCodec.parse_frame, ``EntryCodec.begin_with_oracle,
+run_cmd auditAxioms [
+  ``Native.xor_eq, ``Native.compare_eq, ``Native.mul_ok, ``Native.inv_eq, ``Native.sq_ok,
+  ``Native.skip_domain_eq, ``Native.skip_filter_eq, ``Native.full_packet_initial,
+  ``EntryCodec.statement, ``EntryCodec.parse_frame, ``EntryCodec.begin_with_oracle,
   ``Draw.verified_fields, ``Positions.verified_positions,
   ``Replay.fields, ``Replay.positions, ``Replay.plain, ``Replay.tagged, ``Replay.first, ``Replay.high, ``Replay.masks,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
