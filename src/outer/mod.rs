@@ -20,17 +20,6 @@ pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
 pub const TERMINAL: usize = 128;
 
-#[inline]
-pub(crate) const fn floor_log2(mut n: usize) -> usize {
-    assert!(n > 0);
-    let mut k = 0usize;
-    while n > 1 {
-        n >>= 1;
-        k += 1;
-    }
-    k
-}
-
 /// Entries are inherited for exactly this stage. Each fresh count denotes
 /// full suffix points, with two endpoints per point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +40,7 @@ impl Stage {
         1 << self.log_n
     }
     pub const fn dim(self) -> usize {
-        floor_log2(self.k) + self.fresh.len()
+        self.k.ilog2() as usize + self.fresh.len()
     }
     pub fn ood_fields(self) -> usize {
         (1 + self.fresh.len()) * self.anchors + 2 * self.fresh.iter().sum::<usize>()

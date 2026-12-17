@@ -8,8 +8,7 @@ use std::array;
 pub(super) fn check(codes: &[Encoder; 3], samples: &[Vec<usize>; 3]) -> Result<(), String> {
     for (code, xs) in codes.iter().zip(samples) {
         if xs.len() != code.shape.queries
-            || xs.windows(2).any(|p| p[0] >= p[1])
-            || xs.last().is_none_or(|&x| x >= code.shape.n())
+            || !crate::commitment::merkle::check_sorted_positions(code.shape.log_n, xs)
         {
             return Err("invalid privacy sample".into());
         }
@@ -38,7 +37,7 @@ fn link<const H: usize>(d: &Domain, w: usize, xs: &[usize], ys: &[usize]) -> boo
                 reps.push(a);
             }
         }
-        let coords: Vec<_> = reps.iter().map(|&x| d.coords(x, i + 1, i + 2)[0]).collect();
+        let coords: Vec<_> = reps.iter().map(|&x| d.coord(x, i + 1)).collect();
         let lanes = w >> (i + 1);
         let ok = if i == 0 {
             independent(&coords, weights::<H>(d, w, &reps, ys), lanes - 3)
