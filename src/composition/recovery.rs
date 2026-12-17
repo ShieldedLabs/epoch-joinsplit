@@ -615,9 +615,9 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs the pinned circuits/recovery.iwk"]
+    #[ignore = "needs the pinned circuits/recovery.bin"]
     fn recovery_vector() -> Result<(), String> {
-        let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
+        let kernel = KernelCircuit::load_recovery("circuits/recovery.bin")?;
         let public = parse_public_words(include_bytes!("../../fixtures/recovery/public.bin"))?;
         let private = include_bytes!("../../fixtures/recovery/private.bin");
         let setup = generate_setup().unwrap();

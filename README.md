@@ -18,6 +18,11 @@ Run these commands from the repository root.
 cargo run --release --locked --example recovery -- 8 1
 ```
 
+Preparation keeps the certified export in `circuits/recovery.iwk` for review.
+The [packer](src/r1cs/circuit/kernel/packed.rs) derives `circuits/recovery.bin`
+from that file. Only the smaller file is needed to load the circuit at runtime.
+See the [circuit guide](docs/verification/circuit.md) for the two digest checks.
+
 The example loads the circuit, constructs a witness, generates one proof with
 eight prover workers, and verifies it in the same pool.
 The [public test fixture](fixtures/recovery/README.md) spends notes worth 9 and

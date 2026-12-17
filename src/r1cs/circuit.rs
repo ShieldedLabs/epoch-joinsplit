@@ -16,7 +16,7 @@ pub use nodes::{FrameNode, Invocations};
 pub type Form = Vec<u32>;
 pub use super::bus::Bus;
 
-#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Debug, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ArgSpan {
     Zero {
         len: u32,
@@ -41,7 +41,7 @@ pub enum ArgSpan {
     Form(Form),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CallSite {
     pub callee_idx: u32,
     pub ret_pin: u32,
@@ -54,7 +54,7 @@ pub struct CallSite {
 
 /// Consecutive arguments of one call that are constants or XOR forms of the caller's pins,
 /// gathered into one bus so that the callee's inputs are written a word at a time.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ArgRun {
     /// The index of the first of them in `arg_spans`, and how many there are.
     pub first: u32,
@@ -108,7 +108,7 @@ impl ArgRun {
 
 /// Transposed masks for dense affine lookups with at most 192 output bits.
 /// Each set input bit contributes three words to the output by XOR.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct FastAffineTable {
     pub out_pin: u32,
     pub out_bits: usize,
@@ -169,13 +169,13 @@ impl FastAffineTable {
 
 /// An addition operand assembled from up to two contiguous pin spans and a
 /// constant mask. Common carry and partial-product buses fit in one machine word.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct WordPart {
     pub pin: u32,
     pub bits: u8,
     pub shift: u8,
 }
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct AddWord {
     pub parts: [WordPart; 2],
     pub unit: u64,
@@ -218,7 +218,7 @@ impl AddWord {
 
 /// A contiguous input bit span with optional complements. Pin zero denotes a
 /// pure constant; the mask is applied only when the circuit's affine unit is set.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AddChunk {
     pub bits: u32,
     pub x_pin: u32,
@@ -276,7 +276,7 @@ impl AddChunk {
 /// Consecutive one-bit selects, most often carries. A select can read
 /// the preceding result. Keep all three XOR forms in execution order,
 /// using the same unsigned length and signed pin deltas as the matrices.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct MuxBits {
     count: u32,
     data: Vec<u8>,
@@ -325,7 +325,7 @@ impl MuxBits {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     Priv {
         out_pin: u32,
@@ -513,6 +513,7 @@ impl ChipDef {
 }
 
 /// A chip definition without its matrices and steps: what places and wires its frames.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct DefHead {
     name: String,
     is_blake3: bool,
@@ -539,7 +540,7 @@ pub(super) struct CopyShape<'a> {
     pub whole_ports: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ChipGroup {
     pub chip_idx: usize,
     pub invocations: usize,

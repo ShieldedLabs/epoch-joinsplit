@@ -44,7 +44,8 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 
 | Quantity | Checked or measured value |
 |---|---:|
-| Encoded kernel | 388,153,110 bytes |
+| Certified IWK1 export | 388,153,110 bytes |
+| Rust deployment image | 17,682,551 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -150,6 +151,33 @@ The separate addition of commitment randomness uses complete addition.
   them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
   also supplies the corresponding caller input and result spans. Their
   joint placement in the full packed witness is the outstanding step.
+
+## Deployment image
+
+The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the pinned
+IWK1 export once. It compares the copy wiring derived from the call graph
+with every exported port. The deployment file stores the graph and group
+placements. The loader derives all 70,578 ports from them.
+
+A chip template contains the frame metadata, A and C programs and witness
+instructions. Each chip names a template and supplies its B program. The
+139 definitions use 27 templates. For example, the 109 Sinsemilla table
+positions share a 2,944-byte template. Their B programs take 7,494,151 bytes
+in total. Each affine lookup identifies the first gate of its materialization
+in B. The packer checks that those columns reconstruct the original witness
+masks exactly. At load time the prover builds its three-word masks once from
+those columns. Keeping both views in memory avoids transposing them during
+witness generation. Matrix sides with noncanonical pin order retain a
+lossless representation for the reference evaluator.
+
+The [image pin](../../fixtures/recovery/packed.blake3) authenticates the exact
+Rust encoding before decoding. The image embeds the IWK1 digest, which remains
+the transcript identity. A digest identifies bytes. Correspondence between
+those bytes and the Lean export relies on the packer and loader. The
+`packed_matches_export` test regenerates the file, compares all matrix
+entries, witness programs, copy ports and fixture witness values, and checks
+rejection of altered files. The deterministic proof test loads the image.
+Changes to the encoding require review of the image pin.
 
 ## Reproduction
 

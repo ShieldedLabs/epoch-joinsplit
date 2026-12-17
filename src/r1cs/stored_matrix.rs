@@ -5,7 +5,7 @@ use super::forward::ForwardSide;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct EncodedSide {
     bytes: Box<[u8]>,
     counts_len: usize,
@@ -112,8 +112,8 @@ impl EncodedSide {
 
 /// Both representations are published together. All scoped jobs finish
 /// before the caller receives the layout.
-#[derive(Debug)]
-struct Side {
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub(super) struct Side {
     program: ForwardSide,
     original: Option<EncodedSide>,
     num_rows: usize,
@@ -198,7 +198,10 @@ impl SideJobs<'_, '_> {
 }
 
 impl StoredCsr {
-    fn compiled(&self) -> &Side {
+    pub(super) fn from_side(side: Side) -> Self {
+        Self(Arc::new(OnceLock::from(side)))
+    }
+    pub(super) fn compiled(&self) -> &Side {
         self.0.get().expect("compiled during load")
     }
 

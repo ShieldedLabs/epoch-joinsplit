@@ -17,7 +17,8 @@ case "${1:-}" in
         lake --wfail build check_recovery
         .lake/build/bin/check_recovery
         ./check parameters
-        shasum -a 256 circuits/recovery.iwk circuits/joinsplit-parameters-8.bin
+        cargo test --release --locked --lib packed_matches_export -- --ignored
+        shasum -a 256 circuits/recovery.bin circuits/recovery.iwk circuits/joinsplit-parameters-8.bin
         (cd verification && lake --wfail build Review.Load)
         review_knowledge
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
@@ -31,6 +32,7 @@ case "${1:-}" in
     prepare)
         cargo run --release --locked --example parameters
         lake exe export_recovery
+        cargo run --release --locked --example pack
         ;;
     circuit)
         lake --wfail build Proofs check_recovery export_fixture

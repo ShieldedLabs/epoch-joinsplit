@@ -3,7 +3,7 @@
 //!
 //! A bus is also read 64 bits at a time ([`Bus::word`]). Compile the runs of pins
 //! for each word on first use. Bit-sliced frames only need the original forms.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Bus {
     Span {
         first: u32,
@@ -16,6 +16,7 @@ pub enum Bus {
     Forms {
         ends: Box<[u32]>,
         pins: Box<[u32]>,
+        #[serde(skip)]
         words: std::sync::OnceLock<Box<Words>>,
     },
 }
