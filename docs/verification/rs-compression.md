@@ -3,7 +3,7 @@
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Knowledge.lean) still requires
-`Corresponds` for the production verifier after public absorption.
+`Corresponds` for the production verifier after binding the first root and its anchor answers.
 
 ## Read the claim first
 
@@ -68,6 +68,14 @@ and magic checks, the 2,004-byte frame at packet log 21, the remaining reader
 and the state of the supplied oracle after absorbing the public words.
 The last 16 bytes remain buffered for the first root.
 
+[First.lean](../../verification/Rust/First.lean) connects the actual
+`Key.bind_first` call. Its key condition is two anchors, a stage size of
+65,536 and four fresh rounds. From those data Lean derives dimension 20,
+checks the root observation, reads 40 field elements from 11 compression
+blocks and proves the point order. The two answers enter the channel
+only after both points are drawn. The proof preserves the history even
+when the attacker has queried some of those counters already.
+
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
 the nonce and work checks, field order, sorted unique positions, next
@@ -84,8 +92,8 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
 ### Outstanding obligations
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
-  with the part of `verify_with_oracle` between `bind_first` and the final
-  length check, including `bind_first` itself.
+  with the part of `verify_with_oracle` from `verify_inner_transcript`
+  through the terminal equation.
   Connect observations, field draws and their predicates, the inner and
   bridge equations, RS reductions, authentication paths, terminal equality
   and final reader state to `resume`. A successful call to a sampler alone
@@ -97,7 +105,9 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
 * Review Charon and Aeneas translation and the external definitions for
   [field values](../../verification/Rust/Leaf/TypesExternal.lean) and
   [two-limb representation](../../verification/Rust/Leaf/FunsExternal.lean).
-  The little-endian transmute, native SIMD arithmetic, compiler and binary
+  The proof translates both lane accessors. Their semantics rely on the
+  transparent wrapper and the NEON lane extraction primitive. The
+  little-endian transmute, native SIMD arithmetic, compiler and binary
   are outside the present proof. The ideal oracle replaces compression,
   including both the chaining and XOF views. Concrete BLAKE3 security
   remains an assumption.

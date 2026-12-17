@@ -99,9 +99,12 @@ impl ChainedChannel {
 
     #[inline]
     pub(super) fn absorb_fields<O: CompressionOracle>(&mut self, elems: &[F128], oracle: &mut O) {
-        for e in elems {
+        let mut i = 0;
+        while i < elems.len() {
+            let e = elems[i];
             let raw = (u128::from(e.lo()) | (u128::from(e.hi()) << 64)).to_le_bytes();
             self.absorb(&raw, oracle);
+            i += 1;
         }
     }
 

@@ -19,9 +19,12 @@ trap 'rm -rf "$build"' EXIT
 roots=(
     --opaque crate::field
     --include 'crate::field::gf128::_::new'
+    --include 'crate::field::gf128::_::lo'
+    --include 'crate::field::gf128::_::hi'
     --start-from crate::composition::recovery::begin_with_oracle
     --start-from 'crate::transcript::_::verify_fields'
     --start-from crate::outer::exchange::read_and_verify_positions
+    --start-from 'crate::outer::_::bind_first'
     --start-from 'crate::codec::_::finish'
 )
 CARGO_TARGET_DIR="$PWD/target/charon" "$tools/charon" cargo --preset=aeneas \
@@ -47,7 +50,7 @@ for part in TypesExternal Types FunsExternal Funs; do
 done
 lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lean"
 for part in Arithmetic Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
-    FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Knowledge; do
+    FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire Anchors First Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

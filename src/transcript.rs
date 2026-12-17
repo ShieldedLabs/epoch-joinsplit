@@ -115,7 +115,7 @@ pub trait VerifierChannel {
 
     #[inline]
     fn observe(&mut self, elem: F128) {
-        self.observe_slice(std::slice::from_ref(&elem));
+        self.observe_slice(&[elem]);
     }
 
     /// Verify `nonce < max_nonce`, `pow_bits`, and `accept(&chals)`, returning `count` `F128` challenges.
@@ -131,9 +131,8 @@ pub trait VerifierChannel {
     /// Check `nonce` against `pow_bits` and squeeze one `F128` challenge.
     #[inline]
     fn verify_and_sample(&mut self, nonce: u64, pow_bits: u32) -> Result<F128, ChannelError> {
-        let mut v =
-            self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, unfiltered())?;
-        Ok(v.pop().unwrap())
+        let v = self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, unfiltered())?;
+        Ok(v[0])
     }
 
     /// Check `nonce` against `pow_bits` and `accept`, squeezing one `F128` challenge.
@@ -144,9 +143,9 @@ pub trait VerifierChannel {
         pow_bits: u32,
         accept: impl Fn(F128) -> bool,
     ) -> Result<F128, ChannelError> {
-        let mut v =
+        let v =
             self.verify_and_sample_filtered_vec(nonce, pow_bits, u64::MAX, 1, |s| accept(s[0]))?;
-        Ok(v.pop().unwrap())
+        Ok(v[0])
     }
 
     /// Check `nonce` against `pow_bits` and squeeze `count` `F128` challenges.

@@ -15,13 +15,18 @@ pub(crate) struct Evaluation {
     pub value: F128,
 }
 
-pub(super) fn build_evaluations(points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
+pub(super) fn build_evaluations(mut points: Vec<Vec<F128>>, values: Vec<F128>) -> Vec<Evaluation> {
     assert_eq!(points.len(), values.len());
-    points
-        .into_iter()
-        .zip(values)
-        .map(|(point, value)| Evaluation { point, value })
-        .collect()
+    let mut out = Vec::with_capacity(points.len());
+    let mut i = 0;
+    while i < points.len() {
+        out.push(Evaluation {
+            point: std::mem::replace(&mut points[i], Vec::new()),
+            value: values[i],
+        });
+        i += 1;
+    }
+    out
 }
 
 pub(super) fn project_evaluations(live: &mut [Evaluation], r: F128, slopes: &[F128]) {

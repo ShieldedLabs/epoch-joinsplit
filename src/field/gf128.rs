@@ -190,7 +190,7 @@ impl F128 {
     pub fn lo(self) -> u64 {
         #[cfg(target_arch = "aarch64")]
         unsafe {
-            vgetq_lane_u64::<0>(self.0)
+            vgetq_lane_p64::<0>(self.to_neon())
         }
         #[cfg(not(target_arch = "aarch64"))]
         {
@@ -202,7 +202,7 @@ impl F128 {
     pub fn hi(self) -> u64 {
         #[cfg(target_arch = "aarch64")]
         unsafe {
-            vgetq_lane_u64::<1>(self.0)
+            vgetq_lane_p64::<1>(self.to_neon())
         }
         #[cfg(not(target_arch = "aarch64"))]
         {

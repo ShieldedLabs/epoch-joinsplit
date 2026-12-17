@@ -27,3 +27,13 @@ def core.intrinsics.transmute (α : Type) [FromLimbPair α]
   match words.val with
   | [lo,hi] => ok (FromLimbPair.pack lo hi)
   | _ => fail .panic
+
+/-- The transparent wrapper exposes all 128 bits to the NEON intrinsics. -/
+def epoch_joinsplit.field.gf128.F128.to_neon (x : epoch_joinsplit.field.gf128.F128) :
+    Result (BitVec 128) := ok (LaneCodec.bits x)
+
+def core.core_arch.arm_shared.neon.generated.vgetq_lane_p64 (n : I32) (x : BitVec 128) :
+    Result U64 :=
+  if n.val = 0 then ok ⟨x.extractLsb' 0 64⟩
+  else if n.val = 1 then ok ⟨x.extractLsb' 64 64⟩
+  else fail .panic

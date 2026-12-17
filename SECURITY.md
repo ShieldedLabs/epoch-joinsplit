@@ -54,7 +54,7 @@ time bound for that computation.
 
 The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
 **conditional on suffix correspondence**. The production frame reader,
-public absorption and final length check are connected. The intervening
+public absorption, first entry binding and final length check are connected. The intervening
 successful execution must match the Lean continuation and its history. The [review guide](docs/verification/rs-compression.md)
 lists the unproved call sites and representation assumptions. This does
 not prove security for the concrete BLAKE3 function or compiled machine code.
