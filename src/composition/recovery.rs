@@ -61,23 +61,17 @@ fn read_prefix(
 
 const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
 
-// The only variable-length part is a whole number of 32-byte siblings.
-pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
-    seed: [u8; 32],
-    expected: usize,
-    public: &[u64],
-    bytes: &'a [u8],
-    packet_log: usize,
-    oracle: O,
-) -> Result<
-    (
-        WireReader<'a>,
-        crate::transcript::OracleChannel<O>,
-        InnerProof,
-        Responses,
-    ),
-    &'static str,
-> {
+struct Frame {
+    inner: InnerProof,
+    responses: Responses,
+    root: [u8; 32],
+    answers: [F128; 2],
+    mask: bridge::MaskOpening,
+}
+
+// Parsing has no oracle effects. Replay absorbs each value only at its
+// transcript position, after drawing all challenges that precede it.
+fn parse_frame(bytes: &[u8], packet_log: usize) -> Result<(WireReader<'_>, Frame), &'static str> {
     if bytes.len() < TAIL_START
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
@@ -86,12 +80,39 @@ pub(crate) fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
+    let root = reader.read_digest()?;
+    let answers = [reader.read_f128()?, reader.read_f128()?];
+    let mask = bridge::MaskOpening {
+        value: reader.read_f128()?,
+        nonce: reader.read_u16()?,
+    };
+    Ok((
+        reader,
+        Frame {
+            inner,
+            responses,
+            root,
+            answers,
+            mask,
+        },
+    ))
+}
+
+fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
+    seed: [u8; 32],
+    expected: usize,
+    public: &[u64],
+    bytes: &'a [u8],
+    packet_log: usize,
+    oracle: O,
+) -> Result<(WireReader<'a>, crate::transcript::OracleChannel<O>, Frame), &'static str> {
+    let (reader, frame) = parse_frame(bytes, packet_log)?;
     let Some(channel) =
         crate::transcript::OracleChannel::from_public(seed, expected, public, oracle)
     else {
         return Err("invalid public statement");
     };
-    Ok((reader, channel, inner, responses))
+    Ok((reader, channel, frame))
 }
 
 /// RSM2 has no public setup bytes.
@@ -199,9 +220,12 @@ impl<'c> RecoveryKey<'c> {
         oracle: O,
     ) -> Result<(), &'static str> {
         let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
-        let (mut reader, mut channel, inner, responses) =
+        let (mut reader, mut channel, frame) =
             begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
-        let entry = self.outer.bind_first(&mut reader, &mut channel)?;
+        let entry = self
+            .outer
+            .bind_first(frame.root, frame.answers, &mut channel)?;
+        let inner = frame.inner;
         let chals = crate::inner::verify_inner_transcript(packet_log, &inner, INNER, &mut channel)
             .map_err(|err| match err {
                 crate::inner::InnerError::Channel(e) => outer::exchange::channel_error_msg(e),
@@ -212,8 +236,8 @@ impl<'c> RecoveryKey<'c> {
             self.outer.masks,
             &chals,
             &inner.cts,
-            &responses,
-            &mut reader,
+            &frame.responses,
+            frame.mask,
             &mut channel,
         )?;
         let (claim, h) =
@@ -401,10 +425,12 @@ mod tests {
         reject(&[0; 26], &bytes);
         bytes[1922] = 42;
         let mut calls = 0;
-        let (mut reader, _, _, _) =
+        let (mut reader, _, frame) =
             begin_with_oracle([0; 32], 26, &public, &bytes, 21, PrefixOracle(&mut calls)).unwrap();
         assert_eq!(calls, 3);
-        assert_eq!(reader.read_digest().unwrap()[0], 42);
+        assert_eq!(frame.root[0], 42);
+        assert_eq!(reader.take(LEN - TAIL_START).unwrap(), &bytes[TAIL_START..]);
+        reader.finish().unwrap();
     }
 
     #[test]

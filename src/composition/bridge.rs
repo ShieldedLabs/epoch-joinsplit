@@ -3,7 +3,6 @@
 //! The separate challenge draws keep both proof layers oblivious to this reduction.
 use super::CompositionLayout;
 use crate::blinding::BlindingStream;
-use crate::codec::WireReader;
 use crate::field::{F128, UnredAcc, dot};
 use crate::frobenius::PublicFunctional;
 use crate::frobenius::algebra::frob_inv_direct;
@@ -11,7 +10,7 @@ use crate::inner::skip::SKIP_LANES;
 use crate::inner::{
     FROB_ROUNDS, InnerChals, InnerCts, InnerPads, InnerReplay, InnerWire, replay_inner_algebraic,
 };
-use crate::outer::exchange::{channel_error_msg, read_and_draw_bounded, read_and_observe_field};
+use crate::outer::exchange::channel_error_msg;
 use crate::outer::layout::MaskWeights;
 use crate::outer::{LinearClaim, MASK_BITS, MaskSchedule};
 use crate::r1cs::CircuitLayout;
@@ -289,19 +288,27 @@ pub(crate) struct VerifiedCrossing<'a> {
     pub target: F128,
 }
 
+pub(crate) struct MaskOpening {
+    pub value: F128,
+    pub nonce: u16,
+}
+
 pub(crate) fn verify_crossing<'a>(
     port_log: usize,
     masks: &'a MaskSchedule,
     chals: &InnerChals,
     cts: &InnerCts,
     responses: &Responses,
-    reader: &mut WireReader<'_>,
+    mask: MaskOpening,
     ch: &mut impl VerifierChannel,
 ) -> Result<VerifiedCrossing<'a>, &'static str> {
     let batch = verify_batch(port_log, chals, cts, responses, ch)?;
     let mask_weights = MaskWeights::draw(masks, ch).map_err(channel_error_msg)?;
-    let mu = read_and_observe_field(reader, ch)?;
-    let alpha_vec = read_and_draw_bounded(reader, ch, MASK_BITS, 1, 2, 1u64 << 16)?;
+    let mu = mask.value;
+    ch.observe_slice(&[mu]);
+    let alpha_vec = ch
+        .verify_and_sample_filtered_vec(u64::from(mask.nonce), MASK_BITS, 1u64 << 16, 1, |_| true)
+        .map_err(channel_error_msg)?;
     let alpha = alpha_vec[0];
     if alpha == F128::ZERO {
         return Err("zero mask coefficient");

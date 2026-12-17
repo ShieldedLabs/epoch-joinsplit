@@ -440,8 +440,10 @@ impl<O: CompressionOracle> OracleChannel<O> {
         words: &[u64],
         mut oracle: O,
     ) -> Option<Self> {
-        let channel = ChainedChannel::from_public(seed, expected, words, &mut oracle)?;
-        Some(Self { channel, oracle })
+        match ChainedChannel::from_public(seed, expected, words, &mut oracle) {
+            Some(channel) => Some(Self { channel, oracle }),
+            None => None,
+        }
     }
 
     #[inline]
@@ -462,13 +464,14 @@ impl<O: CompressionOracle> OracleChannel<O> {
         log_n: usize,
         count: usize,
     ) -> Result<Vec<usize>, ChannelError> {
-        self.channel.verify(
-            nonce,
-            pow_bits,
-            max_nonce,
-            &mut self.oracle,
-            |cursor, oracle| cursor.positions(log_n, count, oracle),
-        )
+        let mut cursor =
+            self.channel
+                .checked_cursor(nonce, pow_bits, max_nonce, &mut self.oracle)?;
+        let positions = cursor
+            .positions(log_n, count, &mut self.oracle)
+            .ok_or(ChannelError::ChallengeRejected)?;
+        self.channel.commit_squeeze(cursor.next_cv);
+        Ok(positions)
     }
 }
 

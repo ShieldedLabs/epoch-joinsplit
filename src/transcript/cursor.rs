@@ -64,9 +64,11 @@ impl XofCursor {
         count: usize,
         oracle: &mut impl CompressionOracle,
     ) -> Vec<F128> {
-        (0..count)
-            .map(|_| F128::new(self.read(oracle), self.read(oracle)))
-            .collect()
+        let mut values = Vec::with_capacity(count);
+        while values.len() < count {
+            values.push(F128::new(self.read(oracle), self.read(oracle)));
+        }
+        values
     }
 
     pub fn read_f128_vec(&mut self, count: usize) -> Vec<F128> {

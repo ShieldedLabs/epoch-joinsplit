@@ -8,6 +8,7 @@ use super::{
     probes::{self, Anchors, Evaluation, dot},
     terminal,
 };
+use crate::transcript::VerifierChannel;
 use crate::{
     F128,
     codec::WireReader,
@@ -132,14 +133,15 @@ pub(crate) struct VerifiedEntry {
 
 impl VerifiedEntry {
     fn bind<O: CompressionOracle>(
-        reader: &mut WireReader<'_>,
+        root: Digest,
+        values: Vec<F128>,
         channel: &mut OracleChannel<O>,
         s: Stage,
     ) -> Result<Self, &'static str> {
-        let root = reader.read_digest()?;
+        debug_assert_eq!(values.len(), s.anchors);
         channel.observe_digest(&root);
         let points = exchange::sample_points(channel, s.anchors, s.dim())?;
-        let values = exchange::read_and_observe_fields(reader, channel, s.anchors)?;
+        channel.observe_slice(&values);
         Ok(Self {
             root,
             anchors: probes::build_evaluations(points, values),
@@ -223,10 +225,11 @@ fn verify_open_stage<O: CompressionOracle>(
 impl Key<'_> {
     pub(crate) fn bind_first<O: CompressionOracle>(
         &self,
-        reader: &mut WireReader<'_>,
+        root: Digest,
+        answers: [F128; 2],
         channel: &mut OracleChannel<O>,
     ) -> Result<VerifiedEntry, &'static str> {
-        VerifiedEntry::bind(reader, channel, self.encoders[0].shape)
+        VerifiedEntry::bind(root, answers.to_vec(), channel, self.encoders[0].shape)
     }
 
     pub(crate) fn verify_stages<O: CompressionOracle>(
@@ -243,7 +246,9 @@ impl Key<'_> {
             let folds = &claim.folds[depth..];
             if let Some(next) = self.encoders.get(i + 1) {
                 // Bind the next root and all entry answers before opening this word.
-                let next_entry = VerifiedEntry::bind(reader, channel, next.shape)?;
+                let root = reader.read_digest()?;
+                let answers = exchange::take_fields(reader, next.shape.anchors)?;
+                let next_entry = VerifiedEntry::bind(root, answers, channel, next.shape)?;
                 let (positions, values) =
                     verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
                 let split = pending.len();

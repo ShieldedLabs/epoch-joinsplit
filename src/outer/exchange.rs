@@ -31,24 +31,20 @@ pub(crate) fn read_and_observe_fields(
     channel: &mut impl VerifierChannel,
     n: usize,
 ) -> Result<Vec<F128>, &'static str> {
-    let mut v = vec![F128::ZERO; n];
-    if !read_fields(reader, &mut v) {
-        return Err("unexpected EOF in proof");
-    }
+    let v = take_fields(reader, n)?;
     channel.observe_slice(&v);
     Ok(v)
 }
 
-pub(crate) fn read_and_observe_field(
+pub(super) fn take_fields(
     reader: &mut WireReader<'_>,
-    channel: &mut impl VerifierChannel,
-) -> Result<F128, &'static str> {
-    let mut buf = [F128::ZERO; 1];
-    if !read_fields(reader, &mut buf) {
+    n: usize,
+) -> Result<Vec<F128>, &'static str> {
+    let mut v = vec![F128::ZERO; n];
+    if !read_fields(reader, &mut v) {
         return Err("unexpected EOF in proof");
     }
-    channel.observe_slice(&buf);
-    Ok(buf[0])
+    Ok(v)
 }
 
 pub(crate) fn read_and_draw_bounded(
