@@ -41,7 +41,10 @@ a work tag and an ordered sample of distinct positions in one call. -/
 
 Check the circuit parameters and shared layout. Compare the exact public
 bytes and transfer conditions with the intended transaction rules. -/
+#check Reference.verify
+#check Reference.extract
 #print Certified
+#print Dimensions
 #print Composition.Layout
 #print Online.Exits
 #print Commitment.treeLog

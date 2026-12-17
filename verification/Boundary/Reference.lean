@@ -66,12 +66,13 @@ def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × 
   require (challenge.1 = 0 ∧ challenge.2 ≠ 0)
   pure (batch,challenge.2)
 
-variable {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Composition.Layout)
+variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
+  (layout : Composition.Layout) (privateAt : Fin N → Option Slot)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
 three fold paths and the reconstructed terminal column. -/
 def verify (x : Public) (proof : Proof) : RSM2.Game Exits := do
-  let circuit := binary kernel.dimensions x
+  let circuit := binary dims x
   let a := stamp x proof.first
   let points ← atKey (.first a) (ask (O := Online.Reply (.first a)) .entry)
   let pin : EntryPin := ⟨points,proof.stages.first.1⟩
@@ -95,14 +96,14 @@ def extract (x : Public) (exits : Exits) (log : Commitment.History) : Option Tra
     ((Outer.Link.splitColumn GF128 5 7).symm third)
   let table := decodeStage Outer.RS.primary trees.first exits.first
     ((Outer.Link.splitColumn GF128 4 12).symm second)
-  let packed := Layout.restore layout.privateAt (binary kernel.dimensions x) table
+  let packed := Layout.restore privateAt (binary kernel.dimensions x) table
   Boundary.decode kernel.dimensions kernel.certificate x packed
 
 /-- Costed implementation using an index over the final compression history. -/
 def inspect (x : Public) (z : Exits) (l : Commitment.History) :=
   let index := Index.build l
   let (value,work) := Inventory.recover kernel.dimensions kernel.certificate
-    layout.privateAt x index z
+    privateAt x index z
   (value,index.edges,work)
 
 /-! ## Proofs -/
@@ -124,9 +125,9 @@ theorem bridge_ok {l : Log Composition.Answer} {plan : Plan} {m : BridgeProof}
   exact ⟨rfl,hu,nz,mix,mask,active⟩
 
 theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
-    (ok : Pass log (verify kernel layout x proof) z) :
+    (ok : Pass log (verify dims layout x proof) z) :
     ∃ t : Composition.Transcript, statement t.outer.a = x ∧
-      t.Accepts Setup.standard (binary kernel.dimensions x) layout log ∧
+      t.Accepts Setup.standard (binary dims x) layout log ∧
       (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z := by
   simp only [verify,pass_bind,pass_key,pass_ask] at ok
   obtain ⟨points,entry,plan,hi,⟨b,alpha⟩,hb,outer⟩ := ok
@@ -136,19 +137,19 @@ theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
   obtain ⟨first,second,third,stages,saved⟩ := stages_ok entry outer
   let t : Composition.Transcript :=
     ⟨proof.stages.transcript (stamp x proof.first) (stamp x proof.second) (stamp x proof.third)
-      (layout.claim (binary kernel.dimensions x) b alpha) first second third,
+      (layout.claim (binary dims x) b alpha) first second third,
       points,proof.inner.labels,b,proof.bridge.nonce,alpha⟩
   exact ⟨t,bound x proof.first,⟨entry,replay,passed,rfl,stages⟩,saved⟩
 
 theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
-    (inspect kernel layout x z l).1 = extract kernel layout x z l := by
+    (inspect kernel privateAt x z l).1 = extract kernel privateAt x z l := by
   unfold inspect extract
   dsimp only
   rw [Inventory.recover_eq]
   rfl
 
 private def policy : Adaptive.Policy :=
-  fun a => (binary kernel.dimensions (statement a),layout)
+  fun a => (binary dims (statement a),layout)
 
 /-- Use the same table as the composition proof. On a safe log,
 discarding non-tree calls and waiting for verification to finish
@@ -157,7 +158,7 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
     (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
     (saved : (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z)
     (ok : t.Recovered Setup.standard (binary kernel.dimensions x) layout h) :
-    ∃ w, extract kernel layout x z (raw h) = some w ∧ Security.Opens x w := by
+    ∃ w, extract kernel layout.privateAt x z (raw h) = some w ∧ Security.Opens x w := by
   obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
   obtain ⟨packed,found,sol⟩ := ok
   obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
@@ -180,18 +181,18 @@ zero to the failure probability. After acceptance, the extractor must
 return a transfer that opens precisely the submitted statement. -/
 theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
     let run := adversary.bind fun (x,proof) =>
-      (verify kernel layout x proof).run.bind fun result => .done (x,result)
+      (verify kernel.dimensions layout x proof).run.bind fun result => .done (x,result)
     let failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
       match out with
       | (_,none) => False
       | (x,some exits) =>
-        match extract kernel layout x exits (Online.raw log) with
+        match extract kernel layout.privateAt x exits (Online.raw log) with
         | none => True
         | some transfer => ¬Security.Opens x transfer
     let q := maxCalls run
     run.prob failure ≤ (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 := by
   intro run failure q
-  refine control (policy kernel layout) run failure ?_
+  refine control (policy kernel.dimensions layout) run failure ?_
   intro log out seen miss safe early
   unfold run at seen
   rw [Algo.replay_bind,Option.bind_eq_some_iff] at seen
@@ -201,7 +202,7 @@ theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
   · cases eq
     exact False.elim miss
   · cases eq
-    obtain ⟨t,rfl,pass,saved⟩ := accepted kernel layout ok
+    obtain ⟨t,rfl,pass,saved⟩ := accepted kernel.dimensions layout ok
     refine ⟨t,publicPrefix kernel.dimensions _,pass,?_⟩
     intro sol
     obtain ⟨w,found,valid⟩ := recover kernel layout safe early saved sol
@@ -211,11 +212,11 @@ theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
 /-- Inventory for the same extractor, after verification. Each triple
 counts column decodes, positions and the strict degree bound. -/
 theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
-    (inspect kernel layout x z l).1 = extract kernel layout x z l ∧
-    let (_,edges,work) := inspect kernel layout x z l
+    (inspect kernel privateAt x z l).1 = extract kernel privateAt x z l ∧
+    let (_,edges,work) := inspect kernel privateAt x z l
     edges = 256 * (Commitment.treeLog l).length ∧ work.reverseProbes ≤ 7733245 ∧
     work.stages = [⟨32,2^17,128⟩,⟨16,2^18,4096⟩,⟨16,2^20,65536⟩] ∧
     work.witnessReads = 342 := by
-  exact ⟨measured kernel layout x z l,Index.edges l,Inventory.recover_cost ..⟩
+  exact ⟨measured kernel privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
 
 end Ironwood.Boundary.RSM2.Reference
