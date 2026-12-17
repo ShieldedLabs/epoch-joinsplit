@@ -1,41 +1,15 @@
 import Privacy.RSBlocks
 import Privacy.RSEndToEnd
 
-/-! Reconstruct the announcement from the actual two coefficients per
-fold, the retired evaluations, and the terminal pairing. The accepted
-sender has no branch on an abstract full-rank oracle. -/
+/-! Compare two views by subtracting them. On a zero difference in
+the reduced coordinates, every disclosed sumcheck coefficient and
+retired evaluation cancels. Only the running pairing remains. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
 open Drift.Core Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
-
-abbrev Fields := F × Coordinates
-
-/-- The two sent coefficients give the other two terms of the target
-update. Include the OOD and link contributions after this fold. -/
-structure Round where
-  r : F
-  nonzero : r ≠ 0
-  constant : Coordinates → F
-  quadratic : Coordinates → F
-  retire : Coordinates → F
-
-namespace Round
-variable (g : Round) (y : Coordinates)
-
-def advance (t : F) :=
-  g.constant y + g.r * (t + g.quadratic y + g.r * g.quadratic y) + g.retire y
-
-def reverse (z : F) :=
-  ((z - g.retire y - g.constant y) / g.r - g.r * g.quadratic y) - g.quadratic y
-
-theorem undo (t : F) : g.reverse y (g.advance y t) = t := by
-  unfold advance reverse
-  rw [add_sub_cancel_right,add_sub_cancel_left,mul_div_cancel_left₀ _ g.nonzero,
-      add_sub_cancel_right,add_sub_cancel_right]
-end Round
 
 def Plan.announcement (p : Plan) (w : Word) : F := (p.view w).1
 
@@ -47,50 +21,36 @@ structure Certificate {Y : Type} [AddCommGroup Y] [Module F Y]
     (t : Tape Y) (mask : Word → F) (c : Claim) where
   blocks : Blocks t
   reduced : ∀ i, blocks.Reduced i
-  alpha : F
-  nonzero : alpha ≠ 0
-  rounds : Fin 13 → Round
+  alpha : Fˣ
+  fold : Fin 13 → Fˣ
   pairing : Word → Fin 14 → F
-  terminal : Coordinates → F
   start : ∀ x, c.form x = 0 → ∀ r,
-    let w := x + t.scatter r
-    pairing w 0 = alpha * mask w
-  step : ∀ w i, pairing w (Fin.succ i) =
-    (rounds i).advance (blocks.view w) (pairing w i.castSucc)
-  finish : ∀ w, pairing w (Fin.last 13) = terminal (blocks.view w)
-  expand : Fields → Y
-  fields : ∀ w, expand (mask w,blocks.view w) = t.view w
+    let w := x - t.scatter r
+    pairing w 0 = (alpha : F) * mask w
+  step : ∀ w, blocks.view w = 0 → ∀ i,
+    pairing w (Fin.succ i) = (fold i : F) * pairing w i.castSucc
+  finish : ∀ w, blocks.view w = 0 → pairing w (Fin.last 13) = 0
+  fields : ∀ w, blocks.view w = 0 → mask w = 0 → t.view w = 0
 
-namespace Certificate
-variable {Y : Type} [AddCommGroup Y] [Module F Y]
-  {t : Tape Y} {mask : Word → F} {c : Claim} (s : Certificate t mask c)
-
-def back (s : Certificate t mask c) (y : Coordinates) : (n : ℕ) → n ≤ 13 → F → F
-  | 0,_,z => z
-  | i+1,h,z => s.back y i (by omega) ((s.rounds ⟨i,h⟩).reverse y z)
-
-theorem restore (w : Word) (n : ℕ) (h : n ≤ 13) :
-    s.back (s.blocks.view w) n h (s.pairing w ⟨n,by omega⟩) = s.pairing w 0 := by
-  induction n with
-  | zero => rfl
-  | succ i ih =>
-    change s.back _ _ _ (s.pairing w (Fin.succ ⟨i,h⟩)) = _
-    rw [back,s.step,Round.undo]
-    exact ih (by omega)
-
-def decode (y : Coordinates) : Y :=
-  s.expand (s.back y 13 le_rfl (s.terminal y) / s.alpha,y)
-
-theorem replay (x : Word) (hx : c.form x = 0) (r : Masks) :
-    let w := x + t.scatter r
-    s.decode (s.blocks.view w) = t.view w := by
-  let w := x + t.scatter r
-  have h : s.pairing w 0 = s.alpha * mask w := s.start x hx r
-  change s.decode (s.blocks.view w) = t.view w
-  rw [decode,← s.finish]
-  erw [s.restore w 13 le_rfl,h,mul_div_cancel_left₀ _ s.nonzero,s.fields]
-
-end Certificate
+/-- Equality of reduced coordinates implies equality of the full field
+view. Each nonzero fold preserves whether the pairing difference is zero.
+The terminal column fixes the last pairing and the bridge fixes the first. -/
+theorem Certificate.replay {Y : Type} [AddCommGroup Y] [Module F Y]
+    {t : Tape Y} {mask : Word → F} {c : Claim} (s : Certificate t mask c)
+    (x : Word) (hx : c.form x = 0) (r : Masks)
+    (same : s.blocks.view (t.scatter r) = s.blocks.view x) :
+    t.view (t.scatter r) = t.view x := by
+  let w := x - t.scatter r
+  have zero : s.blocks.view w = 0 := by simp only [w,map_sub,same,sub_self]
+  have trace (i : Fin 14) : s.pairing w i = 0 ↔ s.pairing w 0 = 0 := by
+    induction i using Fin.induction with
+    | zero => rfl
+    | succ i ih => rw [s.step w zero i,mul_eq_zero,or_iff_right (s.fold i).ne_zero,ih]
+  have first := (trace _).mp (s.finish w zero)
+  have start : s.pairing w 0 = (s.alpha : F) * mask w := s.start x hx r
+  rw [start] at first
+  have all := s.fields w zero ((mul_eq_zero.mp first).resolve_left s.alpha.ne_zero)
+  exact (sub_eq_zero.mp ((map_sub t.view x (t.scatter r)).symm.trans all)).symm
 
 abbrev Reduction (p : Plan) (c : Claim) := Certificate p.tape p.announcement c
 
@@ -104,11 +64,7 @@ theorem pass : p.pass c := by
   have lift (x : Word) (hx : c.form x = 0) :
       ∃ r, p.view (scatter r) = p.view x ∧ Blocks.Moved p.tape 14 r := by
     obtain ⟨r,same,moved⟩ := s.blocks.fill s.reduced (s.blocks.view x)
-    have a := s.replay 0 (map_zero _) r
-    have b := s.replay x hx 0
-    simp only [zero_add,same] at a
-    simp only [map_zero,add_zero] at b
-    exact ⟨r,a.symm.trans b,moved⟩
+    exact ⟨r,s.replay x hx r same,moved⟩
   constructor
   · rintro _ ⟨x,rfl⟩
     obtain ⟨r,eq,_⟩ := lift x x.property

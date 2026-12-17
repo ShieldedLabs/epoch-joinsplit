@@ -45,6 +45,10 @@ identities remains a separate obligation. Neither route bounds aborts. -/
 #check PublicTape.publish_reduced
 #print Concrete.Reduction
 #print Concrete.Certificate
+#print Blocks
+#print Blocks.Directions
+#print Blocks.Directions.residual
+#check Blocks.Directions.entry
 #print Blocks.Reduced
 
 -- Keep this audit independent of the multi-stage Fiat–Shamir compiler.
@@ -56,5 +60,6 @@ run_cmd do
 run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked,
   ``Tape.line, ``Tape.between, ``Plan.privacy, ``Plan.false_accept,
-  ``Plan.private_release, ``RSM2.privacy, ``Blocks.fill, ``Concrete.Certificate.replay,
+  ``Plan.private_release, ``RSM2.privacy,
+  ``Blocks.Directions.entry, ``Blocks.fill, ``Concrete.Certificate.replay,
   ``Concrete.Reduction.pass, ``PublicTape.publish_reduced]

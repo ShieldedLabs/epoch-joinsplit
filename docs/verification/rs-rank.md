@@ -75,12 +75,24 @@ Lean uses [one block solve](../../verification/Privacy/RSBlocks.lean)
 both to match the visible coordinates and to move hidden leaves. The
 [reduction certificate](../../verification/Privacy/RSReduction.lean)
 uses the full plan's mask map, encoders and opened sets directly.
-It supplies local lift equations, residual ranks and reconstruction of
-the public fields. Lean recovers the mask announcement by running the
-pairings backwards. With this certificate, `PublicTape.publish_reduced`
+The certificate gives a linear lift from pivot, free and reserved
+coordinates to masks. Lean derives the residual matrix from this lift,
+proves its entry formula and uses row independence to solve the block.
+The blocks may have different sizes. No permutation of a separate
+2,247-element array needs to be certified.
+
+The remaining argument uses differences only. If two reduced views
+agree, every visible sumcheck coefficient and retired evaluation cancels.
+Each fold then multiplies the pairing difference by a nonzero scalar.
+Its final value is zero because the terminal columns agree. Lean infers
+that the initial pairing difference, and hence the mask announcement
+difference, is zero too. With this certificate, `PublicTape.publish_reduced`
 eliminates the full check from both experiments on a successful tape.
-Checking that the Rust matrices actually supply the certificate remains
-a human review task. The randomized route checks proposed solutions directly.
+
+A reviewer still has to relate the Rust indices, lifts, pivots, reserved
+lane and elimination result to these hypotheses, and verify the local
+pairing and field identities. The randomized route checks proposed
+solutions directly.
 
 * Write a pair as $E=W'+rD$, $O=W'+(1+r)D$, where the successor $W'$
   is fixed and $D=E+O$. Starting with all 128 terminal coordinates,
