@@ -40,7 +40,7 @@ def address (j : Fin s.free) := (s.low + j.val / s.lanes) * s.width + j.val % s.
 def pivot (j : Fin s.free) : Bits s.bits := fun i => (s.address j).testBit i.val
 
 def cutoff := s.low * s.width
-private def decode (k : ℕ) := (k / s.width - s.low) * s.lanes + k % s.width
+def decode (k : ℕ) := (k / s.width - s.low) * s.lanes + k % s.width
 
 /-- Each pivot lies strictly above all allowed corrections. Decoding its
 position recovers the column number, so the pivot positions are distinct. -/

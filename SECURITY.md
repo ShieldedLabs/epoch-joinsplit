@@ -69,7 +69,8 @@ and an ideal oracle for indexed leaves. The parent hash may be any public
 deterministic function. Lean proves the [local rank bounds](verification/Privacy/Folds.lean).
 It still assumes a [certificate](verification/Privacy/Query.lean) relating
 the sender to those matrices for each accepted public branch. This includes
-the coin pivots, the effect of mask changes and the replay equations.
+the draw labels, the correspondence between normalized readings and
+translated inputs, interpolation, the effect of mask changes and replay.
 Under these hypotheses, distinguishing advantage including
 rejection is at most `(a + b) / 2^384 + 13 * 2^19 / 2^256`. Here `a`
 bounds prior leaf queries and `b` bounds subsequent ones. With at most

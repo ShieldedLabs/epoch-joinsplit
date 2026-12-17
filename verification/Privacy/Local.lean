@@ -1,0 +1,91 @@
+import Privacy.Lift
+import Privacy.Translation
+
+/-! The same pair of mask addresses supplies the public weight pivots
+and the private changes used to solve the two sumcheck equations. -/
+noncomputable section
+namespace Ironwood.Privacy.RS.Query
+open Concrete Drift.Core
+open scoped Classical
+set_option maxRecDepth 4096
+set_option synthInstance.maxSize 4096
+
+namespace Fold
+variable (i : Fin 13)
+
+private def layer {s : Outer.Schedule} (c : Coins s) (j : Fin s.shape.depth) : F × (ℕ → F) :=
+  (c.r j, fun a =>
+    if h : a < 2^s.shape.m * 2^(j.val+1) then
+      let pos := (Mask.address s.shape.m (j.val+1)).symm ⟨a,h⟩
+      c.coeff j pos.1 pos.2
+    else 0)
+
+def round (p : Plan) : F × (ℕ → F) :=
+  if h : i.val < 4 then layer p.first ⟨3-i.val,show 3-i.val < 4 by omega⟩
+  else if h₂ : i.val < 8 then layer p.second ⟨7-i.val,show 7-i.val < 4 by omega⟩
+  else layer p.third ⟨12-i.val,show 12-i.val < 5 by omega⟩
+
+def gain (p : Plan) : F :=
+  ∏ j ∈ Finset.univ.filter (fun j : Fin 13 => j < i), (1 - (round j p).1)
+
+variable (c : (recovery i).Corrections) (j : Fin (recovery i).free)
+
+def direction (a : Fin (recovery i).prefixSize) : F :=
+  ((recovery i).directions (valid i) c).coeff j (fun k => a.val.testBit k.val)
+
+def move (p : Plan) : Masks :=
+  Function.extend (pair i) (fun x =>
+    let r := (round i p).1
+    let v := direction i c j x.2
+    (if x.1 = 0 then -r/(1-r)*v else v) / gain i p) 0
+
+/-- Lifting along the even ancestors and folding forward cancels the
+gain. The odd endpoint is the prescribed direction and the exit is fixed. -/
+theorem move_effect (p : Plan) (a : Fin (recovery i).prefixSize)
+    (hg : gain i p ≠ 0) (hr : (round i p).1 ≠ 1) :
+    let r := (round i p).1
+    let endpoint := fun b => gain i p * move i c j p (pair i (b,a))
+    endpoint 1 = direction i c j a ∧ (1-r)*endpoint 0 + r*endpoint 1 = 0 := by
+  have nz := sub_ne_zero.mpr (Ne.symm hr)
+  simp only [move,(pair i).injective.extend_apply,mul_div_cancel₀ _ hg]
+  simp [← mul_assoc,mul_div_cancel₀ _ nz]
+
+end Fold
+
+/-- Draw labels refer to the unconditioned tape. Only the OOD draws
+and public weights used together in one block need distinct labels. -/
+structure Block (n : ℕ) (i : Fin 13) where
+  corrections : (Fold.recovery i).Corrections
+  labels : (Fin ((Fold.recovery i).probes * (Fold.recovery i).bits) ⊕ Fin 2696) ↪ Fin n
+  alpha : Fin n
+
+namespace Block
+variable {n : ℕ} {i : Fin 13} (b : Block n i) (plan : Crossing.Input n → Plan)
+
+def source : Fin (Fold.recovery i).size ↪ Fin n :=
+  let f : Fin (2*(Fold.recovery i).free) ↪ Fin 2696 :=
+    finProdFinEquiv.symm.toEmbedding.trans (Fold.pivots i)
+  finSumFinEquiv.symm.toEmbedding.trans (((Function.Embedding.refl _).sumMap f).trans b.labels)
+
+/-- Project Q onto the free directions with selected weights set to zero.
+On a vanishing denominator division returns zero, so the translation
+retains the original uniform weights even on these refused tapes. -/
+def background (z : Crossing.Input n) (t : Fin (2*(Fold.recovery i).free)) : F :=
+  let p := plan z
+  let x : Fin 2 × Fin (Fold.recovery i).free := finProdFinEquiv.symm t
+  let q := (Fold.round i p).2
+  (∑ a : Fin (Fold.recovery i).prefixSize,
+    q (2*a.val + x.1.val) * Fold.direction i b.corrections x.2 a) / (z b.alpha * Fold.gain i p)
+
+def inputs := translate b.source (b.background plan)
+def system := Fold.matrix i b.corrections
+def bad := Crossing.deficient b.system
+
+theorem failure :
+    (Draw.uniform (Fin n → F)).prob (fun z => b.bad (b.inputs plan z)) ≤ (2:ℝ)^19 / 2^256 := by
+  unfold inputs
+  rw [uniform b.source (b.background plan) b.bad]
+  exact Fold.rankLoss i b.corrections
+
+end Block
+end Ironwood.Privacy.RS.Query

@@ -8,7 +8,7 @@ open Mask (marked count even_slot odd_slot)
 open scoped Classical
 set_option synthInstance.maxSize 4096
 
-private theorem prefixMarked (k i : ℕ) (hk : k < 13) (hi : i < count k) : marked k i := by
+theorem prefixMarked (k i : ℕ) (hk : k < 13) (hi : i < count k) : marked k i := by
   induction k generalizing i with
   | zero => rfl
   | succ k ih =>

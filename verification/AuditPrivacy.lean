@@ -103,10 +103,10 @@ pattern. Check the three encoders, the replay equations and the local
 RS identity Covered for every omitted link. At each fold check that
 
 * the low coefficients in Block.corrections preserve the direct readings,
-* Pivots.recover recovers a fresh coin for every normalized input,
-  including the specified fallback on degenerate field draws, and
-* Steps.agrees, diagonal and later match the actual effect of each
-  adjustment to the mask word.
+* the draw labels and normalized readings match Block.inputs,
+* Steps.agrees identifies the repacked outputs on mask differences,
+* Steps.opens and fixed give interpolation preserving later answers,
+* Steps.column and silent give the effect of each explicit Fold.move.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -117,7 +117,12 @@ The local rank argument below is independent of the low coefficients.
 #print Query.Block
 #print Query.Fold.recovery
 #print Query.Fold.Corrections
-#print Query.Pivots
+#print Query.Fold.pair
+#print Query.Fold.move
+#print Query.Block.source
+#print Query.Block.background
+#print Query.Block.inputs
+#print Query.translate
 #print Query.Steps
 #print Query.output
 #print Crossing.deficient
@@ -152,7 +157,8 @@ checked placement supplies the required bridge equation.
 #check Crossing.Leading.independent
 #check Query.Fold.pencils
 #check Query.Fold.rankLoss
-#check Query.Pivots.uniform
+#check Query.Fold.move_effect
+#check Query.uniform
 #check Query.Block.failure
 #check Crossing.Isolated.nonzero
 #check Crossing.Pencils.doubled
@@ -191,7 +197,7 @@ run_cmd auditAxioms [
   ``Stage.opened_known, ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
-  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Pivots.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.move_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

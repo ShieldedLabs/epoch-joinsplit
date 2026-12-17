@@ -1,6 +1,6 @@
 import Privacy.Coverage
 import Privacy.Backwards
-import Privacy.Folds
+import Privacy.Local
 
 /-!
 # A local rank test for each fold
@@ -55,22 +55,6 @@ private theorem output_size (keep : Finset Index) :
     Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
   output_size_aux F ↥keep
 
-/-- The positions determine the compensating coefficients. The protocol
-must identify the local coins and their pivots before any refusals.
-The fold dimensions, functionals and minors are derived below. -/
-structure Block (n : ℕ) (i : Fin 13) where
-  corrections : (Fold.recovery i).Corrections
-  inputs : Crossing.Input n → Crossing.Input (Fold.recovery i).size
-  pivots : Pivots inputs
-
-def Block.system {i} (b : Block n i) := Fold.matrix i b.corrections
-def Block.bad {i} (b : Block n i) := Crossing.deficient b.system
-
-theorem Block.failure {i} (b : Block n i) :
-    (Draw.uniform (Fin n → F)).prob (fun z => b.bad (b.inputs z)) ≤ (2:ℝ)^19 / 2^256 := by
-  rw [b.pivots.uniform b.bad]
-  exact Fold.rankLoss i b.corrections
-
 structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) → Bool) (c : Claim) where
   encoders : ∀ z, Encoders (plan z)
   keep : Finset Index
@@ -79,11 +63,12 @@ structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) �
   fold : ∀ i : Fin 13, Block n i
   steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (plan z) keep)
     (r := fun i => (Fold.recovery i).forms) (d := fun i => (Fold.recovery i).free)
-    (fun i => (fold i).system ((fold i).inputs z)))
+    (fun i => (fold i).system ((fold i).inputs plan z))
+    (fun i j => Fold.move i (fold i).corrections j (plan z)))
 
 theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool}
     {c : Claim} (cert : Certificate plan release c) (z) (pass : release z = true)
-    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs z)) : Fill (plan z) cert.keep := by
+    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs plan z)) : Fill (plan z) cert.keep := by
   intro y a
   obtain ⟨steps⟩ := cert.steps z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
@@ -97,7 +82,7 @@ theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → 
 /-!
 ## Human review · constructing the thirteen blocks
 
-Check the corrections, Pivots and Steps against the sender. Lean constructs
+Check the corrections, draw labels and Steps against the sender. Lean constructs
 the local matrices and proves the required minors and probability bound.
 No rank or nonvanishing assumption is needed for the OOD or sumcheck forms.
 
@@ -136,8 +121,8 @@ slots. Reserve uses monomial coefficients. The degree-ordered basis
 change is triangular with nonzero diagonal, so prescribe the high k
 and interpolate the low t. Lift a change through earlier folds using
 only their even slots, dividing by 1+r each time. These are the changes
-in Steps.adjust. Their exit is zero except at the last fold, where the
-terminal word is a direct coordinate. This gives Steps.later.
+in Steps.interpolate. Their exit is zero except at the last fold, where the
+terminal word is a direct coordinate. This gives Steps.fixed.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
@@ -202,23 +187,27 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors in read. This gives the OOD part of Steps.diagonal.
+by these factors in read. This gives the OOD part of Steps.column.
 
-### Recovering the input pivots
+### Why the local inputs are uniform
 
-Take the retained OOD coordinates first. Then take the two sumcheck
-forms in order. Their variable parts have weights
-r Q₀/(1+r) and (Q₀+Q₁)/(1+r) on V. Conditional on all coins except
-the public mask weights, each active coefficient of Q has a distinct
-original marked preimage. It has nonzero multiplier α times the product
-of preceding even fold weights. Mixes add fixed offsets. Pick the
-even ancestors of Q₀ and Q₁ at the leading indices of W. Each first
-form entry recovers its Q₀ pivot because all compensators use unpicked
-indices. Given Q₀ the second recovers Q₁. If α or a necessary fold
-factor vanishes, copy these same pivot weights directly instead. This
-choice depends only on the other scalar draws. That is Pivots.recover
-on the entire tape before any refusal.
-Neither independence across folds nor uniformity after release is used.
+At fixed exit the two sumcheck forms on V have weights r Q₀/(1+r)
+and (Q₀+Q₁)/(1+r). In read, scale the first by (1+r)/r. Multiply
+the second by 1+r and add the scaled first. This gives Q₀ and Q₁.
+Divide both by α times Fold.gain, the product of earlier even weights.
+
+Check the draw labels and the following identity for Steps.column.
+Each chosen weight enters Q at its leading index via the even ancestors
+in Fold.pair. Its multiplier is exactly α times Fold.gain. The compensators
+use only unselected indices. The OOD and link mixes add fixed terms.
+Thus each normalized reading of a free direction is its selected weight
+plus Block.background evaluated with all selected weights erased.
+
+Lean proves distinctness of the marked addresses and uniformity of
+this translation on the entire tape. The OOD coordinates are unchanged.
+No conditioning on release or independence between folds is needed.
+Fold.move uses the same addresses for the private changes. Check their
+effect on this fold and later ones in Steps.column and Steps.silent.
 
 ### Where the human rank argument ends
 
@@ -229,8 +218,8 @@ correction can touch another pivot.
 
 Lean checks the thirteen lists of leading indices from the schedule
 and proves a nonzero doubled minor exists for each scalar. See Fold.valid,
-Leading.independent and Fold.rankLoss. Block.failure uses the pivot identities to
-transport the bound to actual field draws.
+Leading.independent and Fold.rankLoss. Block.failure transfers the bound
+to the translated inputs on the public tape.
 -/
 
 private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.shape.depth}
@@ -291,9 +280,9 @@ theorem Certificate.exception (cert : Certificate plan release c) :
     (Draw.uniform (Fin n → F)).prob (fun z => release z = true ∧ ¬(plan z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
   let d := Draw.uniform (Fin n → F)
-  let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs z)
+  let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs plan z)
   have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=
-    (cert.fold i).failure
+    (cert.fold i).failure plan
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
   by_contra! no

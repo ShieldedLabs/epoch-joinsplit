@@ -67,12 +67,20 @@ and preserves the other. [Form.pencils](../../verification/Privacy/Pencils.lean)
 uses distinct unit vectors for the other readings. This proves existence
 of the required minors without a supplied determinant or a sampled tape.
 
+[Lift](../../verification/Privacy/Lift.lean) identifies distinct marked
+addresses for both endpoints. [Local](../../verification/Privacy/Local.lean)
+uses them to construct changes that fix the fold exit and identify the
+selected public weights. Each normalized sumcheck coordinate is modeled
+as one selected weight plus a shift computed with the selected weights
+zeroed. [Translation](../../verification/Privacy/Translation.lean) proves
+these inputs are uniform before refusal, even when the shift depends on
+the OOD points. [Backwards](../../verification/Privacy/Backwards.lean)
+combines individual changes into a global solution.
+
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still needs the corrections that preserve the direct readings, the
-recovery of fresh input coins, and the local effect of each mask change.
-[Backwards.lean](../../verification/Privacy/Backwards.lean) derives
-uniformity and the global solution from those identities. The sender
-must also match the encoders and replay equations. The
+still needs the sender's draw labels, interpolation, low corrections and
+proof that the normalized readings respond to these changes as specified.
+The sender must also match the encoders and replay equations. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.
 
