@@ -4,17 +4,12 @@
 //! Summation commutes with the binary-linear switch. For a short run we use
 //! the one shared L_rho table. A frequently reused profile warrants compiling
 //! the entire map from a to the packed coefficient.
-use super::{algebra::EncodedOmega, profile::TileScratch, *};
+use super::{algebra::EncodedOmega, *};
 use crate::{
-    field::{PrecompR, apply_u64_byte_table, build_byte_table, build_u64_byte_table},
-    r1cs::{ColumnUses, CopyColumn},
+    field::{PrecompR, build_byte_table},
+    r1cs::CopyColumn,
 };
-use std::cell::RefCell;
 use std::sync::OnceLock;
-
-// Amortize the 128-bit transpose, polynomial product and byte table
-// over the full run. The M4 crossover is about 2K lane evaluations.
-const DIRECT_LANES: usize = 2048;
 
 struct Switch {
     ft: &'static FrobTables,
@@ -40,18 +35,16 @@ impl Switch {
     /// factor for invocation i. By binary linearity, we can tabulate
     /// x -> sum_i w[i] L_rho(alpha[i] * x) and apply it to each local
     /// lane before multiplying by the low factor for word p.
-    #[allow(clippy::too_many_arguments)]
     fn repeated_frame(
         &self,
         tiles: &[Tile],
         base: usize,
-        stride: usize,
         alpha: &[F128],
         h: &[F128],
-        low: &[F128],
-        high: &[F128],
-        table: &mut [[F128; 256]; 16],
+        axes: &EqAxes,
     ) -> F128 {
+        let EqAxes { low, high } = axes;
+        let stride = low.len();
         let first = base / stride;
         let offset = base % stride;
         // Column b sums w[i] over invocations with bit b set in alpha[i].
@@ -62,40 +55,25 @@ impl Switch {
             (a, h[addr / high.len()].mul(high[addr % high.len()]))
         }));
         let image = tower_poly_mul_adj(&columns, &self.encoded);
-        fill_byte_table(&image, table);
-        let tbl: &[[F128; 256]; 16] = table;
-        let eval_tile = |lanes: &[F128; 128]| {
-            let mut coeff = UnredAcc::default();
-            for (&d, &tau) in lanes.iter().zip(&self.ft.tau) {
-                if d != F128::ZERO {
-                    coeff.mac(tau, apply_byte_table(tbl, d));
-                }
-            }
-            coeff.reduce()
-        };
-        if tiles.len() >= 128 && rayon::current_num_threads() > 1 {
-            tiles
-                .par_iter()
-                .with_min_len(16)
-                .map(|(p, lanes)| {
-                    let w = low[offset + p];
-                    if w == F128::ZERO {
-                        F128::ZERO
-                    } else {
-                        w.mul(eval_tile(lanes))
-                    }
-                })
-                .reduce(|| F128::ZERO, F128::xor)
-        } else {
-            let mut sum = UnredAcc::default();
-            for (p, lanes) in tiles {
+        let table = build_byte_table(&image);
+        tiles
+            .par_iter()
+            .with_min_len(16)
+            .fold(UnredAcc::default, |mut sum, (p, lanes)| {
                 let w = low[offset + p];
                 if w != F128::ZERO {
-                    sum.mac(w, eval_tile(lanes));
+                    let mut coeff = UnredAcc::default();
+                    for (&d, &tau) in lanes.iter().zip(&self.ft.tau) {
+                        if d != F128::ZERO {
+                            coeff.mac(tau, apply_byte_table(&table, d));
+                        }
+                    }
+                    sum.mac(w, coeff.reduce());
                 }
-            }
-            sum.reduce()
-        }
+                sum
+            })
+            .map(|sum| sum.reduce())
+            .reduce(|| F128::ZERO, F128::xor)
     }
 
     /// Each pair consists of the profile scale and the corresponding
@@ -108,52 +86,13 @@ impl Switch {
         pairs: impl Iterator<Item = (F128, F128)>,
     ) -> F128 {
         let mut sum = UnredAcc::default();
+        // Amortize the 128-bit transpose, polynomial product and byte table
+        // over the full run. The M4 crossover is about 2K lane evaluations.
+        const DIRECT_LANES: usize = 2048;
         if count * lanes.len() <= DIRECT_LANES {
             let dual = &self.ft.tau[start..start + lanes.len()];
-            for (a, weight) in pairs {
+            pairs.for_each(|(a, weight)| {
                 if a == F128::ZERO || weight == F128::ZERO {
-                    continue;
-                }
-                let a_pre = PrecompR::new(a);
-                let mut coeff = UnredAcc::default();
-                for (&d, &tau) in lanes.iter().zip(dual) {
-                    if d != F128::ZERO {
-                        coeff.mac(tau, apply_byte_table(&self.common, a_pre.mul(d)));
-                    }
-                }
-                sum.mac(weight, coeff.reduce());
-            }
-        } else {
-            let mut tile = [F128::ZERO; 128];
-            tile[start..start + lanes.len()].copy_from_slice(lanes);
-            let image = tower_poly_mul_adj(&self.ft.dual_bit_columns(&tile), &self.encoded);
-            TLS_BYTE_TBL.with(|cell| {
-                let mut table = cell.borrow_mut();
-                fill_byte_table(&image, &mut table);
-                for (a, weight) in pairs {
-                    sum.mac(weight, apply_byte_table(&table, a));
-                }
-            });
-        }
-        sum.reduce()
-    }
-
-    /// Specialized internal-iteration contraction for a compiled copy column.
-    fn contract_column(
-        &self,
-        start: usize,
-        lanes: &[F128],
-        uses: &ColumnUses<'_>,
-        ports: &[F128],
-        weight: impl Fn(usize) -> F128,
-    ) -> F128 {
-        let mut sum = UnredAcc::default();
-        if uses.len() * lanes.len() <= DIRECT_LANES {
-            let dual = &self.ft.tau[start..start + lanes.len()];
-            uses.for_each_pair(|p, m| {
-                let a = ports[p];
-                let w = weight(m);
-                if a == F128::ZERO || w == F128::ZERO {
                     return;
                 }
                 let a_pre = PrecompR::new(a);
@@ -163,7 +102,7 @@ impl Switch {
                         coeff.mac(tau, apply_byte_table(&self.common, a_pre.mul(d)));
                     }
                 }
-                sum.mac(w, coeff.reduce());
+                sum.mac(weight, coeff.reduce());
             });
         } else {
             let mut tile = [F128::ZERO; 128];
@@ -172,8 +111,8 @@ impl Switch {
             TLS_BYTE_TBL.with(|cell| {
                 let mut table = cell.borrow_mut();
                 fill_byte_table(&image, &mut table);
-                uses.for_each_pair(|p, m| {
-                    sum.mac(weight(m), apply_byte_table(&table, ports[p]));
+                pairs.for_each(|(a, weight)| {
+                    sum.mac(weight, apply_byte_table(&table, a));
                 });
             });
         }
@@ -181,10 +120,15 @@ impl Switch {
     }
 }
 
+struct EqAxes {
+    low: Vec<F128>,
+    high: Vec<F128>,
+}
+
 /// Marginalize `eq` along a power-of-two stride in one pass.
 /// Each factor sums to one even for Boolean challenges, so neither division
 /// nor a pivot is needed.
-fn marginalize_eq(eq: &[F128], stride: usize) -> (Vec<F128>, Vec<F128>) {
+fn marginalize_eq(eq: &[F128], stride: usize) -> EqAxes {
     let mut low = vec![F128::ZERO; stride];
     let high: Vec<_> = eq
         .chunks_exact(stride)
@@ -197,38 +141,7 @@ fn marginalize_eq(eq: &[F128], stride: usize) -> (Vec<F128>, Vec<F128>) {
             h_acc
         })
         .collect();
-    (low, high)
-}
-
-thread_local! {
-    static TLS_EVAL_SCRATCH: RefCell<(Option<TileScratch>, Option<Box<[[F128; 256]; 16]>>)> =
-        RefCell::new((None, None));
-}
-
-/// Temporarily take the thread-local scratch and byte table so nested Rayon
-/// work-stealing on the same thread never hits a re-entrant `RefCell` borrow.
-fn with_eval_scratch<R>(
-    circuit: &CircuitLayout,
-    f: impl FnOnce(&mut TileScratch, &mut [[F128; 256]; 16]) -> R,
-) -> R {
-    let (mut scratch_opt, mut table_opt) = TLS_EVAL_SCRATCH.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        (slot.0.take(), slot.1.take())
-    });
-    let scratch = scratch_opt.get_or_insert_with(TileScratch::new);
-    scratch.ensure_circuit(circuit);
-    let table = table_opt.get_or_insert_with(|| Box::new([[F128::ZERO; 256]; 16]));
-    let out = f(scratch, table);
-    TLS_EVAL_SCRATCH.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.0.is_none() {
-            slot.0 = scratch_opt;
-        }
-        if slot.1.is_none() {
-            slot.1 = table_opt;
-        }
-    });
-    out
+    EqAxes { low, high }
 }
 
 pub(crate) fn contract(
@@ -252,13 +165,13 @@ pub(crate) fn contract(
     };
     let switch = Switch::new(rho);
     let ctx = LaneContext::new(func);
-    let w_table = build_u64_byte_table(&func.lane_weights);
-    let local_eq: [OnceLock<Vec<F128>>; 32] = std::array::from_fn(|_| OnceLock::new());
-    let eq_axes: [OnceLock<(Vec<F128>, Vec<F128>)>; 32] = std::array::from_fn(|_| OnceLock::new());
+    // A packet prefix and a stride each depend only on their log size.
+    // Keep the tables local to this challenge point.
+    let local_eq = [const { OnceLock::new() }; usize::BITS as usize];
+    let eq_axes = [const { OnceLock::new() }; usize::BITS as usize];
 
-    // Dispatch heaviest groups first (`rev().with_max_len(1)`) so large chips
-    // at the tail of `circuit.groups` start immediately across all workers,
-    // while each worker reuses its thread-local scratch without page-fault churn.
+    // Start with the larger Recovery groups. Scratch belongs to a Rayon
+    // job, so no worker retains a frame's tiles after verification.
     let frames = || {
         circuit
             .groups
@@ -266,61 +179,57 @@ pub(crate) fn contract(
             .rev()
             .with_max_len(1)
             .map(|g| {
-                with_eval_scratch(circuit, |scratch, table| {
-                    let chip = &circuit.defs[g.chip_idx];
-                    let cp = chip.packet_log as usize;
-                    let local = local_eq[cp].get_or_init(|| eq_table(&func.pkt_point[..cp]));
-                    let alpha = eq_range(&func.pkt_point[cp..], g.packet_base >> cp, g.invocations);
-                    let prof = ctx.transpose(chip, local, scratch);
-                    for (words, len) in [(prof.whole64_words, 64), (prof.lo32_words, 32)] {
-                        for (word, scale) in words {
-                            let first = word % 2 * 64;
-                            let lane = &mut scratch.tile_mut(word / 2)[first..first + len];
-                            for (v, &w) in lane.iter_mut().zip(&func.lane_weights) {
-                                *v = v.xor(scale.mul(w));
-                            }
+                let chip = &circuit.defs[g.chip_idx];
+                let cp = chip.packet_log as usize;
+                let local = local_eq[cp].get_or_init(|| eq_table(&func.pkt_point[..cp]));
+                let alpha = eq_range(&func.pkt_point[cp..], g.packet_base >> cp, g.invocations);
+                let (prof, mut frame) = ctx.transpose(chip, local);
+                for (words, len) in [(prof.whole64_words, 64), (prof.lo32_words, 32)] {
+                    for (word, scale) in words {
+                        let first = word % 2 * 64;
+                        let lane = &mut frame.tile_mut(word / 2)[first..first + len];
+                        for (v, &w) in lane.iter_mut().zip(&func.lane_weights) {
+                            *v = v.xor(scale.mul(w));
                         }
                     }
-                    let unit = if prof.d_pin0 == F128::ZERO {
-                        F128::ZERO
-                    } else {
-                        let scale = alpha.iter().copied().fold(F128::ZERO, F128::xor);
-                        switch.contract(0, &[prof.d_pin0], 1, std::iter::once((scale, weight(0))))
-                    };
-                    let base = g.word_base / 2;
-                    let stride = chip.word_stride() / 2;
-                    let tiles = scratch.active_words();
-                    // Amortize one table over the group's local tiles. Retain the
-                    // wordwise fallback for public offsets, tiny chips and
-                    // addresses that cross a stride boundary.
-                    if tiles.len() >= 8
-                        && base >= public.len()
-                        && stride <= eq.len()
-                        && base % stride + chip.used_words.div_ceil(2) <= stride
-                    {
-                        let (low, high) = eq_axes[stride.ilog2() as usize]
-                            .get_or_init(|| marginalize_eq(eq, stride));
-                        return unit.xor(
-                            switch.repeated_frame(tiles, base, stride, &alpha, h, low, high, table),
-                        );
-                    }
-                    let body = tiles
-                        .par_iter()
-                        .with_min_len(8)
-                        .map(|(p, d)| {
-                            switch.contract(
-                                0,
-                                d,
-                                alpha.len(),
-                                alpha
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, &a)| (a, weight(base + i * stride + p))),
-                            )
-                        })
-                        .reduce(|| F128::ZERO, F128::xor);
-                    unit.xor(body)
-                })
+                }
+                let unit = if prof.d_pin0 == F128::ZERO {
+                    F128::ZERO
+                } else {
+                    let scale = alpha.iter().copied().fold(F128::ZERO, F128::xor);
+                    switch.contract(0, &[prof.d_pin0], 1, std::iter::once((scale, weight(0))))
+                };
+                let base = g.word_base / 2;
+                let stride = chip.word_stride() / 2;
+                let tiles = frame.active_words();
+                // Amortize one table over the group's local tiles. Retain the
+                // wordwise fallback for public offsets, tiny chips and
+                // addresses that cross a stride boundary.
+                if tiles.len() >= 8
+                    && base >= public.len()
+                    && stride <= eq.len()
+                    && base % stride + chip.used_words.div_ceil(2) <= stride
+                {
+                    let axes =
+                        eq_axes[stride.ilog2() as usize].get_or_init(|| marginalize_eq(eq, stride));
+                    return unit.xor(switch.repeated_frame(tiles, base, &alpha, h, axes));
+                }
+                let body = tiles
+                    .par_iter()
+                    .with_min_len(8)
+                    .map(|(p, d)| {
+                        switch.contract(
+                            0,
+                            d,
+                            alpha.len(),
+                            alpha
+                                .iter()
+                                .enumerate()
+                                .map(|(i, &a)| (a, weight(base + i * stride + p))),
+                        )
+                    })
+                    .reduce(|| F128::ZERO, F128::xor);
+                unit.xor(body)
             })
             .reduce(|| F128::ZERO, F128::xor)
     };
@@ -337,21 +246,21 @@ pub(crate) fn contract(
             .map(|(kind, uses)| match kind {
                 CopyColumn::Run { source, lane, len } => {
                     let first = lane as usize;
-                    let v = switch.contract_column(
+                    let v = switch.contract(
                         source as usize,
                         &func.lane_weights[first..first + len as usize],
-                        &uses,
-                        &ports,
-                        weight,
+                        uses.len(),
+                        uses.pairs().map(|(p, m)| (ports[p], weight(m))),
                     );
                     (v, F128::ZERO)
                 }
                 CopyColumn::Unit(mask) => {
                     // All unit terms address bit zero of the public unit word, so
                     // their scaled weights sum before the single L_rho switch.
-                    let d = apply_u64_byte_table(&w_table, mask);
-                    let mut a = F128::ZERO;
-                    uses.for_each_pair(|p, _| a = a.xor(ports[p]));
+                    let d = ctx.lane_sum(mask);
+                    let a = uses
+                        .pairs()
+                        .fold(F128::ZERO, |sum, (p, _)| sum.xor(ports[p]));
                     (F128::ZERO, a.mul(d))
                 }
             })
@@ -384,7 +293,6 @@ mod tests {
             .into_iter()
             .map(|p| (p, std::array::from_fn(|j| x(128 * p + j))))
             .collect();
-        let mut table = Box::new([[F128::ZERO; 256]; 16]);
         // Start near a block boundary, with a nonzero local offset. Include
         // Boolean coordinates so some low and high factors vanish exactly.
         for point in [
@@ -401,7 +309,7 @@ mod tests {
                 (16, 24),
                 (64, 63),
             ] {
-                let (low, high) = marginalize_eq(&eq, stride);
+                let axes = marginalize_eq(&eq, stride);
                 let base = eq.len() - stride + 3;
                 let h: Vec<_> = (0..=n).map(|i| x(i + 100)).collect();
                 let alpha: Vec<_> = (0..n).map(|i| x(i + 200)).collect();
@@ -413,8 +321,7 @@ mod tests {
                     acc.xor(switch.contract(0, lanes, n, pairs))
                 });
                 assert_eq!(
-                    switch
-                        .repeated_frame(&tiles, base, stride, &alpha, &h, &low, &high, &mut table),
+                    switch.repeated_frame(&tiles, base, &alpha, &h, &axes),
                     expected
                 );
             }
@@ -449,8 +356,9 @@ mod tests {
         }
     }
 
-    /// Reference implementation of the previous verifier contraction using
-    /// `LaneContext::transpose`, wordwise `Switch::contract`, and `ColumnUses::pairs`.
+    /// Materialize the coefficients with the prover's independent port walk,
+    /// then evaluate the terminal functional directly. The witness only affects
+    /// the prover's initial claim, which this check discards.
     fn reference_contract(
         circuit: &CircuitLayout,
         func: &PublicFunctional,
@@ -459,87 +367,19 @@ mod tests {
         h: &[F128],
         eq: &[F128],
     ) -> F128 {
-        let e = eq.len().ilog2();
-        let mask = eq.len() - 1;
-        let weight = |m: usize| {
-            if m < public.len() {
-                eq[mask].mul(public[m])
+        let witness = PhaseBuffer::zeroed_field(circuit.num_words() / 2);
+        let (_, prepared) = prepare_frobenius(circuit, WitnessView::dense(&witness), func, true);
+        let coefficients = prepared.finish(rho, true);
+        let mut sum = UnredAcc::default();
+        for (m, &coefficient) in coefficients.iter().enumerate() {
+            let weight = if m < public.len() {
+                public[m].mul(eq[eq.len() - 1])
             } else {
-                h[m >> e].mul(eq[m & mask])
-            }
-        };
-        let switch = Switch::new(rho);
-        let ctx = LaneContext::new(func);
-        let mut scratch = TileScratch::new();
-        scratch.ensure_circuit(circuit);
-        let mut total = F128::ZERO;
-        for g in &circuit.groups {
-            let chip = &circuit.defs[g.chip_idx];
-            let cp = chip.packet_log as usize;
-            let local = eq_table(&func.pkt_point[..cp]);
-            let alpha = eq_range(&func.pkt_point[cp..], g.packet_base >> cp, g.invocations);
-            let prof = ctx.transpose(chip, &local, &mut scratch);
-            for (words, len) in [(prof.whole64_words, 64), (prof.lo32_words, 32)] {
-                for (word, scale) in words {
-                    let first = word % 2 * 64;
-                    let lane = &mut scratch.tile_mut(word / 2)[first..first + len];
-                    for (v, &w) in lane.iter_mut().zip(&func.lane_weights) {
-                        *v = v.xor(scale.mul(w));
-                    }
-                }
-            }
-            if prof.d_pin0 != F128::ZERO {
-                let scale = alpha.iter().copied().fold(F128::ZERO, F128::xor);
-                total = total.xor(switch.contract(
-                    0,
-                    &[prof.d_pin0],
-                    1,
-                    std::iter::once((scale, weight(0))),
-                ));
-            }
-            let base = g.word_base / 2;
-            let stride = chip.word_stride() / 2;
-            for (p, d) in scratch.active_words() {
-                total = total.xor(
-                    switch.contract(
-                        0,
-                        d,
-                        alpha.len(),
-                        alpha
-                            .iter()
-                            .enumerate()
-                            .map(|(i, &a)| (a, weight(base + i * stride + p))),
-                    ),
-                );
-            }
-        }
-        let ports = eq_table_scaled(&func.port_point, func.delta);
-        for (kind, uses) in circuit.ports.columns().expect("compiled copy columns") {
-            let v = match kind {
-                CopyColumn::Run { source, lane, len } => {
-                    let first = lane as usize;
-                    switch.contract(
-                        source as usize,
-                        &func.lane_weights[first..first + len as usize],
-                        uses.len(),
-                        uses.pairs().map(|(p, m)| (ports[p], weight(m))),
-                    )
-                }
-                CopyColumn::Unit(mut mask) => {
-                    let mut d = F128::ZERO;
-                    while mask != 0 {
-                        d = d.xor(func.lane_weights[mask.trailing_zeros() as usize]);
-                        mask &= mask - 1;
-                    }
-                    let a = uses
-                        .pairs()
-                        .fold(F128::ZERO, |acc, (p, _)| acc.xor(ports[p]));
-                    switch.contract(0, &[d], 1, std::iter::once((a, weight(0))))
-                }
+                h[m / eq.len()].mul(eq[m % eq.len()])
             };
-            total = total.xor(v);
+            sum.mac(coefficient, weight);
         }
-        total
+        sum.reduce()
     }
 
     #[test]
@@ -550,12 +390,6 @@ mod tests {
         let masks =
             crate::outer::MaskSchedule::build(crate::outer::WORD_LOG, &crate::outer::mask_specs())?;
         let _layout = crate::composition::CompositionLayout::compile(&mut circuit, &masks)?;
-        for (_, uses) in circuit.ports.columns().unwrap() {
-            let expected: Vec<_> = uses.pairs().collect();
-            let mut got = Vec::with_capacity(expected.len());
-            uses.for_each_pair(|p, m| got.push((p, m)));
-            assert_eq!(got, expected);
-        }
         let x = |i: u64| {
             let a = (i + 1).wrapping_mul(0x517cc1b727220a95);
             F128::new(a, a.rotate_left(17))
@@ -563,10 +397,12 @@ mod tests {
         let public: Vec<_> = (0..circuit.public_words / 2)
             .map(|i| x(i as u64 + 11))
             .collect();
-        let h: Vec<_> = (0..crate::outer::TERMINAL)
-            .map(|i| x(i as u64 + 500))
-            .collect();
-        for boolean in [false, true] {
+        // A shorter EQ table forces the wordwise fallback for large strides.
+        for (boolean, fold_count) in [
+            (false, masks.total_folds),
+            (true, masks.total_folds),
+            (true, 5),
+        ] {
             let coord = |i: usize| {
                 if boolean && i % 2 == 0 {
                     if i % 4 == 0 { F128::ZERO } else { F128::ONE }
@@ -585,7 +421,7 @@ mod tests {
                 delta: x(203),
             };
             let rho = std::array::from_fn(|i| x(i as u64 + 300));
-            let folds: Vec<_> = (0..masks.total_folds)
+            let folds: Vec<_> = (0..fold_count)
                 .map(|i| {
                     if boolean && i % 2 == 0 {
                         if i % 4 == 0 { F128::ZERO } else { F128::ONE }
@@ -595,46 +431,15 @@ mod tests {
                 })
                 .collect();
             let eq = crate::eq::eq_table_boolean(&folds);
+            let h: Vec<_> = (0..circuit.num_words() / 2 / eq.len())
+                .map(|i| x(i as u64 + 500))
+                .collect();
             let expected = reference_contract(&circuit, &func, &rho, &public, &h, &eq);
             assert_eq!(contract(&circuit, &func, &rho, &public, &h, &eq), expected);
             let single = crate::composition::build_qos_pool(1)
                 .install(|| contract(&circuit, &func, &rho, &public, &h, &eq));
             assert_eq!(single, expected);
         }
-        // Also exercise the `stride > eq.len()` fallback path on the full circuit.
-        let func = PublicFunctional {
-            lane_weights: std::array::from_fn(|i| x(i as u64 + 100)),
-            pkt_point: (0..circuit.packet_log as usize)
-                .map(|i| {
-                    if i % 2 == 0 {
-                        F128::ONE
-                    } else {
-                        x(i as u64 + 7)
-                    }
-                })
-                .collect(),
-            port_point: (0..circuit.port_log as usize)
-                .map(|i| {
-                    if i % 2 == 0 {
-                        F128::ZERO
-                    } else {
-                        x(i as u64 + 9)
-                    }
-                })
-                .collect(),
-            beta: x(201),
-            gamma: x(202),
-            delta: x(203),
-        };
-        let rho = std::array::from_fn(|i| x(i as u64 + 300));
-        let small_eq = crate::eq::eq_table_boolean(&[F128::ONE, F128::ZERO, x(9), x(10), x(11)]);
-        let big_h: Vec<_> = (0..(circuit.num_words() / 2) / small_eq.len())
-            .map(|i| x(i as u64 + 900))
-            .collect();
-        assert_eq!(
-            contract(&circuit, &func, &rho, &public, &big_h, &small_eq),
-            reference_contract(&circuit, &func, &rho, &public, &big_h, &small_eq)
-        );
         Ok(())
     }
 }

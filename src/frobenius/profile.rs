@@ -1,9 +1,9 @@
 //! Transpose a frame's operand programs into a shared local profile.
 //! Both the prover and the verifier use the same lane ordering and factors.
-use super::PublicFunctional;
+use super::{EMPTY_TILE, PublicFunctional, Tile};
 use crate::field::{F128, PrecompR, UnredAcc, apply_u64_byte_table, build_u64_byte_table};
 use crate::phase_buffer::PhaseBuffer;
-use crate::r1cs::circuit::{ChipDef, CircuitLayout};
+use crate::r1cs::circuit::ChipDef;
 
 struct LaneTable {
     factor: F128,
@@ -14,6 +14,11 @@ struct LaneTable {
 pub(super) struct LaneContext([LaneTable; 3]);
 
 impl LaneContext {
+    /// The first operand table contains the unscaled lane weights.
+    pub(super) fn lane_sum(&self, mask: u64) -> F128 {
+        apply_u64_byte_table(&self.0[0].table, mask)
+    }
+
     pub(super) fn new(func: &PublicFunctional) -> Self {
         Self([F128::ONE, func.beta, func.gamma].map(|factor| {
             let weights = if factor == F128::ONE {
@@ -30,107 +35,45 @@ impl LaneContext {
     }
 }
 
-/// Reuse active tiles and reset only the entries touched by the previous group.
-pub(super) struct TileScratch {
-    index_of: Vec<u32>,
-    items: PhaseBuffer<(usize, [F128; 128])>,
-    active_len: usize,
-    w64_acc: Vec<F128>,
-    lo32_acc: Vec<F128>,
+/// Tiles for one frame group, packed in first-use order. The frame's
+/// word count bounds the number of distinct tiles before the walk starts.
+pub(super) struct FrameTiles {
+    index_of: Vec<usize>,
+    items: PhaseBuffer<Tile>,
+    len: usize,
 }
 
-impl TileScratch {
-    pub(super) fn new() -> Self {
+impl FrameTiles {
+    fn new(chip: &ChipDef) -> Self {
+        let capacity = chip.used_words.div_ceil(2);
         Self {
-            index_of: Vec::new(),
-            items: Default::default(),
-            active_len: 0,
-            w64_acc: Vec::new(),
-            lo32_acc: Vec::new(),
-        }
-    }
-
-    pub fn ensure_circuit(&mut self, circuit: &CircuitLayout) {
-        let max_used = circuit.defs.iter().map(|d| d.used_words).max().unwrap_or(0);
-        let max_p = max_used.div_ceil(2);
-        for &(p, _) in &self.items[..self.active_len] {
-            if p < self.index_of.len() {
-                self.index_of[p] = u32::MAX;
-            }
-        }
-        self.active_len = 0;
-        if self.index_of.len() < max_p {
-            self.index_of.resize(max_p, u32::MAX);
-        }
-        if self.w64_acc.len() < max_used {
-            self.w64_acc.resize(max_used, F128::ZERO);
-        }
-        if self.lo32_acc.len() < max_used {
-            self.lo32_acc.resize(max_used, F128::ZERO);
+            index_of: vec![usize::MAX; capacity],
+            items: PhaseBuffer::filled(capacity, EMPTY_TILE),
+            len: 0,
         }
     }
 
     #[inline]
-    fn begin_chip(&mut self, used_words: usize) {
-        for &(p, _) in &self.items[..self.active_len] {
-            self.index_of[p] = u32::MAX;
+    pub(super) fn tile_mut(&mut self, p: usize) -> &mut [F128; 128] {
+        let slot = &mut self.index_of[p];
+        if *slot == usize::MAX {
+            *slot = self.len;
+            self.items[self.len].0 = p;
+            self.len += 1;
         }
-        self.active_len = 0;
-        self.w64_acc[..used_words].fill(F128::ZERO);
-        self.lo32_acc[..used_words].fill(F128::ZERO);
+        &mut self.items[*slot].1
     }
 
-    #[inline]
-    pub fn tile_mut(&mut self, p: usize) -> &mut [F128; 128] {
-        let idx = self.index_of[p];
-        if idx == u32::MAX {
-            let new_idx = self.active_len;
-            self.active_len += 1;
-            self.index_of[p] = new_idx as u32;
-            if new_idx == self.items.len() {
-                self.items
-                    .resize((2 * new_idx).max(4), (0, [F128::ZERO; 128]));
-            }
-            self.items[new_idx] = (p, [F128::ZERO; 128]);
-            &mut self.items[new_idx].1
-        } else {
-            &mut self.items[idx as usize].1
-        }
-    }
-
-    #[inline]
-    pub fn active_words(&self) -> &[(usize, [F128; 128])] {
-        &self.items[..self.active_len]
+    pub(super) fn active_words(&self) -> &[Tile] {
+        &self.items[..self.len]
     }
 }
 
-/// Structured chip-local metadata (`whole64`, `lo32`, `d_pin0`), while active `F128` residual tiles
-/// stay borrowed in place inside `TileScratch::active_words()` with zero `2 KiB` moves or sorts.
+/// Shared word profiles and the contribution of the public unit bit.
 pub(super) struct StructuredLocalMeta {
     pub whole64_words: Vec<(usize, F128)>,
     pub lo32_words: Vec<(usize, F128)>,
     pub d_pin0: F128,
-}
-
-fn local_meta(chip: &ChipDef, scratch: &TileScratch, d_pin0: F128) -> StructuredLocalMeta {
-    let whole64_words = scratch.w64_acc[..chip.used_words]
-        .iter()
-        .copied()
-        .enumerate()
-        .filter(|&(_, v)| v != F128::ZERO)
-        .collect();
-    let lo32_words = scratch.lo32_acc[..chip.used_words]
-        .iter()
-        .copied()
-        .enumerate()
-        .filter(|&(_, v)| v != F128::ZERO)
-        .collect();
-
-    StructuredLocalMeta {
-        whole64_words,
-        lo32_words,
-        d_pin0,
-    }
 }
 
 impl LaneContext {
@@ -138,9 +81,10 @@ impl LaneContext {
         &self,
         chip: &ChipDef,
         x_loc: &[F128],
-        scratch: &mut TileScratch,
-    ) -> StructuredLocalMeta {
-        scratch.begin_chip(chip.used_words);
+    ) -> (StructuredLocalMeta, FrameTiles) {
+        let mut tiles = FrameTiles::new(chip);
+        let mut whole64 = vec![F128::ZERO; chip.used_words];
+        let mut lo32 = vec![F128::ZERO; chip.used_words];
         let mut unit = UnredAcc::default();
         for (side, lanes) in [&chip.local_a, &chip.local_b, &chip.local_c]
             .into_iter()
@@ -186,13 +130,13 @@ impl LaneContext {
                     let mut bits = program.mask(t);
                     if whole(shift, bits) {
                         let weights = if bits == u64::MAX {
-                            &mut scratch.w64_acc
+                            &mut whole64
                         } else {
-                            &mut scratch.lo32_acc
+                            &mut lo32
                         };
                         weights[word] = weights[word].xor(scaled);
                     } else {
-                        let tile = scratch.tile_mut(word / 2);
+                        let tile = tiles.tile_mut(word / 2);
                         while bits != 0 {
                             let out = bits.trailing_zeros();
                             bits &= bits - 1;
@@ -203,13 +147,13 @@ impl LaneContext {
                 }
                 for t in broadcast {
                     let q = t.address as usize;
-                    let slot = &mut scratch.tile_mut(q / 128)[q % 128];
+                    let slot = &mut tiles.tile_mut(q / 128)[q % 128];
                     *slot = slot.xor(xp.mul(apply_u64_byte_table(table, program.mask(t))));
                 }
                 for map in maps {
                     let word = map.word as usize;
                     let base = (word % 2) * 64;
-                    let tile = scratch.tile_mut(word / 2);
+                    let tile = tiles.tile_mut(word / 2);
                     for (slot, &mask) in tile[base..base + 64].iter_mut().zip(&map.masks) {
                         *slot = slot.xor(xp.mul(apply_u64_byte_table(table, mask)));
                     }
@@ -217,7 +161,7 @@ impl LaneContext {
                 for t in parity {
                     let w = weight((t.address % 64) as usize);
                     let word = (t.address / 64) as usize;
-                    let tile = scratch.tile_mut(word / 2);
+                    let tile = tiles.tile_mut(word / 2);
                     let mut bits = program.mask(t);
                     while bits != 0 {
                         let bit = bits.trailing_zeros() as usize;
@@ -228,6 +172,18 @@ impl LaneContext {
                 }
             }
         }
-        local_meta(chip, scratch, unit.reduce())
+        let nonzero = |words: Vec<F128>| {
+            words
+                .into_iter()
+                .enumerate()
+                .filter(|&(_, v)| v != F128::ZERO)
+                .collect()
+        };
+        let meta = StructuredLocalMeta {
+            whole64_words: nonzero(whole64),
+            lo32_words: nonzero(lo32),
+            d_pin0: unit.reduce(),
+        };
+        (meta, tiles)
     }
 }
