@@ -3,7 +3,7 @@ use epoch_joinsplit::{
     inner::{
         InnerError, InnerPads, InnerPowConfig, InnerProof, prove_inner, verify_inner_transcript,
     },
-    r1cs::{KernelCircuit, WitnessGenerator, WitnessView, pack_witness_f128},
+    r1cs::{CircuitLayout, KernelCircuit, WitnessGenerator, WitnessView, pack_witness_f128},
     transcript::ChainedChannel,
 };
 
@@ -19,7 +19,8 @@ fn inner_transcript_and_word_claim_are_stable() -> Result<(), String> {
     let m = c.packet_log as usize;
     let pads = InnerPads::from_seed(m, &[43; 32]);
     let channel = || ChainedChannel::new([96; 32]);
-    let prove = |threads, view| {
+    let prove = |c: &CircuitLayout, threads| {
+        let view = WitnessView::dense(&dense);
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
             .build()
@@ -28,13 +29,22 @@ fn inner_transcript_and_word_claim_are_stable() -> Result<(), String> {
         let inner = pool.install(|| prove_inner(c, view, &pads, InnerPowConfig::NONE, &mut ch));
         (inner, ch.state())
     };
-    let (inner, state) = prove(1, WitnessView::dense(&dense));
-    let (other, other_state) = prove(4, WitnessView::dense(&dense));
+    let (inner, state) = prove(c, 1);
+    let (other, other_state) = prove(c, 4);
     assert_eq!(state, other_state);
     assert_eq!(inner.proof, other.proof);
     assert_eq!(inner.chals, other.chals);
     assert_eq!(inner.coefficients(), other.coefficients());
     assert_eq!(inner.v_final_honest, other.v_final_honest);
+
+    // A group without invocations contributes neither witness values nor coefficients.
+    let mut extended = c.clone();
+    let mut empty = c.groups[0];
+    empty.invocations = 0;
+    extended.groups.push(empty);
+    let (with_empty, empty_state) = prove(&extended, 4);
+    assert_eq!(state, empty_state);
+    assert_eq!(inner.coefficients(), with_empty.coefficients());
 
     // Fixed before the cleanup. Bind the entire transcript and the resulting
     // word claim so simultaneous prover and verifier changes cannot hide drift.

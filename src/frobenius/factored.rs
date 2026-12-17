@@ -36,7 +36,6 @@ pub(super) fn prepare_factored_slice(
     ft: &FrobTables,
     pair: impl Fn(usize, usize) -> F128,
     alpha: &[F128],
-    alpha_6b: &[[u8; 22]],
     chunk: &[Tile],
     out: &mut [Tile],
 ) -> [F128; 128] {
@@ -80,6 +79,11 @@ pub(super) fn prepare_factored_slice(
 
     #[cfg(target_arch = "aarch64")]
     {
+        let alpha_6b: Vec<_> = alpha
+            .iter()
+            .copied()
+            .map(super::algebra::slice_6bit)
+            .collect();
         TLS_FACTORED_BUCKETS.with(|cell| {
             let mut fb = cell.borrow_mut();
             let zero = unsafe { vdupq_n_u64(0) };
@@ -94,12 +98,11 @@ pub(super) fn prepare_factored_slice(
                             let p1 = chunk[idx + 1].0;
                             let p2 = chunk[idx + 2].0;
                             let p3 = chunk[idx + 3].0;
-                            for f in 0..m_invs {
+                            for (f, sl) in alpha_6b.iter().enumerate() {
                                 let w0 = pair(f, p0).0;
                                 let w1 = pair(f, p1).0;
                                 let w2 = pair(f, p2).0;
                                 let w3 = pair(f, p3).0;
-                                let sl = &alpha_6b[f];
                                 for c in 0..21 {
                                     let e =
                                         b6.get_unchecked_mut(c).get_unchecked_mut(sl[c] as usize);
@@ -116,8 +119,7 @@ pub(super) fn prepare_factored_slice(
                             }
                         }
                         _ => {
-                            for f in 0..m_invs {
-                                let sl = &alpha_6b[f];
+                            for (f, sl) in alpha_6b.iter().enumerate() {
                                 for sub in 0..cnt {
                                     let w = pair(f, chunk[idx + sub].0).0;
                                     for c in 0..21 {
@@ -213,7 +215,6 @@ pub(super) fn prepare_factored_slice(
 
     #[cfg(not(target_arch = "aarch64"))]
     {
-        let _ = alpha_6b;
         for (&(p, ref d_p), tile) in chunk.iter().zip(out) {
             let s_pa = subset_sum_6b_pairs((0..m_invs).map(|f| (alpha[f], pair(f, p))));
             let h_loc = ft.dual_bit_columns(d_p);

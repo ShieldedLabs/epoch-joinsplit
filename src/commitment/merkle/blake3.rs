@@ -126,9 +126,7 @@ impl MerkleHasher for Blake3Merkle {
             && width % 4 == 0
         {
             unsafe {
-                arm::reduce_encoded_blocks(stage_id, width, sub_log, leaves, roots, None, |emit| {
-                    emit(first, values)
-                });
+                arm::reduce_encoded_blocks(stage_id, first, width, sub_log, values, roots);
             }
             return;
         }
@@ -206,5 +204,38 @@ impl MerkleHasher for Blake3Merkle {
         super::hash_subtree_group_siblings_default::<Self>(
             stage_id, sub_log, width, sub_ids, grp_evals, sib_stride, out_sibs,
         );
+    }
+}
+
+#[cfg(all(test, target_arch = "aarch64"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn encoded_caps_match_separate_subtrees() {
+        // Exercise one or two remaining roots, full SIMD groups and multiple chunks.
+        for (width, leaves, depth) in [
+            (4, 64, 6),
+            (16, 128, 6),
+            (32, 1024, 1),
+            (16, 2048, 6),
+            (4, 2048, 10),
+        ] {
+            let values: Vec<_> = (0..width * leaves)
+                .map(|i| F128::new(i as u64, !(i as u64)))
+                .collect();
+            let mut expected = vec![[0; 32]; leaves >> depth];
+            let mut actual = expected.clone();
+            super::super::hash_encoded_caps_default::<Blake3Merkle>(
+                3,
+                8192,
+                width,
+                depth,
+                &values,
+                &mut expected,
+            );
+            Blake3Merkle::hash_encoded_caps(3, 8192, width, depth, &values, &mut actual);
+            assert_eq!(actual, expected);
+        }
     }
 }
