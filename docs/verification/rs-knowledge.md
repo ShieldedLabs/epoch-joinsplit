@@ -64,7 +64,8 @@ makes no concrete BLAKE3 security claim.
 1. Verification saves the three roots, fold paths and final column.
    The 27 entry and five final equations determine the 32 missing
    coordinates alongside the 96 supplied.
-2. Index the completed Merkle compression log. The
+2. Build a [reverse index](../../verification/Boundary/Index.lean) from
+   each Merkle digest to its producing compression input. The
    [backward pass](../../verification/Boundary/BackwardPass.lean) uses
    no new oracle calls or prover rewinds.
 3. Recover partial words from the three Merkle roots. The log argument
@@ -89,10 +90,12 @@ returns to those coordinates after polynomial recovery.
 ## What is counted?
 
 [`Reference.extraction_cost`](../../verification/Boundary/Reference.lean)
-counts `Reference.inspect` after
-verification finishes the terminal solve. For *h* Merkle
-log entries the bounds are 1,152 *h* index edges, 7,733,245 reverse
-probes and 342 witness reads.
+counts `Reference.inspect` after verification finishes the terminal solve.
+The index scans the completed compression log once. Each entry retained by
+[`treeLog`](../../verification/Ironwood/Commitment/TreeLog.lean) writes
+exactly 256 trie edges, one per bit of the output digest. Other entries
+write none. Even an overwrite traverses the full path. Recovery then
+uses at most 7,733,245 reverse probes and exactly 342 witness reads.
 Once the [backward pass](../../verification/Boundary/DecodeInventory.lean)
 starts, it charges these 64 full-field column decodes, even if transfer
 conversion fails.

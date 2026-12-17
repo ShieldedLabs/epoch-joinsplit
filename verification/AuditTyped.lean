@@ -42,6 +42,8 @@ bytes and transfer conditions with the intended transaction rules. -/
 #print Certified
 #print Placement.Checked
 #print Online.Exits
+#print Commitment.treeLog
+#print Commitment.isTree
 #print Security.Opens
 #print RecoveryJoinSplit.opens
 #print RecoveryJoinSplit.transferRules
@@ -60,7 +62,7 @@ example : [RS.initial, RS.middle, Third.schedule].map (fun s =>
 -- independent of byte replay, the privacy proof and extracted Rust.
 run_cmd do
   let allowed := [`Boundary.BackwardPass, `Boundary.Circuit, `Boundary.DecodeInventory,
-    `Boundary.HashLog, `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
+    `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
     `Boundary.Packed, `Boundary.Placement, `Boundary.TransferInventory,
     `Boundary.TreeReads, `Boundary.Witness,
     `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
@@ -72,6 +74,7 @@ run_cmd do
       throwError "Unexpected dependency in the typed protocol proof: {n}"
 
 run_cmd auditAxioms [``Reference.knowledge_soundness, ``Reference.extraction_cost,
-  ``InnerCheck.Ticket.masked_eq_iff, ``Reference.control, ``Reference.accepted, ``Reference.measured, ``inner_ok, ``stages_ok,
+  ``InnerCheck.Ticket.masked_eq_iff, ``Reference.control, ``Reference.accepted, ``Reference.measured,
+  ``Index.edges, ``Index.producer, ``inner_ok, ``stages_ok,
   ``Composition.Transcript.recoverAt, ``Online.backward_eq,
   ``Online.Transcript.independent, ``RS.Code.correct, ``Commitment.Proof.recover]

@@ -112,7 +112,7 @@ def failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
 
 /-- Costed implementation using an index over the final compression history. -/
 def inspect (x : Public) (z : Exits) (l : Commitment.History) :=
-  let index := Index.build (Raw.history l)
+  let index := Index.build l
   let (value,work) := Inventory.recover kernel.dimensions kernel.certificate
     p.layout.privateAt x index z
   (value,index.edges,work)
@@ -156,7 +156,7 @@ theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
     (inspect kernel p x z l).1 = extract kernel p x z l := by
   unfold inspect extract
   dsimp only
-  rw [Inventory.recover_eq,Raw.treeCalls,Raw.entries_history]
+  rw [Inventory.recover_eq]
   rfl
 
 private def policy : Adaptive.Policy :=
@@ -214,11 +214,9 @@ counts column decodes, positions and the strict degree bound. -/
 theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
     (inspect kernel p x z l).1 = extract kernel p x z l ∧
     let (_,edges,work) := inspect kernel p x z l
-    edges ≤ 1152 * l.length ∧ work.reverseProbes ≤ 7733245 ∧
+    edges = 256 * (Commitment.treeLog l).length ∧ work.reverseProbes ≤ 7733245 ∧
     work.stages = [⟨32,2^17,128⟩,⟨16,2^18,4096⟩,⟨16,2^20,65536⟩] ∧
     work.witnessReads = 342 := by
-  have edge := Index.edges (Raw.history l)
-  rw [Raw.history,List.length_map] at edge
-  exact ⟨measured kernel p x z l,edge,Inventory.recover_cost ..⟩
+  exact ⟨measured kernel p x z l,Index.edges l,Inventory.recover_cost ..⟩
 
 end Ironwood.Boundary.RSM2.Reference
