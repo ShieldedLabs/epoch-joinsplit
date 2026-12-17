@@ -24,21 +24,24 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-The [typed RSM2 theorem](verification/Boundary/Typed.lean) assumes
-separate random oracles for structured trials and Merkle compression.
-A rule binds the public input using the history before the first inner
-or bridge trial on its branch. An adversary can select a branch after
-seeing all answers. The verifier supplies its public transcript,
-including the states checked by replay. Merkle words are reconstructed
-from the final hash log. Using this result alone leaves the transcript
-encoding, challenge generation and separation of the oracles to review.
+In the [RSM2 experiment](verification/Boundary/Reference.lean) an adaptive
+adversary submits 200 public bytes and typed prover messages. The verifier
+draws challenges from the same oracle, checks the openings and computes
+the final column. Lean proves that success supplies the replays needed
+for extraction, including every interpretation of the inner pads.
 
-For a certified circuit and checked placement, the probability of any
-accepted transcript without recovery of a transfer opening its exact
-200-byte statement is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count
-all structured trials and Merkle calls, including verifier queries, in
-`q`. The [operation inventory](docs/verification/rs-knowledge.md) starts
-after verification and leaves solver costs to human review.
+Structured trials bind the full statement in their keys. Merkle
+compression occupies a separate random domain. A masked inner key
+includes a function of possible pads. These are ideal mathematical
+objects. The theorem leaves open how serialized proofs, transcript
+hashing, domain separation and challenge sampling realize this experiment.
+
+For a certified circuit and checked placement, the probability of
+acceptance together with failure to recover a transfer opening those
+exact bytes is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count every
+oracle call, including retries and verification, in `q`. The
+[operation inventory](docs/verification/rs-knowledge.md) starts after
+verification and leaves solver costs to human review.
 
 The [privacy theorem](docs/verification/rs-rank.md) assumes a satisfying
 assignment, covering placement, ideal challenge tape and ideal Merkle

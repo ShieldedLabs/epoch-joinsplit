@@ -1,76 +1,48 @@
 import Checks
-import Boundary.Typed
+import Boundary.Reference
 
 /-!
-# Read the RSM2 knowledge claim without the byte compiler
+# RSM2 knowledge review
 
-Run ./check rs-knowledge. Follow the names with Go to Definition.
-The three sections below are the public review boundary.
+Run ./check rs-knowledge. Read Reference.lean for the verifier, extraction
+algorithm and failure event. This audit expands the surrounding definitions
+that give the two statements their meaning. The import guard and axiom
+check below also cover the proofs that connect the verifier to replay.
 -/
 open Ironwood Ironwood.Boundary Ironwood.Outer Ironwood.Security
-open Ironwood.Boundary.RSM2.Typed
+open Ironwood.Boundary.RSM2
 
-/-! ## 1. What is the experiment?
+#check Reference.knowledge_soundness
+#check Reference.extraction_cost
 
-For any fixed certified circuit and checked placement, the adversary
-can interleave arbitrary trials, branch, retry and finally pick any
-transcript in the log. The public statement rule may use earlier answers.
-Check the cutoff at the first inner or bridge trial of each branch.
-The bound covers the joint event of acceptance and extraction failure.
-It includes the queries needed to verify the submitted transcript.
-A position reply is a work tag and an ordered sample without replacement.
-Generating that sample from bytes is outside this theorem. -/
-#check end_to_end
-#print Guarantee
-#print RSM2.Typed.failure
-#print Certified
-#print Placement.Checked
-#print Calls
+/-! ## The experiment
+
+Check that every query costs one call, including retries and verification.
+Fresh keys receive uniform answers. Repeated keys reuse their answers.
+The statement is part of the structured keys. A position draw returns
+a work tag and an ordered sample of distinct positions in one call. -/
+#check Reference.maxCalls.eq_1
+#check Reference.maxCalls.eq_2
+#print DriftLab.Algo.prob
+#check DriftLab.Algo.expect.eq_1
+#check DriftLab.Algo.expect.eq_2
+#print Online.Stamp
 #print Online.Context
 #print Online.Input
 #print Online.Reply
+#print Composition.Masked
 #print Outer.Link.Sample
 #print Outer.Link.Result
-#print Outer.Terminal.Coins
-#print Composition.Adaptive.prior
 
-/-! ## 2. What counts as acceptance?
+/-! ## Inputs and required output
 
-This is a mathematical replay relation. The universal condition on
-unmasking in Replays is part of that relation. To apply the theorem to a
-byte verifier one must prove that its accepted runs supply these replays.
-Merkle openings still have to authenticate against actual random hash
-answers. The verifier has no access to the decoder's partial words. -/
-#print accepts
-#print Composition.Transcript.Accepts
-#print Composition.Masked
-#print Composition.Replays
-#print Composition.Passed
-#print Online.Transcript.accepts
-#print Online.Transcript.replay
-#print Online.Linked
-#print Online.ClosedOut
-
-/-! ## 3. What is extracted and what does it cost?
-
-Check the exact public input, transaction rules and hash guards. The
-verifier saves the three roots, fold paths and final column. Starting
-there, price the index, tree reads, support selection, column decodes,
-basis conversion, witness restoration and transfer conversion. -/
-#print recovered
-#print RSM2.Typed.extract
-#print save
+Check the circuit and placement parameters. Compare the exact public
+bytes and transfer conditions with the intended transaction rules. -/
+#print Certified
+#print Placement.Checked
 #print Online.Exits
-#print Outer.Terminal.reconstruct
-#print inspect
-#print Inventory.recover
-#print Index.build
-#print Index.add
-#print Index.trees
-#print Inventory.backward
-#print Inventory.stage
-#print Coding.Decode.batch
-#print Inventory.finish
+#print Security.Opens
+#print RecoveryJoinSplit.opens
 #print RecoveryJoinSplit.transferRules
 #print RecoveryJoinSplit.Sequential.defined
 
@@ -89,12 +61,16 @@ run_cmd do
   let allowed := [`Boundary.BackwardPass, `Boundary.Circuit, `Boundary.DecodeInventory,
     `Boundary.HashLog, `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
     `Boundary.Packed, `Boundary.Placement, `Boundary.Setup, `Boundary.TransferInventory,
-    `Boundary.TreeReads, `Boundary.Typed, `Boundary.Witness]
+    `Boundary.TreeReads, `Boundary.Typed, `Boundary.Witness,
+    `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
+    `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do
     if ((`Boundary).isPrefixOf n && !allowed.contains n) ||
         ((`Ironwood.Verifier).isPrefixOf n && n != `Ironwood.Verifier.Arithmetic) ||
-        (`Privacy).isPrefixOf n || (`Rust).isPrefixOf n then
+        (`Ironwood.Privacy.Simulation).isPrefixOf n || (`Privacy).isPrefixOf n || (`Rust).isPrefixOf n then
       throwError "Unexpected dependency in the typed protocol proof: {n}"
 
-run_cmd auditAxioms [``end_to_end, ``saved, ``counted, ``agrees, ``Online.backward_eq,
+run_cmd auditAxioms [``Reference.knowledge_soundness, ``Reference.extraction_cost,
+  ``Reference.calls_iff, ``Reference.accepted, ``Reference.measured, ``inner_ok, ``stages_ok,
+  ``Typed.end_to_end, ``Typed.saved, ``Typed.counted, ``Typed.agrees, ``Online.backward_eq,
   ``Online.Transcript.independent, ``RS.Code.correct, ``Commitment.Proof.recover]

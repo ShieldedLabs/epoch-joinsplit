@@ -16,6 +16,9 @@ open FiatShamir.Blake3 (Digest)
 open scoped Classical
 
 structure Stamp where
+  /-- The typed oracle binds the entire public statement before sampling.
+  This requires no injectivity assumption on a fixed-width digest. -/
+  statement : Fin 200 → Fin 256
   state : Digest
   root : Digest
   deriving Fintype

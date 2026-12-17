@@ -38,13 +38,15 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Knowledge from a typed transcript](verification/Boundary/Typed.lean) | Lean checks backwards extraction against adaptive Fiat–Shamir trials and a separate random Merkle compression function. |
+| [Knowledge extraction](verification/Boundary/Reference.lean) | Against an adaptive adversary, Lean bounds the probability that the typed verifier accepts and the extractor fails to recover a transfer opening the submitted statement. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection in the ideal challenge and Merkle model. |
 
-Start with [the typed theorem](verification/Boundary/Typed.lean) and its
-[Lean review guide](verification/AuditTyped.lean). The theorem assumes a
-typed transcript. Relating it to the Rust byte parser and challenge
-generation remains open.
+Start with the [typed verifier and theorem](verification/Boundary/Reference.lean).
+The [review guide](docs/verification/rs-knowledge.md) separates the experiment,
+the verifier and the extractor. The model binds the public bytes directly
+in structured oracle keys. Connecting this to the Rust byte parser and
+challenge generation remains open.
+
 The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
 views and the checks required before release. The Rust prover checks rank before release. The optional `rs-privacy-trial` feature also replays the
 [full randomized check](docs/verification/rs-rank.md).

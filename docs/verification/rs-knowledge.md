@@ -1,30 +1,67 @@
 # RSM2 knowledge soundness
 
-## Start with the protocol
+Run `./check rs-knowledge`. Start with [Reference.lean](../../verification/Boundary/Reference.lean).
+Read `knowledge_soundness` and the definitions above the proof section.
+The [audit](../../verification/AuditTyped.lean) writes both theorem signatures,
+the oracle equations, the transfer rules and the axiom report to
+`target/typed-review.txt`.
 
-Run `./check rs-knowledge` and open [Typed.lean](../../verification/Boundary/Typed.lean).
-The [Lean audit](../../verification/AuditTyped.lean) lists the definitions
-to read. This check is independent of byte replay and Rust extraction.
+## What does the theorem say?
 
-For any adaptive run of at most *q* calls, the probability that **any**
-accepted transcript in its log fails to yield a valid opening is at most
-`q / 2^128 + 4 q (q + 1) / 2^256`. The budget covers the entire run,
-including verification. A structured trial can supply many field elements
-in one call. A position query returns a work tag and an ordered sample
-of distinct positions. The byte sampler and its exhaustion behavior
-are outside this model. A Merkle compression costs one call.
+Fix a certified circuit and checked placement. An adversary makes adaptive
+oracle calls and submits the 200 public bytes and typed proof messages.
+The verifier continues with the same oracle. The probability that **the
+verifier accepts and the extractor fails to return a transfer opening
+those exact bytes** is at most `q / 2^128 + 4 q (q + 1) / 2^256`.
 
-A rule binds the 200 public bytes using the history strictly before the
-first inner or bridge trial for that branch. The adversary can choose
-which branch to submit after seeing all answers. Relating the Rust
-parser and streaming hash to this experiment is a separate obligation.
+This is a joint probability. It gives no lower bound on honest acceptance.
+The theorem takes *q* directly from `maxCalls`, the longest path in the
+combined query tree. This counts repeated keys, speculative trials and
+verification. The maximum also ranges over branches with inconsistent
+answers to repeated queries, which can make the bound conservative.
+Each new key gets an independent
+uniform answer. One trial can return many field elements. For example,
+a position trial returns a work tag and an ordered sample of distinct
+positions. Each Merkle compression costs one call.
+
+## What needs human review?
+
+1. **The game.** Read `Proof`, `stamp` and `experiment`. Structured
+   [keys](../../verification/Ironwood/Online/Log.lean) bind the 200 public
+   bytes directly, along with the branch identifiers and roots. Merkle
+   compression has a separate domain. Check whether that idealization
+   describes the intended protocol.
+2. **Acceptance.** Follow `verify` to [the inner rounds](../../verification/Boundary/VerifyInner.lean),
+   `bridge` and [the RS stages](../../verification/Boundary/VerifyOuter.lean).
+   The inner proof carries masked messages and 31 trial identifiers.
+   Each [inner query](../../verification/Boundary/InnerTrial.lean) includes
+   the function mapping each possible pad to its clear request. One draw
+   serves all pads. Lean derives the common replay from success, even in
+   the presence of unrelated trials. The reviewer need not establish that
+   replay separately.
+3. **The target.** Read `failure` and compare [the opening rules](../../lean/Spec/RecoveryJoinSplit.lean)
+   with the transaction you intend to authorize. Check that the supplied
+   circuit and placement are the intended ones.
+4. **The algorithm and cost.** Read `extract` and `extraction_cost`.
+   Lean proves the counted algorithm returns the same result. Review
+   the cost of implementing each operation below.
+
+The [simultaneous transcript theorem](../../verification/Boundary/Typed.lean)
+is an internal proof step. Its statement rule reads the bytes from the
+first stamp in this application. The adversary can choose a branch after
+seeing answers, but changing the statement changes the structured keys.
+
+This is a mathematical verifier. Relating Rust to it requires checking
+the byte parser, how the streaming hash binds the statement and trial
+identifiers, the representation of masked requests, challenge sampling
+and exhaustion, and the separation from Merkle compression. The theorem
+makes no concrete BLAKE3 security claim.
 
 ## How does extraction work?
 
-1. The acceptance relation checks replay under every interpretation of
-   the masked inner messages. Save the three roots, fold paths and final
-   column from verification. The 27 entry and five final equations
-   determine the 32 missing coordinates alongside the 96 supplied.
+1. Verification saves the three roots, fold paths and final column.
+   The 27 entry and five final equations determine the 32 missing
+   coordinates alongside the 96 supplied.
 2. Index the completed Merkle compression log. The
    [backward pass](../../verification/Boundary/BackwardPass.lean) uses
    no new oracle calls or prover rewinds.
@@ -49,8 +86,9 @@ returns to those coordinates after polynomial recovery.
 
 ## What is counted?
 
-[`Typed.counted`](../../verification/Boundary/Typed.lean)
-starts after verification, including its terminal solve. For *h* Merkle
+[`Reference.extraction_cost`](../../verification/Boundary/Reference.lean)
+counts [`Typed.inspect`](../../verification/Boundary/Typed.lean) after
+verification finishes the terminal solve. For *h* Merkle
 log entries the bounds are 1,152 *h* index edges, 7,733,245 reverse
 probes and 342 witness reads.
 Once the [backward pass](../../verification/Boundary/DecodeInventory.lean)

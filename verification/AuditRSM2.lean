@@ -18,7 +18,7 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 
 -- The inner proof runs the composed reduction. The outer tree simulator
 -- uses Drift's Merkle hiding theorem directly on the three-tree schedule.
-#print InnerTape.proof
+#print Ironwood.Composition.InnerTape.proof
 #print Trees.Forest.chain
 #print Trees.Forest.simulate
 #print Drift.Core.Merkle.MerkleChain.toSim
