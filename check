@@ -34,13 +34,13 @@ case "${1:-}" in
         ;;
     rs-knowledge)
         cd verification
-        lake --wfail build Boundary.Typed Checks
+        lake --wfail build Boundary.Reference Checks
         mkdir -p ../target
         lake env lean -DwarningAsError=true AuditTyped.lean > ../target/typed-review.txt || {
             cat ../target/typed-review.txt
             exit 1
         }
-        echo "Read verification/Boundary/Typed.lean and verification/AuditTyped.lean"
+        echo "Read verification/Boundary/Reference.lean and verification/AuditTyped.lean"
         ;;
     rs-placement)
         mkdir -p target
