@@ -16,8 +16,7 @@ open scoped Classical
 structure Scalars (F : Type) (n : ℕ) where
   skip : LaneSkip.Message F
   rounds : Messages (Sumcheck.Message F) n
-  a : F
-  b : F
+  (a b : F)
   frob : Messages F 7
 
 structure Challenges (F : Type) (n : ℕ) where
@@ -30,16 +29,38 @@ variable {F H D : Type} [Field F] [CharP F 2] [Fintype F] {N s t n : ℕ}
 
 def Scalars.wire (m : Scalars F n) := ((((),m.skip),(((),m.rounds),(m.a,m.b))),m.frob)
 
-def combinePairs : (n : ℕ) → SC.Coins F n → SC.Coins F n → SC.Coins F n
-  | 0,_,_ => ()
-  | n+1,((a,b),xs),((c,d),ys) => ((a+c,b+d),combinePairs n xs ys)
-
-def combine : (n : ℕ) → Messages F n → Messages F n → Messages F n
+/-- Add corresponding messages, including pairs of sumcheck coefficients. -/
+def combine {A : Type} [Add A] : (n : ℕ) → Messages A n → Messages A n → Messages A n
   | 0,_,_ => ()
   | n+1,(x,xs),(y,ys) => (x+y,combine n xs ys)
 
+theorem combine_cancel {A : Type} [Add A] (twice : ∀ x y : A, x + (x + y) = y)
+    (k : ℕ) (x y : Messages A k) : combine k x (combine k x y) = y := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    obtain ⟨_,_⟩ := x
+    obtain ⟨_,_⟩ := y
+    simp only [combine,twice,ih]
+    rfl
+
+theorem combine_comm {A : Type} [AddCommSemigroup A] (k : ℕ) (x y : Messages A k) :
+    combine k x y = combine k y x := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    obtain ⟨a,x⟩ := x
+    obtain ⟨b,y⟩ := y
+    simp only [combine,add_comm a b,ih x y]
+    rfl
+
 def Scalars.unmask (c p : Scalars F n) : Scalars F n :=
-  ⟨c.skip + p.skip,combinePairs n c.rounds p.rounds,c.a+p.a,c.b+p.b,combine 7 c.frob p.frob⟩
+  ⟨c.skip + p.skip,combine n c.rounds p.rounds,c.a+p.a,c.b+p.b,combine 7 c.frob p.frob⟩
+
+omit [CharP F 2] [Fintype F] in
+theorem Scalars.unmask_comm (a b : Scalars F n) : a.unmask b = b.unmask a := by
+  simp only [Scalars.unmask]
+  rw [add_comm,combine_comm,add_comm a.a,add_comm a.b,combine_comm 7]
 
 variable (G : Grid F) (y : Challenges F n)
 
@@ -68,10 +89,10 @@ def padLinear (c p : Scalars F n) :=
 
 omit [CharP F 2] [Fintype F] in
 theorem dot_add (n : ℕ) (w c p : SC.Coins F n) :
-    SC.dot n w (combinePairs n c p) = SC.dot n w c + SC.dot n w p := by
+    SC.dot n w (combine n c p) = SC.dot n w c + SC.dot n w p := by
   induction n with
   | zero => simp [SC.dot]
-  | succ n ih => obtain ⟨⟨_,_⟩,_⟩ := w; obtain ⟨⟨_,_⟩,_⟩ := c; obtain ⟨⟨_,_⟩,_⟩ := p; simp only [combinePairs,SC.dot,ih]; ring
+  | succ n ih => obtain ⟨⟨_,_⟩,_⟩ := w; obtain ⟨⟨_,_⟩,_⟩ := c; obtain ⟨⟨_,_⟩,_⟩ := p; simp only [combine,Prod.mk_add_mk,SC.dot,ih]; ring
 
 theorem terms_add (n : ℕ) (r b c p : Messages F n) :
     Switch.terms n r b (combine n c p) = Switch.terms n r b c +

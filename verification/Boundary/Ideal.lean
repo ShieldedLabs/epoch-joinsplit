@@ -9,7 +9,7 @@ open scoped Classical
 variable {X : Type}
 
 /-- Longest path in the query tree, including repeated keys. -/
-def maxCalls : Algo Online.Oracle X → ℕ
+def maxCalls {Q : Type} {O : Q → Type} [∀ i, Fintype (O i)] : Algo O X → ℕ
   | .done _ => 0
   | .query _ next => 1 + Finset.univ.sup (fun a => maxCalls (next a))
 

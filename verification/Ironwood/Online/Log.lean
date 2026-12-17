@@ -19,8 +19,7 @@ structure Stamp where
   /-- The typed oracle binds the entire public statement before sampling.
   This requires no injectivity assumption on a fixed-width digest. -/
   statement : Fin 200 → Fin 256
-  state : Digest
-  root : Digest
+  (state root : Digest)
   deriving Fintype
 
 abbrev EntryPin := Pin GF128 First.shape
@@ -45,23 +44,22 @@ def Context.roots : Context → Finset Digest
   | .second a b => {a.root,b.root}
   | .third a b c | .terminal a b c => {a.root,b.root,c.root}
 
-abbrev Input : Context → Type
-  | .raw => Commitment.Key
-  | .inner .. => Composition.Masked
-  | .bridge .. => Composition.Key
-  | .first _ => Outer.Key GF128 First.schedule.shape Empty
-  | .second .. => Link.Keys GF128 First.schedule.Position Empty First.schedule.shape Second.schedule.shape First.schedule.queries
-  | .third .. => Link.Keys GF128 Second.schedule.Position Empty Second.schedule.shape Third.shape Second.schedule.queries
-  | .terminal .. => Terminal.Request GF128 ⊕ Empty
+abbrev transition (s : Schedule) (b : Folding.Shape) :=
+  Link.Oracle Routes.Closed GF128 s.Position s.shape b s.queries
 
-abbrev Reply : (c : Context) → Input c → Type
-  | .raw => FiatShamir.Blake3.Answer
-  | .inner .. => Composition.Draw
-  | .bridge .. => Composition.Answer
-  | .first _ => Routes.A GF128 First.schedule
-  | .second .. => Routes.B GF128 First.schedule Second.schedule
-  | .third .. => Routes.C GF128 Second.schedule
-  | .terminal .. => Join (Routes.T GF128) Routes.Closed
+/-- A single table specifies both the request type and answer family.
+Each branch inherits its request type from the local verifier. -/
+abbrev family : Context → Σ Q : Type, Q → Type
+  | .raw => ⟨_, FiatShamir.Blake3.Answer⟩
+  | .inner .. => ⟨_, Composition.Draw⟩
+  | .bridge .. => ⟨_, Composition.Answer⟩
+  | .first _ => ⟨_, Outer.Answer GF128 First.shape Routes.Closed⟩
+  | .second .. => ⟨_, transition First.schedule Second.shape⟩
+  | .third .. => ⟨_, transition Second.schedule Third.shape⟩
+  | .terminal .. => ⟨_, Join (Terminal.Coins GF128) Routes.Closed⟩
+
+abbrev Input (c : Context) := (family c).1
+abbrev Reply (c : Context) : Input c → Type := (family c).2
 
 -- Fix the same equality procedure as Terminal.sound once, before
 -- transporting terminal lookups through the online family.

@@ -67,13 +67,12 @@ variable (l : Log O)
 end Check
 
 open Check
-abbrev Game := Check Online.Oracle
 
 def scope (c : Online.Context) {A : Type} : Algo (Online.Reply c) A → Algo Online.Oracle A
   | .done a => .done a
   | .query k f => .query ⟨c,k⟩ (fun a => scope c (f a))
 
-def atKey (c : Online.Context) (p : Check (Online.Reply c) A) : Game A := ⟨scope c p.run⟩
+def atKey (c : Online.Context) (p : Check (Online.Reply c) A) : Check Online.Oracle A := ⟨scope c p.run⟩
 
 theorem scope_replay (l : Online.Log) (c : Online.Context) (x : Algo (Online.Reply c) A) :
     (scope c x).replay l = x.replay (slice l c) := by

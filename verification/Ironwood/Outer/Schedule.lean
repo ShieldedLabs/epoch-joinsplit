@@ -12,9 +12,7 @@ open DriftLab Binary Folding Coding
 
 structure Schedule where
   shape : Shape
-  logN : ℕ
-  queries : ℕ
-  cutoff : ℕ
+  (logN queries cutoff : ℕ)
   width : ℕ+
   pathBits : ℕ
 

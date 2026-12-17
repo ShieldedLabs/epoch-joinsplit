@@ -9,13 +9,10 @@ open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000
 
-abbrev Question := InnerTape.Request
-abbrev Step (y : GF128) := {r : GF128 // Sumcheck.eqWeight y r ≠ 0}
 abbrev Choice := (y : GF128) → Step y
 abbrev State := InnerTape.State
 abbrev Msg := SC.Coins GF128
 abbrev FState := Frobenius.State Unit GF128 N
-abbrev Skip := {z : GF128 // ∀ i, z ≠ LaneSkip.lane gf128Grid.nodes i}
 
 private def zeros (A : Type) [Zero A] : (n : ℕ) → Messages A n
   | 0 => ()
@@ -25,61 +22,65 @@ private def zeros (A : Type) [Zero A] : (n : ℕ) → Messages A n
 the answer type for a single draw shared by all interpretations. -/
 def zeroPads : Pads := ⟨0,zeros (GF128 × GF128) 21,0,0,zeros GF128 7⟩
 
-/-- One public answer type A must work for every pad. All four
-conditions are checked by reduction except the sumcheck point, whose
-independence is proved at each step. -/
+def verifierKey (name : Label) (q : Pads → Question)
+    (same : ∀ w, (q w).shape = (q zeroPads).shape) : Masked where
+  publicKey := (q zeroPads,name)
+  atPad w := (q w,name)
+  identify w := Equiv.cast (by simp only [Question.sample,same w])
+
+theorem verifierKey_eq_iff {a b : Label} {q r : Pads → Question} {h k} :
+    verifierKey a q h = verifierKey b r k ↔ a = b ∧ ∀ w, q w = r w := by
+  constructor
+  · intro e
+    exact ⟨congrArg (fun m => m.publicKey.2) e,fun w => congrArg (fun m => (m.atPad w).1) e⟩
+  · rintro ⟨rfl,same⟩
+    cases funext same
+    rfl
+
+/-- A verifier query has one label and a pad-indexed question. Each pad
+must give the same answer type, tag width and exclusions. -/
+def draw (name : Label) (q : Pads → Question)
+    (same : ∀ w, (q w).shape = (q zeroPads).shape) :
+    Check Draw (q zeroPads).shape.1 := do
+  let bits := (q zeroPads).shape.2.1
+  require ((if bits = 0 then name.2 == 0 else name.2 != 0xffffffffffffffff) = true)
+  let raw ← ask (O := Draw) (verifierKey name q same)
+  need (Attempts.decode raw)
+
+/-- Every pad sees the same answer type, tag width and exclusions. -/
 structure Ticket (A : Type) where
   key : Pads → Question
-  uniform : ∀ w, A = Clear (key w) := by intro; rfl
-  bits : ∀ w, tags.bits (key w) = tags.bits (key zeroPads) := by intro; rfl
-  excluded : ∀ w, tags.excluded (key w) = tags.excluded (key zeroPads) := by intro; rfl
-  fee : ∀ w, cost work (key w) = cost work (key zeroPads) := by intro; rfl
+  answer : ∀ w, A = (key w).shape.1 := by intro; rfl
+  sizes : ∀ w, (key w).shape.2 = (key zeroPads).shape.2 := by intro; rfl
 
 namespace Ticket
 variable {A X : Type} (q : Ticket A) (name : Label)
 
 abbrev visible := q.key zeroPads
 
-theorem answer : A = Clear q.visible := q.uniform zeroPads
+theorem aligned (w : Pads) : q.visible.sample = (q.key w).sample := by
+  unfold Question.sample visible
+  rw [q.sizes w,← q.answer w,← q.answer zeroPads]
 
-theorem aligned (w : Pads) : Trial (q.visible,name) = Trial (q.key w,name) := by
-  change Attempts.Trial (Clear q.visible) (tags.bits q.visible) (tags.excluded q.visible) =
-    Attempts.Trial (Clear (q.key w)) (tags.bits (q.key w)) (tags.excluded (q.key w))
-  rw [q.bits w,q.excluded w,← q.answer,← q.uniform w]
+theorem shape (w : Pads) : (q.key w).shape = (q.key zeroPads).shape :=
+  Prod.ext ((q.answer w).symm.trans (q.answer zeroPads)) (q.sizes w)
 
-def masked : Masked where
-  publicKey := (q.visible,name)
-  clear w := (q.key w,name)
-  read w := Equiv.cast (q.aligned name w)
-  same w := by
-    unfold Composition.fee
-    rw [price_eq,price_eq]
-    exact q.fee w
+def masked : Masked := verifierKey name q.key q.shape
 
-/-- Oracle reuse depends only on the label and the requests. The
-answer type, conversions and cost proofs add no hidden key material. -/
 theorem masked_eq_iff {B : Type} (r : Ticket B) (other : Label) :
-    q.masked name = r.masked other ↔ name = other ∧ ∀ w, q.key w = r.key w := by
-  constructor
-  · intro h
-    exact ⟨congrArg (fun m => m.publicKey.2) h,
-      fun w => congrArg (fun m => (m.clear w).1) h⟩
-  · rintro ⟨rfl,same⟩
-    have eq : A = B := (q.answer.trans (congrArg Clear (same zeroPads))).trans r.answer.symm
-    subst B
-    have : q = r := by
-      cases q
-      cases r
-      cases funext same
-      rfl
-    rw [this]
+    q.masked name = r.masked other ↔ name = other ∧ ∀ w, q.key w = r.key w :=
+  verifierKey_eq_iff
 
-def draw : Check Draw A := do
-  require (Attempts.legal tags q.visible name = true)
-  let raw ← ask (O := Draw) (q.masked name)
-  let a ← need (Attempts.decode (A := Clear q.visible) (b := tags.bits q.visible)
-    (d := tags.excluded q.visible) raw)
-  pure (cast q.answer.symm a)
+def draw : Check Draw A :=
+  cast (congrArg (Check Draw) (q.answer zeroPads).symm) (InnerCheck.draw name q.key q.shape)
+
+private theorem pass_cast {A B : Type} (e : A = B) (l : History) (p : Check Draw A) (v : B) :
+    Pass l (cast (congrArg (Check Draw) e) p) v ↔ ∃ a, Pass l p a ∧ cast e a = v := by
+  subst B
+  simp
+
+theorem uniform (w : Pads) : A = Clear (q.key w).localKey :=
+  (q.answer w).trans (congrArg Prod.fst (q.key w).spec)
 
 private theorem decode_cast {U V : Type} {b c d e : ℕ} (h : U = V) (hb : b = c) (hd : d = e)
     (eq : Attempts.Trial U b d = Attempts.Trial V c e) (r : Attempts.Trial U b d) :
@@ -89,39 +90,50 @@ private theorem decode_cast {U V : Type} {b c d e : ℕ} (h : U = V) (hb : b = c
   cases Attempts.decode r <;> rfl
 
 theorem follows {l : History} {a : A} (ok : Pass l (q.draw name) a) (t : InnerTape)
-    (same : ∀ w, cast (q.uniform w) a = t.oracle (q.key w))
-    (k : ∀ w, Clear (q.key w) → X) :
-    Follows t l (fun w => .query (q.key w) (fun y => .done (k w y))) [name] := by
-  simp only [draw,pass_bind,pass_require,pass_ask,pass_need,pass_pure] at ok
-  obtain ⟨_,legal,r,hit,v,dec,rfl⟩ := ok
+    (same : ∀ w, cast (q.uniform w) a = t.oracle (q.key w).localKey)
+    (k : ∀ w, Clear (q.key w).localKey → X) :
+    Follows t l (fun w => .query (q.key w).localKey (fun y => .done (k w y))) [name] := by
+  rw [draw,pass_cast (q.answer zeroPads).symm] at ok
+  obtain ⟨v,ok,rfl⟩ := ok
+  simp only [InnerCheck.draw,pass_bind,pass_require,pass_ask,pass_need] at ok
+  obtain ⟨_,legal,r,hit,dec⟩ := ok
   refine Plays.step (q.masked name) r name hit (fun _ => rfl) ?_
-    (fun w => t.oracle (q.key w)) ?_ (fun w y => .done (k w y)) (Plays.done _)
+    (fun w => t.oracle (q.key w).localKey) ?_ (fun w y => .done (k w y)) (Plays.done _)
   · intro w
-    change Attempts.legal tags (q.key w) name = true
-    simpa only [Attempts.legal,q.bits] using legal
+    change Attempts.legal tags (q.key w).localKey name = true
+    have e := (q.sizes w).symm.trans (congrArg Prod.snd (q.key w).spec)
+    unfold Attempts.legal
+    rw [← show q.visible.shape.2.1 = tags.bits (q.key w).localKey from congrArg Prod.fst e]
+    exact legal
   · intro w
-    have eq := decode_cast (q.answer.symm.trans (q.uniform w)) (q.bits w).symm
-      (q.excluded w).symm (q.aligned name w) r
-    rw [dec,Option.map_some] at eq
+    have e := (q.sizes w).symm.trans (congrArg Prod.snd (q.key w).spec)
+    have eq := decode_cast ((q.answer zeroPads).symm.trans (q.uniform w))
+      (congrArg Prod.fst e) (congrArg Prod.snd e)
+      ((q.aligned w).trans ((q.key w).trial name)) r
+    erw [dec,Option.map_some] at eq
+    change Attempts.decode (cast ((q.key w).trial name) (cast (q.aligned w) r)) = _
+    erw [cast_cast]
     exact eq.trans (congrArg some (by simpa only [cast_cast] using same w))
 
 end Ticket
 
 def packet : Ticket (High GF128 10 4) where
-  key _ := .prior (.later (.inr (.inl ())))
+  key _ := .packet
+
+def packetPoint (h : High GF128 10 4) := Fin.append (Fin.append monbijouFriendlyPt h.2) h.1
 
 def skip (h : High GF128 10 4) (c : Pads) : Ticket Skip where
-  key w := .prior (.skip (((),full gf128FriendlyPrefix h),(c.unmask w).skip))
+  key w := .skip (packetPoint h) (c.unmask w).skip
 
 def step {n : ℕ} (x : Pads → State (n+1)) (m : Pads → Msg (n+1))
     (same : ∀ w, (x w).y = (x zeroPads).y) : Ticket (Step ((x zeroPads).y 0)) where
-  key w := .step n (x w,(m w).1)
-  uniform w := congrArg (fun f => Step (f 0)) (same w).symm
+  key w := .step n (x w) (m w).1
+  answer w := congrArg (fun f => Step (f 0)) (same w).symm
 
 def mix (x : Pads → State 0) (c : Pads) : Ticket (R1CS.Mix GF128) where
-  key w := .prior (.mix (x w) ((c.unmask w).a,(c.unmask w).b))
+  key w := .mix (x w) ((c.unmask w).a,(c.unmask w).b)
 
 def frob {n : ℕ} (x : Pads → FState (n+1)) (m : Pads → Messages GF128 (n+1)) : Ticket GF128 where
-  key w := .prior (.later (.inl ⟨n,x w,(m w).1⟩))
+  key w := .frob n (x w) (m w).1
 
 end Ironwood.Boundary.RSM3.InnerCheck

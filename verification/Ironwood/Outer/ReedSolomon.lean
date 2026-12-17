@@ -87,21 +87,13 @@ theorem bounds [Fintype F] (dim : 2^s.shape.m ≤ s.cutoff + 1)
 end Code
 
 /-- Keep the same entry and fold argument for both early stages. -/
-def initial : Schedule where
-  shape := { m := 16, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
-  logN := 20
-  queries := 56
-  cutoff := 268406
-  width := 197
-  pathBits := 7
+def initial : Schedule :=
+  { shape := { m := 16, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
+    logN := 20, queries := 56, cutoff := 268406, width := 197, pathBits := 7 }
 
-def middle : Schedule where
-  shape := { m := 12, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
-  logN := 18
-  queries := 38
-  cutoff := 33642
-  width := 64
-  pathBits := 9
+def middle : Schedule :=
+  { shape := { m := 12, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
+    logN := 18, queries := 38, cutoff := 33642, width := 64, pathBits := 9 }
 
 theorem initial_valid : initial.Valid := by constructor <;> decide +kernel
 theorem middle_valid : middle.Valid := by constructor <;> decide +kernel

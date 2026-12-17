@@ -28,25 +28,8 @@ def Correct (words : Packed) (clear : Pads) (plan : Pads → Plan) :=
 
 private theorem right_cancel {F : Type} [Field F] [CharP F 2] {n : ℕ}
     (a b : Scalars F n) : (a.unmask b).unmask b = a := by
-  have twice (x y : F) : x+y+y = x := by rw [add_assoc,CharTwo.add_self_eq_zero,add_zero]
-  have sc (k : ℕ) (x y : SC.Coins F k) : combinePairs k (combinePairs k x y) y = x := by
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      obtain ⟨⟨_,_⟩,_⟩ := x
-      obtain ⟨⟨_,_⟩,_⟩ := y
-      simp only [combinePairs,twice,ih]
-      rfl
-  have sw (k : ℕ) (x y : Messages F k) : combine k (combine k x y) y = x := by
-    induction k with
-    | zero => rfl
-    | succ k ih =>
-      obtain ⟨_,_⟩ := x
-      obtain ⟨_,_⟩ := y
-      simp only [combine,twice,ih]
-      rfl
-  have skip : a.skip + b.skip + b.skip = a.skip := funext fun _ => twice ..
-  simp only [Scalars.unmask,sc,sw,skip,twice]
+  rw [Scalars.unmask_comm,Scalars.unmask_comm a b]
+  exact Ironwood.Privacy.Bridge.cancel b a
 
 variable {words : Packed} {t : Seeds → Word} {clear : Pads} {plan : Pads → Plan}
 

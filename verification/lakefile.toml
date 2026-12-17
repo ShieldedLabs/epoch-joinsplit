@@ -1,5 +1,5 @@
 name = "joinsplit-verification"
-defaultTargets = ["Ironwood", "Boundary", "Privacy", "Checks"]
+defaultTargets = ["Ironwood", "Boundary", "Privacy", "Checks", "Review"]
 
 # The proof project consumes the independent application and security specs.
 [[require]]
@@ -28,3 +28,8 @@ allowNonModules = true
 name = "Privacy"
 allowNonModules = true
 globs = ["Privacy.+"]
+
+[[lean_lib]]
+name = "Review"
+allowNonModules = true
+globs = ["Review.+"]

@@ -1,6 +1,7 @@
 module
 public import Ironwood.Composition.Requests
 import Mathlib.Algebra.Order.BigOperators.Expect
+import Mathlib.Tactic.NormNum
 
 /-! Read a masked history at a fixed pad. The projected log need not
 be clean. We transport the per-entry losses, so only the public log
@@ -14,18 +15,27 @@ open scoped Classical
 def read (p : Pads) (e : Entry Draw) : Entry Trial :=
   ⟨e.input.clear p,e.input.read p e.output⟩
 
-def rate (i : Masked) := fee i.publicKey
+-- The loss bound holds at every possible pad, even for unrelated
+-- speculative keys. The public request needs no fee certificate.
+def rate (_ : Masked) : ℝ := 1 / 2^128
 
-theorem rate_eq (i : Masked) : rate i = cost work i.publicKey.1 :=
-  price_eq work closed i.publicKey
+private theorem trial (i : Request) : fee i ≤ 1 / 2^128 := by
+  rw [fee,price_eq]
+  rcases i.1 with e|⟨j,k⟩
+  · cases e with
+    | later a =>
+      rcases a with a|h|u
+      · simp only [Inner.cost]; split <;> norm_num [work,Inner.target128]
+      · norm_num [Inner.cost,work,Inner.target128]
+      · contradiction
+    | packet _ | mix _ _ | skip _ => norm_num [Inner.cost,work,Inner.target128]
+  · simp only [Inner.cost]; split <;> norm_num [work,Inner.target128]
 
 def transport (p : Pads) (d : Loss Trial fee) : Loss Draw rate where
   value e := d.value (read p e)
   nonneg _ := d.nonneg _
   mean i := by
-    unfold rate
-    rw [← i.same p]
-    exact (Fintype.expect_equiv (i.read p) _ _ (fun _ => rfl)).trans_le (d.mean _)
+    exact (Fintype.expect_equiv (i.read p) _ _ (fun _ => rfl)).trans_le ((d.mean _).trans (trial _))
 
 abbrev bits (w : Packed) := Frobenius.unpack gf128TraceBasis w
 abbrev fixed (w : Packed) (_ : Unit) := bits w

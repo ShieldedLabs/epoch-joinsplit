@@ -38,14 +38,17 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
-| [Knowledge extraction](verification/Boundary/Reference.lean) | Against an adaptive adversary, Lean bounds the probability that the typed verifier accepts and the extractor fails to recover a transfer opening the submitted statement. |
+| [Knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the public rank certificate, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
 
-Start with the [typed verifier and theorem](verification/Boundary/Reference.lean).
-The [review guide](docs/verification/rs-knowledge.md) separates the experiment,
-the verifier and the extractor. The model binds the public bytes directly
-in structured oracle keys. Connecting this to the Rust byte parser and
-challenge generation remains open.
+For a human review, run `./check review` after preparation and open
+`target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
+`target/knowledge.html` adds links to each verifier step and inline Lean
+signatures. The [guide](review/Knowledge.md) follows the
+[knowledge experiment](verification/Review/Knowledge.lean), [verifier](verification/Review/Verifier.lean)
+and [witness relation](lean/Spec/RecoveryJoinSplit.lean). The model binds
+the public bytes directly in structured oracle keys. Connecting this to
+the Rust byte parser and challenge generation remains open.
 
 The [privacy audit](verification/AuditPrivacy.lean) starts with the two
 experiments and identifies the human assumptions. The prover uses 2,696
@@ -63,6 +66,7 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check rs` | Audits the fixed-word RS proof and its dependency list. |
+| `./check review` | Matches the Recovery kernel and parameters, audits the costed theorem and builds the reader. Run after preparation. |
 | `./check rs-knowledge` | Audits the typed failure bound, backwards extractor and operation counts. |
 | `./check rs-placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
 | `./check rs-privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |

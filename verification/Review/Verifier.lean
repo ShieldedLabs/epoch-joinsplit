@@ -1,0 +1,52 @@
+import Review.Inner
+import Review.Knowledge
+import Boundary.Reference
+
+/-! Fixed data are the three binary forms per gate and the copy forms.
+An entry lists the bit addresses XORed together. The layout can be
+chosen arbitrarily before the prover runs. The prover cannot supply it. -/
+noncomputable section
+namespace Review
+open Ironwood Boundary Boundary.RSM3 Reference Composition Online Security DriftLab
+open scoped Classical
+set_option maxRecDepth 6000
+set_option synthInstance.maxSize 5000
+
+/-- Coefficients of the affine equation e(t) = 0, by evaluation at zero
+and each unit vector. Over the binary field, plus and minus coincide. -/
+def affine (e : Word → F) : Composition.Claim :=
+  ⟨0,fun i j => e (fun a b => if a = i ∧ b = j then 1 else 0) - e 0,e 0⟩
+
+/-- Restore the 13 public words from their bits. A missing private
+address reads as zero. -/
+def words (L : Layout) (x : Public) (t : Word) : Packed := fun i =>
+  if i.val < 13 then ∑ j, Inner.monbijouBasis j * R1CS.bit (publicBits x (finProdFinEquiv (i,j)))
+  else (L.privateAt i).elim 0 (get t)
+
+/-- Evaluate the terminal inner equation on the proposed table, then
+combine the helper, response and mask checks. -/
+def equation (L : Layout) (x : Public) (z : Result) (b : Batch) (alpha : F) (t : Word) :=
+  let p := L.readPads t
+  let v := b.response
+  let inner := pairing z.plan.coeff (words L x t) + z.target p
+  let helper := get t L.c + (get t L.r)^2 + get t L.s * p.b
+  let root := Inner.rootTerms 7 (Inner.Switch.weights 7 z.plan.coins.rho).2 p.frob
+  let dx := v.x + root + v.u * get t L.r
+  let dy := v.y + z.scale * p.a + v.u^2 * get t L.s
+  let mask := (∑ i, ∑ j, b.weights i j * t i j) + b.mu
+  inner + v.u^2 * helper + dx^2 + p.b * dy + b.a * dx + b.d * dy + alpha * mask
+
+def check (k : Key) (layout : Layout) (x : Public) (p : Proof) : Check Online.Oracle Exits := do
+  let a := stamp x p.first
+  let points ← atKey (.first a) (Check.ask (O := Online.Reply (.first a)) .entry)
+  let pin : EntryPin := ⟨points,p.stages.entryValues⟩
+  let z ← atKey (.inner a pin) (inner k p.inner)
+  let (batch,alpha) ← atKey (.bridge a pin) (bridge z.plan p.bridge)
+  let claim := affine (equation layout x z batch.val alpha)
+  verifyStages a (stamp x p.second) (stamp x p.third) points claim p.stages
+
+def verify (k : Key) (layout : Layout) : Verifier Proof := fun x p => (check k layout x p).run
+
+def Secure (k : Key) := ∀ layout, Knowledge (verify k layout)
+
+end Review

@@ -28,8 +28,11 @@ a work tag and an ordered sample of distinct positions in one call. -/
 #check DriftLab.Algo.expect.eq_2
 #print Online.Stamp
 #print Online.Context
+#print Online.family
 #print Online.Input
 #print Online.Reply
+#print Composition.Question
+#print Composition.Question.shape
 #print Composition.Masked
 #check InnerProof.schedule
 #check InnerProof.distinct
@@ -74,7 +77,7 @@ run_cmd do
     `Boundary.Packed, `Boundary.TransferInventory,
     `Boundary.TreeReads,
     `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
-    `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
+    `Boundary.VerifyInner, `Boundary.Authentication, `Boundary.Equations, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do
     if ((`Boundary).isPrefixOf n && !allowed.contains n) ||
         ((`Security).isPrefixOf n && n != `Security.Opening) ||

@@ -12,12 +12,15 @@ open scoped Classical
 set_option synthInstance.maxSize 2048
 
 namespace Coding.First
+theorem wordBijective :
+    Function.Bijective (fun a : Fin (2^64) => gf64FromU64 (UInt64.ofFin a)) :=
+  (Fintype.bijective_iff_injective_and_card _).mpr ⟨by
+    intro a b h
+    simpa using congrArg UInt64.toFin (gf64FromU64_injective h),
+    (Fintype.card_fin _).trans card_gf64.symm⟩
+
 def wordEquiv : Fin (2^64) ≃ GF64 :=
-  Equiv.ofBijective (fun a => gf64FromU64 (UInt64.ofFin a))
-    ((Fintype.bijective_iff_injective_and_card _).mpr ⟨by
-      intro a b h
-      simpa using congrArg UInt64.toFin (gf64FromU64_injective h),
-      (Fintype.card_fin _).trans card_gf64.symm⟩)
+  Equiv.ofBijective (fun a => gf64FromU64 (UInt64.ofFin a)) wordBijective
 end Coding.First
 
 namespace Outer

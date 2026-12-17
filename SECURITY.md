@@ -41,8 +41,10 @@ and extraction, the probability of
 acceptance together with failure to recover a transfer opening those
 exact bytes is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count every
 oracle call, including retries and verification, in `q`. The
-[operation inventory](docs/verification/rs-knowledge.md) starts after
-verification and leaves solver costs to human review.
+[extractor bound](verification/Review/Knowledge.lean) is 2⁵⁴ abstract
+units under the [circuit model](verification/Review/Cost.lean), including
+decoder arithmetic. Verification and the one-time scan to index the
+compression log are separate. Each retained entry takes 256 trie edges.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

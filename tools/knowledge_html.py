@@ -1,0 +1,196 @@
+"""Optional offline reader. Requires markdown-it-py and Pygments."""
+
+from html import escape, unescape
+import json
+import re
+
+from markdown_it import MarkdownIt
+from pygments import highlight
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import Lean4Lexer
+
+from knowledge import TARGET
+
+# Each stop must identify exactly one declaration in the audited excerpts.
+ROUTES = {
+    "Claim": ["KnowledgeSound", "Knowledge", "Secure", "Cost", "unpack", "Opens"],
+    "Oracle": ["family", "Question.shape", "Masked", "verifierKey", "draw", "Algo.prob",
+               "Algo.expect", "maxCalls"],
+    "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
+    "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "transpose",
+              "start", "switches", "Frobenius.advance"],
+    "Outer": ["folds", "foldVerifier", "Folding.advance", "link", "encode", "carry", "close", "solve"],
+    "Openings": ["authenticate", "root", "leaf"],
+}
+
+
+def anchor(name):
+    return "step-" + name.replace(".", "-")
+
+
+CSS = """
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f6;color:#1c3139;font:17px/1.6 system-ui,sans-serif}
+main{margin:auto;display:grid;grid-template-columns:218px minmax(0,1fr);max-width:1320px}
+article{padding:36px 4vw 20vh;min-width:0;background:#fff}
+p{max-width:76ch}
+dl{display:grid;grid-template-columns:auto 1fr;gap:.6em 1em;background:#f1f6f4;padding:1rem;font-size:.93rem}
+dt{font-weight:600}
+dd{margin:0}
+dd a{display:inline-block}
+code a{color:inherit;text-decoration:underline dotted #008771}
+code a:hover{color:#006959;background:#d7ede6}
+code span[id]{scroll-margin-top:4em}
+code span:target{background:#fff1bf;box-shadow:-4px 0 #d69e15}
+a{color:#006959;text-underline-offset:3px}
+h1,h2{font:500 2.45rem/1.1 Georgia,serif;letter-spacing:-.03em}
+h2{padding-top:42px;margin-top:48px;border-top:2px solid #b6c8c1;scroll-margin-top:0}
+h3,summary,small{font:650 .85rem/1.6 system-ui,sans-serif}
+section{margin:18px 0;background:#f6f8f9;border-radius:7px;overflow:hidden}
+h3{margin:0;padding:8px 12px;background:#e9f2ed;overflow-wrap:anywhere}
+summary{padding:6px 12px;cursor:pointer;color:#17695f}
+details{border-top:1px solid #deebe6}
+@media(min-width:720px){section{display:grid;grid-template-columns:1fr auto}
+section>pre{grid-column:1/-1;grid-row:2;min-width:0}
+details:not([open]){grid-column:2;grid-row:1;background:#e9f2ed;border:0}
+details[open],section:has(details[open]) h3{grid-column:1/-1}}
+details pre{overflow-wrap:anywhere;white-space:pre-wrap;background:#fff}
+code,pre{font:14px/1.65 ui-monospace,Menlo,monospace;tab-size:2}
+pre{background:#f6f8f9;overflow:auto;margin:0;padding:15px}
+.k,.kd,.kn,.kt,.kr,.o,.ow{color:#8a3378}
+.nf,.nc,.nn,.nb{color:#074f94}
+.m,.mi,.mh,.mf,.s,.s2{color:#964700}
+.c,.c1,.cm{color:#526969;font-style:italic}
+.err{color:inherit}
+table{width:100%;border-collapse:collapse;font-size:.94rem}
+td,th{text-align:left;padding:.6em .4em;border-bottom:1px solid #c6dbd4;font-variant-numeric:tabular-nums}
+th{color:#006959;background:#f1f6f4}
+nav{position:sticky;top:0;height:100vh;padding:24px 16px;overflow:auto;font-size:.92rem}
+nav a{display:flex;justify-content:space-between;padding:3px 8px;text-decoration:none;border-radius:5px}
+nav a:hover,nav a[aria-current]{color:#fff;background:#006959}
+nav span{font-variant-numeric:tabular-nums;opacity:.76}
+nav small{display:block;margin:18px 8px 6px;text-transform:uppercase;letter-spacing:.08em;color:#51645d;font-size:.7rem}
+@media(max-width:850px){main{display:block}nav{height:auto;position:static;columns:2}nav small{break-after:avoid}article{padding-top:8px}h1{font-size:2rem}}
+@media print{main{display:block}nav{display:none}pre{white-space:pre-wrap}h2,h3{break-after:avoid}}
+"""
+
+SCRIPT = """
+const menu = document.querySelectorAll('nav a');
+function mark() {
+  let active = menu[0];
+  for (const a of menu) if (document.querySelector(a.hash).getBoundingClientRect().top <= 70) active = a;
+  for (const a of menu) a.toggleAttribute('aria-current', a === active);
+}
+addEventListener('scroll', mark, {passive:true});
+mark();
+"""
+
+
+def render():
+    md = MarkdownIt("commonmark").enable("table")
+    source = (TARGET / "knowledge.md").read_text()
+    signatures = (TARGET / "knowledge-types.md").read_text()
+    types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", signatures, re.M))
+    links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
+    source = re.sub(r"^\[Knowledge\]\(#knowledge\).*?$", "", source, flags=re.M)
+    intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
+    body = [md.render(intro)]
+    menu = ['<a href="#start">Overview</a>']
+    body.append('<dl id="route">')
+    stops = set()
+    for label, names in ROUTES.items():
+        stops.update(names)
+        trail = " → ".join(f'<a href="#{anchor(name)}">{escape(name)}</a>' for name in names)
+        body.append(f"<dt>{escape(label)}</dt><dd>{trail}</dd>")
+    body.append("</dl>")
+    menu.append('<a href="#route">Follow the calls</a>')
+    labels = {"Knowledge": "Claim and protocol", "Profiles": "Parameters and checks",
+              "Computation": "Shared definitions", "Interface": "Witness interface",
+              "Transfer": "Application specification"}
+    # Tie the reading links to the elaborated declarations. Only link a
+    # call when the enclosing Lean definition actually depends on it.
+    declarations = json.loads((TARGET / "review-types.json").read_text())
+    routes = {}
+    for name in stops:
+        matches = [d for d in declarations if d["name"].endswith("." + name)
+                   and not d["module"].startswith("Spec.")
+                   and (not d["module"].startswith("examples.") or "." in name)]
+        if len(matches) != 1:
+            raise ValueError(f"Expected one Lean declaration for {name}")
+        routes[name] = matches[0]
+    found = set()
+    lexer = Lean4Lexer()
+    formatter = HtmlFormatter(nowrap=True)
+
+    def code(text, module=None):
+        markup = highlight(text, lexer, formatter)
+        if module:
+            lines = markup.splitlines()
+            if len(lines) != len(text.splitlines()):
+                raise ValueError("Highlighting changed line counts")
+            calls = {}
+            for i, line in enumerate(text.splitlines()):
+                decl = re.match(r"(?:noncomputable )?(?:abbrev|def|inductive|structure) ([\w.]+)", line)
+                if line and not line.startswith((" ", "|")):
+                    calls = {}
+                if decl:
+                    name = decl[1]
+                    if module.startswith("examples."):
+                        name = f"{module.split('.')[-1]}.{name}"
+                    if name not in routes or routes[name]["module"] != module:
+                        continue
+                    if name in found:
+                        raise ValueError(f"Ambiguous reading link to {name}")
+                    found.add(name)
+                    lines[i] = f'<span id="{anchor(name)}">{lines[i]}</span>'
+                    calls = {callee: target for callee, target in routes.items()
+                             if target["name"] in routes[name]["uses"] and callee != name}
+                for callee, target in calls.items():
+                    # Do not turn field projections like p.inner into calls to inner.
+                    token = callee.split(".")[-1]
+                    qualified = "." in callee and callee in line
+                    spelling = callee if qualified else token
+                    if not re.search(r"(?<![\w.])" + re.escape(spelling) + r"\b", line):
+                        continue
+                    link = f'<a href="#{anchor(callee)}" title="{target["name"]}">{token}</a>'
+                    # The lexer emits dots as separate spans. Match the first bare identifier.
+                    prefix = "" if qualified else r'(?<!\.</span>)'
+                    pattern = prefix + r'(<span class="n">)' + re.escape(token) + r'</span>'
+                    lines[i] = re.sub(pattern, rf'\g<1>{link}</span>', lines[i], count=1)
+            markup = "\n".join(lines)
+        if unescape(re.sub("<[^>]+>", "", markup)).strip() != text.strip():
+            raise ValueError("Syntax highlighting changed the Lean text")
+        return "<pre><code>" + markup + "</code></pre>"
+
+    for title, content in zip(chapters[::2], chapters[1::2]):
+        key = title.lower().replace(" ", "-")
+        if title in labels:
+            menu.append(f"<small>{labels[title]}</small>")
+        menu.append(f'<a href="#{key}">{escape(title)}<span>{links.get(title,"")}</span></a>')
+        body.append(f'<h2 id="{key}">{escape(title)}</h2>')
+        parts = re.split(r"^\[([\w.]+)\]\(([^)]+)\).*? · (\d+)\n\n````lean\n([\s\S]+?)\n````", content, flags=re.M)
+        body.append(md.render(parts[0]))
+        for i in range(1, len(parts), 5):
+            mod, url, count, text, tail = parts[i:i+5]
+            unit = "line" if count == "1" else "lines"
+            body.append("<section>")
+            body.append(f'<h3><a href="{escape(url)}">{escape(mod)}</a> · {count} {unit}</h3>')
+            body.append(code(text, mod))
+            if mod in types:
+                body.append("<details><summary>Lean signatures</summary>" + code(types[mod]) + "</details>")
+            body.append("</section>")
+            body.append(md.render(tail))
+    if stops != found:
+        raise ValueError(f"Missing reading links to {stops - found}")
+    if len(links) != len(chapters)//2 - 1 or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
+        raise ValueError("Incomplete reader")
+    document = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSM3 · Recovery JoinSplit knowledge soundness</title><style>{CSS}</style>
+<main><nav aria-label="Chapters">{''.join(menu)}</nav><article id="start">{''.join(body)}</article></main>
+<script>{SCRIPT}</script></html>"""
+    (TARGET / "knowledge.html").write_text(document)
+
+
+if __name__ == "__main__":
+    render()
