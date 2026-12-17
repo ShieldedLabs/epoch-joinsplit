@@ -1,7 +1,6 @@
 //! Compile the three matrix sides while decoding each frame. A program fully
 //! determines an ordered, duplicate-free side. Preserve the exact source for
 //! other sides so the reference evaluator sees even cancelled pins.
-use super::circuit::{Csr, StructuredBody, StructuredSide};
 use super::forward::ForwardSide;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
@@ -149,13 +148,8 @@ impl Side {
     }
 }
 
-type SharedSide = Arc<OnceLock<Side>>;
-
 #[derive(Clone, Debug)]
-pub struct StoredCsr {
-    side: SharedSide,
-    reference: OnceLock<Csr>,
-}
+pub struct StoredCsr(Arc<OnceLock<Side>>);
 
 /// The decoder is the only producer. Keep at most 32 MiB queued beyond
 /// the matrices currently being processed. Under pressure it helps compile.
@@ -182,7 +176,7 @@ impl SideJobs<'_, '_> {
         }
         let mut pins = Vec::with_capacity(num_pins);
         r.extend_u32s(num_pins, &mut pins)?;
-        let side = SharedSide::default();
+        let side = Arc::<OnceLock<Side>>::default();
         let dest = Arc::clone(&side);
         let bytes = 4 * (n + num_pins);
         let compile = move || {
@@ -199,50 +193,22 @@ impl SideJobs<'_, '_> {
                 compile();
             });
         }
-        Ok(StoredCsr {
-            side,
-            reference: OnceLock::new(),
-        })
+        Ok(StoredCsr(side))
     }
 }
 
 impl StoredCsr {
+    fn compiled(&self) -> &Side {
+        self.0.get().expect("compiled during load")
+    }
+
     pub fn forward(&self) -> &ForwardSide {
-        &self.side.get().expect("compiled during load").program
+        &self.compiled().program
     }
-}
 
-impl std::ops::Deref for StoredCsr {
-    type Target = Csr;
-    fn deref(&self) -> &Csr {
-        self.reference.get_or_init(|| {
-            let (offsets, pins) = self.side.get().expect("compiled during load").decode();
-            Csr::from_raw(offsets, pins)
-        })
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct StoredBody {
-    sources: [SharedSide; 3],
-    body: Arc<OnceLock<StructuredBody>>,
-}
-impl StoredBody {
-    pub(super) fn new(a: &StoredCsr, b: &StoredCsr, c: &StoredCsr) -> Self {
-        Self {
-            sources: [&a.side, &b.side, &c.side].map(Arc::clone),
-            body: Default::default(),
-        }
-    }
-    pub(super) fn plan(&self) -> &StructuredBody {
-        self.body.get_or_init(|| {
-            let [a, b, c] = self.sources.each_ref().map(|side| {
-                let side = side.get().expect("compiled during load");
-                let (offsets, pins) = side.decode();
-                StructuredSide::from_pins(&offsets, &pins, side.num_rows / 64)
-            });
-            StructuredBody { a, b, c }
-        })
+    /// The serialized offsets and pins, including repeated pins in their original order.
+    pub fn decode(&self) -> (Vec<u32>, Vec<u32>) {
+        self.compiled().decode()
     }
 }
 

@@ -162,11 +162,6 @@ impl RecoveryCircuit {
         })
     }
 
-    /// Check availability of the operand programs compiled during kernel loading.
-    pub fn prepare_operand_programs(&self) {
-        self.circuit.prepare_operand_programs();
-    }
-
     pub fn kernel_digest(&self) -> &[u8; 32] {
         &self.digest
     }
@@ -198,10 +193,6 @@ impl<'c, C> Key<'c, C> {
 impl<'c> RecoveryKey<'c> {
     pub fn new(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Result<Self, String> {
         Self::new_checked(kernel, setup).ok_or_else(|| String::from("wrong outer setup length"))
-    }
-    /// Check availability of the operand programs compiled during kernel loading.
-    pub fn prepare_operand_programs(&self) {
-        self.circuit.prepare_operand_programs();
     }
     pub fn domain_seed(&self) -> [u8; 32] {
         self.domain

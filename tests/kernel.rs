@@ -16,7 +16,6 @@ fn compiled_call_matches_binary_product_and_copy_constraints() {
         kernel.digest(),
         blake3::hash(include_bytes!("fixtures/product.iwk")).as_bytes()
     );
-    circuit.prepare_operand_programs();
     let mut dense = vec![0; circuit.num_words()];
     for xy in 0u8..4 {
         for expected in 0..2 {
@@ -43,4 +42,45 @@ fn reject_malformed_private_data_and_wrong_storage() {
     }
     assert!(kernel.fill(&[1], &[0], &mut values).is_err());
     assert!(kernel.fill(&[1, 0], &[0], &mut []).is_err());
+}
+
+#[test]
+fn reference_operands_match_each_frame_program_on_arbitrary_inputs() {
+    let kernel = KernelCircuit::load("tests/fixtures/batch.iwk").unwrap();
+    let c = kernel.layout();
+    let mut state = 0x1819_0101_u64;
+    let mut witness: Vec<_> = (0..c.num_words())
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state
+        })
+        .collect();
+    for unit in [0, 1] {
+        witness[0] = unit;
+        let mut expected = [(); 3].map(|_| vec![0; c.num_packets()]);
+        for g in &c.groups {
+            let chip = &c.defs[g.chip_idx];
+            let width = chip.packets();
+            for i in 0..g.invocations {
+                let base = g.word_base + i * chip.word_stride();
+                let words = &witness[base..base + chip.used_words];
+                let start = g.packet_base + i * width;
+                for (side, out) in [&chip.local_a, &chip.local_b, &chip.local_c]
+                    .into_iter()
+                    .zip(&mut expected)
+                {
+                    side.forward()
+                        .emit(words, unit, &mut out[start..start + width]);
+                }
+            }
+        }
+        for parallel in [false, true] {
+            let mut got = [(); 3].map(|_| vec![u64::MAX; c.num_packets()]);
+            let [a, b, d] = &mut got;
+            c.eval_abc_into(&witness, a, b, d, parallel);
+            assert_eq!(got, expected);
+        }
+    }
 }

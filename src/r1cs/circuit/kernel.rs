@@ -6,7 +6,7 @@ use super::{
     CopyShape, DefHead, FastAffineTable, FlatPorts, Form, Invocations, MuxBits, PortTable, Step,
     index_copy_shapes,
 };
-use crate::r1cs::stored_matrix::{SideJobs, StoredBody, StoredCsr};
+use crate::r1cs::stored_matrix::{SideJobs, StoredCsr};
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -73,7 +73,6 @@ struct DefBody {
     local_a: StoredCsr,
     local_b: StoredCsr,
     local_c: StoredCsr,
-    structured: StoredBody,
     steps: Vec<Step>,
 }
 
@@ -482,8 +481,6 @@ impl<'a> Reader<'a> {
             steps.push(Step::Mux {
                 out_pin,
                 dir: dir.into_vec(),
-                x_contig: x.contiguous(),
-                y_contig: y.contiguous(),
                 x,
                 y,
             });
@@ -1004,16 +1001,12 @@ impl CircuitLayout {
             });
         }
         let body = match decoded {
-            Some((local_a, local_b, local_c)) => {
-                let structured = StoredBody::new(&local_a, &local_b, &local_c);
-                BodySource::Decoded(DefBody {
-                    local_a,
-                    local_b,
-                    local_c,
-                    structured,
-                    steps: r.def_steps()?,
-                })
-            }
+            Some((local_a, local_b, local_c)) => BodySource::Decoded(DefBody {
+                local_a,
+                local_b,
+                local_c,
+                steps: r.def_steps()?,
+            }),
             None => {
                 r.begin_capture();
                 DefSpan { r: &mut *r }.steps()?;
@@ -1059,7 +1052,6 @@ impl CircuitLayout {
         if !r.at_end()? {
             return Err("chip matrices have trailing bytes".into());
         }
-        let structured = StoredBody::new(&local_a, &local_b, &local_c);
         let mut r = Reader::from_pieces(steps);
         let steps = r.def_steps()?;
         if !r.at_end()? {
@@ -1069,7 +1061,6 @@ impl CircuitLayout {
             local_a,
             local_b,
             local_c,
-            structured,
             steps,
         })
     }
@@ -1157,7 +1148,6 @@ impl CircuitLayout {
                     local_a: body.local_a,
                     local_b: body.local_b,
                     local_c: body.local_c,
-                    structured: body.structured,
                     output: head.output,
                     calls: head.calls,
                     steps: body.steps,

@@ -14,13 +14,11 @@ mod execution;
 mod hints;
 
 use crate::F128;
-use crate::r1cs::bus::read_chunk;
 use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, FastAffineTable, Step};
 pub use blake3::{
     fill_blake3_compress_4x, fill_blake3_compress_words, fill_blake3_compress_xof_words,
 };
 use deferred::Deferral;
-use execution::exec_node;
 
 /// Witness adapter for a verifier-selected relation. The algebraic prover
 /// accepts the same public layout regardless of how private inputs are encoded.
@@ -96,17 +94,30 @@ pub fn generate_kernel_witness_into(
     Ok(())
 }
 
-#[derive(Clone, Copy)]
-struct FrameWriter {
+/// Shared traversal state. Each invocation owns only its private slots and position.
+struct FrameWriter<'a> {
+    circuit: &'a CircuitLayout,
+    private: &'a [u8],
     unit: u64,
-    words: bool,
+    deferred: Deferral,
 }
 
-impl FrameWriter {
-    fn frame(self, circuit: &CircuitLayout, node_idx: usize) -> usize {
-        let node = circuit.nodes.frame(node_idx);
-        let group = &circuit.groups[circuit.group_of_chip[node.chip_idx].unwrap()];
-        group.word_base + node.inv_idx * circuit.defs[node.chip_idx].word_stride()
+impl<'a> FrameWriter<'a> {
+    fn frame(&self, node_idx: usize) -> usize {
+        let node = self.circuit.nodes.frame(node_idx);
+        let group = &self.circuit.groups[self.circuit.group_of_chip[node.chip_idx].unwrap()];
+        group.word_base + node.inv_idx * self.circuit.defs[node.chip_idx].word_stride()
+    }
+
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let (bytes, rest) = self.private.split_at_checked(n).ok_or_else(|| {
+            format!(
+                "private stream underflow: requested {n} bytes, {} left",
+                self.private.len()
+            )
+        })?;
+        self.private = rest;
+        Ok(bytes)
     }
 }
 
@@ -125,11 +136,13 @@ pub(crate) fn write_private(
     {
         return Err("invalid witness dimensions".into());
     }
-    let writer = FrameWriter {
+    let mut writer = FrameWriter {
+        circuit,
+        private,
         unit: public[0] & 1,
-        words: true,
+        deferred: Deferral::new(circuit),
     };
-    let base = writer.frame(circuit, 0);
+    let base = writer.frame(0);
     let n = circuit.defs[circuit.nodes.frame(0).chip_idx].input_bits;
     if n.div_ceil(64) + 1 != circuit.public_words {
         return Err("standalone root input width does not match public word count".into());
@@ -139,33 +152,12 @@ pub(crate) fn write_private(
     if n % 64 != 0 {
         dst[n / 64] &= (1 << (n % 64)) - 1;
     }
-    run_root(circuit, witness, private, writer, base)
-}
-
-fn run_root(
-    circuit: &CircuitLayout,
-    witness: &mut [u64],
-    priv_stream: &[u8],
-    writer: FrameWriter,
-    base: usize,
-) -> Result<(), String> {
-    let mut cursor = 0usize;
-    let mut deferred = Deferral::new(circuit);
-    exec_node(
-        circuit,
-        0,
-        witness,
-        priv_stream,
-        &mut cursor,
-        writer,
-        base,
-        &mut deferred,
-    )?;
-    deferred.finish(circuit, witness, writer.unit != 0)?;
-    if cursor != priv_stream.len() {
+    writer.exec_node(0, witness, base)?;
+    writer.deferred.finish(circuit, witness, writer.unit != 0)?;
+    if !writer.private.is_empty() {
         return Err(format!(
-            "private witness stream length mismatch: consumed {cursor} bytes out of {}",
-            priv_stream.len()
+            "private witness stream has {} trailing bytes",
+            writer.private.len()
         ));
     }
     Ok(())
@@ -239,33 +231,6 @@ fn copy_bit_span(
 }
 
 #[inline]
-fn fill_bit_span(
-    witness: &mut [u64],
-    dst_base: usize,
-    mut d_bit: usize,
-    mut rem: usize,
-    one: bool,
-) {
-    while rem > 0 {
-        let d_off = d_bit & 63;
-        let take = rem.min(64 - d_off);
-        let mask = if take == 64 {
-            u64::MAX
-        } else {
-            (1u64 << take) - 1
-        };
-        let d_slot = &mut witness[dst_base + (d_bit >> 6)];
-        if one {
-            *d_slot |= mask << d_off;
-        } else {
-            *d_slot &= !(mask << d_off);
-        }
-        d_bit += take;
-        rem -= take;
-    }
-}
-
-#[inline]
 fn copy_priv_span(
     witness: &mut [u64],
     bytes: &[u8],
@@ -312,167 +277,156 @@ fn eval_fast_affine(unit: u64, witness: &mut [u64], w_base: usize, ft: &FastAffi
             word &= word - 1;
         }
     }
-    write_affine_output(witness, w_base, ft.out_pin, ft.out_bits, acc);
+    write_limbs(witness, w_base, ft.out_pin, ft.out_bits as u32, &acc);
 }
 
-fn write_affine_output(witness: &mut [u64], base: usize, pin: u32, len: usize, values: [u64; 3]) {
-    for (k, bits) in values.into_iter().enumerate().take(len.div_ceil(64)) {
-        let width = (len - 64 * k).min(64) as u32;
-        write_chunk(witness, base, pin + (64 * k) as u32, width, bits);
-    }
-}
-
-#[inline]
-fn take_bytes<'a>(stream: &'a [u8], cursor: &mut usize, n: usize) -> Result<&'a [u8], String> {
-    if *cursor + n > stream.len() {
-        return Err(format!(
-            "private stream underflow at byte {} (+{n} > {})",
-            *cursor,
-            stream.len()
-        ));
-    }
-    let slice = &stream[*cursor..*cursor + n];
-    *cursor += n;
-    Ok(slice)
-}
-
-fn populate_callee_inputs<'a>(
-    circuit: &CircuitLayout,
-    node_idx: usize,
-    w_base: usize,
-    s_idx: usize,
+/// Pass returned witness bits to the caller or directly to another callee.
+fn copy_output(
     witness: &mut [u64],
-    priv_slots: &mut [Option<&'a [u8]>],
-    priv_stream: &'a [u8],
-    cursor: &mut usize,
-    writer: FrameWriter,
-    callee_base: usize,
-) -> Result<(), String> {
-    let unit = writer.unit;
-    let node = circuit.nodes.frame(node_idx);
-    let chip = &circuit.defs[node.chip_idx];
-    let site = &chip.calls[s_idx];
-    let child_node_idx = node.child_nodes[s_idx] as usize;
-    let child_node = circuit.nodes.frame(child_node_idx);
-    let callee = &circuit.defs[child_node.chip_idx];
+    unit: u64,
+    chip: &ChipDef,
+    base: usize,
+    start: usize,
+    len: usize,
+    dst: usize,
+    bit: usize,
+) {
+    if let Some(pin) = chip.output_span(start, len) {
+        copy_bit_span(witness, base, (pin - 1) as usize, dst, bit, len);
+    } else {
+        copy_bus(witness, unit, &chip.output, base, start, len, dst, bit);
+    }
+}
 
-    let mut dst_bit = 0usize;
-    let mut runs = site.arg_runs.iter().peekable();
-    let mut spans = site.arg_spans.iter().enumerate();
-    while let Some((span_idx, sp)) = spans.next() {
-        // Adjacent constants and forms are one bus, written a word at a time.
-        if writer.words
-            && let Some(run) = runs.next_if(|run| run.first as usize == span_idx)
-        {
-            let len = run.bus.len();
-            copy_bus(
-                witness,
-                unit,
-                &run.bus,
-                w_base,
-                0,
-                len,
-                callee_base,
-                dst_bit,
-            );
-            dst_bit += len;
-            if run.spans > 1 {
-                spans.nth(run.spans as usize - 2);
-            }
-            continue;
-        }
-        match sp {
-            ArgSpan::Zero { len } => {
-                // `witness` starts zeroed (`fill_bit_span` not needed unless overwritten, which inputs never are)
-                dst_bit += *len as usize;
-            }
-            ArgSpan::One { len } => {
-                let l = *len as usize;
-                if unit != 0 {
-                    fill_bit_span(witness, callee_base, dst_bit, l, true);
-                }
-                dst_bit += l;
-            }
-            ArgSpan::Pins { start_pin, len } => {
-                let l = *len as usize;
-                copy_bit_span(
+impl<'a> FrameWriter<'a> {
+    fn bind_inputs(
+        &mut self,
+        node_idx: usize,
+        w_base: usize,
+        s_idx: usize,
+        witness: &mut [u64],
+        priv_slots: &mut [Option<&'a [u8]>],
+        callee_base: usize,
+    ) -> Result<(), String> {
+        let unit = self.unit;
+        let circuit = self.circuit;
+        let node = circuit.nodes.frame(node_idx);
+        let chip = &circuit.defs[node.chip_idx];
+        let site = &chip.calls[s_idx];
+        let child_node_idx = node.child_nodes[s_idx] as usize;
+        let child_node = circuit.nodes.frame(child_node_idx);
+        let callee = &circuit.defs[child_node.chip_idx];
+
+        let mut dst_bit = 0usize;
+        let mut runs = site.arg_runs.iter().peekable();
+        let mut spans = site.arg_spans.iter().enumerate();
+        while let Some((span_idx, sp)) = spans.next() {
+            // Adjacent constants and forms are one bus, written a word at a time.
+            if let Some(run) = runs.next_if(|run| run.first as usize == span_idx) {
+                let len = run.bus.len();
+                copy_bus(
                     witness,
+                    unit,
+                    &run.bus,
                     w_base,
-                    (*start_pin - 1) as usize,
+                    0,
+                    len,
                     callee_base,
                     dst_bit,
-                    l,
                 );
-                dst_bit += l;
+                dst_bit += len;
+                if run.spans > 1 {
+                    spans.nth(run.spans as usize - 2);
+                }
+                continue;
             }
-            ArgSpan::Priv {
-                slot,
-                start_bit,
-                len,
-            } => {
-                let s = *slot as usize;
-                let bytes = match priv_slots[s] {
-                    Some(b) => b,
-                    None => {
-                        let sb = chip.priv_slot_bits[s];
-                        let slice = take_bytes(priv_stream, cursor, sb / 8)?;
-                        priv_slots[s] = Some(slice);
-                        slice
+            match sp {
+                ArgSpan::Zero { len } => {
+                    // Frame inputs start zeroed.
+                    dst_bit += *len as usize;
+                }
+                ArgSpan::One { len } => {
+                    let l = *len as usize;
+                    if unit != 0 {
+                        for i in (0..l).step_by(64) {
+                            write_chunk(
+                                witness,
+                                callee_base,
+                                (dst_bit + i + 1) as u32,
+                                (l - i).min(64) as u32,
+                                u64::MAX,
+                            );
+                        }
                     }
-                };
-                let l = *len as usize;
-                copy_priv_span(witness, bytes, *start_bit as usize, callee_base, dst_bit, l);
-                dst_bit += l;
-            }
-            ArgSpan::ChildOut {
-                call_idx,
-                start_bit,
-                len,
-            } => {
-                let prev_node_idx = node.child_nodes[*call_idx as usize] as usize;
-                let prev_node = circuit.nodes.frame(prev_node_idx);
-                let prev_def = &circuit.defs[prev_node.chip_idx];
-                let prev_base = writer.frame(circuit, prev_node_idx);
-                let l = *len as usize;
-                if let Some(pin) = prev_def.output_span(*start_bit as usize, l) {
+                    dst_bit += l;
+                }
+                ArgSpan::Pins { start_pin, len } => {
+                    let l = *len as usize;
                     copy_bit_span(
                         witness,
-                        prev_base,
-                        (pin - 1) as usize,
+                        w_base,
+                        (*start_pin - 1) as usize,
                         callee_base,
                         dst_bit,
                         l,
                     );
-                } else if writer.words {
-                    let (bus, sb) = (&prev_def.output, *start_bit as usize);
-                    copy_bus(witness, unit, bus, prev_base, sb, l, callee_base, dst_bit);
-                } else {
-                    let sb = *start_bit as usize;
-                    for k in 0..l {
-                        let v = eval_form(unit, witness, prev_base, &prev_def.output.form(sb + k));
-                        set_pin(witness, callee_base, (dst_bit + k + 1) as u32, v);
-                    }
+                    dst_bit += l;
                 }
-                dst_bit += l;
-            }
-            ArgSpan::Form(f) => {
-                let v = eval_form(unit, witness, w_base, &f);
-                set_pin(witness, callee_base, (dst_bit + 1) as u32, v);
-                dst_bit += 1;
+                ArgSpan::Priv {
+                    slot,
+                    start_bit,
+                    len,
+                } => {
+                    let s = *slot as usize;
+                    let bytes = match priv_slots[s] {
+                        Some(b) => b,
+                        None => {
+                            let sb = chip.priv_slot_bits[s];
+                            let slice = self.take(sb / 8)?;
+                            priv_slots[s] = Some(slice);
+                            slice
+                        }
+                    };
+                    let l = *len as usize;
+                    copy_priv_span(witness, bytes, *start_bit as usize, callee_base, dst_bit, l);
+                    dst_bit += l;
+                }
+                ArgSpan::ChildOut {
+                    call_idx,
+                    start_bit,
+                    len,
+                } => {
+                    let prev_node_idx = node.child_nodes[*call_idx as usize] as usize;
+                    let prev_node = circuit.nodes.frame(prev_node_idx);
+                    let prev_def = &circuit.defs[prev_node.chip_idx];
+                    let l = *len as usize;
+                    copy_output(
+                        witness,
+                        unit,
+                        prev_def,
+                        self.frame(prev_node_idx),
+                        *start_bit as usize,
+                        l,
+                        callee_base,
+                        dst_bit,
+                    );
+                    dst_bit += l;
+                }
+                ArgSpan::Form(f) => {
+                    let v = eval_form(unit, witness, w_base, &f);
+                    set_pin(witness, callee_base, (dst_bit + 1) as u32, v);
+                    dst_bit += 1;
+                }
             }
         }
+        debug_assert_eq!(dst_bit, callee.input_bits);
+        Ok(())
     }
-    debug_assert_eq!(dst_bit, callee.input_bits);
-    Ok(())
 }
 
 #[inline]
-fn can_batch4_blake3(
-    steps: &[Step],
-    chip: &ChipDef,
-    defs: &[ChipDef],
-    step_idx: usize,
-) -> Option<[usize; 4]> {
+fn can_batch4_blake3(chip: &ChipDef, defs: &[ChipDef], step_idx: usize) -> Option<[usize; 4]> {
+    let steps = &chip.steps;
     if step_idx + 4 > steps.len() {
         return None;
     }
@@ -514,20 +468,10 @@ fn write_chunk(w: &mut [u64], base: usize, pin: u32, bits: u32, v: u64) {
 }
 
 fn read_integer(unit: u64, witness: &[u64], base: usize, bus: &Bus) -> num_bigint::BigUint {
-    if let Some(first) = bus.contiguous() {
-        let n = bus.len();
-        let limbs = (0..n)
-            .step_by(32)
-            .map(|i| read_chunk(witness, base, first + i as u32, (n - i).min(32) as u32) as u32)
-            .collect();
-        return num_bigint::BigUint::new(limbs);
-    }
-    let limbs = (0..bus.len())
-        .step_by(32)
-        .map(|start| {
-            (start..(start + 32).min(bus.len())).fold(0, |word, i| {
-                word | (u32::from(eval_form(unit, witness, base, &bus.form(i))) << (i - start))
-            })
+    let limbs = (0..bus.len().div_ceil(64))
+        .flat_map(|i| {
+            let word = bus.word(i, witness, base, unit);
+            [word as u32, (word >> 32) as u32]
         })
         .collect();
     num_bigint::BigUint::new(limbs)

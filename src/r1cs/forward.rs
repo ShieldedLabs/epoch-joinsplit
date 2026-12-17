@@ -398,7 +398,8 @@ mod tests {
                 })
                 .collect();
             for side in [&chip.local_a, &chip.local_b, &chip.local_c] {
-                compare(&side.offsets, &side.columns, &words, &chip.name);
+                let (offsets, pins) = side.decode();
+                compare(&offsets, &pins, &words, &chip.name);
             }
         }
     }

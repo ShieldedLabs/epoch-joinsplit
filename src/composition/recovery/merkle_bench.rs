@@ -91,7 +91,6 @@ fn compare_merkle_layouts() -> Result<(), String> {
         } else {
             RecoveryCircuit::compile_pinned(kernel, pin)?
         };
-        prepared.prepare_operand_programs();
         kernels.push(prepared);
     }
     let keys = kernels

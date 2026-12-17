@@ -5,6 +5,7 @@ mod kernel;
 
 use crate::eq::eq_bit;
 use crate::field::{F128, PrecompR};
+pub(crate) use kernel::compact_halves;
 pub use kernel::{
     RoundEvalSums, fold_layer_in_place, fold_layer_into, fold_layer_prefix, sum_linear_pairs,
 };
@@ -49,21 +50,18 @@ impl RoundPoly {
     #[inline]
     pub fn from_sums(sums: RoundEvalSums, prefix_eq: F128, y_i: F128, current_claim: F128) -> Self {
         let g2 = prefix_eq.mul(sums.g2);
-        if sums.evaluated_at_one {
-            let g_at_1 = prefix_eq.mul(sums.v_eval);
-            let inv_one_plus_y = F128::ONE.xor(y_i).inv().expect("y_i != 1");
-            let g_at_0 = current_claim.xor(y_i.mul(g_at_1)).mul(inv_one_plus_y);
-            Self {
-                g1: g_at_0.xor(g_at_1).xor(g2),
-                g2,
-            }
+        let endpoint = prefix_eq.mul(sums.v_eval);
+        // claim = (1 + y) G(0) + y G(1). Recover G(0) + G(1)
+        // from G(1) unless y = 1, in which case we have G(0).
+        let difference = current_claim.xor(endpoint);
+        let slope = if sums.evaluated_at_one {
+            difference.mul(F128::ONE.xor(y_i).inv().expect("y_i != 1"))
         } else {
-            let g_at_0 = prefix_eq.mul(sums.v_eval);
-            let g_at_1 = current_claim;
-            Self {
-                g1: g_at_0.xor(g_at_1).xor(g2),
-                g2,
-            }
+            difference
+        };
+        Self {
+            g1: slope.xor(g2),
+            g2,
         }
     }
 }

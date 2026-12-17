@@ -2,9 +2,15 @@
 //! compressions. Both paths follow the frame's paired constraint order.
 
 use crate::compression::{IV, MSG_SCHEDULE};
-use crate::r1cs::circuit::MIX_PAIRS;
 #[cfg(target_arch = "aarch64")]
 use std::arch::aarch64::*;
+
+const MIX_PAIRS: [((usize, usize, usize, usize), (usize, usize, usize, usize)); 4] = [
+    ((0, 4, 8, 12), (1, 5, 9, 13)),
+    ((2, 6, 10, 14), (3, 7, 11, 15)),
+    ((0, 5, 10, 15), (1, 6, 11, 12)),
+    ((2, 7, 8, 13), (3, 4, 9, 14)),
+];
 
 #[inline]
 fn fill_blake3_compress_core(w: &mut [u64], full_output: bool) {
