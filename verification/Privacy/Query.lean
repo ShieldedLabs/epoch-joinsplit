@@ -1,6 +1,5 @@
 import Privacy.Coverage
 import Privacy.Backwards
-import Privacy.Local
 
 /-!
 # A local rank test for each fold
@@ -62,9 +61,7 @@ structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) �
   equations : ∀ z, release z = true → Equations (plan z) c
   fold : ∀ i : Fin 13, Block n i
   steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (plan z) keep)
-    (r := fun i => (Fold.recovery i).forms) (d := fun i => (Fold.recovery i).free)
-    (fun i => (fold i).system ((fold i).inputs plan z))
-    (fun i j => Fold.move i (fold i).corrections j (plan z)))
+    fold (plan z) (fun i => (fold i).system ((fold i).inputs plan z)))
 
 theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool}
     {c : Claim} (cert : Certificate plan release c) (z) (pass : release z = true)
@@ -82,7 +79,7 @@ theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → 
 /-!
 ## Human review · constructing the thirteen blocks
 
-Check the corrections, draw labels and Steps against the sender. Lean constructs
+Check the inherited readings, position test, draw labels and Steps against the sender. Lean constructs
 the local matrices and proves the required minors and probability bound.
 No rank or nonvanishing assumption is needed for the OOD or sumcheck forms.
 
@@ -117,12 +114,12 @@ the nonzero lanes on the wire, folded within the stage so far. The
 omitted lane zero is fixed by the stage exit evaluations inherited by
 the next stage, or by the terminal word. The first fold in each stage
 sets aside the last three odd lanes for Reserve. Each has exactly t+k
-slots. Reserve uses monomial coefficients. The degree-ordered basis
-change is triangular with nonzero diagonal, so prescribe the high k
-and interpolate the low t. Lift a change through earlier folds using
-only their even slots, dividing by 1+r each time. These are the changes
-in Steps.interpolate. Their exit is zero except at the last fold, where the
-terminal word is a direct coordinate. This gives Steps.fixed.
+slots. Offline.interpolate proves the openings and the high k monomial
+coefficients identify that prefix uniquely. Block.onto adds inherited
+readings using Fold.PositionTest. Fold.finish sets the terminal word
+first. Fold.change then lifts each change through earlier folds using
+only their even slots, dividing by 1+r each time. Check the effect of
+these changes on the sender in Steps.finish, exit, direct and later.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
@@ -206,15 +203,15 @@ plus Block.background evaluated with all selected weights erased.
 Lean proves distinctness of the marked addresses and uniformity of
 this translation on the entire tape. The OOD coordinates are unchanged.
 No conditioning on release or independence between folds is needed.
-Fold.move uses the same addresses for the private changes. Check their
-effect on this fold and later ones in Steps.column and Steps.silent.
+Fold.change uses the same addresses for the private changes. Steps.column
+identifies their effect on the remaining OOD and sumcheck readings.
 
 ### Where the human rank argument ends
 
-Supply only the coefficients below Fold.cutoff that compensate the
-direct readings. They can depend on positions, but not on field coins.
-Fold.directions inserts the prescribed leading ones and proves that no
-correction can touch another pivot.
+Fold.corrections constructs compensating coefficients from the public
+position data alone. Block.fixed proves all direct readings vanish on
+each corrected direction. Fold.directions inserts the prescribed leading
+ones and proves no correction can touch another pivot.
 
 Lean checks the thirteen lists of leading indices from the schedule
 and proves a nonzero doubled minor exists for each scalar. See Fold.valid,

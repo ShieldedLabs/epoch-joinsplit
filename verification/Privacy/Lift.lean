@@ -23,6 +23,15 @@ private theorem fits (a : Fin (recovery i).prefixSize) :
   exact ⟨l,l.trans_le ((show ∀ j : Fin 13, count (12-j.val) ≤ 128 * 2^(12-j.val)
     by decide +kernel) i)⟩
 
+/-- The terminal column lifts through all thirteen even branches. -/
+def terminal : Fin 128 ↪ Fin 2696 := by
+  let slot : Fin 128 → Positions 13 := fun j =>
+    ⟨⟨_,Nat.mul_lt_mul_of_pos_right j.isLt (Nat.two_pow_pos 13)⟩,liftMarked 0 _ 13 rfl⟩
+  refine Function.Embedding.trans ⟨slot,?_⟩ Weights.order.symm.toEquiv.toEmbedding
+  intro a b e
+  exact Fin.ext (Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos 13)
+    (show a.val * 2^13 = b.val * 2^13 from congrArg (fun j => j.val.val) e))
+
 /-- At fold i, entry a of endpoint b has original address (2a+b)·2^i. -/
 def pair : Fin 2 × Fin (recovery i).prefixSize ↪ Fin 2696 := by
   let pos := fun p : Fin 2 × Fin (recovery i).prefixSize => 2*p.2.val+p.1.val
@@ -59,5 +68,8 @@ def lead : Fin (recovery i).free ↪ Fin (recovery i).prefixSize := by
 
 def pivots : Fin 2 × Fin (recovery i).free ↪ Fin 2696 :=
   ((Function.Embedding.refl _).prodMap (lead i)).trans (pair i)
+
+def direction (c : (recovery i).Corrections) (j : Fin (recovery i).free) (a : Fin (recovery i).prefixSize) : F :=
+  ((recovery i).directions (valid i) c).coeff j (fun k => a.val.testBit k.val)
 
 end Ironwood.Privacy.RS.Query.Fold

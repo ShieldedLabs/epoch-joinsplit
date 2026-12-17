@@ -56,7 +56,7 @@ set_option maxHeartbeats 4000000 in
 theorem valid (i : Fin 13) : (recovery i).Valid := by
   fin_cases i <;> decide +kernel
 
-private theorem binary {b m : ℕ} (fit : m < 2^b) :
+theorem binary {b m : ℕ} (fit : m < 2^b) :
     (index b (fun i => m.testBit i.val)).val = m := by
   induction b generalizing m with
   | zero =>

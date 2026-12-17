@@ -1,4 +1,4 @@
-import Privacy.Lift
+import Privacy.Positions
 import Privacy.Translation
 
 /-! The same pair of mask addresses supplies the public weight pivots
@@ -28,26 +28,24 @@ def round (p : Plan) : F × (ℕ → F) :=
 def gain (p : Plan) : F :=
   ∏ j ∈ Finset.univ.filter (fun j : Fin 13 => j < i), (1 - (round j p).1)
 
-variable (c : (recovery i).Corrections) (j : Fin (recovery i).free)
+def finish (p : Plan) (x : Fin 128 → F) : Masks :=
+  Function.extend terminal (fun a => x a / ∏ j : Fin 13, (1 - (round j p).1)) 0
 
-def direction (a : Fin (recovery i).prefixSize) : F :=
-  ((recovery i).directions (valid i) c).coeff j (fun k => a.val.testBit k.val)
-
-def move (p : Plan) : Masks :=
+def change (p : Plan) (v : Fin (recovery i).prefixSize → F) : Masks :=
   Function.extend (pair i) (fun x =>
     let r := (round i p).1
-    let v := direction i c j x.2
+    let v := v x.2
     (if x.1 = 0 then -r/(1-r)*v else v) / gain i p) 0
 
 /-- Lifting along the even ancestors and folding forward cancels the
 gain. The odd endpoint is the prescribed direction and the exit is fixed. -/
-theorem move_effect (p : Plan) (a : Fin (recovery i).prefixSize)
+theorem change_effect (p : Plan) (v : Fin (recovery i).prefixSize → F) (a : Fin (recovery i).prefixSize)
     (hg : gain i p ≠ 0) (hr : (round i p).1 ≠ 1) :
     let r := (round i p).1
-    let endpoint := fun b => gain i p * move i c j p (pair i (b,a))
-    endpoint 1 = direction i c j a ∧ (1-r)*endpoint 0 + r*endpoint 1 = 0 := by
+    let endpoint := fun b => gain i p * change i p v (pair i (b,a))
+    endpoint 1 = v a ∧ (1-r)*endpoint 0 + r*endpoint 1 = 0 := by
   have nz := sub_ne_zero.mpr (Ne.symm hr)
-  simp only [move,(pair i).injective.extend_apply,mul_div_cancel₀ _ hg]
+  simp only [change,(pair i).injective.extend_apply,mul_div_cancel₀ _ hg]
   simp [← mul_assoc,mul_div_cancel₀ _ nz]
 
 end Fold
@@ -55,12 +53,21 @@ end Fold
 /-- Draw labels refer to the unconditioned tape. Only the OOD draws
 and public weights used together in one block need distinct labels. -/
 structure Block (n : ℕ) (i : Fin 13) where
-  corrections : (Fold.recovery i).Corrections
+  positions : Fold.Positions i
   labels : (Fin ((Fold.recovery i).probes * (Fold.recovery i).bits) ⊕ Fin 2696) ↪ Fin n
   alpha : Fin n
 
 namespace Block
 variable {n : ℕ} {i : Fin 13} (b : Block n i) (plan : Crossing.Input n → Plan)
+
+def corrections := (Fold.corrections b.positions.sites b.positions.old (Fold.profile i).property
+  b.positions.pass).choose
+
+theorem preserves (j) :
+    let x := Fold.grid i (Fold.direction i b.corrections j)
+    Fold.openings b.positions.sites x = 0 ∧ b.positions.old x = 0 ∧
+      ∀ l, (Fold.recovery i).lanes ≤ l.val → x l = 0 :=
+  (Fold.corrections b.positions.sites b.positions.old (Fold.profile i).property b.positions.pass).choose_spec j
 
 def source : Fin (Fold.recovery i).size ↪ Fin n :=
   let f : Fin (2*(Fold.recovery i).free) ↪ Fin 2696 :=

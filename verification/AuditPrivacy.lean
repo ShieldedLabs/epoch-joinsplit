@@ -102,11 +102,12 @@ from the next fold. All these decisions use public data alone.
 pattern. Check the three encoders, the replay equations and the local
 RS identity Covered for every omitted link. At each fold check that
 
-* the low coefficients in Block.corrections preserve the direct readings,
+* Fold.Positions.old gives the inherited readings and the position
+  checker establishes Fold.PositionTest,
 * the draw labels and normalized readings match Block.inputs,
-* Steps.agrees identifies the repacked outputs on mask differences,
-* Steps.opens and fixed give interpolation preserving later answers,
-* Steps.column and silent give the effect of each explicit Fold.move.
+* Steps.count and agrees identify the repacked outputs on mask differences,
+* Steps.finish, exit and later describe which words change, and
+* Steps.direct and column identify the local effects of those changes.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -116,9 +117,13 @@ The local rank argument below is independent of the low coefficients.
 #print Query.Certificate
 #print Query.Block
 #print Query.Fold.recovery
-#print Query.Fold.Corrections
+#print Query.Fold.Positions
+#print Query.Fold.PositionTest
+#print Query.Fold.Low
+#print Query.Block.read
 #print Query.Fold.pair
-#print Query.Fold.move
+#print Query.Fold.finish
+#print Query.Fold.change
 #print Query.Block.source
 #print Query.Block.background
 #print Query.Block.inputs
@@ -152,12 +157,15 @@ after conditioning on the fields. The same triple serves all trees.
 For Recovery, the inner permutation gives a uniform response and
 checked placement supplies the required bridge equation.
 -/
+#check Offline.interpolate
+#check Query.Block.onto
+#check Query.Block.fixed
 #check Query.Fold.valid
 #check Query.Fold.directions
 #check Crossing.Leading.independent
 #check Query.Fold.pencils
 #check Query.Fold.rankLoss
-#check Query.Fold.move_effect
+#check Query.Fold.change_effect
 #check Query.uniform
 #check Query.Block.failure
 #check Crossing.Isolated.nonzero
@@ -197,7 +205,8 @@ run_cmd auditAxioms [
   ``Stage.opened_known, ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
-  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.move_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
+  ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

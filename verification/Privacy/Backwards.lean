@@ -1,4 +1,4 @@
-import Privacy.Minor
+import Privacy.Direct
 
 /-!
 # From local equations to a global solution
@@ -12,32 +12,44 @@ namespace Ironwood.Privacy.RS.Query
 open Matrix
 open scoped Classical
 
-variable {k : ℕ} {r d : Fin k → ℕ} {Y : Type} {observe : Masks → Y}
-  {A : ∀ i, Matrix (Fin (r i)) (Fin (d i)) F}
+open Fold Concrete
+set_option synthInstance.maxSize 4096
+set_option maxRecDepth 4096
 
-/-- Each step has direct coordinates (interpolation) and residual forms
-on the free space. These equations hold before assuming any rank.
-No inverse for the change of coordinates 'read' is required. -/
-structure Steps (size : ℕ) (observe : Masks → Y) (A : ∀ i, Matrix (Fin (r i)) (Fin (d i)) F)
-    (move : ∀ i, Fin (d i) → Masks) where
-  direct : Fin k → ℕ
-  count : ∑ i, (direct i + r i) = size
-  read : Y → ∀ i, (Fin (direct i) → F) × (Fin (r i) → F)
-  effect : ∀ i, Masks →ₗ[F] (Fin (direct i) → F) × (Fin (r i) → F)
-  agrees : ∀ m i, read (observe m) i = effect i m
-  interpolate : ∀ i, (Fin (direct i) → F) → Masks
-  opens : ∀ i a, (effect i (interpolate i a)).1 = a
-  fixed : ∀ i j, i < j → ∀ a, effect j (interpolate i a) = 0
-  column : ∀ i l, effect i (move i l) = (0,fun j => A i j l)
-  silent : ∀ i j, i < j → ∀ l, effect j (move i l) = 0
+variable {n : ℕ} {Y : Type} {observe : Masks → Y}
+  {blocks : ∀ i, Block n i} {p : Plan}
+  {A : ∀ i, Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F}
 
-variable {move : ∀ i, Fin (d i) → Masks} {n : ℕ}
+abbrev Coordinates {i} (b : Block n i) := (b.Index → F) × (Fin (recovery i).forms → F)
 
-private theorem Steps.diagonal (s : Steps n observe A move) (i) (v : Fin (d i) → F) :
-    s.effect i (∑ l, v l • move i l) = (0, A i *ᵥ v) := by
+def move {i} (b : Block n i) (p : Plan) (j : Fin (recovery i).free) :=
+  Fold.change i p (direction i b.corrections j)
+
+/-- Identify the effect of changes on the sender's outputs. Interpolation
+and the low corrections are derived from the position check in Block. -/
+structure Steps (size : ℕ) (observe : Masks → Y) (blocks : ∀ i, Block n i) (p : Plan)
+    (A : ∀ i, Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F) where
+  count : 128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) = size
+  read : Y → (Fin 128 → F) × (∀ i, Coordinates (blocks i))
+  terminal : Masks →ₗ[F] (Fin 128 → F)
+  effect : ∀ i, Masks →ₗ[F] Coordinates (blocks i)
+  agrees : ∀ m, read (observe m) = (terminal m, fun i => effect i m)
+  finish : ∀ t, terminal (Fold.finish p t) = t
+  exit : ∀ i v, terminal (Fold.change i p v) = 0
+  later : ∀ i j, i < j → ∀ v, effect j (Fold.change i p v) = 0
+  direct : ∀ i v, (effect i (Fold.change i p v)).1 = (blocks i).read v
+  column : ∀ i l, (effect i (move (blocks i) p l)).2 = fun j => A i j l
+
+variable {size : ℕ}
+
+private theorem Steps.diagonal (s : Steps size observe blocks p A) (i)
+    (v : Fin (recovery i).free → F) :
+    s.effect i (∑ l, v l • move (blocks i) p l) = (0, A i *ᵥ v) := by
+  have zero (l) : (s.effect i (move (blocks i) p l)).1 = 0 :=
+    (s.direct _ _).trans ((blocks i).fixed l)
   rw [map_sum]
   apply Prod.ext
-  · simp [Prod.fst_sum,s.column]
+  · simp [Prod.fst_sum,zero]
   · funext j
     simp [Prod.snd_sum,s.column,Finset.sum_apply,mulVec,dotProduct,mul_comm]
 
@@ -53,43 +65,45 @@ private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
   funext i
   simp [Finset.sum_apply,mulVec_single,mulVec,dotProduct,mul_comm]
 
-theorem Steps.solve [Fintype Y] (s : Steps n observe A move)
-    (size : Fintype.card Y = Fintype.card F ^ n)
+theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
+    (card : Fintype.card Y = Fintype.card F ^ size)
     (good : ∀ i, ¬∀ cols, ((A i).submatrix id cols).det = 0) :
     Function.Surjective observe := by
   have reach : Function.Surjective (s.read ∘ observe) := by
-    intro y
-    have suffix (l : ℕ) (h : l ≤ k) :
-        ∃ m, ∀ j : Fin k, k ≤ j.val + l → s.effect j m = y j := by
+    rintro ⟨t,y⟩
+    have suffix (l : ℕ) (h : l ≤ 13) :
+        ∃ m, s.terminal m = t ∧ ∀ j : Fin 13, 13 ≤ j.val + l → s.effect j m = y j := by
       induction l with
-      | zero => exact ⟨0,fun j _ => by omega⟩
+      | zero => exact ⟨Fold.finish p t,s.finish t,fun j _ => by omega⟩
       | succ l ih =>
-        obtain ⟨m,done⟩ := ih (by omega)
-        let i : Fin k := ⟨k-1-l,by omega⟩
+        obtain ⟨m,ht,done⟩ := ih (by omega)
+        let i : Fin 13 := ⟨12-l,by omega⟩
         let gap := y i - s.effect i m
-        obtain ⟨v,hv⟩ := onto (A i) (good i) (gap.2 - (s.effect i (s.interpolate i gap.1)).2)
-        refine ⟨m + (s.interpolate i gap.1 + ∑ l, v l • move i l), ?_⟩
+        obtain ⟨x,hx⟩ := (blocks i).onto gap.1
+        let a := Fold.change i p x
+        obtain ⟨v,hv⟩ := onto (A i) (good i) (gap.2 - (s.effect i a).2)
+        refine ⟨m + (a + ∑ l, v l • move (blocks i) p l),?_,?_⟩
+        · simp [a,move,ht,s.exit]
         intro j hj
         rw [map_add]
         by_cases e : i = j
         · subst j
           rw [map_add,s.diagonal,hv]
-          suffices h : s.effect i (s.interpolate i gap.1) +
-              (0, gap.2 - (s.effect i (s.interpolate i gap.1)).2) = gap by
+          suffices h : s.effect i a + (0, gap.2 - (s.effect i a).2) = gap by
             rw [h]; exact add_sub_cancel _ _
-          exact Prod.ext (by simp [s.opens]) (by simp)
-        have pos : i.val = k-1-l := rfl
+          exact Prod.ext (by simp [a,s.direct,hx]) (by simp)
+        have pos : i.val = 12-l := rfl
         have lt : i < j := by omega
-        simp only [map_add,map_sum,map_smul,s.fixed i j lt,s.silent i j lt,smul_zero,
+        simp only [map_add,map_sum,map_smul,a,move,s.later i j lt,smul_zero,
           Finset.sum_const_zero,add_zero]
         exact done j (by omega)
-    obtain ⟨m,hm⟩ := suffix k le_rfl
-    exact ⟨m,funext fun i => (s.agrees m i).trans (hm i (by omega))⟩
+    obtain ⟨m,ht,hm⟩ := suffix 13 le_rfl
+    exact ⟨m,(s.agrees m).trans (Prod.ext ht (funext fun i => hm i (by omega)))⟩
   have bij : Function.Bijective s.read := by
     apply (Fintype.bijective_iff_surjective_and_card _).2
     refine ⟨Function.Surjective.of_comp reach, ?_⟩
-    rw [size,Fintype.card_pi]
-    simp only [Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,
+    rw [card,Fintype.card_prod,Fintype.card_fun,Fintype.card_pi]
+    simp only [Coordinates,Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,
       ← pow_add,Finset.prod_pow_eq_pow_sum,s.count]
   intro y
   obtain ⟨m,h⟩ := reach (s.read y)

@@ -56,8 +56,13 @@ The independent copy is only a proof device.
 
 [Fold.recovery](../../verification/Privacy/Folds.lean) derives the dimensions
 and leading indices from the schedule and mask prefixes. Lean checks that
-each bit takes both values and at least one column is spare. It accepts
-arbitrary corrections below the leading indices, fixed by the positions.
+each bit takes both values and at least one column is spare.
+[Interpolation](../../verification/Privacy/Interpolation.lean) proves that
+a lane with t openings and k high coefficients has a unique solution in
+its first t+k slots. [Positions](../../verification/Privacy/Positions.lean)
+uses the low degrees left after interpolation to satisfy inherited readings.
+[Direct](../../verification/Privacy/Direct.lean) proves these readings can
+be prescribed and the corrected free directions leave them unchanged.
 
 [Leading.independent](../../verification/Privacy/Isolation.lean) proves that
 varying one OOD coordinate can give two independent readings. In odds
@@ -78,8 +83,9 @@ the OOD points. [Backwards](../../verification/Privacy/Backwards.lean)
 combines individual changes into a global solution.
 
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still needs the sender's draw labels, interpolation, low corrections and
-proof that the normalized readings respond to these changes as specified.
+still needs the sender's draw labels and inherited readings, the implication
+from the position checker to the low-degree test, and proof that the
+normalized readings respond to the constructed changes as specified.
 The sender must also match the encoders and replay equations. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.
