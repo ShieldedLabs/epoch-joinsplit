@@ -8,24 +8,23 @@ use crate::r1cs::{
     limbs,
 };
 
-/// A field frame whose filling is put off until the frame tree has been walked.
+/// Group slots as the walk encounters them. A frame kind defers either its
+/// whole program (with a predicted output) or just its late ranges.
+#[derive(Default)]
+struct Queue {
+    field: Option<FieldFrame>,
+    late: Vec<(usize, usize)>,
+    frames: Vec<DeferredFrame>,
+}
+
+#[derive(Default)]
 struct DeferredFrame {
-    chip_idx: usize,
-    /// The first word of its slot.
     base: usize,
-    /// Its output, written ahead of the frame: its significant 64-bit limbs.
     output: smallvec::SmallVec<[u64; 4]>,
 }
 
 pub(super) struct Deferral {
-    frames: Vec<DeferredFrame>,
-    /// By frame kind: what it returns, if its frames are put off.
-    kinds: Vec<Option<FieldFrame>>,
-    /// Frames whose late step ranges are put off: the frame kind and the first word of the
-    /// slot.
-    late: Vec<(usize, usize)>,
-    /// By frame kind: its late ranges, if they are put off.
-    late_kinds: Vec<Option<Vec<(usize, usize)>>>,
+    queues: Vec<Queue>,
 }
 
 /// The fewest frames of one kind worth putting off. A batch costs the same for one frame as
@@ -33,45 +32,77 @@ pub(super) struct Deferral {
 const MIN_DEFERRED: usize = 16;
 
 impl Deferral {
-    /// Puts off the field frames that the circuit has at least `MIN_DEFERRED` of.
     pub(super) fn new(circuit: &CircuitLayout) -> Self {
-        let mut kinds = vec![None; circuit.defs.len()];
-        let mut late_kinds = vec![None; circuit.defs.len()];
+        let mut queues: Vec<_> = circuit.defs.iter().map(|_| Queue::default()).collect();
         for group in &circuit.groups {
             if group.invocations >= MIN_DEFERRED {
                 let chip = &circuit.defs[group.chip_idx];
-                kinds[group.chip_idx] = field_frame(chip);
-                if kinds[group.chip_idx].is_none() {
-                    late_kinds[group.chip_idx] = crate::r1cs::sliced::late_ranges(chip);
+                let queue = &mut queues[group.chip_idx];
+                queue.field = field_frame(chip);
+                if queue.field.is_none() {
+                    queue.late = crate::r1cs::sliced::late_ranges(chip).unwrap_or_default();
                 }
             }
         }
-        Self {
-            frames: Vec::new(),
-            kinds,
-            late: Vec::new(),
-            late_kinds,
-        }
+        Self { queues }
     }
 
     /// At the start of a late range, record the frame once and jump to its end.
     pub(super) fn late_end(&mut self, kind: usize, base: usize, start: usize) -> Option<usize> {
-        let ranges = self.late_kinds[kind].as_ref()?;
-        let pos = ranges.iter().position(|range| range.0 == start)?;
+        let queue = &mut self.queues[kind];
+        let pos = queue.late.iter().position(|range| range.0 == start)?;
         if pos == 0 {
-            self.late.push((kind, base));
+            queue.frames.push(DeferredFrame {
+                base,
+                ..Default::default()
+            });
         }
-        Some(ranges[pos].1)
+        Some(queue.late[pos].1)
     }
 
     pub(super) fn finish(
-        self,
+        mut self,
         circuit: &CircuitLayout,
         witness: &mut [u64],
         unit: bool,
     ) -> Result<(), String> {
-        fill_deferred(circuit, witness, self.frames, unit)?;
-        fill_late(circuit, witness, self.late, &self.late_kinds, unit);
+        use crate::r1cs::sliced::{BATCH, fill};
+        use rayon::prelude::*;
+        let mut batches = Vec::new();
+        for (queue, chip) in self.queues.iter_mut().zip(&circuit.defs) {
+            queue.frames.sort_unstable_by_key(|f| f.base);
+            assert!(queue.frames.windows(2).all(|p| p[0].base != p[1].base));
+            for frames in queue.frames.chunks(BATCH) {
+                batches.push((chip, &queue.late, frames));
+            }
+        }
+        // Each batch reads only its own slots. Bound scratch space by writing
+        // back a few batches per worker before starting the next round.
+        for round in batches.chunks(2 * rayon::current_num_threads()) {
+            let filled: Vec<_> = round
+                .par_iter()
+                .map(|&(chip, late, frames)| {
+                    let bases: Vec<_> = frames.iter().map(|f| f.base).collect();
+                    fill(chip, witness, &bases, unit, late)
+                })
+                .collect();
+            for (&(chip, late, frames), filled) in round.iter().zip(filled) {
+                let words = chip.used_words;
+                for (lane, frame) in frames.iter().enumerate() {
+                    if late.is_empty()
+                        && limbs::significant(&filled.outputs[lane])
+                            != limbs::significant(&frame.output)
+                    {
+                        return Err(format!(
+                            "frame {} does not return the output written ahead of it",
+                            chip.name
+                        ));
+                    }
+                    witness[frame.base..frame.base + words]
+                        .copy_from_slice(&filled.words[lane * words..(lane + 1) * words]);
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -204,12 +235,12 @@ pub(super) fn defer_call(
     callee_base: usize,
     witness: &mut [u64],
     deferral: &mut Deferral,
-    words: bool,
 ) -> bool {
     let site = &caller.calls[site_idx];
     let callee_idx = site.callee_idx as usize;
     let callee = &circuit.defs[callee_idx];
-    let Some(kind) = &deferral.kinds[callee_idx] else {
+    let queue = &mut deferral.queues[callee_idx];
+    let Some(kind) = &queue.field else {
         return false;
     };
     let bits = callee.output.len();
@@ -233,7 +264,7 @@ pub(super) fn defer_call(
     };
     // Operands of up to 256 bits, as the Pallas frames have, are multiplied and reduced in limbs.
     let narrow = |first: usize, bits: usize| -> Option<limbs::Narrow> {
-        (words && bits <= 256).then(|| {
+        (bits <= 256).then(|| {
             let mut out = [0u64; 4];
             for (limb, at) in out.iter_mut().zip((0..bits).step_by(64)) {
                 let pin = (first + at + 1) as u32;
@@ -292,97 +323,9 @@ pub(super) fn defer_call(
         }
     };
     write_limbs(witness, target.0, target.1, bits as u32, &output);
-    deferral.frames.push(DeferredFrame {
-        chip_idx: callee_idx,
+    queue.frames.push(DeferredFrame {
         base: callee_base,
         output,
     });
     true
-}
-
-/// Runs the late step ranges that the walk put off, in batches of slots of one frame kind.
-/// Each batch reads the whole slots, which the walk has finished, and writes them back
-/// with the pins of all the kind's ranges filled in. A slot is in exactly one batch.
-fn fill_late(
-    circuit: &CircuitLayout,
-    witness: &mut [u64],
-    mut late: Vec<(usize, usize)>,
-    ranges: &[Option<Vec<(usize, usize)>>],
-    unit: bool,
-) {
-    use crate::r1cs::sliced::{BATCH, fill_late};
-    use rayon::prelude::*;
-    late.sort_unstable();
-    assert!(late.windows(2).all(|pair| pair[0] != pair[1]));
-    let batches: Vec<&[(usize, usize)]> = late
-        .chunk_by(|a, b| a.0 == b.0)
-        .flat_map(|kind| kind.chunks(BATCH))
-        .collect();
-    for round in batches.chunks(64) {
-        let shared: &[u64] = witness;
-        let filled: Vec<_> = round
-            .par_iter()
-            .map(|batch| {
-                let bases: Vec<usize> = batch.iter().map(|&(_, base)| base).collect();
-                let kind = batch[0].0;
-                let ranges = ranges[kind].as_ref().unwrap();
-                fill_late(&circuit.defs[kind], ranges, shared, &bases, unit)
-            })
-            .collect();
-        for (batch, filled) in round.iter().zip(filled) {
-            let words = circuit.defs[batch[0].0].used_words;
-            for (lane, &(_, base)) in batch.iter().enumerate() {
-                witness[base..base + words]
-                    .copy_from_slice(&filled[lane * words..(lane + 1) * words]);
-            }
-        }
-    }
-}
-
-/// Fills the deferred frames, [`sliced::BATCH`](crate::r1cs::sliced::BATCH) of one kind at a time,
-/// on the current thread pool. Each batch only reads the witness; its frames are written back
-/// afterwards. A frame whose own output differs from the one written ahead is an error.
-fn fill_deferred(
-    circuit: &CircuitLayout,
-    witness: &mut [u64],
-    mut frames: Vec<DeferredFrame>,
-    unit: bool,
-) -> Result<(), String> {
-    use crate::r1cs::sliced::{BATCH, fill};
-    use rayon::prelude::*;
-    frames.sort_by_key(|frame| frame.chip_idx);
-    let batches: Vec<&[DeferredFrame]> = frames
-        .chunk_by(|a, b| a.chip_idx == b.chip_idx)
-        .flat_map(|kind| kind.chunks(BATCH))
-        .collect();
-    // A few batches per worker at a time, so that the filled words held before they are
-    // written back stay small beside the witness.
-    let round = 2 * rayon::current_num_threads();
-    for round in batches.chunks(round) {
-        let shared: &[u64] = witness;
-        let filled: Vec<_> = round
-            .par_iter()
-            .map(|batch| {
-                let chip_idx = batch[0].chip_idx;
-                let bases: Vec<usize> = batch.iter().map(|frame| frame.base).collect();
-                fill(&circuit.defs[chip_idx], shared, &bases, unit)
-            })
-            .collect();
-        for (batch, filled) in round.iter().zip(filled) {
-            let chip = &circuit.defs[batch[0].chip_idx];
-            let words = chip.used_words;
-            for (lane, frame) in batch.iter().enumerate() {
-                let trim = limbs::significant;
-                if trim(&filled.outputs[lane]) != trim(&frame.output) {
-                    return Err(format!(
-                        "frame {} does not return the output written ahead of it",
-                        chip.name
-                    ));
-                }
-                witness[frame.base..frame.base + words]
-                    .copy_from_slice(&filled.words[lane * words..(lane + 1) * words]);
-            }
-        }
-    }
-    Ok(())
 }

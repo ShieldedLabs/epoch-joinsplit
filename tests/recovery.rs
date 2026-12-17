@@ -22,6 +22,28 @@ fn recovery_fixture() -> Result<(), String> {
     let mut changed = public.clone();
     changed[1] ^= 1;
     assert!(circuit.check_satisfies(&changed, &dense).is_err());
+    {
+        // Corrupt a different intermediate word in each frame instance. Check
+        // each instance independently so the first failure cannot hide the rest.
+        let mut probes = Vec::new();
+        for (name, first) in [("blake2bCompress", 26), ("blake3Compress", 14)] {
+            let group = circuit
+                .groups
+                .iter()
+                .find(|g| circuit.defs[g.chip_idx].name == name)
+                .unwrap();
+            let chip = &circuit.defs[group.chip_idx];
+            for i in 0..group.invocations.min(chip.used_words - first) {
+                dense[group.word_base + i * chip.word_stride() + first + i] ^= 1;
+                let start = group.packet_base + i * chip.packets();
+                probes.push((name, first + i, start..start + chip.packets()));
+            }
+        }
+        let (a, b, c) = circuit.eval_abc(&dense);
+        for (name, word, mut packets) in probes {
+            assert!(packets.any(|i| a[i] & b[i] != c[i]), "{name} word {word}");
+        }
+    }
     let mut changed_sighash = public.clone();
     *changed_sighash.last_mut().unwrap() ^= 1;
     let setup_bytes = generate_setup()?;

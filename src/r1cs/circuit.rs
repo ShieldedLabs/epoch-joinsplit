@@ -3,23 +3,15 @@
 //! The loader reads the kernel once. A chip definition describes one frame,
 //! while the layout and copy ports say where its instances live.
 
-mod blake3_frame;
 mod kernel;
-mod matrices;
 mod nodes;
 
-use super::stored_matrix::{StoredBody, StoredCsr};
+use super::stored_matrix::StoredCsr;
 use rayon::prelude::*;
 
-pub(super) use blake3_frame::MIX_PAIRS;
-pub use blake3_frame::eval_blake3_abc_inv;
 pub use kernel::KernelCircuit;
 pub(super) use kernel::Reader;
-pub use matrices::{
-    Csr, DensePinBlock, StructuredBody, StructuredSide, eval_chip_csr_packets,
-    eval_structured_side_packets,
-};
-pub use nodes::Invocations;
+pub use nodes::{FrameNode, Invocations};
 
 pub type Form = Vec<u32>;
 pub use super::bus::Bus;
@@ -369,8 +361,6 @@ pub enum Step {
         dir: Form,
         x: Bus,
         y: Bus,
-        x_contig: Option<u32>,
-        y_contig: Option<u32>,
     },
     Affine {
         out_pin: u32,
@@ -512,7 +502,6 @@ pub struct ChipDef {
     pub local_a: StoredCsr,
     pub local_b: StoredCsr,
     pub local_c: StoredCsr,
-    pub structured: StoredBody,
     pub output: Bus,
     pub calls: Vec<CallSite>,
     pub steps: Vec<Step>,
@@ -572,13 +561,6 @@ pub struct ChipGroup {
     pub invocations: usize,
     pub word_base: usize,
     pub packet_base: usize,
-}
-
-#[derive(Clone, Debug)]
-pub struct InvNode {
-    pub chip_idx: usize,
-    pub inv_idx: usize,
-    pub child_nodes: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -861,16 +843,6 @@ impl CircuitLayout {
         )
     }
 
-    /// Check that all three operand programs are available. Loading already
-    /// compiles them. Existing callers can still request explicit preparation.
-    pub fn prepare_operand_programs(&self) {
-        for chip in &self.defs {
-            for side in [&chip.local_a, &chip.local_b, &chip.local_c] {
-                side.forward();
-            }
-        }
-    }
-
     #[inline]
     pub fn num_words(&self) -> usize {
         1usize << self.word_log
@@ -886,9 +858,9 @@ impl CircuitLayout {
         1usize << self.port_log
     }
 
-    /// Evaluate all `2 ^ packet_log` 64-bit R1CS operand packets `(Az, Bz, Cz)` into caller-supplied
-    /// slices (`len == 2 ^ packet_log`), parallelizing `blake3Compress` and the BLAKE2 frames
-    /// across Rayon threads when `parallel`.
+    /// Reference evaluation for arbitrary witness values. Always read C independently,
+    /// even though the honest prover can obtain it from A and B. Restore one matrix
+    /// side at a time so checking a large circuit needs no second resident copy.
     pub fn eval_abc_into(
         &self,
         witness: &[u64],
@@ -898,189 +870,36 @@ impl CircuitLayout {
         parallel: bool,
     ) {
         assert_eq!(witness.len(), self.num_words());
-        let num_pkts = self.num_packets();
-        assert_eq!(a.len(), num_pkts);
-        assert_eq!(b.len(), num_pkts);
-        assert_eq!(c.len(), num_pkts);
-        a.fill(0);
-        b.fill(0);
-        c.fill(0);
-        let unit = witness[0] & 1;
-
+        for out in [&mut *a, &mut *b, &mut *c] {
+            assert_eq!(out.len(), self.num_packets());
+            out.fill(0);
+        }
         for g in &self.groups {
             let chip = &self.defs[g.chip_idx];
-            let base = g.word_base;
-            let stride = chip.word_stride();
-            let pkts = chip.packets();
-            let total = g.invocations * pkts;
-            let a_slice = &mut a[g.packet_base..g.packet_base + total];
-            let b_slice = &mut b[g.packet_base..g.packet_base + total];
-            let c_slice = &mut c[g.packet_base..g.packet_base + total];
-            if chip.is_blake3 {
-                if parallel && g.invocations >= 16 && rayon::current_num_threads() > 1 {
-                    let batch = 8usize;
-                    a_slice
-                        .par_chunks_mut(batch * pkts)
-                        .zip(b_slice.par_chunks_mut(batch * pkts))
-                        .zip(c_slice.par_chunks_mut(batch * pkts))
-                        .enumerate()
-                        .for_each(|(bi, ((ac, bc), cc))| {
-                            let inv_base = bi * batch;
-                            let count = ac.len() / pkts;
-                            for local in 0..count {
-                                let inv = inv_base + local;
-                                let w_base = base + inv * stride;
-                                let p_off = local * pkts;
-                                eval_blake3_abc_inv(
-                                    &witness[w_base..w_base + 186],
-                                    unit,
-                                    &mut ac[p_off..p_off + pkts],
-                                    &mut bc[p_off..p_off + pkts],
-                                    &mut cc[p_off..p_off + pkts],
-                                );
-                            }
-                        });
-                } else {
-                    for inv in 0..g.invocations {
-                        let w_base = base + inv * stride;
-                        let p_off = inv * pkts;
-                        eval_blake3_abc_inv(
-                            &witness[w_base..w_base + 186],
-                            unit,
-                            &mut a_slice[p_off..p_off + pkts],
-                            &mut b_slice[p_off..p_off + pkts],
-                            &mut c_slice[p_off..p_off + pkts],
-                        );
-                    }
-                }
-                continue;
-            }
-            if let Some(blake2) = chip.blake2 {
-                blake2.eval_abc_frames(
-                    witness,
-                    base,
-                    stride,
-                    unit != 0,
-                    pkts,
-                    a_slice,
-                    b_slice,
-                    c_slice,
-                    parallel,
-                );
-                continue;
-            }
-            if g.invocations >= super::sliced::BATCH {
-                // All invocations of the frame, 64 at a time, each row for all of them at once.
-                let lanes = super::sliced::BATCH;
-                let run = |batch: usize, ac: &mut [u64], bc: &mut [u64], cc: &mut [u64]| {
-                    let first = base + batch * lanes * stride;
-                    super::sliced::eval_abc(chip, witness, first, stride, unit, ac, bc, cc);
+            let width = chip.packets();
+            let end = g.packet_base + g.invocations * width;
+            for (side, out) in [
+                (&chip.local_a, &mut *a),
+                (&chip.local_b, &mut *b),
+                (&chip.local_c, &mut *c),
+            ] {
+                let (offsets, pins) = side.decode();
+                let dst = &mut out[g.packet_base..end];
+                let batch = super::sliced::BATCH * width;
+                let run = |(i, values): (usize, &mut [u64])| {
+                    let base = g.word_base + i * super::sliced::BATCH * chip.word_stride();
+                    super::sliced::eval_side(chip, witness, base, &offsets, &pins, values);
                 };
-                if parallel && rayon::current_num_threads() > 1 {
-                    a_slice
-                        .par_chunks_mut(lanes * pkts)
-                        .zip(b_slice.par_chunks_mut(lanes * pkts))
-                        .zip(c_slice.par_chunks_mut(lanes * pkts))
-                        .enumerate()
-                        .for_each(|(batch, ((ac, bc), cc))| run(batch, ac, bc, cc));
+                if parallel {
+                    dst.par_chunks_mut(batch).enumerate().for_each(run);
                 } else {
-                    a_slice
-                        .chunks_mut(lanes * pkts)
-                        .zip(b_slice.chunks_mut(lanes * pkts))
-                        .zip(c_slice.chunks_mut(lanes * pkts))
-                        .enumerate()
-                        .for_each(|(batch, ((ac, bc), cc))| run(batch, ac, bc, cc));
-                }
-                continue;
-            }
-            let body = chip.structured.plan();
-            if parallel && rayon::current_num_threads() > 1 && g.invocations >= 8 {
-                let batch = (g.invocations / 16).clamp(1, 4);
-                a_slice
-                    .par_chunks_mut(batch * pkts)
-                    .zip(b_slice.par_chunks_mut(batch * pkts))
-                    .zip(c_slice.par_chunks_mut(batch * pkts))
-                    .enumerate()
-                    .for_each(|(bi, ((ac, bc), cc))| {
-                        let inv_base = bi * batch;
-                        let count = ac.len() / pkts;
-                        for local in 0..count {
-                            let inv = inv_base + local;
-                            let w_base = base + inv * stride;
-                            let p_off = local * pkts;
-                            eval_structured_side_packets(
-                                &body.a,
-                                witness,
-                                unit,
-                                w_base,
-                                &mut ac[p_off..p_off + pkts],
-                            );
-                            eval_structured_side_packets(
-                                &body.b,
-                                witness,
-                                unit,
-                                w_base,
-                                &mut bc[p_off..p_off + pkts],
-                            );
-                            eval_structured_side_packets(
-                                &body.c,
-                                witness,
-                                unit,
-                                w_base,
-                                &mut cc[p_off..p_off + pkts],
-                            );
-                        }
-                    });
-            } else if parallel && rayon::current_num_threads() > 1 && pkts >= 64 {
-                let eval_side_all = |st: &StructuredSide, dst: &mut [u64]| {
-                    dst.par_chunks_exact_mut(pkts)
-                        .enumerate()
-                        .for_each(|(inv, out_pkt)| {
-                            let w_base = base + inv * stride;
-                            eval_structured_side_packets(st, witness, unit, w_base, out_pkt);
-                        });
-                };
-                rayon::join(
-                    || eval_side_all(&body.a, a_slice),
-                    || {
-                        rayon::join(
-                            || eval_side_all(&body.b, b_slice),
-                            || eval_side_all(&body.c, c_slice),
-                        );
-                    },
-                );
-            } else {
-                for inv in 0..g.invocations {
-                    let w_base = base + inv * stride;
-                    let p_off = inv * pkts;
-                    eval_structured_side_packets(
-                        &body.a,
-                        witness,
-                        unit,
-                        w_base,
-                        &mut a_slice[p_off..p_off + pkts],
-                    );
-                    eval_structured_side_packets(
-                        &body.b,
-                        witness,
-                        unit,
-                        w_base,
-                        &mut b_slice[p_off..p_off + pkts],
-                    );
-                    eval_structured_side_packets(
-                        &body.c,
-                        witness,
-                        unit,
-                        w_base,
-                        &mut c_slice[p_off..p_off + pkts],
-                    );
+                    dst.chunks_mut(batch).enumerate().for_each(run);
                 }
             }
         }
     }
 
-    /// Evaluate all `2 ^ packet_log` 64-bit R1CS operand packets `(Az, Bz, Cz)` on 1 thread.
-    /// Uses `O(1)` 32-bit word-parallel carry evaluation on `blake3Compress` (`92%–98%` of packets).
+    /// Evaluate all three operands on one thread.
     pub fn eval_abc(&self, witness: &[u64]) -> (Vec<u64>, Vec<u64>, Vec<u64>) {
         let num_pkts = self.num_packets();
         let mut a = vec![0u64; num_pkts];

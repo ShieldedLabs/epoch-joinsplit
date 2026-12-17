@@ -1,5 +1,4 @@
-//! The `blake2sCompress` and `blake2bCompress` frames, written and evaluated in machine words
-//! instead of through the frame's step program and stored matrices, as `blake3Compress` is.
+//! Write BLAKE2s and BLAKE2b compression witnesses in machine words.
 //!
 //! The witness values of either frame (`lean/Circuit/Blake2.lean`) are a run of BLAKE2 words,
 //! of 32 bits for BLAKE2s and 64 for BLAKE2b. The first 26 are its input: the chaining value,
@@ -11,14 +10,8 @@
 //! - `(a + b + m) ^ d`, which rotates into the new `d`, and
 //! - `(c + d) ^ b` for that new `d`, which rotates into the new `b`.
 //!
-//! An addition is one constraint per bit, in the same order, so a packet holds two BLAKE2s
-//! additions or one BLAKE2b addition. The node takes the last three packets.
-
-use std::ops::{BitAnd, BitOr, BitXor, Shl, Shr};
-
-use rayon::prelude::*;
-
 use super::circuit::ChipDef;
+use std::ops::BitXor;
 
 /// Message word order by round (RFC 7693, section 2.7). BLAKE2b's last two rounds reuse the
 /// first two rows.
@@ -69,20 +62,12 @@ const NODE_WORDS: usize = NODE_BITS.div_ceil(64);
 const NODE_TAIL: u64 = u64::MAX >> (64 * NODE_WORDS - NODE_BITS);
 
 /// A BLAKE2 word: `u32` for BLAKE2s, `u64` for BLAKE2b.
-trait Word:
-    Copy
-    + BitXor<Output = Self>
-    + BitAnd<Output = Self>
-    + BitOr<Output = Self>
-    + Shl<u32, Output = Self>
-    + Shr<u32, Output = Self>
-{
+trait Word: Copy + BitXor<Output = Self> {
     const BITS: usize;
     const ROUNDS: usize;
     /// How far `G` rotates `d`, `b`, `d` and `b` to the right, in that order.
     const ROTATIONS: [u32; 4];
     const ZERO: Self;
-    const ONE: Self;
 
     /// Words to a 64-bit witness word, and additions to a packet.
     const PER_U64: usize = 64 / Self::BITS;
@@ -109,7 +94,6 @@ impl Word for u32 {
     const ROUNDS: usize = 10;
     const ROTATIONS: [u32; 4] = [16, 12, 8, 7];
     const ZERO: u32 = 0;
-    const ONE: u32 = 1;
 
     #[inline(always)]
     fn iv(i: usize) -> u32 {
@@ -140,7 +124,6 @@ impl Word for u64 {
     const ROUNDS: usize = 12;
     const ROTATIONS: [u32; 4] = [32, 24, 16, 63];
     const ZERO: u64 = 0;
-    const ONE: u64 = 1;
 
     #[inline(always)]
     fn iv(i: usize) -> u64 {
@@ -224,83 +207,6 @@ fn fill<W: Word>(frame: &mut [u64], unit: bool) {
     frame[at..].copy_from_slice(&node(&input, &v));
 }
 
-/// The constraints of `x + y = sum`, one per bit: the low bits agree, and each carry follows
-/// from the bits below it.
-#[inline(always)]
-fn addition<W: Word>(x: W, y: W, sum: W, unit: W) -> [W; 3] {
-    let carry = x ^ y ^ sum;
-    [
-        unit | ((x ^ y) << 1),
-        (carry & W::ONE) | ((y ^ sum) << 1),
-        (x ^ (carry >> 1)) << 1,
-    ]
-}
-
-/// `Az`, `Bz` and `Cz` of one frame instance, for any witness values and either unit bit.
-/// Packets past the node's are left as they are.
-#[inline(always)]
-fn eval<W: Word>(
-    frame: &[u64],
-    unit: bool,
-    a_out: &mut [u64],
-    b_out: &mut [u64],
-    c_out: &mut [u64],
-) {
-    let frame = &frame[..W::FRAME];
-    let input = input::<W>(frame);
-    let mut v = initial(&input, unit);
-    let one = if unit { W::ONE } else { W::ZERO };
-    let mut word = INPUT;
-    let mut packet = 0;
-    for round in 0..W::ROUNDS {
-        let sigma = &SIGMA[round % 10];
-        for (g, &[a, b, c, d]) in MIX.iter().enumerate() {
-            let mut rows = [[W::ZERO; 6]; 3];
-            for half in 0..2 {
-                let m = input[8 + sigma[2 * g + half]];
-                let sum = W::load(frame, word);
-                let d_xor = W::load(frame, word + 1);
-                let b_xor = W::load(frame, word + 2);
-                word += 3;
-                let next_a = d_xor ^ v[d];
-                let next_d = d_xor.rotr(W::ROTATIONS[2 * half]);
-                let next_c = b_xor ^ v[b];
-                let additions = [
-                    addition(v[a], v[b], sum, one),
-                    addition(sum, m, next_a, one),
-                    addition(v[c], next_d, next_c, one),
-                ];
-                for (side, rows) in rows.iter_mut().enumerate() {
-                    for (k, addition) in additions.iter().enumerate() {
-                        rows[3 * half + k] = addition[side];
-                    }
-                }
-                v[a] = next_a;
-                v[b] = b_xor.rotr(W::ROTATIONS[2 * half + 1]);
-                v[c] = next_c;
-                v[d] = next_d;
-            }
-            let packets = packet..packet + 6 / W::PER_U64;
-            W::pack(&rows[0], &mut a_out[packets.clone()]);
-            W::pack(&rows[1], &mut b_out[packets.clone()]);
-            W::pack(&rows[2], &mut c_out[packets.clone()]);
-            packet = packets.end;
-        }
-    }
-    // Each node bit equals its digest bit: `1 * (pin ^ digest) = 0`.
-    let node = node(&input, &v);
-    for (k, expected) in node.into_iter().enumerate() {
-        let lanes = if k + 1 == NODE_WORDS {
-            NODE_TAIL
-        } else {
-            u64::MAX
-        };
-        a_out[packet + k] = if unit { lanes } else { 0 };
-        b_out[packet + k] = (frame[W::NODE_AT + k] ^ expected) & lanes;
-        c_out[packet + k] = 0;
-    }
-}
-
 /// A frame that runs one BLAKE2 compression.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blake2Chip {
@@ -364,75 +270,11 @@ impl Blake2Chip {
             Self::B => fill::<u64>(frame, unit),
         }
     }
-
-    /// Writes the [`packets`](Self::packets) of `Az`, `Bz` and `Cz` for one frame instance,
-    /// as its stored matrices evaluate on any witness values and either unit bit.
-    pub fn eval_abc(self, frame: &[u64], unit: bool, a: &mut [u64], b: &mut [u64], c: &mut [u64]) {
-        match self {
-            Self::S => eval::<u32>(frame, unit, a, b, c),
-            Self::B => eval::<u64>(frame, unit, a, b, c),
-        }
-    }
-
-    /// [`eval_abc`](Self::eval_abc) for the frame instances at `base`, `base + stride` and so
-    /// on, into `packets` packets each of `a`, `b` and `c`.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn eval_abc_frames(
-        self,
-        witness: &[u64],
-        base: usize,
-        stride: usize,
-        unit: bool,
-        packets: usize,
-        a: &mut [u64],
-        b: &mut [u64],
-        c: &mut [u64],
-        parallel: bool,
-    ) {
-        let frame = |i: usize, a: &mut [u64], b: &mut [u64], c: &mut [u64]| {
-            let at = base + i * stride;
-            self.eval_abc(&witness[at..at + self.words()], unit, a, b, c);
-        };
-        let frames = a.len() / packets;
-        if parallel && frames >= 2 * BATCH && rayon::current_num_threads() > 1 {
-            a.par_chunks_mut(BATCH * packets)
-                .zip(b.par_chunks_mut(BATCH * packets))
-                .zip(c.par_chunks_mut(BATCH * packets))
-                .enumerate()
-                .for_each(|(batch, ((a, b), c))| {
-                    let chunks = a
-                        .chunks_mut(packets)
-                        .zip(b.chunks_mut(packets))
-                        .zip(c.chunks_mut(packets));
-                    for (i, ((a, b), c)) in chunks.enumerate() {
-                        frame(batch * BATCH + i, a, b, c);
-                    }
-                });
-        } else {
-            let chunks = a
-                .chunks_mut(packets)
-                .zip(b.chunks_mut(packets))
-                .zip(c.chunks_mut(packets));
-            for (i, ((a, b), c)) in chunks.enumerate() {
-                frame(i, a, b, c);
-            }
-        }
-    }
 }
-
-/// Frame instances to a parallel task when evaluating constraints.
-const BATCH: usize = 16;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn xorshift(state: &mut u64) -> u64 {
-        *state ^= *state << 13;
-        *state ^= *state >> 7;
-        *state ^= *state << 17;
-        *state
-    }
-
     fn frame(kind: Blake2Chip, cv: &[u64; 8], block: &[u8], count: u64, last: bool) -> Vec<u64> {
         let (bits, _) = kind.word();
         let bytes = bits / 8;
@@ -486,33 +328,6 @@ mod tests {
                 .map(|byte| format!("{byte:02x}"))
                 .collect();
             assert_eq!(node, digest[..NODE_BITS / 4], "{kind:?}");
-        }
-    }
-
-    /// A filled frame satisfies its constraints, and a changed word does not.
-    #[test]
-    fn filled_frames_satisfy_their_constraints() {
-        let mut rng = 0x2545_F491_4F6C_DD1Du64;
-        let mut next = || xorshift(&mut rng);
-        for kind in [Blake2Chip::S, Blake2Chip::B] {
-            let (bits, _) = kind.word();
-            let satisfied = |frame: &[u64]| {
-                let mut abc = [(); 3].map(|()| vec![0u64; kind.packets()]);
-                let [a, b, c] = &mut abc;
-                kind.eval_abc(frame, true, a, b, c);
-                (0..kind.packets()).all(|i| a[i] & b[i] == c[i])
-            };
-            let mut frame = vec![0u64; kind.words()];
-            for word in &mut frame[..INPUT * bits / 64] {
-                *word = next();
-            }
-            kind.fill(&mut frame, true);
-            assert!(satisfied(&frame), "{kind:?}");
-            for word in 0..kind.words() {
-                let mut bad = frame.clone();
-                bad[word] ^= 1 << (next() % 32);
-                assert!(!satisfied(&bad), "{kind:?} word {word}");
-            }
         }
     }
 }

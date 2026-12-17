@@ -192,31 +192,32 @@ pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
     (!ranges.is_empty()).then_some(ranges)
 }
 
-/// Runs the late step `ranges` of `chip`, in order, for the slots at the words `bases`,
-/// whose other steps the walk has run. Returns each slot's words.
-pub fn fill_late(
+/// Recompute a whole frame from its inputs, or resume an existing frame
+/// at its late ranges. Only whole frames have a predicted output to check.
+pub fn fill(
     chip: &ChipDef,
-    ranges: &[(usize, usize)],
     witness: &[u64],
     bases: &[usize],
     unit: bool,
-) -> PhaseBuffer<u64> {
-    let mut vals = load(chip, witness, bases, unit, 64 * chip.used_words);
-    for &(first, end) in ranges {
-        run(&chip.steps[first..end], &mut vals, bases.len());
+    late: &[(usize, usize)],
+) -> Filled {
+    // Never read a predicted output when recomputing it.
+    let pins = if late.is_empty() {
+        chip.input_bits
+    } else {
+        64 * chip.used_words
+    };
+    let mut vals = load(chip, witness, bases, unit, pins);
+    let mut outputs = Vec::new();
+    if late.is_empty() {
+        run(&chip.steps, &mut vals, bases.len());
+        outputs = integers(&bus_rows(&vals, &chip.output));
+        outputs.truncate(bases.len());
+    } else {
+        for &(first, end) in late {
+            run(&chip.steps[first..end], &mut vals, bases.len());
+        }
     }
-    store(chip, &vals, bases.len())
-}
-
-/// Fills the frames of `chip` whose slots start at the words `bases`, at most [`BATCH`] of
-/// them, from the inputs already in `witness`. It only reads `witness`; the caller writes
-/// the result back.
-pub fn fill(chip: &ChipDef, witness: &[u64], bases: &[usize], unit: bool) -> Filled {
-    // Read only inputs so the output written ahead cannot influence the recomputation.
-    let mut vals = load(chip, witness, bases, unit, chip.input_bits);
-    run(&chip.steps, &mut vals, bases.len());
-    let mut outputs = integers(&bus_rows(&vals, &chip.output));
-    outputs.truncate(bases.len());
     Filled {
         words: store(chip, &vals, bases.len()),
         outputs,
@@ -436,42 +437,38 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) {
     }
 }
 
-/// Evaluate matrix operands for consecutive frame instances in packed or dense storage.
-pub fn eval_abc(
+/// Each pin carries one bit per invocation. Evaluate the original XOR forms
+/// and transpose each packet back to invocation order, including the short tail.
+pub(super) fn eval_side(
     chip: &ChipDef,
     witness: &[u64],
     first_base: usize,
-    stride: usize,
-    unit: u64,
-    a: &mut [u64],
-    b: &mut [u64],
-    c: &mut [u64],
+    offsets: &[u32],
+    pins: &[u32],
+    out: &mut [u64],
 ) {
-    let packets = chip.packets();
-    let lanes = a.len() / packets;
-    let words = chip.used_words;
-    let mut vals = vec![0u64; 64 * words + 1];
-    vals[0] = 0u64.wrapping_sub(unit & 1);
-    pack_pins(&mut vals[1..], lanes, |lane, i| {
-        witness[first_base + lane * stride + i]
-    });
-    for (csr, out) in [(&chip.local_a, a), (&chip.local_b, b), (&chip.local_c, c)] {
-        for packet in 0..packets {
-            let row = 64 * packet;
-            if csr.offsets[row] == csr.offsets[row + 64] {
-                continue;
-            }
-            let mut block = [0u64; 64];
-            for (lane, value) in block.iter_mut().enumerate() {
-                *value = csr
-                    .pins(row + lane)
-                    .iter()
-                    .fold(0, |acc, &pin| acc ^ vals[pin as usize]);
-            }
-            transpose(&mut block);
-            for lane in 0..lanes {
-                out[lane * packets + packet] = block[lane];
-            }
+    let width = chip.packets();
+    let lanes = out.len() / width;
+    let bases: [usize; BATCH] = std::array::from_fn(|i| first_base + i * chip.word_stride());
+    let vals = load(
+        chip,
+        witness,
+        &bases[..lanes],
+        witness[0] & 1 != 0,
+        64 * chip.used_words,
+    );
+    for packet in 0..width {
+        let bounds = &offsets[64 * packet..=64 * packet + 64];
+        if bounds[0] == bounds[64] {
+            continue;
+        }
+        let mut block = [0; 64];
+        for (value, pair) in block.iter_mut().zip(bounds.windows(2)) {
+            *value = form(&vals, &pins[pair[0] as usize..pair[1] as usize]);
+        }
+        transpose(&mut block);
+        for (frame, value) in out.chunks_exact_mut(width).zip(block) {
+            frame[packet] = value;
         }
     }
 }
