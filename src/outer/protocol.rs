@@ -636,11 +636,7 @@ pub(crate) fn verify_key_with_oracle<O: CompressionOracle>(
     s0_anchors: usize,
     s0_dim: usize,
     masks: &super::layout::MaskSchedule,
-    enc0_k: usize,
-
     d0: &super::encoder::domain::Domain,
-
-    enc1_k: usize,
 
     d1: &super::encoder::domain::Domain,
 
@@ -680,9 +676,7 @@ pub(crate) fn verify_key_with_oracle<O: CompressionOracle>(
         &eq,
     );
     let outer_terms = eval_outer_terminal_terms(
-        enc0_k,
         d0,
-        enc1_k,
         d1,
         &crossing.mask_weights,
         crossing.alpha,

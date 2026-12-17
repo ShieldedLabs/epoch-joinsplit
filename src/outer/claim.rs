@@ -2,7 +2,7 @@
 //! of the same linear claim. Only the verifier needs the bridge offset.
 use super::{
     TERMINAL,
-    encoder::{Encoder, xor_slice_into},
+    encoder::{Encoder, accumulate_transpose, xor_slice_into},
     probes::{Evaluation, dot},
     protocol::LinkRecord,
 };
@@ -127,7 +127,7 @@ impl<'a> Running<'a> {
     ) {
         self.target = self.target.xor(dot(values, weights));
         if let Application::Prove(c) = &mut self.app {
-            xor_slice_into(&mut c.q, &code.transpose(&positions, weights, &[]));
+            accumulate_transpose(&mut c.q, &code.domain, &positions, weights, &[]);
         } else {
             self.links.push(Link {
                 code,
@@ -155,13 +155,17 @@ impl<'a> Running<'a> {
                     let rem = &self.folds[self.folds.len() - prefix.len()..];
                     y = y.xor(w.mul(eq_eval(prefix, rem)).mul(dot(h, &eq_table(suffix))));
                 }
+                let mut coeffs = vec![F128::ZERO; h.len()];
                 for l in self.links {
-                    let coeffs = l
-                        .code
-                        .transpose(&l.positions, &l.weights, &self.folds[l.depth..]);
-                    y = y.xor(dot(h, &coeffs));
+                    accumulate_transpose(
+                        &mut coeffs,
+                        &l.code.domain,
+                        &l.positions,
+                        &l.weights,
+                        &self.folds[l.depth..],
+                    );
                 }
-                y
+                y.xor(dot(h, &coeffs))
             }
         };
         if actual != self.target {
@@ -173,11 +177,7 @@ impl<'a> Running<'a> {
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn eval_outer_terminal_terms(
-    enc0_k: usize,
-
     enc0_domain: &super::encoder::domain::Domain,
-
-    enc1_k: usize,
 
     enc1_domain: &super::encoder::domain::Domain,
 
@@ -202,28 +202,16 @@ pub(crate) fn eval_outer_terminal_terms(
         y = y.xor(w.mul(eq_eval(prefix, rem)).mul(dot(h, &suf_tbl)));
         p_idx += 1;
     }
-    let mut l_idx = 0usize;
-    while l_idx < links.len() {
-        let l = &links[l_idx];
-        let coeffs = if l.stage_idx == 0 {
-            super::encoder::transpose_folded_raw(
-                enc0_k,
-                enc0_domain,
-                &l.positions,
-                &l.weights,
-                &folds[l.depth..],
-            )
-        } else {
-            super::encoder::transpose_folded_raw(
-                enc1_k,
-                enc1_domain,
-                &l.positions,
-                &l.weights,
-                &folds[l.depth..],
-            )
-        };
-        y = y.xor(dot(h, &coeffs));
-        l_idx += 1;
+    let mut coeffs = [F128::ZERO; TERMINAL];
+    for link in links {
+        let domain = [enc0_domain, enc1_domain][link.stage_idx];
+        accumulate_transpose(
+            &mut coeffs,
+            domain,
+            &link.positions,
+            &link.weights,
+            &folds[link.depth..],
+        );
     }
-    y
+    y.xor(dot(h, &coeffs))
 }

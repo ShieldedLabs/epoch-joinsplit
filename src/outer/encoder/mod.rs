@@ -34,27 +34,28 @@ impl Commitment {
         self.cap.open(encoder, word, q)
     }
 }
-pub(crate) fn transpose_folded_raw(
-    k: usize,
+
+/// Add the weighted query functionals to the existing coefficients.
+/// Folding contracts the low coordinates into the scale of each query.
+pub(super) fn accumulate_transpose(
+    dst: &mut [F128],
     domain: &Domain,
     q: &[usize],
     weights: &[F128],
     folds: &[F128],
-) -> Vec<F128> {
+) {
     assert_eq!(q.len(), weights.len());
-    let mut main = vec![];
-
+    assert_eq!(dst.len(), 1 << (domain.tw.len() - folds.len()));
+    let mut claims = Vec::with_capacity(q.len());
     for (&pos, &w) in q.iter().zip(weights) {
-        let coords = domain.coords(pos, 0, domain.tw.len());
+        let mut coords = domain.coords(pos, 0, domain.tw.len());
         let scale = folds
             .iter()
-            .zip(&coords)
-            .fold(w, |a, (&s, &x)| a.mul(F128::ONE.xor(s.mul_gf64(1 ^ x))));
-        main.push((coords[folds.len()..].to_vec(), scale));
+            .zip(coords.drain(..folds.len()))
+            .fold(w, |a, (&s, x)| a.mul(F128::ONE.xor(s.mul_gf64(1 ^ x))));
+        claims.push((coords, scale));
     }
-    let mut direct = vec![F128::ZERO; k >> folds.len()];
-    accumulate_monomial_gf64_batch(&mut direct, &main, true);
-    direct
+    accumulate_monomial_gf64_batch(dst, &claims, true);
 }
 
 impl Encoder {
@@ -172,8 +173,11 @@ impl Encoder {
         self.domain.terminal_value(word, pos)
     }
 
-    pub fn transpose(&self, q: &[usize], weights: &[F128], folds: &[F128]) -> Vec<F128> {
-        transpose_folded_raw(self.shape.k, &self.domain, q, weights, folds)
+    #[cfg(test)]
+    fn transpose(&self, q: &[usize], weights: &[F128], folds: &[F128]) -> Vec<F128> {
+        let mut result = vec![F128::ZERO; self.shape.k >> folds.len()];
+        accumulate_transpose(&mut result, &self.domain, q, weights, folds);
+        result
     }
 }
 
@@ -285,6 +289,15 @@ mod tests {
         let vals: Vec<_> = leaves.iter().step_by(s.width()).copied().collect();
         let mut dual = enc.transpose(&q, &coeffs, &[]);
         assert_eq!(dot(&col, &dual), dot(&vals, &coeffs));
+        let mut accumulated = col.clone();
+        accumulate_transpose(&mut accumulated, &enc.domain, &q, &coeffs, &[]);
+        assert!(
+            accumulated
+                .iter()
+                .zip(&dual)
+                .zip(&col)
+                .all(|((&v, &d), &c)| v == c.xor(d))
+        );
         let folds = (0..k.ilog2() as usize).map(field).collect::<Vec<_>>();
         for (j, &r) in folds.iter().enumerate() {
             fold_layer_in_place(&mut dual, r, false);

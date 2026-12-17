@@ -193,11 +193,7 @@ pub(crate) fn verify_recovery_with_oracle<O: crate::compression::CompressionOrac
     s0_anchors: usize,
     s0_dim: usize,
     masks: &outer::MaskSchedule,
-    enc0_k: usize,
-
     d0: &outer::encoder::domain::Domain,
-
-    enc1_k: usize,
 
     d1: &outer::encoder::domain::Domain,
 
@@ -214,9 +210,7 @@ pub(crate) fn verify_recovery_with_oracle<O: crate::compression::CompressionOrac
         s0_anchors,
         s0_dim,
         masks,
-        enc0_k,
         d0,
-        enc1_k,
         d1,
         d2,
         &mut reader,
@@ -286,9 +280,7 @@ impl<'c> RecoveryKey<'c> {
             self.outer.encoders[0].shape.anchors,
             self.outer.encoders[0].shape.dim(),
             self.outer.masks,
-            self.outer.encoders[0].shape.k,
             &self.outer.encoders[0].domain,
-            self.outer.encoders[1].shape.k,
             &self.outer.encoders[1].domain,
             &self.outer.encoders[2].domain,
             public,
