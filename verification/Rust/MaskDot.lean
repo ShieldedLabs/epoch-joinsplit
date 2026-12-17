@@ -21,6 +21,8 @@ variable {T : Type} (fn : core.ops.function.Fn T Usize F128) (env : T)
     (v : ℕ → GF128) (w : Fin 2696 → GF128)
     (call : ∀ a : Usize, a.val < 2^20 → fn.call env a ⦃ y => y = v a.val ⦄)
 
+attribute [local irreducible] addresses terms
+
 open core.iter.adapters.enumerate in
 private theorem numbered {it} {i : Usize} (walk : walks it (addresses.drop i.val)) :
     IteratorEnumerate.next Marked.Insts.CoreIterTraitsIteratorIteratorUsize ⟨it,i⟩
@@ -29,7 +31,7 @@ private theorem numbered {it} {i : Usize} (walk : walks it (addresses.drop i.val
         | some (j,a) => j = i ∧ ∃ lt : i.val < 2696,
           a.val = (Weights.order ⟨i.val,lt⟩).val.val ∧ r.2.count.val = i.val+1 ∧
           walks r.2.iter (addresses.drop (i.val+1)) ⦄ := by
-  have len : addresses.length = 2696 := List.length_ofFn
+  have len : addresses.length = 2696 := by rw [addresses,List.length_ofFn]
   unfold IteratorEnumerate.next
   apply spec_bind (advance walk)
   rintro ⟨_|a,t⟩ post
@@ -54,7 +56,7 @@ private theorem loop_eq {it} (h : walks it addresses) {s : Slice F128}
     Marked.dot_loop fn ⟨it,0#usize⟩ s env acc
       ⦃ out => Native.Represents out (terms w v).sum ⦄ := by
   have size : s.val.length = 2696 := by rw [weights,List.length_ofFn]
-  have width : (terms w v).length = 2696 := List.length_ofFn
+  have width : (terms w v).length = 2696 := by rw [terms,List.length_ofFn]
   unfold Marked.dot_loop
   apply loop.spec_decr_nat (fun p => 2696 - p.1.count.val)
     (fun p => walks p.1.iter (addresses.drop p.1.count.val) ∧
@@ -110,7 +112,7 @@ theorem scattered : (terms w v).sum =
   change _ = Weights.place w x.val.1 x.val.2 * v (flat x.val.1 x.val.2)
   rw [ix]
   have h : marked 13 (flat x.val.1 x.val.2) := x.property
-  simp only [Weights.place_eq,scatter,LinearMap.coe_mk,AddHom.coe_mk,dite_eq_left h,Function.comp_apply]
+  simp only [Weights.place_eq,scatter,LinearMap.coe_mk,AddHom.coe_mk,dite_eq_left h]
   exact congrArg (fun k => w k * v (Weights.order i).val.val)
     (Weights.slot.apply_symm_apply i).symm
 

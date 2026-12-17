@@ -121,22 +121,14 @@ private theorem phi8_gridPoint (u : Fin 128) :
     algebraMap GF64 GF128 (phi8Aux u.val 8) = gridPoint u := by
   by_cases h : u.val < 64
   · have hpt : gridPoint u = LaneSkip.lane gf128Grid.nodes ⟨u.val, h⟩ := by
-      simp [gridPoint, gridEquiv, h, Grid.points, Grid.nodes, LaneSkip.lane]
+      simp [gridPoint, gridEquiv, h, Grid.points, Grid.nodes, Grid.samples, LaneSkip.lane]
     rw [hpt, lane_eq]
   · let k : Fin 64 := ⟨u.val - 64, by omega⟩
     have hu : u.val = 64 + k.val := by dsimp [k]; omega
     have hpt : gridPoint u = gf128Grid.shift + LaneSkip.lane gf128Grid.nodes k := by
-      simp [gridPoint, gridEquiv, h, Grid.points, Grid.nodes, LaneSkip.lane, k]
+      simp [gridPoint, gridEquiv, h, Grid.points, Grid.nodes, Grid.samples, LaneSkip.lane, k]
     have hshift : gf128Grid.shift = algebraMap GF64 GF128 (monbijouAlpha8 ^ 6) := by
-      change gf8Hom (byteBasis 6) = gf64Hom (monbijouAlpha8 ^ 6)
-      have hb : gf8ToGf64 (byteBasis 6) = monbijouAlpha8 ^ 6 := by
-        rw [byteBasis, Module.Basis.reindex_apply, PowerBasis.coe_basis]
-        simp only [finCongr_symm, finCongr_apply, Fin.val_cast]
-        rw [show gf8PowerBasis.gen = monbijouX8 from AdjoinRoot.powerBasis_gen _,
-          map_pow, gf8ToGf64_X8]
-        rfl
-      rw [← hb]
-      rfl
+      exact (map_pow gf64Hom monbijouAlpha8 6).symm
     have hsum : phi8Aux (64 + k.val) 8 = monbijouAlpha8 ^ 6 + phi8Aux k.val 8 := by
       rw [phi8Aux_sum, phi8Aux_sum]
       have h6_zero : k.val.testBit 6 = false := by
