@@ -3,7 +3,7 @@ import Ironwood.Composition.Budget
 /-! Count all adversary and verifier calls. The composition theorem
 charges the distinct entries in the log, including speculative queries. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.Reference
+namespace Ironwood.Boundary.Reference
 open DriftLab Ironwood.Composition Ironwood.Online
 open scoped Classical
 variable {X : Type}
@@ -11,6 +11,7 @@ variable {X : Type}
 /-- Longest path in the query tree, including repeated keys. -/
 def maxCalls {Q : Type} {O : Q → Type} [∀ i, Fintype (O i)] : Algo O X → ℕ
   | .done _ => 0
+  -- Charge this call and the most expensive continuation, even for a repeated key.
   | .query _ next => 1 + Finset.univ.sup (fun a => maxCalls (next a))
 
 private theorem spend (run : Algo Online.Oracle X) (h : Online.Log) :
@@ -46,4 +47,4 @@ theorem control (f : Adaptive.Policy) (run : Algo Online.Oracle X)
   refine le_trans ?_ (paid.trans ((run.expect_mono _ _ _ (fun l _ => bound_le l)).trans budget))
   exact run.prob_le_of_replay fun _ out seen miss => ⟨out,seen,miss⟩
 
-end Ironwood.Boundary.RSM3.Reference
+end Ironwood.Boundary.Reference

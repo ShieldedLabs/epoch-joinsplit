@@ -5,7 +5,7 @@ public import Ironwood.Outer.Profile
 public import Mathlib.Data.BitVec
 import Mathlib.Tactic.FinCases
 
-/-! RSM3 uses little-endian lane indices and consecutive groups of four
+/-! Recovery uses little-endian lane indices and consecutive groups of four
 field elements in the same quadratic basis as the inner proof. -/
 
 @[expose] public section

@@ -55,6 +55,7 @@ theorem combine_comm {A : Type} [AddCommSemigroup A] (k : ℕ) (x y : Messages A
     rfl
 
 def Scalars.unmask (c p : Scalars F n) : Scalars F n :=
+  -- In characteristic two, adding the same pad twice cancels it.
   ⟨c.skip + p.skip,combine n c.rounds p.rounds,c.a+p.a,c.b+p.b,combine 7 c.frob p.frob⟩
 
 omit [CharP F 2] [Fintype F] in
@@ -79,6 +80,7 @@ def linearTerms : (n : ℕ) → Messages F n → Messages F n → F
 
 def rootTerms : (n : ℕ) → Messages F n → Messages F n → F
   | 0,_,_ => 0
+  -- The inverse of the first Frobenius map takes a field square root.
   | n+1,(b,bs),(p,ps) => (Frobenius.phi 1).symm b * p + rootTerms n bs ps
 
 def padLinear (c p : Scalars F n) :=

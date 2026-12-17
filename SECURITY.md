@@ -24,7 +24,7 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-In the [RSM3 experiment](verification/Boundary/Reference.lean) an adaptive
+In the [typed knowledge experiment](verification/Boundary/Reference.lean) an adaptive
 adversary submits 200 public bytes and typed prover messages. The verifier
 draws challenges from the same oracle, checks the openings and computes
 the final column. Lean proves that success supplies the replays needed

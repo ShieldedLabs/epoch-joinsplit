@@ -26,7 +26,7 @@ CHAPTERS = {
     "Folds": """Ironwood.Outer.Wire Ironwood.Outer.Disclosure Ironwood.Outer.Opening
         Ironwood.Outer.Pin Ironwood.Outer.Reconstruct""",
     "Encoding": "Boundary.Equations Ironwood.Outer.Certified Ironwood.Outer.Batch",
-    "Profiles": """Ironwood.Outer.Schedule Ironwood.Outer.ReedSolomon Ironwood.Outer.Third
+    "Profiles": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
         Ironwood.Outer.Profile Ironwood.Inner.Friendly Ironwood.Inner.Concrete Ironwood.Inner.Skip""",
     "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Ironwood.Commitment.Projection Ironwood.Commitment.Layout
         Ironwood.Commitment.Leaf Ironwood.Commitment.Tree Ironwood.Commitment.TreeLog Ironwood.Commitment.History""",
@@ -111,7 +111,14 @@ def excerpt(module, numbers, types):
             pending = types[i][0]
         line = lines[i-1].rstrip()
         text = line.lstrip()
-        if not comment and (text.startswith("--") or not text):
+        if not comment and not text:
+            continue
+        # Preserve the author's short explanations inside a definition.
+        # Only source code contributes to the review budget.
+        if not comment and text.startswith("--"):
+            if block and text != line:
+                block.append(line)
+                previous = i
             continue
         if not comment and text.startswith("/-"):
             comment = True

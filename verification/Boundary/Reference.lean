@@ -19,9 +19,9 @@ Start with `knowledge_soundness` for the game and failure event. Follow
 work after acceptance.
 -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.Reference
+namespace Ironwood.Boundary.Reference
 open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
-open RecoveryJoinSplit Online RSM3.Check
+open RecoveryJoinSplit Online Check
 open DriftLab.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
@@ -36,8 +36,10 @@ def stamp (x : Public) (id : CommitmentId) : Stamp :=
   ⟨fun i => x[i].toFin,id.state,id.root⟩
 
 structure BridgeProof where
+  -- These are the two answers to u. The verifier derives u from the plan.
   (responseX responseY : GF128)
   weightId : Attempts.Label
+  -- Claimed weighted sum of the masked table entries.
   mu : GF128
   nonce : UInt32
 
@@ -54,10 +56,12 @@ def bridge (plan : Plan) (m : BridgeProof) :
   let u ← ask (O := Composition.Answer) (.respond plan)
   require (u ≠ 0)
   let response : Response := ⟨plan,u,m.responseX,m.responseY⟩
+  -- Choose the two error weights only after X and Y are fixed.
   let (a,d) ← ask (O := Composition.Answer) (.mix response)
   let weights ← ask (O := Composition.Answer) (.weights m.weightId)
   let word := Privacy.Mask.Weights.place weights
   let batch : Batch := ⟨response,a,d,word,m.mu⟩
+  -- The last challenge binds the responses, weights and claimed sum.
   let (tag,alpha) ← ask (O := Composition.Answer) (.mask batch m.nonce)
   require (tag = 0 ∧ alpha ≠ 0)
   pure (⟨batch,rfl⟩,alpha)
@@ -217,4 +221,4 @@ theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
     work.witnessReads = 342 := by
   exact ⟨measured groups privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
 
-end Ironwood.Boundary.RSM3.Reference
+end Ironwood.Boundary.Reference

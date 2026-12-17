@@ -5,7 +5,7 @@ public import Drift.Coding.ListBounds
 public import Mathlib.RingTheory.Polynomial.Basic
 
 /-! Ordinary Reed–Solomon over any distinct positions, in any polynomial
-basis. Only the two initial schedules and their Johnson certificates are
+basis. The Johnson certificates for the first two stages are
 specific to this profile. All stages share one polynomial decoder. -/
 @[expose] public section
 noncomputable section
@@ -86,37 +86,28 @@ theorem bounds [Fintype F] (dim : 2^s.shape.m ≤ s.cutoff + 1)
 
 end Code
 
-/-- Keep the same entry and fold argument for both early stages. -/
-def initial : Schedule :=
-  { shape := { m := 16, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
-    logN := 20, queries := 56, cutoff := 268406, width := 197, pathBits := 7 }
+theorem initial_valid : First.schedule.Valid := by constructor <;> decide +kernel
+theorem middle_valid : Second.schedule.Valid := by constructor <;> decide +kernel
 
-def middle : Schedule :=
-  { shape := { m := 12, depth := 4, anchors := 2, fresh := fun _ => 4, workBits := 12 }
-    logN := 18, queries := 38, cutoff := 33642, width := 64, pathBits := 9 }
-
-theorem initial_valid : initial.Valid := by constructor <;> decide +kernel
-theorem middle_valid : middle.Valid := by constructor <;> decide +kernel
-
-theorem initial_price : Disclosure.Price initial.positions initial.cutoff initial.width
-    initial.queries Schedule.Q :=
+theorem initial_price : Disclosure.Price First.schedule.positions First.schedule.cutoff First.schedule.width
+    First.schedule.queries Schedule.Q :=
   Disclosure.certify (by decide) (by decide) [268734,268799] (by decide +kernel)
 
-theorem middle_price : Disclosure.Price middle.positions middle.cutoff middle.width
-    middle.queries Schedule.Q :=
+theorem middle_price : Disclosure.Price Second.schedule.positions Second.schedule.cutoff Second.schedule.width
+    Second.schedule.queries Schedule.Q :=
   Disclosure.certify (by decide) (by decide) [33769] (by decide +kernel)
 
-instance : Nonempty (Fin initial.queries ↪ initial.Position) := ⟨Fin.castLEEmb (by decide)⟩
-instance : Nonempty (Fin middle.queries ↪ middle.Position) := ⟨Fin.castLEEmb (by decide)⟩
+instance : Nonempty (Fin First.schedule.queries ↪ First.schedule.Position) := ⟨Fin.castLEEmb (by decide)⟩
+instance : Nonempty (Fin Second.schedule.queries ↪ Second.schedule.Position) := ⟨Fin.castLEEmb (by decide)⟩
 
-variable {F D : Type} [Field F] (a : Code initial F) (b : Code middle F)
-    (z : Code Third.schedule F) (x : initial.Word F) (y : middle.Word F) (w : Third.schedule.Word F)
+variable {F D : Type} [Field F] (a : Code First.schedule F) (b : Code Second.schedule F)
+    (z : Code Third.schedule F) (x : First.schedule.Word F) (y : Second.schedule.Word F) (w : Third.schedule.Word F)
 
-def chain : Chain initial middle F :=
+def chain : Chain First.schedule Second.schedule F :=
   ⟨a.component x (by decide), b.component y (by decide), z.component w (by decide),
     Link.splitColumn F 4 12, Link.splitColumn F 5 7⟩
 
-def readers : Chain.Readers initial middle F := ⟨a.read,b.read,z.read⟩
+def readers : Chain.Readers First.schedule Second.schedule F := ⟨a.read,b.read,z.read⟩
 
 theorem implements : (chain a b z x y w).Implements (readers a b z) :=
   ⟨Block.direct _ _ rfl,Block.direct _ _ rfl,Block.direct _ _ rfl⟩
@@ -145,7 +136,7 @@ theorem knowledge (O : D → Type) [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)
     (card : Fintype.card F = 2^128) :
     let c := chain a b z x y w
     KnowledgeSound c.start.view.valid (c.protocol O).verify (c.extract (readers a b z) O)
-      (fun l => (Routes.attempts O F initial middle l : ℝ) / 2^128) :=
+      (fun l => (Routes.attempts O F First.schedule Second.schedule l : ℝ) / 2^128) :=
   Chain.extraction _ _ O card (valid a b z x y w) (implements a b z x y w)
 
 end Ironwood.Outer.RS

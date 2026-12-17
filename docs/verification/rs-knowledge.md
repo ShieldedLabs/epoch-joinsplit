@@ -1,4 +1,4 @@
-# RSM3 knowledge soundness
+# Recovery JoinSplit knowledge soundness
 
 For the application claim, run `./check review` after preparation and read
 `target/knowledge.md`. The [knowledge experiment](../../verification/Review/Knowledge.lean)

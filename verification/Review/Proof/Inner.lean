@@ -2,7 +2,7 @@ import Review.Inner
 
 noncomputable section
 namespace Review
-open Ironwood Ironwood.Inner Ironwood.Composition Boundary.RSM3 InnerCheck DriftLab
+open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck DriftLab
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000
 

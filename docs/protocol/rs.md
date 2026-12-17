@@ -1,8 +1,13 @@
 # Recovery with ordinary Reed–Solomon
 
-RSM3 uses ordinary Reed–Solomon codes throughout. Public setup is empty.
+Recovery uses ordinary Reed–Solomon codes in all three stages.
+Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
-and public statement encoding. The wire tag is `RSM3`.
+and public statement encoding.
+
+The verifier accepts one wire tag, `RSM3`. It identifies this proof
+format and binds the transcript to it. All three stages use the same
+decoder and are part of one knowledge extraction procedure.
 
 ## Encoding and schedule
 

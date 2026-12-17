@@ -2,7 +2,7 @@ import Privacy.Coverage
 import Privacy.Backwards
 
 /-!
-# RSM3 · a local rank test for each fold
+# A local rank test for each fold
 
 Fix the positions. Each of the thirteen small linear systems has its own
 uniform inputs. The systems can share randomness. The prover never

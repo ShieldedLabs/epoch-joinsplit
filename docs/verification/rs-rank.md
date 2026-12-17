@@ -1,8 +1,8 @@
-# RSM3 privacy
+# Recovery JoinSplit privacy
 
 Start with [the Lean audit](../../verification/AuditPrivacy.lean).
 [Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
-alone. [RSM3.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
+alone. [Ironwood.Boundary.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
 the inner response and bridge.
 
 ## Guarantee

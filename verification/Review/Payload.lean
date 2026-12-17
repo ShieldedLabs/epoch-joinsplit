@@ -19,11 +19,13 @@ def bytes (v : Block) : Bytes 32 := Vector.ofFn fun i => UInt8.ofBitVec (le (v i
 def coord (v : Bits 255) := baseFromNat (le v).toNat
 def point (v : XY) : Point :=
   let (x,y) := (coord v.1,coord v.2)
+  -- The all-zero coordinate pair represents the group identity.
   if x = 0 ∧ y = 0 then .identity else .affine x y
 def note (a : Note) : Opening := ⟨point a.1,bytes a.2.1,le a.2.2⟩
 def input : Spent → Input
   | (a,internal,rho,pos,path) => ⟨⟨note a,internal,coord rho⟩,le pos,fun i => bytes (path i)⟩
 def unpack (v : Data) : Transfer :=
+  -- Read the spending key, two spent notes with paths and two new notes.
   ⟨bytes v.1,fun i => input (v.2.1 i),fun i => ⟨note (v.2.2 i).1,point (v.2.2 i).2⟩⟩
 
 end Review.Payload

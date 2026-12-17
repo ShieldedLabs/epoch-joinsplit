@@ -4,7 +4,7 @@ import Review.Proof.Sound
 
 noncomputable section
 namespace Review
-open Ironwood Boundary RSM3 Composition
+open Ironwood Boundary Composition
 set_option maxRecDepth 6000
 set_option maxHeartbeats 850000
 set_option synthInstance.maxSize 5000

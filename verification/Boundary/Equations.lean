@@ -3,7 +3,7 @@ import Ironwood.Online.Setup
 /-! Public equations at a link. Evaluate the normalized additive basis
 directly. The only operation needed on the layout is to undo the split. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3
+namespace Ironwood.Boundary
 open DriftLab Binary Folding Outer Inner
 open scoped Classical
 set_option maxHeartbeats 600000
@@ -11,10 +11,12 @@ set_option maxHeartbeats 600000
 def point (i : ℕ) := gf64Hom (gf64FromU64 (UInt64.ofNat i))
 
 def basisFactor (n : ℕ) (z : GF128) :=
+  -- This factor vanishes at the first 2^n points and equals one at the next.
   let vanish := fun x => ∏ i : Fin (2^n), (x - point i)
   vanish z / vanish (point (2^n))
 
 def encode {m : ℕ} (t : Cube m GF128) (i : ℕ) :=
+  -- For index 5 (binary 101), multiply factors 0 and 2.
   ∑ b, t b * ∏ j, if b j then basisFactor j.val (point i) else 1
 
 def unsplit (n m : ℕ) (t : Table GF128 m n) : Table GF128 (n+m) 0 :=
@@ -30,10 +32,13 @@ def carry (code : Cube s.shape.m GF128 → s.Position → GF128)
     (values : Fin s.queries → GF128) (w : Link.Index x s.queries → GF128) :
     Binary.Sum GF128 b.m b.depth :=
   let lhs t :=
+    -- Read the new table as a single column in the previous stage.
     let v := join t
+    -- The three cases are anchors, fresh probes and opened code symbols.
     let extra := Sum.elim (fun i => eval (x.anchors i).point v)
       (Sum.elim (fun i => eval (x.fresh i).point v) (fun i => code (v Fin.elim0) (pos i)))
     (∑ i, ∑ j, x.ordinary.linear i j * v i j) + ∑ i, w i * extra i
+  -- Use the same weights on the claimed values and the computed evaluations.
   let rhs := Sum.elim (fun i => (x.anchors i).value) (Sum.elim (fun i => (x.fresh i).value) values)
   ⟨0,fun i j => lhs (Equation.basisVector i j),x.ordinary.target + ∑ i, w i * rhs i⟩
 
@@ -86,6 +91,7 @@ variable (z : Exit GF128) (v : Tail GF128)
 /-- Keep the 96 transmitted coordinates fixed. The remaining 32 must
 have exactly one solution to all the anchor and fresh evaluations. -/
 def solve : Option (Column GF128) :=
+  -- Append the 96 sent values v to a candidate prefix u of length 32.
   let fits u := (∀ i, (z.anchors i).holds (join u v)) ∧ ∀ i, (z.fresh i).holds (join u v)
   if h : z.count = 5 ∧ ∃! u, fits u then some (join h.2.exists.choose v) else none
 
@@ -134,4 +140,4 @@ theorem solve_eq : solve z v = reconstruct z v := by
     exact fail ⟨good.1,u,(eq _).mp h,fun a ha => good.2.injective (((eq a).mpr ha).trans h.symm)⟩
 
 end TerminalSolve
-end Ironwood.Boundary.RSM3
+end Ironwood.Boundary

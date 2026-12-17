@@ -12,11 +12,11 @@ run_cmd auditAxioms [``Review.load, ``Review.check_eq, ``Review.certify,
   ``Review.equation_eq, ``Review.inner_eq, ``Review.transpose_eq, ``Review.start_eq,
   ``Review.publicBits_eq, ``Review.Cost.divide,
   ``Ironwood.Composition.Question.equiv, ``Ironwood.Composition.Question.spec,
-  ``Ironwood.Boundary.RSM3.authenticate_eq, ``Ironwood.Boundary.RSM3.solve_eq,
-  ``Ironwood.Boundary.RSM3.encode_eq, ``Ironwood.Boundary.RSM3.carry_eq,
+  ``Ironwood.Boundary.authenticate_eq, ``Ironwood.Boundary.solve_eq,
+  ``Ironwood.Boundary.encode_eq, ``Ironwood.Boundary.carry_eq,
   ``Ironwood.Privacy.Mask.Weights.place_eq,
   ``Ironwood.Boundary.Index.producer, ``Ironwood.Boundary.Index.edges,
-  ``Ironwood.Boundary.RSM3.InnerCheck.verifierKey_eq_iff]
+  ``Ironwood.Boundary.InnerCheck.verifierKey_eq_iff]
 
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
@@ -75,7 +75,7 @@ private def collectReview (root : Name) (file : String) (reader : Bool) :
 
 run_cmd do
   collectReview ``Review.load "../target/review-deps.txt" true
-  collectReview ``Ironwood.Boundary.RSM3.Reference.knowledge_soundness "../target/reference-deps.txt" false
+  collectReview ``Ironwood.Boundary.Reference.knowledge_soundness "../target/reference-deps.txt" false
 
 #check Review.load
 #print Review.Secure

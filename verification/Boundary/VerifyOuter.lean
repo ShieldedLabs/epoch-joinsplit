@@ -6,7 +6,7 @@ import Boundary.Equations
 /-! Public verification, in protocol order. The three fold states and
 reconstructed column are computed here. No word or extractor is an input. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3
+namespace Ironwood.Boundary
 open DriftLab Outer Outer.Family Inner Commitment Binary Folding Online Check
 open Routes (Closed)
 open scoped Classical
@@ -39,12 +39,15 @@ def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracl
     Check Online.Oracle (State GF128 b b.depth) := do
   let (values,positionId,weightId,_) := m.1
   let points ← port (ask (O := transition s b) .entry)
+  -- The next stage’s points and claimed values enter the sampling key.
   let pin : Link.Context GF128 s.shape b := (x,⟨points,values⟩)
   let sample ← port (ask (O := transition s b) (.outside (.positions pin positionId)))
   let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,positionId.1,sample⟩
+  -- Check the old fold state and the work tag before hashing any openings.
   require (x.ok ∧ Wire.linear x ∧ sample.1 = 0)
   let valid ← atKey .raw (useAlgo (authenticate id width o.opening a.root x.path sample.2 o.values))
   require valid
+  -- Only authenticated values may enter the new weighted equation.
   let coins ← port (ask (O := transition s b) (.outside (.weights z weightId)))
   require (coins.1 = 0)
   let claim := carry (s := s) (b := b) (fun t i => encode t i.val) join x sample.2 o.values coins.2
@@ -53,9 +56,11 @@ def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracl
 def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
     (o : Opening GF128 Third.schedule) : Check Online.Oracle (Terminal.Column GF128) := do
   let (coordinates,nonce) := m
+  -- Fix the whole column before asking which positions to check.
   let col ← need (solve z coordinates)
   let draw ← atKey (.terminal a b c) (ask (O := Online.Reply (.terminal a b c)) (.inl (z,coordinates,nonce)))
   require (draw.1 = 0 ∧ z.exact col)
+  -- We know all 128 coefficients now, so we can compute the sampled symbols.
   let values := fun j => encode (col Fin.elim0) (draw.2 j).val
   let valid ← atKey .raw (useAlgo (authenticate (n := 8) 2 rfl o c.root z.path draw.2 values))
   require valid
@@ -65,13 +70,16 @@ def verifyStages (a b c : Stamp) (points : Pins GF128 First.shape)
     (claim : Claim) (m : Stages) : Check Online.Oracle Exits := do
   let first := Folding.start (s := First.shape) claim points m.entryValues
   let x ← atKey (.first a) (folds (O := Closed) first m.firstRounds)
+  -- The first exit has 16 address bits. Split them into 4 lane and 12 position bits.
   let second ← link (s := First.schedule) (b := Second.shape) (atKey (.second a b))
     (unsplit 4 12) (n := 4) 0 rfl a x m.second m.open₁
   let y ← atKey (.second a b) (folds second m.second.2)
+  -- Split the second exit’s 12 bits into 5 lane and 7 position bits.
   let third ← link (s := Second.schedule) (b := Third.shape) (atKey (.third a b c))
     (unsplit 5 7) (n := 4) 1 rfl b y m.third m.open₂
   let z ← atKey (.third a b c) (folds third m.third.2)
   let col ← close a b c z m.last m.open₃
+  -- On acceptance expose three roots, three challenge paths and the last column.
   pure ⟨a.root,b.root,c.root,x.path,y.path,z.path,col⟩
 
 section Proofs
@@ -152,4 +160,4 @@ theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
         encode_eq (s := Second.schedule) (by decide) (by decide) t i) start₃ hz
 
 end Proofs
-end Ironwood.Boundary.RSM3
+end Ironwood.Boundary

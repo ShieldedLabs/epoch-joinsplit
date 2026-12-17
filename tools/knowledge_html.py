@@ -62,6 +62,10 @@ pre{background:#f6f8f9;overflow:auto;margin:0;padding:15px}
 .m,.mi,.mh,.mf,.s,.s2{color:#964700}
 .c,.c1,.cm{color:#526969;font-style:italic}
 .err{color:inherit}
+nav label{display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;color:#006959}
+nav input{margin:0;accent-color:#006959}
+.note{white-space:pre-wrap}
+main:has(#comments:not(:checked)) .note{display:none}
 table{width:100%;border-collapse:collapse;font-size:.94rem}
 td,th{text-align:left;padding:.6em .4em;border-bottom:1px solid #c6dbd4;font-variant-numeric:tabular-nums}
 th{color:#006959;background:#f1f6f4}
@@ -104,6 +108,7 @@ def render():
         body.append(f"<dt>{escape(label)}</dt><dd>{trail}</dd>")
     body.append("</dl>")
     menu.append('<a href="#route">Follow the calls</a>')
+    menu.append('<label><input type="checkbox" id="comments" checked>Show comments</label>')
     labels = {"Knowledge": "Claim and protocol", "Profiles": "Parameters and checks",
               "Computation": "Shared definitions", "Interface": "Witness interface",
               "Transfer": "Application specification"}
@@ -125,11 +130,15 @@ def render():
     def code(text, module=None):
         markup = highlight(text, lexer, formatter)
         if module:
-            lines = markup.splitlines()
+            lines = markup.splitlines(keepends=True)
             if len(lines) != len(text.splitlines()):
                 raise ValueError("Highlighting changed line counts")
             calls = {}
             for i, line in enumerate(text.splitlines()):
+                if line.startswith(" ") and line.lstrip().startswith("--"):
+                    # Hide the newline too, so the compact view has no gaps.
+                    lines[i] = f'<span class="note">{lines[i]}</span>'
+                    continue
                 decl = re.match(r"(?:noncomputable )?(?:abbrev|def|inductive|structure) ([\w.]+)", line)
                 if line and not line.startswith((" ", "|")):
                     calls = {}
@@ -157,7 +166,7 @@ def render():
                     prefix = "" if qualified else r'(?<!\.</span>)'
                     pattern = prefix + r'(<span class="n">)' + re.escape(token) + r'</span>'
                     lines[i] = re.sub(pattern, rf'\g<1>{link}</span>', lines[i], count=1)
-            markup = "\n".join(lines)
+            markup = "".join(lines)
         if unescape(re.sub("<[^>]+>", "", markup)).strip() != text.strip():
             raise ValueError("Syntax highlighting changed the Lean text")
         return "<pre><code>" + markup + "</code></pre>"
@@ -186,7 +195,7 @@ def render():
         raise ValueError("Incomplete reader")
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RSM3 · Recovery JoinSplit knowledge soundness</title><style>{CSS}</style>
+<title>Recovery JoinSplit knowledge soundness</title><style>{CSS}</style>
 <main><nav aria-label="Chapters">{''.join(menu)}</nav><article id="start">{''.join(body)}</article></main>
 <script>{SCRIPT}</script></html>"""
     (TARGET / "knowledge.html").write_text(document)

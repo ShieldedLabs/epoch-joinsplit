@@ -33,7 +33,7 @@ variable (p : Plan) (c : Claim)
 /-- Dense comparison only. If the pad is uniform over the entire
 kernel of the public claim, even the *whole padded word* has the same
 distribution starting from a public solution. The observer can compute
-all hashes from it. RSM3 instead masks a sparse subset of positions. -/
+all hashes from it. Recovery masks a sparse subset of positions. -/
 theorem dense (x : Word) (valid : c.form x = c.target) (observe : Word → ℝ) :
     (Draw.uniform (LinearMap.ker c.form)).mean (fun r => observe (x + r.val)) =
     (Draw.uniform (LinearMap.ker c.form)).mean (fun r => observe (c.dummy + r.val)) := by

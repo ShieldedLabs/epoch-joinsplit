@@ -1,6 +1,6 @@
 module
 public import Ironwood.Outer.Disclosure
-public import Ironwood.Outer.Third
+public import Ironwood.Outer.Stages
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 

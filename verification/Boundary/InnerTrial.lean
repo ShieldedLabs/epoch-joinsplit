@@ -3,7 +3,7 @@ import Boundary.MaskedPath
 /-! The key contains the entire pad-indexed request. Only a single
 work tag and challenge are drawn. Each pad reads the same answer. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.InnerCheck
+namespace Ironwood.Boundary.InnerCheck
 open DriftLab Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1000000
@@ -24,8 +24,10 @@ def zeroPads : Pads := ⟨0,zeros (GF128 × GF128) 21,0,0,zeros GF128 7⟩
 
 def verifierKey (name : Label) (q : Pads → Question)
     (same : ∀ w, (q w).shape = (q zeroPads).shape) : Masked where
+  -- At zero pad the messages are exactly the ones in the proof.
   publicKey := (q zeroPads,name)
   atPad w := (q w,name)
+  -- All pads use the same answer type, so no resampling is needed.
   identify w := Equiv.cast (by simp only [Question.sample,same w])
 
 theorem verifierKey_eq_iff {a b : Label} {q r : Pads → Question} {h k} :
@@ -43,8 +45,10 @@ def draw (name : Label) (q : Pads → Question)
     (same : ∀ w, (q w).shape = (q zeroPads).shape) :
     Check Draw (q zeroPads).shape.1 := do
   let bits := (q zeroPads).shape.2.1
+  -- Without work the nonce must be zero. Otherwise the maximum is reserved.
   require ((if bits = 0 then name.2 == 0 else name.2 != 0xffffffffffffffff) = true)
   let raw ← ask (O := Draw) (verifierKey name q same)
+  -- A failed work test or an excluded challenge rejects this proof.
   need (Attempts.decode raw)
 
 /-- Every pad sees the same answer type, tag width and exclusions. -/
@@ -136,4 +140,4 @@ def mix (x : Pads → State 0) (c : Pads) : Ticket (R1CS.Mix GF128) where
 def frob {n : ℕ} (x : Pads → FState (n+1)) (m : Pads → Messages GF128 (n+1)) : Ticket GF128 where
   key w := .frob n (x w) (m w).1
 
-end Ironwood.Boundary.RSM3.InnerCheck
+end Ironwood.Boundary.InnerCheck

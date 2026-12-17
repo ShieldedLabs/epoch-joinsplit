@@ -5,7 +5,7 @@ that two input notes can be spent, two output notes are formed correctly, and
 the signed balance agrees with the public transaction. A Rust prover and
 verifier run the complete protocol using ordinary Reed–Solomon codes.
 
-[Transaction specification](lean/README.md) · [Circuit proof](docs/verification/circuit.md) · [Inner proof](docs/verification/inner.md) · [RS protocol](docs/protocol/rs.md) · [Benchmarks](benchmarks/README.md)
+[Transaction specification](lean/README.md) · [Circuit proof](docs/verification/circuit.md) · [Inner proof](docs/verification/inner.md) · [Protocol](docs/protocol/rs.md) · [Benchmarks](benchmarks/README.md)
 
 ## Run one transaction
 
@@ -43,8 +43,8 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 
 For a human review, run `./check review` after preparation and open
 `target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
-`target/knowledge.html` adds links to each verifier step and inline Lean
-signatures. The [guide](review/Knowledge.md) follows the
+`target/knowledge.html` lets you follow verifier calls, toggle the source
+comments and expand Lean signatures. The [guide](review/Knowledge.md) follows the
 [knowledge experiment](verification/Review/Knowledge.lean), [verifier](verification/Review/Verifier.lean)
 and [witness relation](lean/Spec/RecoveryJoinSplit.lean). The model binds
 the public bytes directly in structured oracle keys. Connecting this to

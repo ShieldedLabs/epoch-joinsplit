@@ -39,7 +39,9 @@ abbrev Step (y : GF128) := {r : GF128 // Sumcheck.eqWeight y r ≠ 0}
 
 /-- Answer, work bits and the number of excluded draws. -/
 def Question.shape : Question → Type × ℕ × ℕ
+  -- Each triple gives the answer type, work bits and number of excluded outcomes.
   | .packet => (High GF128 10 4, 5, 0)
+  -- The 64 excluded values are the original lane points.
   | .skip .. => (Skip, 8, 64)
   | .step _ x _ => (Step (x.y 0), 6, 1)
   | .mix .. => (R1CS.Mix GF128, 4, 0)
@@ -53,6 +55,7 @@ Verifier keys use only the identity transport. -/
 structure Masked where
   publicKey : Question × Attempts.Label
   atPad : Pads → Question × Attempts.Label
+  -- One draw, reinterpreted for each possible pad w by a bijection.
   identify : ∀ w, publicKey.1.sample ≃ (atPad w).1.sample
 
 abbrev Draw (i : Masked) := i.publicKey.1.sample
@@ -114,6 +117,7 @@ def Masked.read (i : Masked) (p : Pads) : Draw i ≃ Trial (i.clear p) :=
 
 /-- The coefficients and masked messages are fixed before u. -/
 structure Plan where
+  -- The final inner claim pairs these coefficients with the packed words.
   coeff : Packed
   coins : Coins
   cipher : Pads
@@ -131,6 +135,7 @@ structure Batch where
   /-- Soundness allows arbitrary public coefficients fixed before the α trial.
   Privacy separately models their uniform draw on the marked slots. -/
   weights : Word
+  -- The prover claims the weighted sum of the reserved entries equals mu.
   mu : GF128
 
 inductive Key where

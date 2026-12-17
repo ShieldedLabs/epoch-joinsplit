@@ -2,7 +2,7 @@ import Checks
 import Boundary.Reference
 
 /-!
-# RSM3 knowledge review
+# Recovery knowledge review
 
 Run ./check rs-knowledge. Read Reference.lean for the verifier, extraction
 algorithm and failure event. This audit expands the surrounding definitions
@@ -10,7 +10,6 @@ that give the two statements their meaning. The import guard and axiom
 check below also cover the proofs that connect the verifier to replay.
 -/
 open Ironwood Ironwood.Boundary Ironwood.Outer Ironwood.Security
-open Ironwood.Boundary.RSM3
 
 #check Reference.knowledge_soundness
 #check Reference.extraction_cost
@@ -62,7 +61,7 @@ bytes and transfer conditions with the intended transaction rules. -/
 
 -- The schedule must include all the extra early observations and the
 -- 134-position terminal threshold. There are 27 + 5 terminal equations.
-example : [RS.initial, RS.middle, Third.schedule].map (fun s =>
+example : [First.schedule, Second.schedule, Third.schedule].map (fun s =>
     (s.logN,s.shape.m,s.shape.depth,s.queries,s.shape.anchors,s.shape.workBits,
       (List.range s.shape.depth).reverse.map s.shape.fresh,s.cutoff+1,s.width)) =
     [(20,16,4,56,2,12,[4,4,4,4],268407,197),

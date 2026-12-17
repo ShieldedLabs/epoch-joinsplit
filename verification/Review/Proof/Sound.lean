@@ -3,7 +3,7 @@ import Checks
 
 noncomputable section
 namespace Review
-open Ironwood Security Boundary RSM3 RSM3.Reference Online
+open Ironwood Security Boundary Boundary.Reference Online
 open scoped Classical
 set_option maxRecDepth 6000
 set_option maxHeartbeats 1000000

@@ -1,4 +1,4 @@
-# Recovery JoinSplit knowledge soundness · RSM3
+# Recovery JoinSplit knowledge soundness
 
 **Model**  The prover and verifier share a typed random oracle. A fresh key draws
 uniformly from its answer type. A repeated key reuses the answer. The 200 public
@@ -7,7 +7,8 @@ bytes are part of the transcript keys. Merkle compression has its own domain.
 **Claim**  Fix the checked Recovery key and any layout. One extractor works for
 every adaptive prover. If acceptance has probability p, then acceptance **and**
 recovery of a valid transfer for the submitted bytes has probability at least
-p − ε, where ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
+p − ε. Here q bounds the combined number of prover and verifier queries,
+and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
 **Scope**  This is a mathematical verifier. Rust parsing, the production
@@ -22,7 +23,8 @@ Start with `KnowledgeSound` and its instance `Knowledge`. Then read
 `Secure` and `check` to see which verifier the guarantee covers. Follow
 the calls in the Verifier chapter. In the HTML reader, dotted underlines
 link selected calls to their definitions. Expand **Lean signatures** for
-implicit parameters and the full type of each definition.
+implicit parameters and the full type of each definition. The **Show comments**
+control switches between annotated and compact views.
 
 On a first review, follow the first eight chapters through Encoding. Check
 which requests share an answer and which equations must pass. Continue
@@ -50,28 +52,37 @@ bits and the completed compression log. It cannot submit queries or rewind
 the prover. The maximum q includes both parties, repeated requests and
 even branches with inconsistent answers to repeated requests.
 
-The order of the quantifiers matters. Fix the key and layout, then
-choose the extractor once. Each prover can pick the statement after
-seeing oracle answers. For each such prover, measure the probability
-of accepting and failing to extract over the shared random oracle.
-`observe` selects the extractor's inputs, `allowed` restricts its
-computation and `valid` ties its output to the submitted statement. In this instance, `publicBits`
-prepends a 64-bit one to the 200 bytes, takes bits low first and pads with
-zeros. Only the lookup gate can inspect the log.
+Read `∃ extract … ∀ prover` from left to right. The extractor is fixed
+before the prover picks a statement, even if that choice depends on
+earlier answers. The same extractor must work in every case.
+
+| Symbol in `KnowledgeSound` | Meaning here |
+| --- | --- |
+| `Q`, `O q` | An oracle key type and the type of answers to key `q` |
+| `x : X`, `p : P` | The submitted 200 bytes and the prover’s messages |
+| `z : Z` | What verification returns on success |
+| `observe x z log : V` | What the extractor can see after that success |
+| `allowed extract` | A circuit computing the extractor fits the budget |
+| `valid x w` | The witness bits `w : W` decode to a transfer opening `x` |
+
+In the Lean below, `p` inside `(x,p)` is the proof. `run.prob` measures
+the event described by `failure`.
 
 <!-- Knowledge -->
 
 ## Verifier
 
+Start at `check`. Read `let x ← step` as “run the step and name its
+answer x”. If it rejects, stop. A plain `:=` defines a value.
+`atKey` selects which transcript context goes into each oracle key.
+A pair’s first and second components are written `.1` and `.2`.
+
 1. `check` asks for the first out-of-domain points. Their claimed values
    enter the inner key and the first folding state together.
 2. `inner` draws the packet and skip challenges. Follow `rounds` for 21
    sumcheck steps, then a mix and `switches` for seven Frobenius steps.
-   At the transition, `transpose` computes one matrix coefficient at a
-   time. An address contributes one exactly when it occurs an odd number
-   of times. `start` converts the bit equation to 128 conjugate equations
-   using the trace-dual basis. The final states supply the coefficients
-   and targets for the bridge.
+   At the transition, `transpose` computes the coefficients of the bit
+   equation and `start` rewrites it as 128 equations on packed words.
 3. `bridge` draws the weights. `equation` evaluates a single constraint
    on a candidate table. `affine` turns it into the first folding claim.
 4. `verifyStages` runs four folds, a link, four folds, a link and five
@@ -108,14 +119,14 @@ pads is proposed for an implementation.
 
 ## Bridge
 
-Consider the equation `e(t) = 0` from the verifier. Read the pads and
-words from the same table `t`. The inner equation checks the terminal
-functional against its target. The helper equation ties three reserved
-values together. After the challenge `u`, the prover sends X and Y.
-`dx` and `dy` are the errors in those responses. Fresh weights `a` and
-`d` mix them in. A nonzero α adds the mask check. The coefficient of
-each position is `e(unit vector) − e(0)`. Lean proves that the resulting
-claim matches the reference verifier.
+The inner check ends with a question about hidden words. The folds
+need one equation on a table. The bridge reads the words and pads from
+the same hypothetical table `t` and combines their checks into `e(t) = 0`.
+
+Why can the verifier do that without knowing `t`? The square and product
+terms cancel when expanded. In the resulting affine expression,
+`e(0)` is the constant. To find one coefficient, set just that entry to
+one and subtract `e(0)`. That is exactly what `affine` does.
 
 <!-- Bridge -->
 
@@ -136,8 +147,9 @@ are separate and impose no condition on the adaptive prover in this claim.
 
 ## Folds
 
-Each fold draws probe points, then uses the reported endpoints in the key
-for the closing challenge. Track the ordinary equation, the anchored values
+A fold replaces a pair of values `u, v` by `u + r · (v − u)`.
+The verifier tracks equations about the smaller table. It draws probe
+points, then binds the reported endpoints before choosing `r`. Track the ordinary equation, the anchored values
 and the fresh evaluations separately. The last stage takes 96 coordinates
 from the proof. In `solve`, the fold count must be five and exactly one
 choice of the remaining 32 coordinates must satisfy every anchor and
@@ -187,7 +199,8 @@ returns the last matching tree entry.
 ## Computation
 
 One fixed straight-line circuit has cost at most 2⁵⁴ after verification,
-given an indexed compression log. A wire describes its value on **all**
+given an indexed compression log. Only the lookup gate can inspect it.
+A wire describes its value on **all**
 inputs at once. Static indexing, wiring and fan-out are free. Both inputs
 of a switch must already have been computed. Read the constructors below
 as the complete instruction set. Polynomials are arrays of coefficients.
@@ -215,18 +228,26 @@ The log records first answers in chronological order.
 
 ## Tables
 
-The shared algebra defines binary coordinates, polynomial evaluation,
-paths and linear combinations of equations. A table indexed by a lane
-and a coordinate can be reindexed by splitting the coordinate bits.
+`Fin n` means an index from zero through n − 1. `Bits n` is an n-bit
+address, so it has 2ⁿ possibilities. `Table F m b` takes a b-bit lane
+and an m-bit coordinate and returns a field element. Each challenge
+in a `Path` removes one lane bit. After all b steps only one lane remains.
 
 <!-- Tables -->
 
 ## Drift
 
 These are the verifier definitions from the pinned Drift protocols.
-A first review includes them. Follow `Sumcheck.advance`,
-`Frobenius.advance` and `Folding.advance` to see how each challenge
-updates the verifier state. `R1CS.rhs` gives the target used in `start`.
+At each step, look for the quantity passed to the next step.
+
+| Step | What to follow |
+| --- | --- |
+| `LaneSkip.proposed` | Interpolate through zero at the 64 lanes and the 63 supplied values elsewhere. Evaluating at the skip challenge gives the starting target. |
+| `Sumcheck.advance` | The two numbers in `m` give the linear and quadratic coefficients. The old target fixes the constant. Evaluate at `r` and multiply by the equality weight `e`. |
+| `R1CS.rhs` | Mix the final two gate values with the sumcheck target. The copy constraint adds zero on this side. |
+| `Frobenius.advance` | Combine the two halves of the coefficient array `q` and update the targets `c` with the same challenge. |
+| `Folding.advance` | `ordinary` carries the running equation. Update each anchor from its slope and each fresh evaluation from its two endpoints. |
+
 The reduction, extraction and probability proofs are internal.
 
 <!-- Drift -->
@@ -280,7 +301,8 @@ known generated helpers, or counts reaching 500 through Encoding or
 separately checked parameter arrays.
 
 Counts cover distinct nonblank source lines in reachable declarations,
-excluding comment-only lines. The native loader and the audit tools are
+excluding comment-only lines. Indented line comments inside the Lean
+definitions appear alongside the code. The native loader and the audit tools are
 outside this measure of the mathematical statement. The excerpts omit
 surrounding imports and section binders. Namespace labels and links to Lean's inferred types
 supply context. The source links lead to the original definitions.

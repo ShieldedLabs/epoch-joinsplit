@@ -29,10 +29,13 @@ instance : Fintype EntryPin :=
     ⟨fun (p,y) => ⟨p,y⟩,fun e => (e.points,e.values),fun _ => rfl,fun _ => rfl⟩
 
 inductive Context where
+  -- Merkle compression shares the log but has its own key space.
   | raw
+  -- The inner proof and bridge both bind the first root and entry evaluations.
   | inner (a : Stamp) (p : EntryPin)
   | bridge (a : Stamp) (p : EntryPin)
   | first (a : Stamp)
+  -- Each new stage remembers all preceding commitments.
   | second (a b : Stamp)
   | third (a b c : Stamp)
   | terminal (a b c : Stamp)
