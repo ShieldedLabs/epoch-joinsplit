@@ -54,7 +54,7 @@ def parse (hash : D → D → D) : Nat → List (Node D) → List D → Option (
     let (ps, tail) ← layer xs ss
     parse hash n (ps.map (merge hash)) tail
 
-private theorem cut_layer {xs : List (Node D)} {ss tail : List D} {ps : List (Pair D)}
+theorem cut_layer {xs : List (Node D)} {ss tail : List D} {ps : List (Pair D)}
     (run : layer xs ss = some (ps,tail)) :
     ∃ used, ss = used ++ tail ∧ ∀ rest, layer xs (used ++ rest) = some (ps,rest) := by
   induction xs,ss using layer.induct generalizing ps with
@@ -147,7 +147,7 @@ def siblingCount : Nat → List Nat → Nat
   | 0, _ => 0
   | n+1, xs => (shape xs).2 + siblingCount n (shape xs).1
 
-private theorem shape_layer {xs : List (Node D)} {ss tail : List D} {ps : List (Pair D)}
+theorem shape_layer {xs : List (Node D)} {ss tail : List D} {ps : List (Pair D)}
     (run : layer xs ss = some (ps,tail)) :
     (shape (xs.map Prod.fst)).1 = ps.map Prod.fst ∧
       ss.length = (shape (xs.map Prod.fst)).2 + tail.length := by

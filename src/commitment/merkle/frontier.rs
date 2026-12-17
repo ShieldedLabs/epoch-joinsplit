@@ -1,5 +1,10 @@
 //! Sparse binary authentication, from the leaves up to the root.
 
+/// Hash a parent while preserving state across the entire opening.
+pub(crate) trait Parent<D> {
+    fn hash_parent(&mut self, left: &D, right: &D) -> D;
+}
+
 /// Merge a queried pair when available, otherwise read exactly one
 /// missing child. The returned cursors point to the next unread inputs.
 fn children<'a, D>(
@@ -33,14 +38,17 @@ fn level<D>(
     active: usize,
     siblings: &[D],
     mut used: usize,
-    mut parent: impl FnMut(&D, &D) -> D,
+    parent: &mut impl Parent<D>,
 ) -> Option<(usize, usize)> {
     let mut read = 0;
     let mut written = 0;
     while read < active {
         let index = nodes[read].0;
-        let (left, right, next, cursor) = children(nodes, active, read, siblings, used)?;
-        let combined = parent(left, right);
+        let Some((left, right, next, cursor)) = children(nodes, active, read, siblings, used)
+        else {
+            return None;
+        };
+        let combined = parent.hash_parent(left, right);
         read = next;
         used = cursor;
         nodes[written] = (index / 2, combined);
@@ -55,12 +63,17 @@ pub(crate) fn prefix<D: Copy>(
     nodes: &mut [(usize, D)],
     levels: usize,
     siblings: &[D],
-    mut parent: impl FnMut(&D, &D) -> D,
+    parent: &mut impl Parent<D>,
 ) -> Option<(D, usize)> {
     let mut active = nodes.len();
     let mut used = 0;
-    for _ in 0..levels {
-        (active, used) = level(nodes, active, siblings, used, &mut parent)?;
+    let mut height = 0;
+    while height < levels {
+        let Some(next) = level(nodes, active, siblings, used, parent) else {
+            return None;
+        };
+        (active, used) = next;
+        height += 1;
     }
     if active == 1 && nodes[0].0 == 0 {
         Some((nodes[0].1, used))
@@ -73,9 +86,15 @@ pub(super) fn root<D: Copy>(
     nodes: &mut [(usize, D)],
     levels: usize,
     siblings: &[D],
-    parent: impl Fn(&D, &D) -> D + Copy,
+    parent: impl Fn(&D, &D) -> D,
 ) -> Option<D> {
-    let Some((digest, used)) = prefix(nodes, levels, siblings, parent) else {
+    struct Pure<F>(F);
+    impl<D, F: Fn(&D, &D) -> D> Parent<D> for Pure<F> {
+        fn hash_parent(&mut self, left: &D, right: &D) -> D {
+            (self.0)(left, right)
+        }
+    }
+    let Some((digest, used)) = prefix(nodes, levels, siblings, &mut Pure(parent)) else {
         return None;
     };
     if used == siblings.len() {

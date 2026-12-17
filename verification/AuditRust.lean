@@ -1,6 +1,6 @@
 import Checks
 import Rust.Knowledge
-import Rust.Wire
+import Rust.Authentication
 import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
@@ -30,6 +30,17 @@ open Ironwood.Verifier.Rust
 #check Replay.first
 #check Replay.high
 #check Replay.masks
+#check Wire.digest
+#check Wire.window
+#check Wire.advance
+#check OuterMerkle.toDigest_inj
+#check OuterMerkle.digest_eq_spec
+#check OuterMerkle.hash_parent_with_eq
+#check OuterMerkle.hash_leaf_with_eq
+#check OuterMerkle.prefix_with_oracle_eq
+#check OuterMerkle.reconstruct_leaf_eq
+#check OuterMerkle.inverse
+#check OuterMerkle.authenticate_eq
 #check Wire.initial
 #check Wire.positions
 #check Wire.finish
@@ -64,6 +75,10 @@ run_cmd auditAxioms [
   ``EntryCodec.statement, ``EntryCodec.parse_frame, ``EntryCodec.begin_with_oracle,
   ``Draw.verified_fields, ``Positions.verified_positions,
   ``Replay.fields, ``Replay.positions, ``Replay.plain, ``Replay.tagged, ``Replay.first, ``Replay.high, ``Replay.masks,
+  ``Wire.digest, ``Wire.window, ``Wire.advance,
+  ``OuterMerkle.toDigest_inj, ``OuterMerkle.digest_eq_spec, ``OuterMerkle.hash_parent_with_eq,
+  ``OuterMerkle.hash_leaf_with_eq, ``OuterMerkle.prefix_with_oracle_eq,
+  ``OuterMerkle.reconstruct_leaf_eq, ``OuterMerkle.inverse, ``OuterMerkle.authenticate_eq,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

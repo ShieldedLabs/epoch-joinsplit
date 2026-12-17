@@ -95,3 +95,29 @@ def vzip2q_u64 (x y : V) := ok (high y ++ high x)
 def vmull_high_p64 (x y : V) := vmull_p64 ⟨high x⟩ ⟨high y⟩
 def vqtbl1q_u8 (t x : V) := ok (lanes (tableLane t) x)
 end core.core_arch.aarch64.neon.generated
+
+/- Semantics for the Rust standard library's option propagation and
+zero-copy division of a slice into full arrays and a trailing slice. -/
+def core.option.Option.Insts.CoreOpsTry_traitTry.branch {T : Type _} :
+    Option T → Result (core.ops.control_flow.ControlFlow (Option Never) T)
+  | some x => ok (.Continue x)
+  | none => ok (.Break none)
+
+def core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
+    (T : Type _) (_ : Option Never) : Result (Option T) := ok none
+
+def core.slice.Slice.as_chunks {T : Type _} (n : Usize) (s : Slice T) :
+    Result (Slice (Aeneas.Std.Array T n) × Slice T) :=
+  if n.val = 0 then fail .panic else
+    let count := s.val.length / n.val
+    let chunk := fun i : Fin count =>
+      Aeneas.Std.Array.make n ((s.val.drop (i.val*n.val)).take n.val) (by
+        have bound : (i.val+1)*n.val ≤ s.val.length :=
+          (Nat.mul_le_mul_right n.val i.isLt).trans (Nat.div_mul_le_self _ _)
+        rw [Nat.succ_mul] at bound
+        rw [List.length_take,List.length_drop,min_eq_left (by omega)])
+    let blocks := Slice.from (List.ofFn chunk)
+      (by rw [List.length_ofFn]; exact (Nat.div_le_self _ _).trans s.property)
+    let tail := Slice.from (s.val.drop (count*n.val))
+      (by rw [List.length_drop]; exact (Nat.sub_le _ _).trans s.property)
+    ok (blocks,tail)

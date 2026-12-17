@@ -111,6 +111,23 @@ the stage parameters and aligned input. It also proves that
 The conditional bound uses that equivalence. The intervening code must
 maintain alignment between Rust's original slice and Lean's tail bytes.
 
+[Reconstruct.lean](../../verification/Rust/Reconstruct.lean) checks the
+projection and recovery of the omitted lane in the reusable leaf buffer.
+[MerkleLeaf.lean](../../verification/Rust/MerkleLeaf.lean) checks the
+little-endian lane packing, stage and position counter, first and last
+block flags and chaining values. [MerklePrefix.lean](../../verification/Rust/MerklePrefix.lean)
+checks the in-place sparse tree walk against `Tree.levels`. The Rust
+frontier now takes the caller's mutable compression oracle directly.
+For each successful path, Lean proves the exact sibling count and the
+same first-answer history even when the digest window contains later
+messages. [Authentication.lean](../../verification/Rust/Authentication.lean)
+combines these results for the translated `outer::opening::authenticate`.
+Given the aligned reader, path, positions, values, transmitted lanes and
+stage dimensions, a successful call returns precisely the sibling slice
+used by `Tree.batch`, checks the expected root and advances the reader by
+32 bytes per sibling. This result still needs the calling stage to
+establish those inputs and absorb the returned digests.
+
 ### Outstanding obligations
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
@@ -133,7 +150,9 @@ maintain alignment between Rust's original slice and Lean's tail bytes.
   [inversion](../../verification/Rust/Scalar.lean), lane accessors, XOR and
   equality. This relies on the little-endian two-limb layout, constants,
   transmute and instruction semantics, including carryless multiplication
-  and byte-table lookup. The build checks for the AArch64 reduction kernel.
+  and byte-table lookup. The external definitions also model Rust's
+  `Option` propagation and `slice::as_chunks` as full arrays plus the
+  unused suffix. The build checks for the AArch64 reduction kernel.
   Other architectures, compiler and binary remain outside this proof.
   The ideal oracle replaces compression,
   including both the chaining and XOF views. Concrete BLAKE3 security
