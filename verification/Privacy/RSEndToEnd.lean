@@ -1,37 +1,13 @@
-import Privacy.RSTrial
+import Privacy.RSJoint
 import Boundary.PrivacyPlacement
 
-/-! Joint privacy of the RSM2 ideal sender. The real experiment starts
-with a satisfying circuit witness and the checked placement. All public
-choices are fixed independently of private coins, except for explicit
-dependence on the ciphertext and the two helper responses. -/
+/-! Recovery instance of joint privacy. The checked allocation and
+satisfying assignment establish the bridge equation for every seed. -/
 noncomputable section
-namespace Ironwood.Privacy.RS.Concrete
-open Drift.Core Ironwood.Composition Ironwood.Inner Bridge
-open scoped Classical
-set_option synthInstance.maxSize 4096
-set_option maxRecDepth 4096
-
-/-- Sampling exhaustion and other public rejection rules are represented
-by none. In particular an implementation may test a stronger condition
-before the full-view test. -/
-structure PublicTape where
-  inner : InnerTape
-  u : F
-  a : F
-  d : F
-  outer : Seeds → Option Plan
-  /-- Use the exact check or a fresh uniform trial after fixing the plan. -/
-  solver : Seeds → Option Solver
-
-namespace PublicTape
+namespace Ironwood.Privacy.RS.Concrete.PublicTape
+open Ironwood.Composition Bridge
 variable (e : PublicTape) (L : Layout) (I : Circuit)
-  (l : Log (Trees.Oracle F)) (D : Seeds → View → Trees.Observer F)
-  (abort : ℝ) (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
-
-def claim (y : Seeds) : Claim :=
-  let form := L.mixed I (response (e.inner.plan I) e.u y) e.a e.d
-  ⟨Outer.Equation.dot form.coeff,form.offset⟩
+  (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
     (placed : Placed L I (e.inner.proof I w).2 t) (p : Seeds) :
@@ -42,45 +18,7 @@ theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
   rw [(L.mixed I _ e.a e.d).correct,CharTwo.add_eq_zero] at h
   exact h.symm
 
-/-- Rejection and proof release see only the public messages. Both
-experiments use precisely this rule, including the optional trial. -/
-def publish (y : Seeds) (observe : Plan → ℝ) :=
-  match e.outer y with
-  | none => abort
-  | some v => v.release (e.claim L I y) abort (e.solver y) (observe v)
-
-def real := if e.u = 0 then abort else
-  (Draw.uniform Seeds).mean fun p =>
-    let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    e.publish L I abort y fun v => v.tape.real l (D y) (t p)
-
-def simulate := if e.u = 0 then abort else
-  (Draw.uniform Seeds).mean fun y =>
-    e.publish L I abort y fun v => v.tape.simulateFrom l (D y) (e.claim L I y).dummy
-
-theorem joint (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
-    (placed : Placed L I (e.inner.proof I w).2 t)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z, Trees.Limited b (D y z)) :
-    |e.real L I l D abort w t - e.simulate L I l D abort| ≤
-      (1 + a + b) / (2:ℝ)^128 := by
-  unfold real simulate
-  split
-  · rw [sub_self,abs_zero]
-    positivity
-  · rename_i nz
-    let perm := exchange (e.inner.clear I w) (e.inner.plan I) nz
-    rw [Tape.permutation perm (fun y => e.publish L I abort y fun v =>
-      v.tape.simulateFrom l (D y) (e.claim L I y).dummy)]
-    apply Tape.average
-    intro p
-    let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    change |e.publish L I abort y _ - e.publish L I abort y _| ≤ _
-    unfold publish
-    cases e.outer y with
-    | none => simp only [sub_self,abs_zero]; positivity
-    | some v => exact v.private_release _ l (D y) abort _ (t p) (e.correct L I w t ok placed p) prior (cap y)
-end PublicTape
-end Ironwood.Privacy.RS.Concrete
+end Ironwood.Privacy.RS.Concrete.PublicTape
 
 namespace Ironwood.Boundary.RSM2
 open Drift.Core Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
@@ -102,7 +40,8 @@ theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certifi
       coins.mean (fun z => (run z).simulate p.layout I l (after z) abort)| ≤
         (1 + a + b) / (2:ℝ)^128 :=
   Tape.average _ _ _ fun z =>
-    (run z).joint p.layout _ l (after z) abort _ _ (p.rsStatement kernel x w coverage sat)
-      (p.rsPlaced kernel x w coverage sat _) prior (cap z)
+    (run z).joint p.layout _ l (after z) abort _ _
+      (fun _ seed _ => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
+        (p.rsPlaced kernel x w coverage sat _) seed) prior (cap z)
 
 end Ironwood.Boundary.RSM2

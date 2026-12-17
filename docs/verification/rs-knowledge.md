@@ -65,8 +65,9 @@ layout can prevent honest proofs from passing.
 
 To apply the theorem to the Rust allocation, use the checked placement's
 [`p.layout`](../../verification/Boundary/Layout.lean) and compare the
-addresses with the implementation. The [privacy proof](rs-rank.md)
-still needs coverage. Keep running `./check rs-placement` for that check.
+addresses with the implementation. The [Recovery privacy proof](rs-rank.md)
+uses coverage to establish the bridge equation. `./check rs-placement`
+checks the exported allocation for this application.
 
 ### What binds the statement?
 

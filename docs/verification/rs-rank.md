@@ -21,6 +21,23 @@ on the Recovery vector, and [audits the Lean dependencies](../../verification/Au
 in the same RS project as extraction. Use `./check rs-placement` to check
 the exported placement against the circuit.
 
+## Does the rank trial check placement?
+
+The [joint theorem](../../verification/Privacy/RSJoint.lean) works for
+**any layout**. Fix the public tape and let $y$ be the inner messages
+sent with seed $p$. Whenever the outer test can run, the unmasked
+word $t(p)$ must satisfy the public bridge equation $C_y(t(p))=b_y$.
+Recovery proves this from the satisfying assignment and checked placement.
+Another sender can establish the same equation directly.
+
+The trial checks differences **within** that equation. For example,
+take $C(x,y,z)=x$, view $V(x,y,z)=(x,y)$ and masks $S(r,s)=(0,r,s)$.
+Every difference in the kernel can be masked. The second mask can even
+move a hidden leaf containing $z$ without changing the view. Yet a sender
+that writes a secret into $x$ reveals it. The trial never inspects $x$.
+Aborting on a failed equation can itself leak information if failure
+depends on the witness.
+
 ## What the test checks
 
 Fix the public tape. Write $C$ for the linear part of the bridge equation,
