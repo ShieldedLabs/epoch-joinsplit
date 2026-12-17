@@ -21,12 +21,12 @@ run_cmd auditAxioms [``Review.load, ``Review.check_eq, ``Review.certify,
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
 -- implicit arguments, inferred instances and reference aliases count.
-private def collectReview (root : Name) (file : String) (reader : Bool) :
-    Elab.Command.CommandElabM Unit := do
+run_cmd do
+  let root := ``Review.load
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
   let mut pending := decl.type.getUsedConstantsAsSet.toList.toArray
-  if reader && !pending.contains ``Review.Secure then
+  if !pending.contains ``Review.Secure then
     throwError "Loader lost the security postcondition"
   let mut seen : NameSet := {}
   let mut spans := #[]
@@ -51,7 +51,7 @@ private def collectReview (root : Name) (file : String) (reader : Bool) :
     let pos ← findDeclarationRanges? n
     let a := pos.map (fun p => p.range.pos.line) |>.getD 0
     let b := pos.map (fun p => p.range.endPos.line) |>.getD 0
-    if reader && a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n then
+    if a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n then
       let sig ← Elab.Command.liftTermElabM do
         let fmt ← PrettyPrinter.ppSignature n
         pure (fmt.fmt.pretty 100)
@@ -69,13 +69,9 @@ private def collectReview (root : Name) (file : String) (reader : Bool) :
         ("uses", toJson (uses.mergeSort (· < ·)))])
     spans := spans.push s!"{mod} {a} {b} {n}"
     for d in c.getUsedConstantsAsSet do pending := pending.push d
-  if reader then IO.FS.writeFile "../target/review-types.json" (Json.arr signatures).compress
+  IO.FS.writeFile "../target/review-types.json" (Json.arr signatures).compress
   let data := String.intercalate "\n" (spans.qsort (· < ·)).toList
-  IO.FS.writeFile file (data ++ "\n")
-
-run_cmd do
-  collectReview ``Review.load "../target/review-deps.txt" true
-  collectReview ``Ironwood.Boundary.Reference.knowledge_soundness "../target/reference-deps.txt" false
+  IO.FS.writeFile "../target/review-deps.txt" (data ++ "\n")
 
 #check Review.load
 #print Review.Secure

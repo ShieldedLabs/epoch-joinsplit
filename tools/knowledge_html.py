@@ -109,7 +109,7 @@ def render():
     body.append("</dl>")
     menu.append('<a href="#route">Follow the calls</a>')
     menu.append('<label><input type="checkbox" id="comments" checked>Show comments</label>')
-    labels = {"Knowledge": "Claim and protocol", "Profiles": "Parameters and checks",
+    labels = {"Knowledge": "Claim and protocol", "Schedule": "Parameters and checks",
               "Computation": "Shared definitions", "Interface": "Witness interface",
               "Transfer": "Application specification"}
     # Tie the reading links to the elaborated declarations. Only link a

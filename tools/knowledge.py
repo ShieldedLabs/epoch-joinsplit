@@ -26,7 +26,7 @@ CHAPTERS = {
     "Folds": """Ironwood.Outer.Wire Ironwood.Outer.Disclosure Ironwood.Outer.Opening
         Ironwood.Outer.Pin Ironwood.Outer.Reconstruct""",
     "Encoding": "Boundary.Equations Ironwood.Outer.Certified Ironwood.Outer.Batch",
-    "Profiles": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
+    "Schedule": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
         Ironwood.Outer.Profile Ironwood.Inner.Friendly Ironwood.Inner.Concrete Ironwood.Inner.Skip""",
     "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Ironwood.Commitment.Projection Ironwood.Commitment.Layout
         Ironwood.Commitment.Leaf Ironwood.Commitment.Tree Ironwood.Commitment.TreeLog Ironwood.Commitment.History""",
@@ -144,14 +144,6 @@ def excerpt(module, numbers, types):
     return count, f"[{module}]({link}){info} · {count}\n\n````lean\n" + "\n".join(block) + "\n````"
 
 
-def baseline():
-    by_module = defaultdict(set)
-    for mod, _, numbers in declarations(TARGET / "reference-deps.txt"):
-        by_module[mod].update(numbers)
-    total = sum(excerpt(mod, numbers, {})[0] for mod, numbers in by_module.items())
-    return total, len(by_module)
-
-
 def render(groups):
     types = context()
     guide = (ROOT / "review/Knowledge.md").read_text()
@@ -173,19 +165,14 @@ def render(groups):
     full = sum(sizes.values()) - sizes["Parameters"]
     spec = sizes["Transfer"] + sizes["Hashes"]
     review = full - spec
-    protocol = core + sizes["Profiles"] + sizes["Merkle"]
+    protocol = core + sizes["Schedule"] + sizes["Merkle"]
     shared = review - protocol - sizes["Interface"]
-    total, before = baseline()
-    after = len({mod for group in groups.values() for mod in group})
     print(f"Non-application review {review} including shared machinery and witness interface. "
           f"With application {full}, plus {sizes['Parameters']} lines of Orchard data.")
-    print(f"Same checkout including application, excluding Orchard data. "
-          f"Reference {total - sizes['Parameters']} lines in {before} modules. "
-          f"Reader {full} lines in {after} modules.")
     counts = f"""| What to read | Definition lines |
 | --- | ---: |
 | Claim, verifier, requests and equations through Encoding | {core} |
-| Concrete profiles and Merkle checks | {protocol - core} |
+| Stage schedule and Merkle checks | {protocol - core} |
 | Shared cost, probability, tables, Drift reductions and field definitions | {shared} |
 | Statement and witness interface | {sizes['Interface']} |
 | **Total outside the application specification** | **{review}** |

@@ -170,20 +170,24 @@ and authenticated symbols.
 
 <!-- Encoding -->
 
-## Profiles
+## Schedule
 
-| Stage | Input coordinates | Folds | Encoded positions | Positions sampled |
-| --- | ---: | ---: | ---: | ---: |
-| First | 65,536 | 4 | 2²⁰ | 56 |
-| Second | 4,096 | 4 | 2¹⁸ | 38 |
-| Third | 128 | 5 | 2¹⁷ | 11 |
+The verifier runs all three stages in order. Each fold combines pairs
+of lanes until one remains. Split that lane for the next stage.
+For example, the 4,096 survivors of the second stage fill 32 lanes
+of 128. The five final folds leave the 128 values checked by `solve`.
 
-The coordinates here are per lane. The fixed
-packet prefix and byte grid below determine the inner challenges.
+| Stage | Lanes | Coordinates per lane | Folds | Encoded positions | Positions sampled |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First | 16 | 65,536 | 4 | 2²⁰ | 56 |
+| Second | 16 | 4,096 | 4 | 2¹⁸ | 38 |
+| Third | 32 | 128 | 5 | 2¹⁷ | 11 |
+
+The fixed packet prefix and byte grid below determine the inner challenges.
 The grid uses powers of `byteGenerator` directly in the challenge field.
 The leaf format uses little-endian lane indices and four elements per block.
 
-<!-- Profiles -->
+<!-- Schedule -->
 
 ## Merkle
 
