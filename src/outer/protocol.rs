@@ -72,9 +72,7 @@ impl Entry {
             let last = i + 1 == s.fresh.len();
             let coins = io.fold_coins(s, if last { 1 } else { 1 + z })?;
             let r = coins[0];
-            // The inherited RS coordinates are in GF(2^64). Staying
-            // outside it excludes 0, 1 and every singular RS projection.
-            if r.hi() == 0 || !claim.projects(r) {
+            if r == F128::ZERO || r == F128::ONE || !claim.projects(r) {
                 return Err("singular leaf projection".into());
             }
 
@@ -301,6 +299,15 @@ impl Key<'_> {
 
         for (i, code) in self.encoders.iter().enumerate() {
             let exit = entry.reduce(io, code, &mut claim)?;
+            if i > 0
+                && !super::query::projects(
+                    &self.encoders[i - 1].domain,
+                    &samples[i - 1],
+                    &exit.challenges,
+                )
+            {
+                return Err("singular inherited projection".into());
+            }
             if let Some(next) = self.encoders.get(i + 1) {
                 let next_entry = Entry::bind(io, next, exit.folded);
                 let (positions, values) = entry.open(io, code, Some(&exit.challenges))?;

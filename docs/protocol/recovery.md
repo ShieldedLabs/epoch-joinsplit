@@ -77,9 +77,10 @@ The [sender check](../../src/outer/query.rs)
 uses the three public position lists. Failure returns an error and no
 proof. There is no retry loop. The verifier need not rerun this check.
 The sender requires a nonzero mask multiplier and invertible terminal
-system. Each fold must lie outside the 64-bit subfield and differ from
-the head of each incoming projected point. The sender also rejects
-OOD coordinates equal to one. The prefix counts are
+system. Each fold must differ from zero, one and the head of each
+incoming projected point. For folds in the 64-bit subfield, the sender
+also checks each inherited coordinate for a singular projection.
+The sender rejects OOD coordinates equal to one. The prefix counts are
 `520,260,130,69 / 520,260,130,65 / 272,144,88,60,50`. Changing them
 changes the parameter digest even with the same wire tag.
 

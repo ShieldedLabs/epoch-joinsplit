@@ -66,7 +66,14 @@ preprocessing trials or statistical confidence parameters.
 
 The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
 terminal reconstruction and [query positions](../../src/outer/query.rs).
-It never constructs the OOD or sumcheck rank systems. There is no
+It skips a rank constraint when the next stage opens a full band of
+positions that determines the inherited reading. The proof still carries
+the reading. The [replay theorem](../../verification/Privacy/Replay.lean)
+recovers omitted constraints backwards from the terminal stage under
+the `Links` hypothesis. Checking that the Rust selection satisfies
+`Links` for every accepted pattern remains part of the human review.
+
+The sender never constructs the OOD or sumcheck rank systems. There is no
 verifier-side privacy check. Earlier mask layouts use a different
 parameter digest and incompatible proofs.
 

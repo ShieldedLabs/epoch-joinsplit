@@ -58,9 +58,9 @@ variable {r d : Fin k → ℕ} {Y : Type} {observe : Masks → Y}
 /-- Each step has direct coordinates (interpolation) and residual forms
 on the free space. These equations hold before assuming any rank.
 No inverse for the change of coordinates 'read' is required. -/
-structure Steps (observe : Masks → Y) (A : ∀ i, Matrix (Fin (r i)) (Fin (d i)) F) where
+structure Steps (size : ℕ) (observe : Masks → Y) (A : ∀ i, Matrix (Fin (r i)) (Fin (d i)) F) where
   direct : Fin k → ℕ
-  count : ∑ i, (direct i + r i) = 2373
+  count : ∑ i, (direct i + r i) = size
   read : Y → ∀ i, (Fin (direct i) → F) × (Fin (r i) → F)
   effect : ∀ i, Masks →ₗ[F] (Fin (direct i) → F) × (Fin (r i) → F)
   agrees : ∀ m i, read (observe m) i = effect i m
@@ -80,8 +80,8 @@ private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
   funext i
   simp [Finset.sum_apply,mulVec_single,mulVec,dotProduct,mul_comm]
 
-theorem Steps.solve [Fintype Y] (s : Steps observe A)
-    (size : Fintype.card Y = Fintype.card F ^ 2373)
+theorem Steps.solve {n : ℕ} [Fintype Y] (s : Steps n observe A)
+    (size : Fintype.card Y = Fintype.card F ^ n)
     (good : ∀ i, ¬∀ cols, ((A i).submatrix id cols).det = 0) :
     Function.Surjective observe := by
   have reach : Function.Surjective (s.read ∘ observe) := by

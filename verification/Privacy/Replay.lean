@@ -236,21 +236,49 @@ structure Equations (p : Plan) (c : Claim) : Prop where
     (pairings p.third p.last ++ pairings p.second p.middle ++ pairings p.first Plan.start)
     (final.comp p.terminal) (c.form + α • Equation.dot (scatter p.weights))
 
-/-- Recover all omitted coordinates, including the mask announcement. -/
-theorem Equations.replay {p : Plan} {c : Claim}
-    (e : Equations p c)
-    (x : Word) (hx : c.form x = 0) (r : Masks) (hw : p.wire (x - scatter r) = 0) :
+/-- The solver may omit a reading only if zero openings in the following
+stage force it to vanish on every word. The terminal stage is kept intact. -/
+structure Links (p : Plan) (keep : Finset Index) : Prop where
+  first : ∀ j, Sum.inl j ∉ keep → ∀ v : Word,
+    (disclose p.second p.middle v).1 = 0 → p.wire v (.inl j) = 0
+  second : ∀ j, Sum.inr (.inl j) ∉ keep → ∀ v : Word,
+    (disclose p.third p.last v).1 = 0 → p.wire v (.inr (.inl j)) = 0
+  last : ∀ j, Sum.inr (.inr j) ∈ keep
+
+/-- Public observations used by the solver. The observer still sees the full view. -/
+def kept (p : Plan) (keep : Finset Index) : Word →ₗ[F] (↥keep → F) :=
+  LinearMap.pi fun j => (LinearMap.proj j.val).comp p.wire
+
+/-- Recover the terminal openings first. They determine omitted readings
+in the middle stage, which in turn determines those in the first stage. -/
+theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
+    (e : Equations p c) (links : Links p keep)
+    (x : Word) (hx : c.form x = 0) (r : Masks) (h : kept p keep (x - scatter r) = 0) :
     p.view (x - scatter r) = 0 := by
   let v := x - scatter r
-  have a : disclose p.first Plan.start v = 0 :=
-    openLink p.first (fun i => (e.first i).2) _ (fun j => congrFun hw (.inl j))
-  have b : disclose p.second p.middle v = 0 :=
-    openLink p.second (fun i => (e.second i).2) _ (fun j => congrFun hw (.inr (.inl j)))
+  have known (i : Index) (hi : i ∈ keep) : p.wire v i = 0 := congrFun h ⟨i,hi⟩
+  have last (j) : p.wire v (.inr (.inr j)) = 0 := known _ (links.last j)
   have fields (i : StageIndex S₃ 31) :
       readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))
-        (disclose p.third p.last v) i = 0 := congrFun hw (.inr (.inr (.inl i)))
-  have t := terminal p v e.head (fun i => congrFun hw (.inr (.inr (.inr i)))) (messages _ _ fields)
+        (disclose p.third p.last v) i = 0 := last (.inl i)
+  have t := terminal p v e.head (fun i => last (.inr i)) (messages _ _ fields)
   have d := lastOpen p v (fun i => (e.third i).2) t fields
+  have middle (j) : p.wire v (.inr (.inl j)) = 0 :=
+    if hj : Sum.inr (.inl j) ∈ keep then known _ hj
+    else links.second j hj v (congrArg Prod.fst d)
+  have b : disclose p.second p.middle v = 0 :=
+    openLink p.second (fun i => (e.second i).2) _ middle
+  have first (j) : p.wire v (.inl j) = 0 :=
+    if hj : Sum.inl j ∈ keep then known _ hj
+    else links.first j hj v (congrArg Prod.fst b)
+  have a : disclose p.first Plan.start v = 0 :=
+    openLink p.first (fun i => (e.first i).2) _ first
+  have hw : p.wire v = 0 := by
+    funext i
+    rcases i with i|i|i
+    · exact first i
+    · exact middle i
+    · exact last i
   obtain ⟨α,final,nz,updates⟩ := e.updates
   have firstZero := traceBack (v := v) hw updates (by
     intro w h
