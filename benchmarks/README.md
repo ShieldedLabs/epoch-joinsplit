@@ -6,12 +6,14 @@ still pays for loading it, checking its digest and compiling the operands.
 
 ## Epoch and Hinoki
 
-[View the 12-slide comparison](comparison/Epoch-benchmarks.pdf) or
-[inspect the data and run the benchmarks](comparison/README.md).
-The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16 and
-a MacBook Air M4. They separate preparation, proving and verification, then
-break down the prover and verifier costs in milliseconds. The comparison
-runner also supports the published Epoch parameters via `default`.
+[View the current comparison](comparison/current/Epoch-vs-Hinoki.pdf) · [Measurements and methods](comparison/current/README.md)
+
+The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16
+and a MacBook Air M4.
+They separate preparation, proving and verification, then break down the
+prover and verifier costs in milliseconds. The [earlier Fast and Compact
+slides](comparison/Epoch-benchmarks.pdf) and [historical measurements](comparison/README.md#earlier-measurements)
+remain available.
 
 ## Desktop
 
@@ -21,7 +23,7 @@ target/release/examples/recovery 8 1
 ```
 
 Arguments are workers and proofs per process. One Rayon pool runs the entire
-RSM2 session, including file reads, hashing, operand compilation, setup, proving
+session, including file reads, hashing, operand compilation, setup, proving
 and verification. The worker count bounds parallelism. Sequential operations
 can leave some workers idle. To measure one transaction
 per session, launch the binary again for each sample. Keep the second argument
@@ -68,4 +70,4 @@ is 80,652 bytes. Shared authentication paths make the length vary by proof.
 The [Merkle layout experiment](merkle/README.md) compares the placement of
 the conditional swaps in the circuit. The [shared RS comparison](common-outer/README.md)
 contains paired samples from a separate historical setup. Neither changes
-the RSM2 parameters.
+the current parameters.

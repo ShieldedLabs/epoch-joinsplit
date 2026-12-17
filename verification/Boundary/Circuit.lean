@@ -59,9 +59,12 @@ def packets : Bits (7+10+4) ≃ Fin C.numPackets :=
 def ports : Bits (7+10) ≃ Fin C.numPorts :=
   (Coding.index _).trans (finCongr d.ports.symm)
 
+def statementBits (x : Security.Public) : Flat :=
+  fun j => (Public.pack x).bit (j.val/64) (j.val%64)
+
 def binary (x : Security.Public) : Composition.Circuit where
   lastPublic := ⟨26*64-1,by decide⟩
-  publicBits _ j := (Public.pack x).bit (j.val/64) (j.val%64)
+  publicBits _ := statementBits x
   a k i := flatten (C.toInstance.a (packets d i) k)
   b k i := flatten (C.toInstance.b (packets d i) k)
   c k i := flatten (C.toInstance.c (packets d i) k)
@@ -118,15 +121,5 @@ theorem satisfies (size : C.publicWords = 26) (x : Security.Public) (w : Packed)
     intro k hk
     rw [BitVec.getLsbD_zero]
     exact (lane d (bits w) (C.toInstance.copy (ports d i)) ⟨k,hk⟩).trans (copies ⟨k,hk⟩ i)
-
-def decode (cert : Recovery.Certificate C) (x : Security.Public) (w : Packed) :=
-  (Recovery.extract cert x (words d (bits w))).map Prod.snd
-
-theorem opens (cert : Recovery.Certificate C) (x : Security.Public) (w : Packed)
-    (sol : Solves (binary d x) w) :
-    ∃ t, decode d cert x w = some t ∧ Security.Opens x t := by
-  obtain ⟨s,t,decoded,encoded,valid⟩ := Recovery.sound cert x _
-    (satisfies d cert.publicSize x w sol)
-  exact ⟨t,by rw [decode,decoded]; rfl,s,encoded,valid⟩
 
 end Ironwood.Boundary

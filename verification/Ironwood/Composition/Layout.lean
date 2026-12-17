@@ -31,11 +31,11 @@ namespace Layout
 variable (L : Layout) (I : Circuit) (t : Word)
 
 /-- Witness reconstruction uses only the private word addresses. -/
-def restore (atWord : Fin N → Option Slot) (I : Circuit) (t : Word) : Packed := fun i =>
-  if i.val < 13 then Frobenius.pack gf128TraceBasis (I.publicBits ()) i
+def restore (atWord : Fin N → Option Slot) (publicBits : Bits (N*128)) (t : Word) : Packed := fun i =>
+  if i.val < 13 then Frobenius.pack gf128TraceBasis publicBits i
   else (atWord i).elim 0 (get t)
 
-def words : Packed := restore L.privateAt I t
+def words : Packed := restore L.privateAt (I.publicBits ()) t
 
 def readPads : Pads where
   skip i := get t (L.pads.skip i)

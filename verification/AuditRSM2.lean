@@ -12,6 +12,12 @@ result bounds the chance of rejection or verifies a Rust implementation.
 -/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
+-- The joint theorem needs the public bridge equation on each eligible
+-- branch. Recovery discharges it separately using the checked layout.
+#print PublicTape
+#check PublicTape.joint
+#print PublicTape.claim
+#check PublicTape.correct
 #check RSM2.privacy
 #check PublicTape.uniqueFields
 #print PublicTape.real
@@ -118,6 +124,7 @@ run_cmd do
 run_cmd auditAxioms [
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Plan.FullRank.bijective, ``Plan.FullRank.unique, ``PublicTape.uniqueFields,
+  ``PublicTape.joint, ``PublicTape.correct,
   ``Tape.line, ``Tape.between, ``Plan.Check.privacy, ``RSM2.privacy,
   ``Offline.Taps.ordered, ``Offline.Taps.eliminate, ``Offline.Taps.initial_quiet,
   ``Offline.Taps.middle_quiet, ``Offline.Equations.replay, ``Offline.Costs.bound,
