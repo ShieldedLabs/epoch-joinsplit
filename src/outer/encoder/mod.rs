@@ -92,23 +92,6 @@ impl Encoder {
         );
     }
 
-    // Stream the commitment blocks again without hashing or retaining the tree.
-    pub(in crate::outer) fn check_leaves(&self, msg: &[F128], positions: &[usize]) -> bool {
-        let width = self.shape.width();
-        let block = self.block_leaves();
-        let mut buf = PhaseBuffer::zeroed_field(block * width);
-        for pos in (0..self.shape.n()).step_by(block) {
-            self.encode_block(msg, pos, &mut buf);
-            for (i, leaf) in buf.chunks_exact(width).enumerate() {
-                let opened = positions.binary_search(&(pos + i)).is_ok();
-                if opened != leaf.iter().all(|&x| x == F128::ZERO) {
-                    return false;
-                }
-            }
-        }
-        true
-    }
-
     pub fn commit(&self, msg: &[F128]) -> Commitment {
         let width = self.shape.width();
         assert_eq!(msg.len(), width * self.shape.k);

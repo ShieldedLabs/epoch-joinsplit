@@ -3,7 +3,7 @@ import Privacy.RS
 import Ironwood.Outer.Profile
 import Ironwood.Privacy.Algebra.Order
 
-/-! RSM2 in the ideal challenge experiment. Use every opened symbol and
+/-! RSM3 in the ideal challenge experiment. Use every opened symbol and
 the whole terminal table, even though the wire can reconstruct some.
 Round indices count the number of folds left *after* that round. -/
 noncomputable section
@@ -126,18 +126,18 @@ def view : Word →ₗ[F] View :=
     ((disclose p.third p.last).prod p.terminal)))
 
 /-- Reuse the exact coordinates of the RS code and the opening order.
-An unopened position has no public value. -/
+Every explicitly opened leaf is determined by the field messages. -/
 def tree (c : Coins s) (t : Input s)
     (project : View → Disclosure s)
     (reads : ∀ w, (project (p.view w)).1 = (disclose c t w).1) :
     Stage p.view s.logN s.shape.depth where
   opened i := ∃ j, (addr s.logN).symm (c.sample j) = i
   encode := leaves c.code t
-  read y i := if h : ∃ j, (addr s.logN).symm (c.sample j) = i then
-    (project y).1 h.choose else 0
-  agrees w i hi := by
-    rw [dite_eq_left hi,reads]
-    exact congrArg (leaves c.code t w) hi.choose_spec.symm
+  disclosed w hw i hi := by
+    obtain ⟨j,rfl⟩ := hi
+    have e : (disclose c t w).1 = (disclose c t 0).1 := by rw [← reads,← reads,hw,map_zero]
+    rw [map_zero] at e
+    exact congrFun e j
 
 def tape : Tape View where
   parent := p.parent

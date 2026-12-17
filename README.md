@@ -19,7 +19,7 @@ cargo run --release --locked --example recovery -- 8 1
 ```
 
 The example loads the circuit, constructs a witness, generates one proof with
-eight prover workers, and verifies it twice with different worker counts.
+eight prover workers, and verifies it in the same pool.
 The [public test fixture](fixtures/recovery/README.md) spends notes worth 9 and
 5, creates notes worth 7 and 6, and releases 1 from the pool. Its spending key
 is public. Never use it for real funds.
@@ -39,7 +39,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Knowledge extraction](verification/Boundary/Reference.lean) | Against an adaptive adversary, Lean bounds the probability that the typed verifier accepts and the extractor fails to recover a transfer opening the submitted statement. |
-| [Privacy](verification/Privacy/RSEndToEnd.lean) | For a satisfying assignment and covering placement, Lean bounds the distinguishing advantage including rejection with an ideal challenge tape and leaf oracle. |
+| [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the public rank certificate, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
 
 Start with the [typed verifier and theorem](verification/Boundary/Reference.lean).
 The [review guide](docs/verification/rs-knowledge.md) separates the experiment,
@@ -47,12 +47,12 @@ the verifier and the extractor. The model binds the public bytes directly
 in structured oracle keys. Connecting this to the Rust byte parser and
 challenge generation remains open.
 
-The [privacy audit](verification/AuditRSM2.lean) lists the real and simulated
-experiments. The prover uses 2,248 masks and a [deterministic rank
-check](docs/verification/rs-rank.md). Fixing one spare mask gives a
-bijection onto 2,247 independent field coordinates. That one spare
-protects every unopened leaf across all three trees. The privacy and
-knowledge theorems use the same layout.
+The [privacy audit](verification/AuditPrivacy.lean) starts with the two
+experiments and identifies the human assumptions. The prover uses 2,696
+masks and checks only [query positions](src/outer/query.rs) for rank.
+The [offline calculation](benchmarks/offline-privacy/check.py) checks the
+dimensions and leading indices of the other equations. The [argument joining them](verification/Privacy/Query.lean)
+requires human review. Knowledge and privacy use the same placement.
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 

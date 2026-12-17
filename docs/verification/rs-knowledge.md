@@ -1,4 +1,4 @@
-# RSM2 knowledge soundness
+# RSM3 knowledge soundness
 
 Run `./check rs-knowledge`. Start with [Reference.lean](../../verification/Boundary/Reference.lean).
 Go straight to `knowledge_soundness`. Its statement contains the whole

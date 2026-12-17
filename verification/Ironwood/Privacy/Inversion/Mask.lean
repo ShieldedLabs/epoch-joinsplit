@@ -7,7 +7,7 @@ namespace Ironwood.Privacy.Mask
 open DriftLab.Binary Ironwood.Commitment.Address
 
 /-- Free pairs in forward fold order. The terminal column adds 128 masks. -/
-def counts : List ℕ := [456,236,124,68,319,194,105,58,216,143,89,62,50]
+def counts : List ℕ := [520,260,130,69,520,260,130,65,272,144,88,60,50]
 
 /-- k counts the folds remaining after this one. -/
 def count (k : ℕ) := counts[12-k]?.getD 0

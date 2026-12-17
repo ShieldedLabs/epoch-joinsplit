@@ -1,4 +1,4 @@
-//! The three fixed stages of the RSM2 outer protocol.
+//! The three fixed stages of the RSM3 outer protocol.
 mod claim;
 pub(crate) mod encoder;
 pub(crate) mod exchange;
@@ -7,14 +7,14 @@ mod leaf;
 mod opening;
 mod probes;
 mod protocol;
-mod rank;
+mod query;
 mod terminal;
 use encoder::Encoder;
 pub(crate) use layout::{LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-bijective/v1";
+pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-query/v1";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -96,7 +96,7 @@ pub(crate) const LINK_BITS: u32 = 13;
 
 pub const METADATA_BYTES: usize = 400;
 
-// Serialize the fixed RSM2 stage descriptors. The capacity word is part
+// Serialize the fixed RSM3 stage descriptors. The capacity word is part
 // of the stage encoding. The actual mask prefixes are bound separately.
 fn metadata_header() -> [u8; METADATA_BYTES] {
     let mut out = [0u8; METADATA_BYTES];
@@ -140,7 +140,7 @@ pub(crate) fn setup_digest(bytes: &[u8]) -> Option<[u8; 32]> {
         return None;
     }
     let digest = crate::compression::derive_key_concat(
-        "epoch-ironwood/RSM2/rs/v1",
+        "epoch-joinsplit/RSM3/rs/v1",
         &metadata_header(),
         bytes,
     );

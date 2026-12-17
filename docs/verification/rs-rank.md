@@ -1,88 +1,75 @@
-# Deterministic RS bijection check
+# RSM3 privacy
 
-The [sender](../../src/outer/rank.rs) checks the actual public
-tape before releasing a proof. Fixing the mask at address 405,504 leaves
-2,247 masks for 2,247 field coordinates. These are 1,845 opening fields,
-280 OOD fields, 26 sumcheck fields and 96 terminal fields. The mask
-announcement is determined by the pairing updates. Merkle digests are
-outside the affine map.
+Start with [the Lean audit](../../verification/AuditPrivacy.lean).
+[Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
+alone. [RSM3.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
+the inner response and bridge.
 
-* Terminal reconstruction checks 32 projections and the 96 tail fields.
-* Interpolation handles 840, 570 and 341 opening coordinates. Each
-  previous query is evaluated once in its original basis.
-* The remaining matrices must be square and have full rank 44, 106 and
-  218 respectively. A singular matrix with a consistent solution fails.
-* Solving backwards with the spare coordinate set to one gives the
-  direction preserving the field view. Check that it moves every
-  unopened leaf, using a degree certificate or an exact scan when needed.
+## Guarantee
 
-Any failed check withholds the proof. No randomized rank trial is needed.
+For any satisfying witness and each certified query pattern, the
+distinguishing advantage per attempt in the ideal experiment is at most
 
-## Why placement is a separate obligation
+    (prior + subsequent leaf queries) / 2^384 + 13 · 2^19 / 2^256.
 
-The [joint theorem](../../verification/Privacy/RSJoint.lean) works for
-**any layout**. Fix the public tape and let $y$ be the inner messages
-sent with seed $p$. Whenever the outer test can run, the unmasked
-word $t(p)$ must satisfy the public bridge equation $C_y(t(p))=b_y$.
-Recovery proves this from the satisfying assignment and checked placement.
-Another sender can establish the same equation directly.
+[Query.budget](../../verification/Privacy/Query.lean) proves this is below
+2⁻²³³ for up to 2¹²⁸ total leaf queries. The observer sees the challenge tape
+and public refusal. The bound averages over fresh independent uniform
+field draws. It does not condition on publication. An exceptional draw
+can escape detection. The bound does not estimate actual leakage or
+honest refusal probability.
 
-The check concerns differences **within** that equation. For example,
-take $C(x,y,z)=x$, view $V(x,y,z)=(x,y)$ and masks $S(r,s)=(0,r,s)$.
-Every difference in the kernel can be masked. The second mask can even
-move a hidden leaf containing $z$ without changing the view. Yet a sender
-that writes a secret into $x$ reveals it. The check never inspects $x$.
-Aborting on a failed equation can itself leak information if failure
-depends on the witness.
+The model uses ideal indexed leaf hashing and an arbitrary deterministic
+parent function. Matching Rust to the model, including the concrete seed
+expansion, BLAKE3 and Fiat–Shamir, remains outside this result. The
+[knowledge bound](rs-knowledge.md) is separate.
 
-## Lean review
+## Why three hidden values suffice
 
-Start at [AuditRSM2.lean](../../verification/AuditRSM2.lean).
-[PublicTape.uniqueFields](../../verification/Privacy/RSJoint.lean)
-combines the inner pad and helper permutation with the outer bijection.
-On an accepted tape with nonzero helper challenge, each inner message,
-independent field vector and fixed spare value has exactly one preimage.
-The 1,845 opening fields consist of 56 and 38 groups of 16 (the folded
-evaluation and 15 lanes) and 11 groups of 31 lanes.
+A translation of the masks matches the field observations of a public
+solution. Three further coordinates vary while preserving those fields.
+In each tree they specify three polynomials of degree at most the number
+of opened positions. The polynomials vanish at those positions. At any
+other address the tuple determines their three leading coefficients by
+interpolation. The same three values serve all trees.
 
-[Plan.Check](../../verification/Privacy/Bijection.lean) spells out the
-deterministic release predicate on public linear maps. Rust correspondence
-requires checking three facts.
+The [simulator](../../verification/Privacy/Leaves.lean) hashes determined
+leaves and samples uniform digests for the others. It computes the roots
+and paths with the public parent function. Stage and position are part
+of the oracle input, so a guess identifies at most one triple.
 
-1. The reduced elimination has trivial kernel when the spare is zero.
-   The last pivot chosen during back substitution is a folded coefficient.
-   The final nonzero check at the original spare address lets us normalize
-   the resulting direction at that address.
-2. A difference preserving the bridge claim and independent fields
-   vanishes on the full view. Review lane-zero recovery, terminal
-   reconstruction and the pairing update for the mask announcement.
-3. The normalized direction moves every unopened leaf. The test-only
-   full replay below checks the direction on the fixture.
+## Why the field term has a squared denominator
 
-[RSM2.privacy](../../verification/Privacy/RSEndToEnd.lean) bounds
-advantage including rejection by $(a+b)/2^{128}$ for at most $a$ prior
-and $b$ subsequent fresh leaf queries. The challenge tape and indexed
-leaf oracle are ideal. Any public deterministic parent hash works. The
-simulator samples 1,441,687 hidden digests and computes 1,441,789 parent
-hashes across the three trees. This cost belongs to simulation alone.
-Lean does not verify the Rust checker or bound honest rejection.
+For each fold consider its remaining OOD and sumcheck equations.
+Replace one random scalar at a time by an independent copy. If a
+deficient system becomes full rank, two things must have happened.
+The original scalar was the unique bad value on that line. Also a
+larger system containing both endpoints of the line was deficient.
+The second test does not read the original scalar.
 
-The [typed knowledge theorem](rs-knowledge.md) uses the same mask
-addresses. Its hash assumptions are separate.
+[Crossing.squared](../../verification/Privacy/Crossing.lean) bounds this
+event and the case where both independent copies were deficient. A
+union bound covers the thirteen folds, even though they share coins.
+The independent copy is only a proof device.
 
-## Why one spare suffices
+## Audit and reproduction
 
-Condition on the public tape and field view. Each hidden leaf tuple
-has the form $A_i + c B_i$ with $B_i$ nonzero and the same uniform
-field element $c$ for every position. The [leaf input](../../src/commitment/merkle/blake3.rs)
-includes the stage and position. Each guess therefore targets one tuple
-and can match at most one value of $c$. The simulator uses the oracle
-on opened leaves, samples digests for the others and hashes upward to
-obtain both the roots and the authentication paths.
+The mathematical construction of [Query.Certificate](../../verification/Privacy/Query.lean)
+is human reviewed. For each fold check the coin pivots, an isolated
+two-by-two determinant and the local equations for changing mask
+coefficients. [Backwards.lean](../../verification/Privacy/Backwards.lean)
+derives uniformity and the global solution from those equations.
+[Minor.lean](../../verification/Privacy/Minor.lean) derives the ordinary
+and doubled minors. The [offline calculation](../../benchmarks/offline-privacy/README.md)
+checks dimensions and leading indices deterministically. There are no
+preprocessing trials or statistical confidence parameters.
 
-## Reproduction
+The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
+terminal reconstruction and [query positions](../../src/outer/query.rs).
+It never constructs the OOD or sumcheck rank systems. There is no
+verifier-side privacy check. Earlier mask layouts use a different
+parameter digest and incompatible proofs.
 
-After `./check prepare`, run `./check rs-placement` to compare the
-exported allocation with Lean and `./check rs-privacy` to audit the
-theorem and replay the direction against the sender's original
-equations and all three trees on the fixture.
+After `./check prepare`, run `./check rs-placement`, `./check rs-privacy`
+and `./check rs-knowledge` for the placement, fixture, privacy audit and
+separate knowledge audit.

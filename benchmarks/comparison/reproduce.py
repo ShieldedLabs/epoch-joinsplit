@@ -31,8 +31,7 @@ VARIANTS = {
     "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
     "compact": ("RSC1", (21, 19), (45, 32), 18, 74060),
 }
-# Same experimental tradeoffs on the current source, with its additional
-# entry answers and fresh points. The historical profiles remain reproducible.
+# These slide labels refer to the measured RSM2 implementation.
 CURRENT = {"current-fast": ("RSF2", 99_372), "current-compact": ("RSC2", 74_988)}
 HISTORICAL = ("default", *VARIANTS)
 PHONE_DIR = "/data/local/tmp/epoch-comparison"
@@ -67,9 +66,10 @@ def replace(path, old, new, count=1):
     path.write_text(text.replace(old, new))
 
 
-def stage_historical(dest):
-    # Preserve the three measured variants, including their original rank policy.
-    base = "621562a2937939814017682dd7b204318a342828"
+def stage_historical(dest, profile):
+    # The RSM3 rank certificate is specific to the standard query counts.
+    base = ("621562a2937939814017682dd7b204318a342828" if profile in HISTORICAL
+            else "0065fe2995c9fca7b3bbb6ea4d149451915d0143")
     archive = dest.with_suffix(".tar")
     subprocess.run(
         [
@@ -86,14 +86,14 @@ def stage_historical(dest):
 def stage_epoch(dest, profile):
     dest.mkdir()
     current = profile not in HISTORICAL
-    if current:
+    if profile == "rsm3":
         for name in ("src", "fixtures"):
             shutil.copytree(ROOT / name, dest / name)
         for name in ("Cargo.toml", "Cargo.lock"):
             shutil.copyfile(ROOT / name, dest / name)
     else:
-        stage_historical(dest)
-    if profile in ("rsm2", "default"):
+        stage_historical(dest, profile)
+    if profile in ("rsm3", "rsm2", "default"):
         return
     variant = profile.removeprefix("current-")
     tag, lengths, queries, work, size = VARIANTS[variant]
@@ -373,7 +373,7 @@ def iphone(work, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=["mac", "iphone", "android"])
-    parser.add_argument("profile", choices=["rsm2", *CURRENT, *HISTORICAL, "hinoki"])
+    parser.add_argument("profile", choices=["rsm3", "rsm2", *CURRENT, *HISTORICAL, "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--halo2", choices=["fork", "upstream"], default="fork")

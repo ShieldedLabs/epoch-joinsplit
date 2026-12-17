@@ -3,9 +3,8 @@
 use super::{
     exchange::Exchange,
     probes::{Evaluation, dot},
-    rank::echelon,
 };
-use crate::{F128, eq::eq_table_boolean};
+use crate::{F128, eq::eq_table_boolean, field::PrecompR};
 
 pub(super) fn exchange(
     io: &mut Exchange,
@@ -46,6 +45,38 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
     }
     word.extend_from_slice(tail);
     Ok(word)
+}
+
+/// Normalize pivots and clear the entries below them. Only the first
+/// `columns` may supply pivots. Any appended right-hand side follows the
+/// same operations. Return whether every equation got a pivot.
+pub(super) fn echelon(a: &mut [Vec<F128>], columns: usize) -> bool {
+    if a.is_empty() {
+        return true;
+    }
+    let mut i = 0;
+    for j in 0..columns {
+        let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
+            continue;
+        };
+        a.swap(i, k);
+        let (pivot, rest) = a[i..].split_first_mut().unwrap();
+        let inv = PrecompR::new(pivot[j].inv().unwrap());
+        for x in &mut pivot[j..] {
+            *x = inv.mul(*x);
+        }
+        for line in rest {
+            let c = PrecompR::new(line[j]);
+            for (x, &y) in line[j..].iter_mut().zip(&pivot[j..]) {
+                *x = x.xor(c.mul(y));
+            }
+        }
+        i += 1;
+        if i == a.len() {
+            return true;
+        }
+    }
+    false
 }
 
 #[cfg(test)]
