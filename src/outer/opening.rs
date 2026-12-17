@@ -1,12 +1,12 @@
 //! The verifier's opening after sampling positions and decoding field messages.
-use super::leaf::{inverse_first_weight, reconstruct_leaf};
+use super::leaf::Projection;
 use crate::{
     F128,
     codec::WireReader,
     commitment::merkle::{
         Digest,
         blake3::{hash_leaf_with, hash_parent_with},
-        digest_eq, frontier,
+        frontier,
     },
     compression::CompressionOracle,
 };
@@ -25,27 +25,27 @@ pub(super) fn authenticate<'a>(
     sent: &[F128],
     expected_root: &Digest,
 ) -> Option<&'a [Digest]> {
-    let inverse = inverse_first_weight(folds)?;
+    let projection = Projection::new(folds)?;
     let width = 1 << folds.len();
+    if positions.len() != values.len() || sent.len() != positions.len() * (width - 1) {
+        return None;
+    }
     let mut scratch = [F128::ZERO; 32];
     let leaf = &mut scratch[..width];
     let mut nodes = Vec::with_capacity(positions.len());
-    for (i, &pos) in positions.iter().enumerate() {
-        let start = i * (width - 1);
-        reconstruct_leaf(
-            folds,
-            inverse,
-            values[i],
-            &sent[start..start + width - 1],
-            leaf,
-        );
+    for ((&pos, &value), lanes) in positions
+        .iter()
+        .zip(values)
+        .zip(sent.chunks_exact(width - 1))
+    {
+        projection.reconstruct(value, lanes, leaf);
         nodes.push((pos, hash_leaf_with(oracle, stage_id, pos as u64, leaf)));
     }
     let window = reader.digest_window();
     let (root, used) = frontier::prefix(&mut nodes, levels, window, |left, right| {
         hash_parent_with(oracle, left, right)
     })?;
-    if !digest_eq(&root, expected_root) || !reader.advance_digests(used) {
+    if root != *expected_root || !reader.advance_digests(used) {
         return None;
     }
     Some(&window[..used])

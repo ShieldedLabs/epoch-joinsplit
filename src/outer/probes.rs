@@ -96,23 +96,18 @@ impl Anchors {
         }
     }
 
-    pub fn slopes(&self) -> Vec<F128> {
-        self.summaries
-            .iter()
-            .zip(&self.live)
-            .map(|(a, e)| {
-                let weights = eq_table(&e.point[1..a.len().ilog2() as usize]);
-                let mut acc = UnredAcc::default();
-                for (pair, w) in a.chunks_exact(2).zip(weights) {
-                    acc.mac(pair[0].xor(pair[1]), w);
-                }
-                acc.reduce()
-            })
-            .collect()
+    pub fn slopes(&self, live: &[Evaluation]) -> impl Iterator<Item = F128> {
+        self.summaries.iter().zip(live).map(|(a, e)| {
+            let weights = eq_table(&e.point[1..a.len().ilog2() as usize]);
+            let mut acc = UnredAcc::default();
+            for (pair, w) in a.chunks_exact(2).zip(weights) {
+                acc.mac(pair[0].xor(pair[1]), w);
+            }
+            acc.reduce()
+        })
     }
 
-    pub fn project(&mut self, r: F128, slopes: &[F128]) {
-        project_evaluations(&mut self.live, r, slopes);
+    pub fn fold(&mut self, r: F128) {
         for a in &mut self.summaries {
             fold_layer_in_place(a, r, false);
         }
@@ -203,7 +198,9 @@ mod tests {
                 let pairs = endpoints(&w, &points);
                 let r = F128::new(101, j as u64);
                 let fresh = fresh(points, &pairs, r);
-                anchors.project(r, &anchors.slopes());
+                let slopes: Vec<_> = anchors.slopes(&anchors.live).collect();
+                project_evaluations(&mut anchors.live, r, &slopes);
+                anchors.fold(r);
                 fold_layer_in_place(&mut w, r, false);
                 assert_eq!(fresh[0].value, anchors.live[0].value);
                 assert_eq!(fresh[0].value, dot(&w, &eq_table(&fresh[0].point)));

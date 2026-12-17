@@ -3,17 +3,16 @@ mod butterfly;
 mod cap;
 pub(crate) mod domain;
 mod kernel;
-pub(super) use kernel::xor_slice_into;
 
 use super::Stage;
 use crate::{
     F128,
-    commitment::{Blake3Merkle as H, MerkleHasher, merkle::Digest},
+    commitment::{Blake3Merkle as H, MerkleHasher},
     eq::{accumulate_monomial_gf64_batch, monomial_weights_gf64},
     field::{Gf64Reducer, PrecompGf64},
     phase_buffer::PhaseBuffer,
 };
-use cap::Cap;
+pub(crate) use cap::Cap as Commitment;
 use domain::Domain;
 use rayon::prelude::*;
 
@@ -21,19 +20,6 @@ pub(crate) struct Encoder {
     pub shape: Stage,
     pub id: u16,
     pub(crate) domain: Domain,
-}
-
-pub(crate) struct Commitment {
-    cap: Cap,
-}
-
-impl Commitment {
-    pub fn root(&self) -> Digest {
-        self.cap.root()
-    }
-    pub fn open(&self, encoder: &Encoder, word: &[F128], q: &[usize]) -> (Vec<F128>, Vec<Digest>) {
-        self.cap.open(encoder, word, q)
-    }
 }
 
 /// Add the weighted query functionals to the existing coefficients.
@@ -110,9 +96,7 @@ impl Encoder {
                     H::hash_encoded_caps(self.id, pos as u64, width, 6, buf, out);
                 },
             );
-        Commitment {
-            cap: Cap::new(roots),
-        }
+        Commitment::new(roots)
     }
 
     fn subtree(&self, msg: &[F128], pos: usize, out: &mut [F128]) {
@@ -148,10 +132,6 @@ impl Encoder {
         butterfly::descend(&self.domain, width, pos, 6, out);
     }
 
-    pub fn terminal_value(&self, word: &[F128], pos: usize) -> F128 {
-        self.domain.terminal_value(word, pos)
-    }
-
     #[cfg(test)]
     fn transpose(&self, q: &[usize], weights: &[F128], folds: &[F128]) -> Vec<F128> {
         let mut result = vec![F128::ZERO; self.shape.k >> folds.len()];
@@ -164,7 +144,9 @@ impl Encoder {
 mod tests {
     use super::*;
     use crate::{
-        commitment::verify_multiproof, eq::eq_table, outer::probes::dot,
+        commitment::{merkle::Digest, verify_multiproof},
+        eq::eq_table,
+        outer::probes::dot,
         sumcheck::fold_layer_in_place,
     };
 

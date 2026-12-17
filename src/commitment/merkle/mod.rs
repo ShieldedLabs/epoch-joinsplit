@@ -50,7 +50,29 @@ pub trait MerkleHasher: Copy + Send + Sync + 'static {
         values: &[F128],
         roots: &mut [Digest],
     ) {
-        hash_encoded_caps_default::<Self>(stage_id, first, width, sub_log, values, roots);
+        let size = 1 << sub_log;
+        assert_eq!(values.len(), roots.len() * size * width);
+        if sub_log == 0 {
+            return Self::hash_leaves_serial(stage_id, first, width, values, roots);
+        }
+        // Reduce adjacent subtrees together to keep SIMD lanes busy near
+        // their roots. Bound scratch independently of the encoded block.
+        let batch = (1024 / size).max(1);
+        let mut scratch = vec![[0; 32]; 2 * size * batch.min(roots.len())];
+        for (i, dst) in roots.chunks_mut(batch).enumerate() {
+            let start = i * batch * size;
+            let n = dst.len() * size;
+            let src = &values[start * width..(start + n) * width];
+            Self::hash_leaves_serial(
+                stage_id,
+                first + start as u64,
+                width,
+                src,
+                &mut scratch[..n],
+            );
+            let top = build_levels::<Self>(&mut scratch, n, sub_log);
+            dst.copy_from_slice(top);
+        }
     }
 
     /// Populate lower-level digests `0 .. sub_log` (skipping the `sub_log` root) for a batch of
@@ -64,86 +86,34 @@ pub trait MerkleHasher: Copy + Send + Sync + 'static {
         sib_stride: usize,
         out_sibs: &mut [Digest],
     ) {
-        hash_subtree_group_siblings_default::<Self>(
-            stage_id, sub_log, width, sub_ids, grp_evals, sib_stride, out_sibs,
-        );
-    }
-}
-
-fn hash_encoded_caps_default<H: MerkleHasher>(
-    stage_id: u16,
-    first: u64,
-    width: usize,
-    sub_log: usize,
-    values: &[F128],
-    out_caps: &mut [Digest],
-) {
-    let sub_rows = 1usize << sub_log;
-    assert_eq!(values.len(), out_caps.len() * sub_rows * width);
-    if sub_log == 0 {
-        H::hash_leaves_serial(stage_id, first, width, values, out_caps);
-        return;
-    }
-    let mut lvl_a = vec![[0u8; 32]; sub_rows];
-    let mut lvl_b = vec![[0u8; 32]; sub_rows >> 1];
-    for (s, cap) in out_caps.iter_mut().enumerate() {
-        let r0 = s * sub_rows;
-        H::hash_leaves_serial(
-            stage_id,
-            first + r0 as u64,
-            width,
-            &values[r0 * width..(r0 + sub_rows) * width],
-            &mut lvl_a,
-        );
-        H::hash_level_serial(&lvl_a, &mut lvl_b);
-        let mut cur_len = sub_rows >> 1;
-        for _ in 2..=sub_log {
-            let next_len = cur_len >> 1;
-            H::hash_level_serial(&lvl_b[..cur_len], &mut lvl_a[..next_len]);
-            lvl_b[..next_len].copy_from_slice(&lvl_a[..next_len]);
-            cur_len = next_len;
+        if sub_log == 0 {
+            return;
         }
-        *cap = lvl_b[0];
-    }
-}
-
-#[inline]
-pub(crate) fn subtree_lvl_offset(sub_log: usize, lvl: usize) -> usize {
-    (1usize << (sub_log + 1)) - (1usize << (sub_log + 1 - lvl))
-}
-
-pub(crate) fn hash_subtree_group_siblings_default<H: MerkleHasher>(
-    stage_id: u16,
-    sub_log: usize,
-    width: usize,
-    sub_ids: &[usize],
-    grp_evals: &[F128],
-    sib_stride: usize,
-    out_sibs: &mut [Digest],
-) {
-    if sub_log == 0 {
-        return;
-    }
-    let sub_rows = 1usize << sub_log;
-    let sub_elems = sub_rows * width;
-    for (bi, &sid) in sub_ids.iter().enumerate() {
-        let sub_slice = &grp_evals[bi * sub_elems..(bi + 1) * sub_elems];
-        let dst = &mut out_sibs[bi * sib_stride..(bi + 1) * sib_stride];
-        H::hash_leaves_serial(
-            stage_id,
-            (sid << sub_log) as u64,
-            width,
-            sub_slice,
-            &mut dst[..sub_rows],
-        );
-        for lvl in 1..sub_log {
-            let prev_off = subtree_lvl_offset(sub_log, lvl - 1);
-            let cur_off = subtree_lvl_offset(sub_log, lvl);
-            let cur_len = sub_rows >> lvl;
-            let (lo, hi) = dst.split_at_mut(cur_off);
-            H::hash_level_serial(&lo[prev_off..prev_off + 2 * cur_len], &mut hi[..cur_len]);
+        let size = 1 << sub_log;
+        for (i, &id) in sub_ids.iter().enumerate() {
+            let start = i * size * width;
+            let src = &grp_evals[start..start + size * width];
+            let dst = &mut out_sibs[i * sib_stride..(i + 1) * sib_stride];
+            Self::hash_leaves_serial(stage_id, (id * size) as u64, width, src, &mut dst[..size]);
+            build_levels::<Self>(dst, size, sub_log - 1);
         }
     }
+}
+
+// Levels are consecutive, widest first. Openings retain the lower levels,
+// while commitment building copies only the final one.
+fn build_levels<H: MerkleHasher>(
+    mut nodes: &mut [Digest],
+    mut n: usize,
+    levels: usize,
+) -> &[Digest] {
+    for _ in 0..levels {
+        let (children, rest) = nodes.split_at_mut(n);
+        n /= 2;
+        H::hash_level_serial(children, &mut rest[..n]);
+        nodes = rest;
+    }
+    &nodes[..n]
 }
 
 /// At a given level, sorted queries for the same parent are consecutive.
@@ -164,31 +134,9 @@ pub fn expected_sibling_count(log_n: usize, sorted_positions: &[usize]) -> usize
         .sum()
 }
 
-#[inline]
-pub(crate) fn digest_eq(a: &Digest, b: &Digest) -> bool {
-    let mut i = 0usize;
-    while i < 32 {
-        if a[i] != b[i] {
-            return false;
-        }
-        i += 1;
-    }
-    true
-}
-
 pub(crate) fn check_sorted_positions(log_n: usize, positions: &[usize]) -> bool {
-    if positions.is_empty() {
-        return true;
-    }
-    let n = 1usize << log_n;
-    let mut i = 0usize;
-    while i + 1 < positions.len() {
-        if positions[i] >= positions[i + 1] {
-            return false;
-        }
-        i += 1;
-    }
-    positions[positions.len() - 1] < n
+    positions.windows(2).all(|p| p[0] < p[1])
+        && positions.last().is_none_or(|&last| last < 1 << log_n)
 }
 
 /// Verify a deduplicated binary Merkle multiproof over `sorted_positions` against `expected_root`.
@@ -220,7 +168,8 @@ pub fn verify_multiproof<H: MerkleHasher>(
         .zip(leaves.chunks_exact(width))
         .map(|(&pos, leaf)| (pos, H::hash_leaf(stage_id, pos as u64, leaf)))
         .collect();
-    frontier::root(&mut nodes, log_n, siblings, H::hash_parent).as_ref() == Some(expected_root)
+    frontier::prefix(&mut nodes, log_n, siblings, H::hash_parent)
+        == Some((*expected_root, siblings.len()))
 }
 
 #[cfg(test)]

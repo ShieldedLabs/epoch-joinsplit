@@ -4,7 +4,7 @@ use crate::{
     F128,
     commitment::{
         Blake3Merkle as H, MerkleHasher,
-        merkle::{Digest, missing_siblings, subtree_lvl_offset},
+        merkle::{Digest, missing_siblings},
     },
 };
 use rayon::prelude::*;
@@ -60,7 +60,7 @@ impl Cap {
         let mut sibs = Vec::with_capacity(q.len() * plan.shape.log_n);
         for level in 0..6 {
             let len = 64 >> level;
-            let offset = subtree_lvl_offset(6, level);
+            let offset = 2 * (64 - len);
             for ((qs, _), tree) in groups.iter().zip(&hashes) {
                 sibs.extend(missing_siblings(qs, level).map(|i| tree[offset + i % len]));
             }
