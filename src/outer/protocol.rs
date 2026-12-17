@@ -294,7 +294,7 @@ impl Key<'_> {
                 let (positions, values) =
                     verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
                 let split = pending.len();
-                let mut weights = exchange::read_and_draw_bounded(
+                let weights = exchange::read_and_draw_bounded(
                     reader,
                     channel,
                     LINK_BITS,
@@ -302,9 +302,7 @@ impl Key<'_> {
                     4,
                     1u64 << 32,
                 )?;
-                claim.mix(pending, &weights[..split]);
-                weights.drain(..split);
-                claim.link(positions, &values, weights);
+                claim.combine(pending, positions, &values, weights);
                 entry = next_entry;
             } else {
                 let tail =

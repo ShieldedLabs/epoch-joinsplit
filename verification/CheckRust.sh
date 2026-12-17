@@ -59,6 +59,7 @@ roots=(
     --start-from crate::outer::exchange::read_and_observe_fields
     --start-from 'crate::outer::claim::_::new'
     --start-from 'crate::outer::claim::_::reduce'
+    --start-from 'crate::outer::claim::_::combine'
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
     --include 'crate::field::gf128::_::default'
@@ -106,7 +107,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
-    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry; do
+    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

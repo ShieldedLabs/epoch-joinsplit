@@ -86,6 +86,7 @@ impl Running {
 struct Link {
     positions: Vec<usize>,
     weights: Vec<F128>,
+    split: usize,
     depth: usize,
 }
 
@@ -126,11 +127,22 @@ impl Deferred {
         }
     }
 
-    pub(super) fn link(&mut self, positions: Vec<usize>, values: &[F128], weights: Vec<F128>) {
-        self.target = self.target.xor(dot(values, &weights));
+    /// Retire the projected equations first, then keep the position
+    /// weights for the terminal transpose. Reuse the draw allocation.
+    pub(super) fn combine(
+        &mut self,
+        pending: Vec<Evaluation>,
+        positions: Vec<usize>,
+        values: &[F128],
+        weights: Vec<F128>,
+    ) {
+        let split = pending.len();
+        self.mix(pending, &weights[..split]);
+        self.target = self.target.xor(dot(values, &weights[split..]));
         self.links.push(Link {
             positions,
             weights,
+            split,
             depth: self.folds.len(),
         });
     }
@@ -161,7 +173,7 @@ impl Deferred {
                 &mut coeffs,
                 &encoders[i].domain,
                 &link.positions,
-                &link.weights,
+                &link.weights[link.split..],
                 &self.folds[link.depth..],
             );
         }

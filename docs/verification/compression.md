@@ -223,11 +223,15 @@ Given the schedule, path, root, prior message and aligned input,
   the next unread byte and the complete oracle history. The separate
   `Stage.drawWeights` theorem checks the link nonce and weight order
   given the vector length. Anchors precede fresh evaluations, then
-  authenticated positions follow. In [FoldEntry.lean](../../verification/Rust/FoldEntry.lean),
+  authenticated positions follow. In [LinkBatch.lean](../../verification/Rust/LinkBatch.lean),
   `Fold.handoff` combines the successor digest, sampled points, anchor
   answers, old opening and weight draw against `Linkage.game`. It derives
   the vector length from the actual pending buffer and position count.
-  Applying these weights to the next Rust claim remains open.
+  The translated `Deferred::combine` adds the weighted probes and
+  authenticated values to the target, preserving the public correction.
+  The retained link stores the split index and reuses the draw allocation.
+  No prefix is moved or copied. The terminal transpose must use the suffix
+  starting at that index.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical
