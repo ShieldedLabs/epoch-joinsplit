@@ -181,8 +181,7 @@ pub(crate) fn eval_outer_terminal_terms(
 
     enc1_domain: &super::encoder::domain::Domain,
 
-    masks: &MaskSchedule,
-    mask_weights: &[F128],
+    mask_weights: &MaskWeights<'_>,
     alpha: F128,
     folds: &[F128],
     probes: &[(Evaluation, F128)],
@@ -190,12 +189,7 @@ pub(crate) fn eval_outer_terminal_terms(
     h: &[F128],
     eq: &[F128],
 ) -> F128 {
-    let mut y = alpha.mul(crate::outer::layout::eval_mask_terminal(
-        masks,
-        mask_weights,
-        h,
-        eq,
-    ));
+    let mut y = alpha.mul(mask_weights.terminal(h, eq));
     let term_bits = super::floor_log2(TERMINAL);
     let mut p_idx = 0usize;
     while p_idx < probes.len() {

@@ -12,7 +12,7 @@ use crate::inner::{
     FROB_ROUNDS, InnerChals, InnerCts, InnerPads, InnerReplay, InnerWire, replay_inner_algebraic,
 };
 use crate::outer::exchange::{channel_error_msg, read_and_draw_bounded, read_and_observe_field};
-use crate::outer::layout::draw_mask_weights;
+use crate::outer::layout::MaskWeights;
 use crate::outer::{FoldedClaim, LinearClaim, MASK_BITS, MaskSchedule};
 use crate::r1cs::CircuitLayout;
 use crate::transcript::{ProverChannel, VerifierChannel};
@@ -282,29 +282,24 @@ pub(crate) fn verify_batch(
     })
 }
 
-pub(crate) struct VerifiedCrossing {
+pub(crate) struct VerifiedCrossing<'a> {
     pub batch: Batched,
-    pub mask_weights: Vec<F128>,
-    #[allow(dead_code)]
-    pub mu: F128,
+    pub mask_weights: MaskWeights<'a>,
     pub alpha: F128,
     pub target: F128,
 }
 
-pub(crate) fn verify_crossing(
+pub(crate) fn verify_crossing<'a>(
     port_log: usize,
-    masks: &MaskSchedule,
+    masks: &'a MaskSchedule,
     chals: &InnerChals,
     cts: &InnerCts,
     responses: &Responses,
     reader: &mut WireReader<'_>,
     ch: &mut impl VerifierChannel,
-) -> Result<VerifiedCrossing, &'static str> {
+) -> Result<VerifiedCrossing<'a>, &'static str> {
     let batch = verify_batch(port_log, chals, cts, responses, ch)?;
-    let mask_weights = match draw_mask_weights(masks, ch) {
-        Ok(w) => w,
-        Err(e) => return Err(channel_error_msg(e)),
-    };
+    let mask_weights = MaskWeights::draw(masks, ch).map_err(channel_error_msg)?;
     let mu = read_and_observe_field(reader, ch)?;
     let alpha_vec = read_and_draw_bounded(reader, ch, MASK_BITS, 1, 2, 1u64 << 16)?;
     let alpha = alpha_vec[0];
@@ -315,7 +310,6 @@ pub(crate) fn verify_crossing(
     Ok(VerifiedCrossing {
         batch,
         mask_weights,
-        mu,
         alpha,
         target,
     })

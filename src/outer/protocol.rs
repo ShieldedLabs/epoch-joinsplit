@@ -684,7 +684,6 @@ pub(crate) fn verify_key_with_oracle<O: CompressionOracle>(
         d0,
         enc1_k,
         d1,
-        masks,
         &crossing.mask_weights,
         crossing.alpha,
         &stages.folds,

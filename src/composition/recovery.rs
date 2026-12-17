@@ -494,11 +494,7 @@ mod tests {
         let masks = &kernel.masks;
         let mut word = vec![F128::ZERO; n];
         masks.fill_masks_from_seed(&mut word, &seed);
-        let expected_masks: Vec<_> = masks
-            .marked_addresses()
-            .into_iter()
-            .map(|i| (i, word[i]))
-            .collect();
+        let expected_masks: Vec<_> = masks.marked_addresses().map(|i| (i, word[i])).collect();
         write_private(c, &public, private, F128::words_mut(&mut word))?;
         layout.write_inner_pads(&pads, &mut word);
         bridge::Helpers::commit(&seed, layout, &pads, &mut word);
@@ -556,7 +552,6 @@ mod tests {
         assert!(
             masks
                 .marked_addresses()
-                .into_iter()
                 .filter(|&i| i >= start)
                 .all(|i| i % 256 == 0)
         );
