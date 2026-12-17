@@ -9,7 +9,7 @@ import Rust.OuterDraw
 import Rust.Transition
 import Rust.Back
 import Rust.Pipeline
-import Rust.Deferred
+import Rust.FinalEquation
 import Rust.FriendlyPoint
 import Rust.FoldedSum
 
@@ -121,6 +121,14 @@ open Ironwood.Verifier.Rust
 #check Fold.History.buffers
 #check Fold.History.holds_iff
 #check Fold.terminal
+#check Fold.adjoint
+#check Fold.initial_test
+#check Fold.probe_dot
+#check Fold.Chain.dot
+#check Fold.encoded
+#check Fold.Carried.dot
+#check Fold.History.dot
+#check Fold.terminal_iff
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -178,6 +186,8 @@ run_cmd auditAxioms [
   ``Gauss.table, ``Gauss.build, ``Gauss.unique, ``Gauss.reconstruct, ``Fold.disclose, ``Fold.pipeline,
   ``Native.probes, ``Native.linkTerm_eq, ``Native.StoredLink.value,
   ``Fold.History.buffers, ``Fold.History.holds_iff, ``Fold.terminal,
+  ``Fold.adjoint, ``Fold.initial_test, ``Fold.probe_dot, ``Fold.Chain.dot,
+  ``Fold.encoded, ``Fold.Carried.dot, ``Fold.History.dot, ``Fold.terminal_iff,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

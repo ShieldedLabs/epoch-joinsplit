@@ -274,8 +274,7 @@ Given the schedule, path, root, prior message and aligned input,
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical
-  terminal test. The actual Rust equality check remains
-  to be connected. [Subfield.lean](../../verification/Rust/Subfield.lean)
+  terminal test. The final comparison is covered below. [Subfield.lean](../../verification/Rust/Subfield.lean)
   and [TerminalValues.lean](../../verification/Rust/TerminalValues.lean)
   prove the native weighted sum given the coordinates and weights,
   including delayed reduction and the order of evaluations.
@@ -316,6 +315,21 @@ requested RS evaluation directly, using the same domain evaluator
 as the terminal opening. It stores the split index so the two parts
 of the weight vector can be read without moving either part.
 
+[HistoryDot.lean](../../verification/Rust/HistoryDot.lean) reads the
+three stages backwards from the 128 reconstructed values. Each fold
+of the coefficients corresponds to weighting that word by one more
+challenge. [ChainDot.lean](../../verification/Rust/ChainDot.lean) proves
+that batching a probe adds the same quantity to the ordinary equation
+and the stored probe sum. [LinkDot.lean](../../verification/Rust/LinkDot.lean)
+does the same for the two changes of dimension and the sampled RS
+positions. These equalities hold at zero challenges too.
+
+[FinalEquation.lean](../../verification/Rust/FinalEquation.lean) uses
+those identities to reduce the final comparison to a single remaining
+calculation. The application must evaluate its mixed linear coefficients
+on the pulled word and add the public term times the product of all
+13 challenges. This is the specification `Fold.linearValue`.
+
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.
 The sibling slice borrows the original proof buffer throughout.
@@ -326,12 +340,11 @@ function so the translation exposes its arithmetic and slice updates.
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
   with the part of `verify_with_oracle` from `verify_stages` through
-  the terminal equation. Use the recorded folds, probes and links to
-  identify the Rust linear evaluation with the remaining ordinary test
-  in `Fold.pipeline`. The existing proof composes successful calls.
-  Translating the top-level function must also justify that decomposition.
-  In particular, each nonterminal stage appends one link. Rust evaluates these
-  links with encoders 0 and 1 in the same order as the driver.
+  the terminal equation. Prove that `eval_linear_terminal` computes
+  `Fold.linearValue`, including the pad and helper terms and the
+  Frobenius contraction over the circuit. The existing proof composes
+  successful calls. Translating the top-level function must also
+  justify that decomposition.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
