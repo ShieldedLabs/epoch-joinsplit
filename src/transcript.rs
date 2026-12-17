@@ -207,41 +207,7 @@ pub fn scan_pow_range(
     }
 }
 
-/// Counter-mode keyed XOF reader on a finalized `(cv, block)` query.
-pub struct XofCursor {
-    input: cursor::Input,
-    next_cv: [u32; 8],
-    cursor: cursor::Cursor,
-}
-
-impl XofCursor {
-    #[inline]
-    fn start(cv_words: [u32; 8], block_words: [u32; 16], pow_bits: u32) -> Option<Self> {
-        let input = cursor::Input {
-            cv: cv_words,
-            block: block_words,
-        };
-        let mut oracle = Blake3Compression;
-        let (next_cv, cursor) = cursor::Cursor::start_oracle(pow_bits, &input, &mut oracle)?;
-        Some(Self {
-            input,
-            next_cv,
-            cursor,
-        })
-    }
-
-    pub fn read_f128_vec(&mut self, count: usize) -> Vec<F128> {
-        let mut oracle = Blake3Compression;
-        self.cursor
-            .read_fields_oracle(count, &self.input, &mut oracle)
-    }
-
-    pub(crate) fn read_positions(&mut self, log_n: usize, count: usize) -> Option<Vec<usize>> {
-        let mut oracle = Blake3Compression;
-        self.cursor
-            .positions_oracle(log_n, count, 64, &self.input, &mut oracle)
-    }
-}
+pub use cursor::XofCursor;
 
 /// Zero-heap-allocation (`104 B` `Copy`) label-free chained BLAKE3 Fiat–Shamir sponge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -281,8 +247,7 @@ impl ChainedChannel {
 
     #[inline]
     pub fn observe_bytes(&mut self, bytes: &[u8]) {
-        let mut oracle = Blake3Compression;
-        self.absorb_oracle(bytes, &mut oracle);
+        self.absorb(bytes, &mut Blake3Compression);
     }
 
     #[inline]
@@ -296,8 +261,7 @@ impl ChainedChannel {
     }
 
     pub fn observe_slice(&mut self, elems: &[F128]) {
-        let mut oracle = Blake3Compression;
-        self.absorb_fields_oracle(elems, &mut oracle);
+        self.absorb_fields(elems, &mut Blake3Compression);
     }
 
     #[inline]
@@ -319,13 +283,13 @@ impl ChainedChannel {
         if start_nonce >= max_nonce {
             return None;
         }
-        let (cv_w, base_w) = self.prepare(pow_bits, &mut compress_cv);
+        let (cv_w, base_w) = self.prepare(pow_bits, &mut Blake3Compression);
 
         if pow_bits == 0 {
             if start_nonce != 0 {
                 return None;
             }
-            let mut cur = XofCursor::start(cv_w, base_w, 0)?;
+            let mut cur = XofCursor::start(cv_w, base_w, 0, &mut Blake3Compression)?;
             let val = decode_and_check(&mut cur)?;
             self.commit_squeeze(cur.next_cv);
             return Some((0, val));
@@ -341,7 +305,8 @@ impl ChainedChannel {
                 let batch = STEP.min(rem);
                 if let Some(hit) = scan_pow_range(&cv_w, &base_w, cursor, batch, pow_bits) {
                     let blk = channel::with_nonce(base_w, hit);
-                    let mut xof = XofCursor::start(cv_w, blk, pow_bits).unwrap();
+                    let mut xof =
+                        XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
                     if let Some(val) = decode_and_check(&mut xof) {
                         self.commit_squeeze(xof.next_cv);
                         return Some((hit, val));
@@ -380,7 +345,8 @@ impl ChainedChannel {
                             break;
                         };
                         let blk = channel::with_nonce(base_w, hit);
-                        let mut xof = XofCursor::start(cv_w, blk, pow_bits).unwrap();
+                        let mut xof =
+                            XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
                         if decode_and_check(&mut xof).is_some() {
                             best_nonce.fetch_min(hit, Ordering::Relaxed);
                             break;
@@ -393,36 +359,14 @@ impl ChainedChannel {
             let win = best_nonce.load(Ordering::Relaxed);
             if win < max_nonce {
                 let blk = channel::with_nonce(base_w, win);
-                let mut xof = XofCursor::start(cv_w, blk, pow_bits).unwrap();
+                let mut xof =
+                    XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
                 let val = decode_and_check(&mut xof).expect("verified winner");
                 self.commit_squeeze(xof.next_cv);
                 return Some((win, val));
             }
         }
         None
-    }
-
-    /// Check one candidate using the same acceptance rule as grind_from_nonce.
-    /// Only commit the candidate on success. A preceding full block may already be consumed.
-    pub(crate) fn verify_from_nonce<T>(
-        &mut self,
-        nonce: u64,
-        pow_bits: u32,
-        max_nonce: u64,
-        mut decode: impl FnMut(&mut XofCursor) -> Option<T>,
-    ) -> Result<T, ChannelError> {
-        self.verify(
-            nonce,
-            pow_bits,
-            max_nonce,
-            &mut compress_cv,
-            &mut |cv, block, pow_bits| {
-                let mut xof =
-                    XofCursor::start(cv, block, pow_bits).ok_or(ChannelError::InvalidPowNonce)?;
-                let result = decode(&mut xof).ok_or(ChannelError::ChallengeRejected)?;
-                Ok((xof.next_cv, result))
-            },
-        )
     }
 }
 
@@ -469,7 +413,7 @@ impl VerifierChannel for ChainedChannel {
         accept: impl Fn(&[F128]) -> bool,
     ) -> Result<Vec<F128>, ChannelError> {
         let mut oracle = Blake3Compression;
-        self.verify_fields_oracle(nonce, pow_bits, max_nonce, count, accept, &mut oracle)
+        self.verify_fields(nonce, pow_bits, max_nonce, count, accept, &mut oracle)
     }
 }
 
@@ -496,22 +440,18 @@ impl<O: CompressionOracle> OracleChannel<O> {
         words: &[u64],
         mut oracle: O,
     ) -> Option<Self> {
-        let Some(channel) = ChainedChannel::from_public_oracle(seed, expected, words, &mut oracle)
-        else {
-            return None;
-        };
+        let channel = ChainedChannel::from_public(seed, expected, words, &mut oracle)?;
         Some(Self { channel, oracle })
     }
 
     #[inline]
     pub fn observe_bytes(&mut self, bytes: &[u8]) {
-        self.channel.absorb_oracle(bytes, &mut self.oracle);
+        self.channel.absorb(bytes, &mut self.oracle);
     }
 
     #[inline]
     pub fn observe_digest(&mut self, digest: &[u8; 32]) {
-        let s: &[u8] = digest;
-        self.observe_bytes(s);
+        self.observe_bytes(digest);
     }
 
     pub(crate) fn verify_positions(
@@ -522,33 +462,20 @@ impl<O: CompressionOracle> OracleChannel<O> {
         log_n: usize,
         count: usize,
     ) -> Result<Vec<usize>, ChannelError> {
-        let (cv, block) =
-            match self
-                .channel
-                .checked_block_oracle(nonce, pow_bits, max_nonce, &mut self.oracle)
-            {
-                Err(e) => return Err(e),
-                Ok(pair) => pair,
-            };
-        let input = cursor::Input { cv, block };
-        let Some((next_cv, mut cur)) =
-            cursor::Cursor::start_oracle(pow_bits, &input, &mut self.oracle)
-        else {
-            return Err(ChannelError::InvalidPowNonce);
-        };
-        let Some(positions) = cur.positions_oracle(log_n, count, 64, &input, &mut self.oracle)
-        else {
-            return Err(ChannelError::ChallengeRejected);
-        };
-        self.channel.commit_squeeze(next_cv);
-        Ok(positions)
+        self.channel.verify(
+            nonce,
+            pow_bits,
+            max_nonce,
+            &mut self.oracle,
+            |cursor, oracle| cursor.positions(log_n, count, oracle),
+        )
     }
 }
 
 impl<O: CompressionOracle> VerifierChannel for OracleChannel<O> {
     #[inline]
     fn observe_slice(&mut self, elems: &[F128]) {
-        self.channel.absorb_fields_oracle(elems, &mut self.oracle);
+        self.channel.absorb_fields(elems, &mut self.oracle);
     }
 
     #[inline]
@@ -560,14 +487,8 @@ impl<O: CompressionOracle> VerifierChannel for OracleChannel<O> {
         count: usize,
         accept: impl Fn(&[F128]) -> bool,
     ) -> Result<Vec<F128>, ChannelError> {
-        self.channel.verify_fields_oracle(
-            nonce,
-            pow_bits,
-            max_nonce,
-            count,
-            accept,
-            &mut self.oracle,
-        )
+        self.channel
+            .verify_fields(nonce, pow_bits, max_nonce, count, accept, &mut self.oracle)
     }
 }
 

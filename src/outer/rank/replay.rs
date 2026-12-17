@@ -32,8 +32,8 @@ impl Tape {
     pub(super) fn check(&self, key: &Key, weights: &MaskWeights, direction: &[F128]) {
         let mut w = vec![F128::ZERO; WORD_LEN];
         let addresses = weights.schedule.marked_addresses();
-        assert_eq!(addresses.len(), direction.len());
-        for (j, &v) in addresses.into_iter().zip(direction) {
+        assert_eq!(weights.schedule.total_masks, direction.len());
+        for (j, &v) in addresses.zip(direction) {
             w[j] = v;
         }
         assert_eq!(weights.evaluate(|i| w[i]), F128::ZERO);

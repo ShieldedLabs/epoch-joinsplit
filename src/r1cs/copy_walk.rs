@@ -47,18 +47,26 @@ pub enum CopyColumn {
     Unit(u64),
 }
 
+// Store a relative source once per program, shared by every batch using it.
+#[derive(Clone, Copy, Debug)]
+struct ColumnSlot {
+    program: u32,
+    op: u32,
+    address: u32,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CopyColumns {
     by_program: Vec<Vec<u32>>,
-    starts: Vec<u32>,
-    columns: Vec<(CopyColumn, usize, Box<[u8]>)>,
+    columns: Vec<(CopyColumn, usize, Box<[ColumnSlot]>)>,
 }
 
 pub struct ColumnUses<'a> {
     walk: &'a CopyWalk,
     index: &'a CopyColumns,
     count: usize,
-    deltas: &'a [u8],
+    slots: &'a [ColumnSlot],
+    unit: bool,
 }
 impl ColumnUses<'_> {
     pub(crate) fn len(&self) -> usize {
@@ -66,50 +74,21 @@ impl ColumnUses<'_> {
     }
 
     pub fn pairs(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
-        // Slot ids are delta-coded in program order. Keep the current
-        // instruction across uses. Each program is traversed at most once.
-        let mut program = 0;
-        let mut op = 0;
-        let mut bytes = self.deltas.iter();
-        let mut id = 0u32;
-        std::iter::from_fn(move || {
-            let mut byte = *bytes.next()?;
-            let mut delta = u32::from(byte & 127);
-            let mut shift = 7;
-            while byte >= 128 {
-                byte = *bytes.next().expect("complete column address");
-                delta |= u32::from(byte & 127) << shift;
-                shift += 7;
-            }
-            id += delta;
-            Some(id)
-        })
-        .flat_map(move |id| {
-            let starts = &self.index.starts;
-            if starts.get(program + 1).is_some_and(|&next| next <= id) {
-                program += starts[program + 1..].partition_point(|&start| start <= id);
-                op = 0;
-            }
-            let local = (id - starts[program]) as usize;
-            let p = &self.walk.programs[program];
-            // Each instruction owns a constant slot followed by its words.
-            let slot = |i: usize| i + p.ports[i].start as usize;
-            while op + 1 < p.ports.len() && slot(op + 1) <= local {
-                op += 1;
-            }
-            let unit = local == slot(op);
-            let addr = if unit { 0 } else { p.addresses[local - op - 1] };
+        self.slots.iter().flat_map(move |slot| {
+            let program = slot.program as usize;
+            let op = slot.op as usize;
+            let whole = self.walk.programs[program].whole;
             self.index.by_program[program].iter().map(move |&b| {
                 let batch = &self.walk.batches[b as usize];
-                let port = if op < p.whole {
+                let port = if op < whole {
                     batch.whole_start + op
                 } else {
-                    batch.run_start + op - p.whole
+                    batch.run_start + op - whole
                 };
-                let m = if unit {
+                let m = if self.unit {
                     0
                 } else {
-                    resolve(addr, &batch.bases) as usize / 2
+                    resolve(slot.address, &batch.bases) as usize / 2
                 };
                 (port, m)
             })
@@ -128,31 +107,27 @@ impl CopyWalk {
         {
             return;
         }
+        // Each program has a batch, and each instruction has a port.
+        // Keep all three indices representable in the compact column table.
+        if self.batches.len() > u32::MAX as usize || self.len > u32::MAX as usize {
+            return;
+        }
         let mut by_program = vec![Vec::new(); self.programs.len()];
         for (i, batch) in self.batches.iter().enumerate() {
             by_program[batch.program].push(i as u32);
         }
-        let mut columns = std::collections::BTreeMap::<CopyColumn, (u32, usize, Vec<u8>)>::new();
-        let mut base = 0usize;
-        let mut starts = Vec::new();
+        let mut columns = std::collections::BTreeMap::<CopyColumn, (usize, Vec<ColumnSlot>)>::new();
         for (program, p) in self.programs.iter().enumerate() {
-            if base + p.ports.len() + p.addresses.len() > u32::MAX as usize {
-                return;
-            }
-            starts.push(base as u32);
             for (j, op) in p.ports.iter().enumerate() {
                 let whole = j < p.whole;
-                let first = base + j + op.start as usize;
-                let mut add = |kind, index: usize| {
-                    let (last, count, bytes) = columns.entry(kind).or_default();
+                let mut add = |kind, address| {
+                    let (count, slots) = columns.entry(kind).or_default();
                     *count += by_program[program].len();
-                    let mut delta = (first + index) as u32 - *last;
-                    *last += delta;
-                    while delta >= 128 {
-                        bytes.push(delta as u8 | 128);
-                        delta >>= 7;
-                    }
-                    bytes.push(delta as u8);
+                    slots.push(ColumnSlot {
+                        program: program as u32,
+                        op: j as u32,
+                        address,
+                    });
                 };
                 if op.constant != 0 {
                     add(CopyColumn::Unit(op.constant), 0);
@@ -173,18 +148,16 @@ impl CopyWalk {
                             lane,
                             len,
                         },
-                        k + 1,
+                        addr,
                     );
                 }
             }
-            base += p.ports.len() + p.addresses.len();
         }
         self.columns = Some(CopyColumns {
             by_program,
-            starts,
             columns: columns
                 .into_iter()
-                .map(|(k, (_, count, v))| (k, count, v.into_boxed_slice()))
+                .map(|(k, (count, v))| (k, count, v.into_boxed_slice()))
                 .collect(),
         });
     }
@@ -201,7 +174,8 @@ impl CopyWalk {
                 walk: self,
                 index,
                 count: *count,
-                deltas: uses,
+                slots: uses,
+                unit: matches!(kind, CopyColumn::Unit(_)),
             },
         )
     }
@@ -815,4 +789,67 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> 
         compiler.batch(&pending, size)?
     }
     compiler.finish(num_ports)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn column_slots_follow_relocated_batches() {
+        let mut patterns = PatternIds::default();
+        let whole = patterns.intern(&[]);
+        let run = patterns.intern(&[[3, 7, 5]]);
+        let program = Program {
+            ports: vec![
+                Instruction {
+                    start: 0,
+                    pattern: whole,
+                    constant: 1,
+                },
+                Instruction {
+                    start: 1,
+                    pattern: run,
+                    constant: 0,
+                },
+            ],
+            whole: 1,
+            // Relative address zero is a real word, distinct from the public unit.
+            addresses: vec![0, 1],
+        };
+        let mut walk = CopyWalk {
+            programs: vec![program],
+            batches: [8, 12]
+                .into_iter()
+                .enumerate()
+                .map(|(i, base)| Batch {
+                    bases: Box::new([base]),
+                    whole_start: i,
+                    run_start: 2 + i,
+                    ..Default::default()
+                })
+                .collect(),
+            whole: 2,
+            len: 4,
+            columns: None,
+        };
+        let shapes = patterns.finish();
+        walk.build_columns(&shapes);
+        walk.rebase(&HashMap::from([(8, 20), (12, 40)])).unwrap();
+        let columns = PortTable::generated(walk, shapes);
+        let pairs: std::collections::BTreeMap<_, _> = columns
+            .columns()
+            .unwrap()
+            .map(|(kind, uses)| {
+                let pairs: Vec<_> = uses.pairs().collect();
+                assert_eq!(pairs.len(), uses.len());
+                (kind, pairs)
+            })
+            .collect();
+        let run = |source, lane, len| CopyColumn::Run { source, lane, len };
+        assert_eq!(pairs.len(), 3);
+        assert_eq!(pairs[&CopyColumn::Unit(1)], [(0, 0), (1, 0)]);
+        assert_eq!(pairs[&run(0, 0, 64)], [(0, 10), (1, 20)]);
+        assert_eq!(pairs[&run(67, 7, 5)], [(2, 10), (3, 20)]);
+    }
 }

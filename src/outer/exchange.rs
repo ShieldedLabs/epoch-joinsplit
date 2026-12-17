@@ -31,12 +31,7 @@ pub(crate) fn read_and_observe_fields(
     channel: &mut impl VerifierChannel,
     n: usize,
 ) -> Result<Vec<F128>, &'static str> {
-    let mut v = Vec::with_capacity(n);
-    let mut i = 0usize;
-    while i < n {
-        v.push(F128::ZERO);
-        i += 1;
-    }
+    let mut v = vec![F128::ZERO; n];
     if !read_fields(reader, &mut v) {
         return Err("unexpected EOF in proof");
     }
@@ -80,66 +75,54 @@ pub(crate) fn sample_points(
         Ok(v) => v,
         Err(e) => return Err(channel_error_msg(e)),
     };
-    let mut out = Vec::with_capacity(count);
-    let mut i = 0usize;
-    while i < count {
-        let start = i * dim;
-        out.push(crate::inner::copy_f128_slice(&flat[start..start + dim]));
-        i += 1;
-    }
-    Ok(out)
+    Ok((0..count)
+        .map(|i| flat[i * dim..(i + 1) * dim].to_vec())
+        .collect())
 }
 
 pub(crate) fn read_and_verify_positions<O: crate::compression::CompressionOracle>(
     reader: &mut WireReader<'_>,
     channel: &mut crate::transcript::OracleChannel<O>,
-    query_bits: u32,
-    log_n: usize,
-    queries: usize,
+    s: Stage,
 ) -> Result<Vec<usize>, &'static str> {
     let nonce = reader.read_nonce(4)?;
-    match channel.verify_positions(nonce, query_bits, 1u64 << 32, log_n, queries) {
+    match channel.verify_positions(nonce, s.query_bits, 1u64 << 32, s.log_n, s.queries) {
         Ok(v) => Ok(v),
         Err(e) => Err(query_error_msg(e)),
     }
 }
 
-pub(crate) enum Wire<'a> {
-    Write(Vec<u8>),
-    Read(WireReader<'a>),
-}
-pub(crate) struct Exchange<'a> {
-    pub channel: ChainedChannel,
-    pub wire: Wire<'a>,
+/// Each fresh probe pays for the entire reply/nonce family. Its budget
+/// is 128 times the reciprocal tag pass probability, independent of wire width.
+fn fold_bound(s: Stage) -> u64 {
+    1u64 << (s.fold_bits + 7)
 }
 
-impl Exchange<'_> {
-    pub fn fields(&mut self, n: usize, sent: Option<Vec<F128>>) -> Result<Vec<F128>, String> {
-        match &mut self.wire {
-            Wire::Write(out) => {
-                let v = sent.expect("missing local field message");
-                assert_eq!(v.len(), n);
-                for &x in &v {
-                    push_f128(out, x);
-                }
-                self.channel.observe_slice(&v);
-                Ok(v)
-            }
-            Wire::Read(r) => read_and_observe_fields(r, &mut self.channel, n).map_err(String::from),
+pub(super) fn read_fold_coins(
+    reader: &mut WireReader<'_>,
+    channel: &mut impl VerifierChannel,
+    s: Stage,
+    count: usize,
+) -> Result<Vec<F128>, &'static str> {
+    read_and_draw_bounded(reader, channel, s.fold_bits, count, 4, fold_bound(s))
+}
+
+pub(crate) struct Exchange {
+    pub channel: ChainedChannel,
+    pub wire: Vec<u8>,
+}
+
+impl Exchange {
+    pub fn fields(&mut self, values: &[F128]) {
+        for &x in values {
+            push_f128(&mut self.wire, x);
         }
+        self.channel.observe_slice(values);
     }
 
-    pub fn digest(&mut self, sent: Option<Digest>) -> Result<Digest, String> {
-        let d = match &mut self.wire {
-            Wire::Write(out) => {
-                let d = sent.expect("missing local digest");
-                out.extend_from_slice(&d);
-                d
-            }
-            Wire::Read(r) => r.read_digest()?,
-        };
+    pub fn digest(&mut self, d: Digest) {
+        self.wire.extend_from_slice(&d);
         self.channel.observe_digest(&d);
-        Ok(d)
     }
 
     pub fn points(&mut self, count: usize, dim: usize) -> Vec<Vec<F128>> {
@@ -152,12 +135,8 @@ impl Exchange<'_> {
         self.draw_bounded(bits, count, width, 1u64 << (8 * width))
     }
 
-    /// Each fresh probe pays for the entire reply/nonce family. Its budget
-    /// is 128 times the reciprocal tag pass probability, independent of
-    /// how many bits the wire reserves for a nonce.
     pub fn fold_coins(&mut self, stage: Stage, count: usize) -> Result<Vec<F128>, String> {
-        let bits = stage.fold_bits;
-        self.draw_bounded(bits, count, 4, 1u64 << (bits + 7))
+        self.draw_bounded(stage.fold_bits, count, 4, fold_bound(stage))
     }
 
     fn draw_bounded(
@@ -167,18 +146,12 @@ impl Exchange<'_> {
         width: usize,
         bound: u64,
     ) -> Result<Vec<F128>, String> {
-        match &mut self.wire {
-            Wire::Write(out) => {
-                let (nonce, v) = self
-                    .channel
-                    .sample_filtered_vec_with_pow(bits, bound, count, |_| true)
-                    .ok_or("challenge space exhausted")?;
-                push_nonce(out, nonce, width)?;
-                Ok(v)
-            }
-            Wire::Read(r) => read_and_draw_bounded(r, &mut self.channel, bits, count, width, bound)
-                .map_err(String::from),
-        }
+        let (nonce, v) = self
+            .channel
+            .sample_filtered_vec_with_pow(bits, bound, count, |_| true)
+            .ok_or("challenge space exhausted")?;
+        push_nonce(&mut self.wire, nonce, width)?;
+        Ok(v)
     }
 
     pub fn positions(&mut self, s: Stage) -> Result<Vec<usize>, String> {
@@ -187,20 +160,12 @@ impl Exchange<'_> {
         let sample =
             |xof: &mut crate::transcript::XofCursor| xof.read_positions(s.log_n, s.queries);
         let bound = 1u64 << 32;
-        match &mut self.wire {
-            Wire::Write(out) => {
-                let (nonce, v) = self
-                    .channel
-                    .grind_from_nonce(s.query_bits, 0, bound, sample)
-                    .ok_or("query space exhausted")?;
-                push_nonce(out, nonce, 4)?;
-                Ok(v)
-            }
-            Wire::Read(r) => self
-                .channel
-                .verify_from_nonce(r.read_nonce(4)?, s.query_bits, bound, sample)
-                .map_err(|e| String::from(query_error_msg(e))),
-        }
+        let (nonce, v) = self
+            .channel
+            .grind_from_nonce(s.query_bits, 0, bound, sample)
+            .ok_or("query space exhausted")?;
+        push_nonce(&mut self.wire, nonce, 4)?;
+        Ok(v)
     }
 }
 
@@ -217,23 +182,21 @@ mod tests {
         stage.query_bits = 0;
         stage.queries = 65;
         let channel = ChainedChannel::new([7; 32]);
-        let mut read = Exchange {
-            channel,
-            wire: Wire::Read(WireReader::new(&[0; 4])),
-        };
+        let mut read =
+            crate::transcript::OracleChannel::new([7; 32], crate::compression::Blake3Compression);
         assert!(
-            read.positions(stage)
+            read_and_verify_positions(&mut WireReader::new(&[0; 4]), &mut read, stage)
                 .unwrap_err()
                 .contains("ChallengeRejected")
         );
         assert_eq!(read.channel, channel);
         let mut write = Exchange {
             channel,
-            wire: Wire::Write(Vec::new()),
+            wire: Vec::new(),
         };
         assert_eq!(write.positions(stage).unwrap_err(), "query space exhausted");
         assert_eq!(write.channel, channel);
-        assert!(matches!(write.wire, Wire::Write(bytes) if bytes.is_empty()));
+        assert!(write.wire.is_empty());
     }
 
     #[test]
@@ -252,30 +215,22 @@ mod tests {
                 .unwrap();
             for i in [limit, nonce, u32::MAX as u64] {
                 let bytes = (i as u32).to_le_bytes();
-                let mut io = Exchange {
-                    channel: channel(),
-                    wire: Wire::Read(WireReader::new(&bytes)),
-                };
                 assert!(
-                    io.fold_coins(stage, 1)
+                    read_fold_coins(&mut WireReader::new(&bytes), &mut channel(), stage, 1)
                         .unwrap_err()
                         .contains("NonceOutOfBounds")
                 );
             }
             let mut io = Exchange {
                 channel: channel(),
-                wire: Wire::Write(Vec::new()),
+                wire: Vec::new(),
             };
             let sent = io.fold_coins(stage, 1).unwrap();
-            let Wire::Write(bytes) = io.wire else {
-                unreachable!()
-            };
-            assert!(u64::from(u32::from_le_bytes(bytes[..].try_into().unwrap())) < limit);
-            let mut read = Exchange {
-                channel: channel(),
-                wire: Wire::Read(WireReader::new(&bytes)),
-            };
-            assert_eq!(read.fold_coins(stage, 1).unwrap(), sent);
+            assert!(u64::from(u32::from_le_bytes(io.wire[..].try_into().unwrap())) < limit);
+            assert_eq!(
+                read_fold_coins(&mut WireReader::new(&io.wire), &mut channel(), stage, 1).unwrap(),
+                sent
+            );
         }
     }
 }

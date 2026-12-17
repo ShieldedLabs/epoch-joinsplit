@@ -42,7 +42,7 @@ impl Audit {
             #[cfg(test)]
             replay: replay::Tape::default(),
             stages: vec![Block {
-                indices: masks.marked_addresses(),
+                indices: masks.marked_addresses().collect(),
                 ..Default::default()
             }],
             pending: Vec::new(),
@@ -161,8 +161,8 @@ impl Audit {
         let reserved = weights
             .schedule
             .marked_addresses()
-            .binary_search(&(99 * 4096))
-            .map_err(|_| "missing reserved mask")?;
+            .position(|i| i == 99 * 4096)
+            .ok_or("missing reserved mask")?;
         if direction.len() != 2248
             || direction[reserved] == F128::ZERO
             || weights.weights.len() != direction.len()
@@ -370,11 +370,19 @@ fn interpolation(mut a: Vec<Vec<u64>>) -> Option<Vec<Vec<u64>>> {
 }
 
 fn independent(mut a: Vec<Row>) -> bool {
+    let columns = a.first().map_or(0, Vec::len);
+    echelon(&mut a, columns)
+}
+
+/// Normalize pivots and clear the entries below them. Only the first
+/// `columns` may supply pivots. Any appended right-hand side follows the
+/// same operations. Return whether every equation got a pivot.
+pub(super) fn echelon(a: &mut [Row], columns: usize) -> bool {
     if a.is_empty() {
         return true;
     }
     let mut i = 0;
-    for j in 0..a[0].len() {
+    for j in 0..columns {
         let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
             continue;
         };
@@ -406,7 +414,6 @@ mod tests {
     fn terminal(code: &Encoder) -> Block {
         let indices: Vec<_> = MaskSchedule::build()
             .marked_addresses()
-            .into_iter()
             .filter(|k| k % 256 == 0)
             .map(|k| k / 256)
             .collect();

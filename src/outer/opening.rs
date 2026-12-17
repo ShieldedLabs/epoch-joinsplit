@@ -11,188 +11,44 @@ use crate::{
     compression::CompressionOracle,
 };
 
-/// Fold challenges are shared across the batch. Only one restored leaf
-/// needs to be live at a time. Each digest goes directly into the frontier.
-fn batch<D: Copy>(
-    folds: &[F128],
-    positions: &[usize],
-    values: &[F128],
-    sent: &[F128],
-    scratch: &mut [F128],
-    nodes: &mut [(usize, D)],
-    hash: impl Fn(usize, &[F128]) -> D,
-) -> bool {
-    let Some(inverse) = inverse_first_weight(folds) else {
-        return false;
-    };
-    let stride = scratch.len() - 1;
-    let mut i = 0;
-    while i < values.len() {
-        let start = i * stride;
-        reconstruct_leaf(
-            folds,
-            inverse,
-            values[i],
-            &sent[start..start + stride],
-            scratch,
-        );
-        let pos = positions[i];
-        nodes[i] = (pos, hash(pos, scratch));
-        i += 1;
-    }
-    true
-}
-
-/// Commit the cursor only after authentication. The returned prefix is
-/// exactly the sequence of digest observations for the transcript.
+/// Reconstruct one leaf at a time, then authenticate directly against the
+/// wire. Only the authenticated prefix advances the reader and enters the transcript.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn authenticate<'a, D: Copy>(
-    folds: &[F128],
-    positions: &[usize],
-    values: &[F128],
-    sent: &[F128],
-    scratch: &mut [F128],
-    nodes: &mut [(usize, D)],
-    levels: usize,
-    window: &'a [D],
-    reader: &mut WireReader<'_>,
-    leaf: impl Fn(usize, &[F128]) -> D,
-    parent: impl Fn(&D, &D) -> D + Copy,
-    matches: impl Fn(&D) -> bool,
-) -> Option<&'a [D]> {
-    if !batch(folds, positions, values, sent, scratch, nodes, leaf) {
-        return None;
-    }
-    let Some((root, used)) = frontier::prefix(nodes, levels, window, parent) else {
-        return None;
-    };
-    if !matches(&root) || !reader.advance_digests(used) {
-        return None;
-    }
-    Some(&window[..used])
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn batch_with_oracle<O: CompressionOracle>(
-    oracle: &mut O,
+pub(super) fn authenticate<'a>(
+    reader: &mut WireReader<'a>,
+    oracle: &mut impl CompressionOracle,
     stage_id: u16,
+    levels: usize,
     folds: &[F128],
     positions: &[usize],
     values: &[F128],
     sent: &[F128],
-    scratch: &mut [F128],
-    nodes: &mut [(usize, Digest)],
-) -> bool {
-    let Some(inverse) = inverse_first_weight(folds) else {
-        return false;
-    };
-    let stride = scratch.len() - 1;
-    let mut i = 0usize;
-    while i < values.len() {
-        let start = i * stride;
-        reconstruct_leaf(
-            folds,
-            inverse,
-            values[i],
-            &sent[start..start + stride],
-            scratch,
-        );
-        let pos = positions[i];
-        let digest = hash_leaf_with(oracle, stage_id, pos as u64, scratch);
-        nodes[i] = (pos, digest);
-        i += 1;
-    }
-    true
-}
-
-pub(crate) fn level_with_oracle<O: CompressionOracle>(
-    oracle: &mut O,
-    nodes: &mut [(usize, Digest)],
-    active: usize,
-    siblings: &[Digest],
-    mut used: usize,
-) -> Option<(usize, usize)> {
-    let mut read = 0usize;
-    let mut written = 0usize;
-    while read < active {
-        let index = nodes[read].0;
-        let Some((left, right, next, cursor)) =
-            frontier::children(nodes, active, read, siblings, used)
-        else {
-            return None;
-        };
-        let combined = hash_parent_with(oracle, left, right);
-        read = next;
-        used = cursor;
-        nodes[written] = (index / 2, combined);
-        written += 1;
-    }
-    Some((written, used))
-}
-
-pub(crate) fn prefix_with_oracle<O: CompressionOracle>(
-    oracle: &mut O,
-    nodes: &mut [(usize, Digest)],
-    levels: usize,
-    siblings: &[Digest],
-) -> Option<(Digest, usize)> {
-    let mut active = nodes.len();
-    let mut used = 0usize;
-    let mut height = 0usize;
-    while height < levels {
-        let Some((next_active, next_used)) =
-            level_with_oracle(oracle, nodes, active, siblings, used)
-        else {
-            return None;
-        };
-        active = next_active;
-        used = next_used;
-        height += 1;
-    }
-    if active == 1 && nodes[0].0 == 0 {
-        Some((nodes[0].1, used))
-    } else {
-        None
-    }
-}
-
-pub(crate) fn copy_digest_prefix(window: &[Digest], used: usize) -> Vec<Digest> {
-    let mut out = Vec::with_capacity(used);
-    let mut i = 0usize;
-    while i < used {
-        out.push(window[i]);
-        i += 1;
-    }
-    out
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn authenticate_with_oracle<O: CompressionOracle>(
-    oracle: &mut O,
-    stage_id: u16,
-    folds: &[F128],
-    positions: &[usize],
-    values: &[F128],
-    sent: &[F128],
-    scratch: &mut [F128],
-    nodes: &mut [(usize, Digest)],
-    levels: usize,
     expected_root: &Digest,
-    reader: &mut WireReader<'_>,
-) -> Option<Vec<Digest>> {
-    if !batch_with_oracle(
-        oracle, stage_id, folds, positions, values, sent, scratch, nodes,
-    ) {
-        return None;
+) -> Option<&'a [Digest]> {
+    let inverse = inverse_first_weight(folds)?;
+    let width = 1 << folds.len();
+    let mut scratch = [F128::ZERO; 32];
+    let leaf = &mut scratch[..width];
+    let mut nodes = Vec::with_capacity(positions.len());
+    for (i, &pos) in positions.iter().enumerate() {
+        let start = i * (width - 1);
+        reconstruct_leaf(
+            folds,
+            inverse,
+            values[i],
+            &sent[start..start + width - 1],
+            leaf,
+        );
+        nodes.push((pos, hash_leaf_with(oracle, stage_id, pos as u64, leaf)));
     }
-    let window = reader.collect_digest_window();
-    let Some((root, used)) = prefix_with_oracle(oracle, nodes, levels, &window) else {
-        return None;
-    };
+    let window = reader.digest_window();
+    let (root, used) = frontier::prefix(&mut nodes, levels, window, |left, right| {
+        hash_parent_with(oracle, left, right)
+    })?;
     if !digest_eq(&root, expected_root) || !reader.advance_digests(used) {
         return None;
     }
-    Some(copy_digest_prefix(&window, used))
+    Some(&window[..used])
 }
 
 #[cfg(test)]
@@ -243,22 +99,20 @@ mod tests {
             let check = |wire: &[u8], rs: &[F128], fields: &[F128], accept: bool| {
                 let mut reader = WireReader::new(wire);
                 reader.take(5).unwrap();
-                let mut scratch = [F128::ONE; 32];
-                let mut nodes = [(usize::MAX, [0; 32]); 4];
                 let result = authenticate(
+                    &mut reader,
+                    &mut crate::compression::Blake3Compression,
+                    id as u16,
+                    3,
                     rs,
                     &positions,
                     &values,
                     fields,
-                    &mut scratch[..width],
-                    &mut nodes,
-                    3,
-                    reader.digest_window(),
-                    &mut reader,
-                    hash,
-                    H::hash_parent,
-                    |d| *d == root,
+                    &root,
                 );
+                if let Some(prefix) = result {
+                    assert_eq!(prefix.as_flattened().as_ptr(), wire[5..].as_ptr());
+                }
                 let cursor = if accept { end } else { 5 };
                 assert_eq!(result, accept.then_some(siblings.as_slice()));
                 assert_eq!(reader.take(wire.len() - cursor).unwrap(), &wire[cursor..]);
