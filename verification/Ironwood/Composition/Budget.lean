@@ -14,18 +14,6 @@ namespace Ironwood.Composition
 open DriftLab Outer.Family Online Finset
 open scoped Classical
 
-private theorem trial (i : Masked) : rate i ≤ 1 / 2^128 := by
-  rw [rate_eq]
-  rcases i.publicKey.1 with e|⟨j,k⟩
-  · cases e with
-    | later a =>
-      rcases a with a|h|u
-      · simp only [Inner.cost]; split <;> norm_num [work,Inner.target128]
-      · norm_num [Inner.cost,work,Inner.target128]
-      · contradiction
-    | packet _ | mix _ _ | skip _ => norm_num [Inner.cost,work,Inner.target128]
-  · simp only [Inner.cost]; split <;> norm_num [work,Inner.target128]
-
 private theorem weighted {Q : Type} {O : Q → Type} (r : Q → ℝ)
     (le : ∀ i, r i ≤ 1 / 2^128) (l : DriftLab.Log O) :
     DriftLab.Log.weightedCount r l ≤ (l.length : ℝ) / 2^128 := by
@@ -69,7 +57,7 @@ theorem structured_only (h : Online.Log) :
   cases i with
   | inner a p =>
     simp [count]
-    exact weighted rate trial (slice h (.inner a p))
+    exact weighted rate (fun _ => le_rfl) (slice h (.inner a p))
   | bridge a p =>
     simp [count]
     apply weighted price

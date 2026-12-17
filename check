@@ -2,7 +2,29 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+review_knowledge() {
+    mkdir -p target
+    (cd verification && lake env lean -DwarningAsError=true AuditReview.lean) >target/knowledge-audit.txt || {
+        cat target/knowledge-audit.txt
+        return 1
+    }
+    python3 tools/knowledge.py
+    echo "Read target/knowledge.md and target/knowledge-audit.txt"
+}
+
 case "${1:-}" in
+    review)
+        lake --wfail build check_recovery
+        .lake/build/bin/check_recovery
+        ./check parameters
+        shasum -a 256 circuits/recovery.iwk circuits/joinsplit-parameters-8.bin
+        (cd verification && lake --wfail build Review.Load)
+        review_knowledge
+        if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
+            python3 tools/knowledge_html.py
+            echo "Open target/knowledge.html for inline Lean signatures"
+        fi
+        ;;
     docs)
         python3 tools/check_docs.py
         ;;
@@ -27,12 +49,12 @@ case "${1:-}" in
         lake --wfail build Boundary.InnerSoundness Checks
         lake env lean -DwarningAsError=true AuditInner.lean
         ;;
-    rs)
+    outer)
         cd verification
         lake --wfail build Ironwood.Outer.ReedSolomon Checks
         lake env lean -DwarningAsError=true AuditRS.lean
         ;;
-    rs-knowledge)
+    reference)
         cd verification
         lake --wfail build Boundary.Reference Checks
         mkdir -p ../target
@@ -42,15 +64,15 @@ case "${1:-}" in
         }
         echo "Read verification/Boundary/Reference.lean and verification/AuditTyped.lean"
         ;;
-    rs-compression)
+    compression)
         cd verification
         lake --wfail build Boundary.Compression.Implementation Checks
         lake env lean -DwarningAsError=true AuditCompression.lean
         ;;
-    rs-rust)
+    rust)
         bash verification/CheckRust.sh
         ;;
-    rs-placement)
+    placement)
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
         trap 'rm -rf "$tmp"' EXIT
@@ -62,7 +84,7 @@ case "${1:-}" in
         lake --wfail build Boundary.Placement
         lake env lean -DwarningAsError=true --run CheckPlacement.lean "$tmp/table"
         ;;
-    rs-privacy)
+    privacy)
         python3 benchmarks/offline-privacy/check.py
         cargo test --release --locked --lib outer::query
         cargo test --release --locked --lib outer::privacy_mask_prefixes
@@ -83,6 +105,8 @@ case "${1:-}" in
         for name in AuditCircuit AuditInner AuditRS AuditTyped AuditCompression AuditPrivacy; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
+        cd ..
+        review_knowledge
         ;;
     integration)
         cargo fmt --all --check
@@ -96,7 +120,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|circuit|inner|rs|rs-knowledge|rs-compression|rs-rust|rs-placement|rs-privacy|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|compression|rust|placement|privacy|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

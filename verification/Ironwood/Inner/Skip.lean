@@ -24,19 +24,21 @@ namespace Grid
 abbrev Index := Fin 64 ⊕ Fin 64
 variable (G : Grid F)
 
-def points : Index ↪ F where
-  toFun := Sum.elim G.lane (fun i => G.shift + G.lane i)
-  inj' := by
-    have dis (i j) : G.lane i ≠ G.shift + G.lane j := by
-      intro eq
-      obtain ⟨k,h⟩ := G.closed i j
-      rw [eq,add_assoc,CharTwo.add_self_eq_zero,add_zero] at h
-      exact G.outside k h.symm
-    rintro (i|i) (j|j) h
-    · exact congrArg Sum.inl (G.lane.injective h)
-    · exact (dis i j h).elim
-    · exact (dis j i h.symm).elim
-    · exact congrArg Sum.inr (G.lane.injective (add_left_cancel h))
+theorem distinct : Function.Injective
+    (Sum.elim G.lane (fun i => G.shift + G.lane i) : Index → F) := by
+  have dis (i j) : G.lane i ≠ G.shift + G.lane j := by
+    intro eq
+    obtain ⟨k,h⟩ := G.closed i j
+    rw [eq,add_assoc,CharTwo.add_self_eq_zero,add_zero] at h
+    exact G.outside k h.symm
+  rintro (i|i) (j|j) h
+  · exact congrArg Sum.inl (G.lane.injective h)
+  · exact (dis i j h).elim
+  · exact (dis j i h.symm).elim
+  · exact congrArg Sum.inr (G.lane.injective (add_left_cancel h))
+
+def points : Index ↪ F :=
+  ⟨Sum.elim G.lane (fun i => G.shift + G.lane i),G.distinct⟩
 
 theorem closed_points (i j) : ∃ k, G.points k = G.points i + G.points j := by
   rcases i with i|i <;> rcases j with j|j <;> obtain ⟨k,h⟩ := G.closed i j
@@ -45,9 +47,18 @@ theorem closed_points (i j) : ∃ k, G.points k = G.points i + G.points j := by
   · exact ⟨.inr k,by simp [points,h,add_assoc]⟩
   · exact ⟨.inl k,by simp [points,h,add_add_add_comm G.shift _ G.shift,CharTwo.add_self_eq_zero]⟩
 
-def nodes : LaneSkip.Nodes F :=
-  (⟨Sum.elim Sum.inl (fun i => Sum.inr i.succ), by
-    rintro (i|i) (j|j) h <;> simp_all⟩ : (Fin 64 ⊕ Fin 63) ↪ Index).trans G.points
+/-- Omit the first point of the shifted coset. -/
+def samples (lane : Fin 64 ↪ F) (shift : F) : Fin 64 ⊕ Fin 63 → F :=
+  Sum.elim lane (fun i => shift + lane i.succ)
+
+theorem distinct_samples : Function.Injective (samples G.lane G.shift) := by
+  let e : (Fin 64 ⊕ Fin 63) ↪ Index :=
+    ⟨Sum.elim Sum.inl (fun i => Sum.inr i.succ), by rintro (i|i) (j|j) h <;> simp_all⟩
+  have eq : samples G.lane G.shift = G.points ∘ e := by funext i; cases i <;> rfl
+  rw [eq]
+  exact G.points.injective.comp e.injective
+
+def nodes : LaneSkip.Nodes F := ⟨samples G.lane G.shift,G.distinct_samples⟩
 
 variable [Fintype J] [DecidableEq J]
 def denom (v : J ↪ F) (o : J) := ∏ j ∈ univ.erase o, v j

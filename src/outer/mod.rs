@@ -1,4 +1,4 @@
-//! The three fixed stages of the RSM3 outer protocol.
+//! The three fixed stages of the Recovery outer protocol.
 mod claim;
 pub(crate) mod encoder;
 pub(crate) mod exchange;
@@ -96,7 +96,7 @@ pub(crate) const LINK_BITS: u32 = 13;
 
 pub const METADATA_BYTES: usize = 400;
 
-// Serialize the fixed RSM3 stage descriptors. The capacity word is part
+// Serialize the fixed stage descriptors. The capacity word is part
 // of the stage encoding. The actual mask prefixes are bound separately.
 fn metadata_header() -> [u8; METADATA_BYTES] {
     let mut out = [0u8; METADATA_BYTES];
@@ -194,7 +194,7 @@ fn schedule_matches_search() {
     }
     assert_eq!(len, TERMINAL);
 
-    assert_eq!(csv, include_str!("../../benchmarks/codes/rs-schedule.csv"));
+    assert_eq!(csv, include_str!("../../benchmarks/codes/schedule.csv"));
 }
 
 /// Check the mask counts after each fold of the RS schedule.

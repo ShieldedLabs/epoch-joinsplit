@@ -8,11 +8,11 @@ from pathlib import Path
 import size
 import recovery
 from bounds import choose_bits, log_upper
-from plan import Q, probes, queries, sampled, siblings
+from plan import Q, sampled, siblings
 
 
 class Certificates(unittest.TestCase):
-    def test_default_rs(self):
+    def test_recovery(self):
         stages = recovery.production()
         first, second, last = stages
         self.assertEqual([s.ramp for s in stages], [197, 64, 4])
@@ -24,12 +24,6 @@ class Certificates(unittest.TestCase):
         self.assertEqual(
             (round(size.size(stages)), size.size(stages, True)), (80847, 83564)
         )
-        previous = recovery.production(rsm1=True)
-        self.assertEqual([s.ramp for s in previous], [194, 58, 4])
-        self.assertEqual(size.size(stages, True) - size.size(previous, True), 928)
-        self.check_csv(stages, "rs-schedule.csv")
-
-    def check_csv(self, stages, name):
         lines = ["k,log_n,anchors,fresh,queries,fold_bits,query_bits"]
         for s in stages:
             c = s.code
@@ -38,7 +32,7 @@ class Certificates(unittest.TestCase):
                 f"{c.k},{c.n.bit_length() - 1},{s.u},{fresh},{s.t},{s.fold_pow},{s.query_pow}"
             )
         self.assertEqual(
-            Path(__file__).with_name(name).read_text(),
+            Path(__file__).with_name("schedule.csv").read_text(),
             "\n".join(lines) + "\n",
         )
 

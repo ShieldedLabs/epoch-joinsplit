@@ -2,9 +2,9 @@ import Checks
 import Boundary.Compression.Implementation
 
 open Ironwood Ironwood.Boundary Ironwood.Security
-open Ironwood.Boundary.RSM3.Compression
+open Ironwood.Boundary.Compression
 
-#check RSM3.Compression.knowledge
+#check Compression.knowledge
 #check extracts_iff
 #check limits
 #print Security.Key
@@ -20,9 +20,9 @@ open Ironwood.Boundary.RSM3.Compression
 #print Simulator.Flow.Front.game
 #print Simulator.Flow.Pipe.run
 #print extractor
-#print RSM3.Reference.extract
+#print Reference.extract
 #print failure
 #print Refines
 #check transfer
 
-run_cmd auditAxioms [``RSM3.Compression.knowledge, ``RSM3.Compression.limits, ``RSM3.Compression.extracts_iff, ``RSM3.Compression.transfer]
+run_cmd auditAxioms [``Compression.knowledge, ``Compression.limits, ``Compression.extracts_iff, ``Compression.transfer]

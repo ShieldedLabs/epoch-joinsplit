@@ -22,11 +22,11 @@ theorem Round.not_initial (later : stage ≠ .init) (j : Online.Stamp) (a : Onli
   obtain ⟨rfl,rfl⟩ := Online.Context.inner.inj (congrArg Sigma.fst eq)
   have same : Round.hide b q u = masked g := eq_of_heq (Sigma.mk.inj_iff.mp eq).2
   have kind := congrArg (fun z : Masked => z.publicKey.1) same
-  change q.query = (Entry.request (label g)).1 at kind
-  cases q <;> first | contradiction | simp [Round.query,Entry.request] at kind
+  change q.question = .packet at kind
+  cases q <;> contradiction
 
 def Round.ticket (later : stage ≠ .init) : Ticket b :=
-  Ticket.ofSplit b (q.key u s p b) (by simp [key]) (by simp [key,pinRequest])
+  Ticket.ofSplit (A := Composition.Draw (Round.hide b q u)) b (q.key u s p b) (by simp [key]) (by simp [key,pinRequest])
     (q.not_initial u s p b later) (Round.split b q) stage.limit (Round.locality b q)
     (Uniform.equiv (Equiv.refl _))
 
@@ -54,7 +54,7 @@ theorem Round.recorded (later : stage ≠ .init) (walk : Walk (dispatch d sel) l
     (safe : Labeled sel) (hit : Recognized d sel l h b (q.ticket u s p b later))
     (seen : ∀ i : Fin (stage.more+1), l.lookup (FieldStream.key b i.val) =
       some (f (FieldStream.key b i.val))) :
-    h.lookup (q.key u s p b) = some (Round.parse b q (stage.coins f b)) := by
+    h.lookup (q.key u s p b) = some (Round.draw b q (stage.coins f b)) := by
   have used := present.mpr ⟨_,Log.mem_of_lookup (seen 0),family_key ..⟩
   have names : UniqueAt sel l h b (q.key u s p b) := safe.unique (s := s) (p := p)
     (m := Round.hide b q u) zeroPads rfl

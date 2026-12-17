@@ -26,14 +26,6 @@ halo2_proofs = { path = "pinned/halo2_proofs" }
 halo2_gadgets = { path = "pinned/halo2_gadgets" }
 halo2_poseidon = { path = "pinned/halo2_poseidon" }
 """
-# Wire tag, first two log lengths, query counts, work bits, maximum bytes.
-VARIANTS = {
-    "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
-    "compact": ("RSC1", (21, 19), (45, 32), 18, 74060),
-}
-# These slide labels refer to the measured RSM2 implementation.
-CURRENT = {"current-fast": ("RSF2", 99_372), "current-compact": ("RSC2", 74_988)}
-HISTORICAL = ("default", *VARIANTS)
 PHONE_DIR = "/data/local/tmp/epoch-comparison"
 # LLVM's cortex-x3 omits the crypto extensions. Qualcomm kernels do not expose SVE.
 ANDROID_CPU = "-C target-cpu=cortex-x3 -C target-feature=+aes,+sha2,+sha3,-sve,-sve2"
@@ -66,82 +58,13 @@ def replace(path, old, new, count=1):
     path.write_text(text.replace(old, new))
 
 
-def stage_historical(dest, profile):
-    # The RSM3 rank certificate is specific to the standard query counts.
-    base = ("621562a2937939814017682dd7b204318a342828" if profile in HISTORICAL
-            else "0065fe2995c9fca7b3bbb6ea4d149451915d0143")
-    archive = dest.with_suffix(".tar")
-    subprocess.run(
-        [
-            "git", "-C", ROOT, "archive", "-o", archive, base,
-            "src", "fixtures", "Cargo.toml", "Cargo.lock",
-            "benchmarks/comparison/mac/epoch.rs", "benchmarks/joinsplit_phone/lib.rs",
-        ],
-        check=True,
-    )
-    subprocess.run(["tar", "-xf", archive, "-C", dest], check=True)
-    archive.unlink()
-
-
-def stage_epoch(dest, profile):
+def stage_epoch(dest):
+    """Use the checked-out prover, schedule and fixtures together."""
     dest.mkdir()
-    current = profile not in HISTORICAL
-    if profile == "rsm3":
-        for name in ("src", "fixtures"):
-            shutil.copytree(ROOT / name, dest / name)
-        for name in ("Cargo.toml", "Cargo.lock"):
-            shutil.copyfile(ROOT / name, dest / name)
-    else:
-        stage_historical(dest, profile)
-    if profile in ("rsm3", "rsm2", "default"):
-        return
-    variant = profile.removeprefix("current-")
-    tag, lengths, queries, work, size = VARIANTS[variant]
-    if current:
-        tag, size = CURRENT[profile]
-    outer = dest / "src/outer/mod.rs"
-    domain = f"benchmark/{tag}/rs/" + ("draw96/" if variant == "fast" else "") + "v1"
-    text, n = re.subn(
-        r'(pub const PROTOCOL_DOMAIN: &str = )"[^"]+";',
-        rf'\1"{domain}";',
-        outer.read_text(),
-    )
-    assert n == 1
-    for field, pair in (
-        ("log_n", lengths),
-        ("queries", queries),
-        ("query_bits", (work, work)),
-    ):
-        values = iter(pair)
-        text, n = re.subn(
-            rf"        {field}: [0-9]+,",
-            lambda _: f"        {field}: {next(values)},",
-            text,
-            count=2,
-        )
-        assert n == 2
-    outer.write_text(text)
-    recovery = dest / "src/composition/recovery.rs"
-    if current:
-        replace(recovery, "83_564", str(size))
-        replace(recovery, "RSM2", tag, 5)
-        if variant == "fast":
-            # Fast requests 78 distinct positions in its first stage.
-            replace(
-                dest / "src/transcript/cursor.rs",
-                "let mut remaining = 64;",
-                "let mut remaining = 96;",
-            )
-        return
-    replace(recovery, "82_636", str(size))
-    replace(recovery, "RSM1", tag, 6)
-    if profile == "fast":
-        replace(
-            dest / "src/transcript.rs",
-            "positions_oracle(log_n, count, 64,",
-            "positions_oracle(log_n, count, 96,",
-            2,
-        )
+    for name in ("src", "fixtures"):
+        shutil.copytree(ROOT / name, dest / name)
+    for name in ("Cargo.toml", "Cargo.lock"):
+        shutil.copyfile(ROOT / name, dest / name)
 
 
 def stage_hinoki(dest, platform, fork=False):
@@ -186,15 +109,13 @@ def stage_cli(work, profile, platform, fork):
     if hinoki:
         stage_hinoki(crate, "mac", fork)
     else:
-        stage_epoch(crate, profile)
+        stage_epoch(crate)
     src = crate / ("src" if hinoki else "examples")
     src.mkdir(exist_ok=True)
     shutil.copyfile(
         HERE / platform / "driver.rs", src / ("main.rs" if hinoki else "session.rs")
     )
     case = HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs")
-    if not hinoki and profile in HISTORICAL:
-        case = crate / case.relative_to(ROOT)
     shutil.copyfile(case, src / "case.rs")
     build = ["cargo", "build", "--release", "--locked"]
     if not hinoki:
@@ -296,49 +217,11 @@ def android(work, profile, workers, repeats, fork):
 
 def iphone(work, args):
     profile = args.profile
-    name = "rsm1" if profile == "default" else profile.removeprefix("current-")
-    app = work / name
     if profile == "hinoki":
-        stage_hinoki(app, "iphone", args.halo2 == "fork")
-    else:
-        stage_epoch(work / "epoch", profile)
-        app.mkdir()
-        for f in ("Cargo.toml", "Cargo.lock", "lib.rs"):
-            shutil.copyfile(PHONE / f, app / f)
-        replace(app / "Cargo.toml", 'path = "../.."', 'path = "../epoch"')
-        lib = app / "lib.rs"
-        if profile in HISTORICAL:
-            # Replay the historical prover API with its matching harness.
-            shutil.copyfile(work / "epoch/benchmarks/joinsplit_phone/lib.rs", lib)
-            replace(lib, ".num_threads(1)", ".num_threads(workers)")
-            replace(lib, '"verify_workers":1', '"verify_workers":workers')
-        if profile != "default":
-            replace(lib, "if case != wire.to_ascii_lowercase()", f'if case != "{name}"')
-    fixture = app / "Fixture"
-    fixture.mkdir()
-    if profile != "hinoki":
-        for file in ("public.bin", "private.bin"):
-            shutil.copyfile(ROOT / "fixtures/recovery" / file, fixture / file)
-        shutil.copyfile(ROOT / "circuits/recovery.iwk", fixture / "recovery.iwk")
-    project = app / "JoinSplitBench.xcodeproj"
-    shutil.copytree(PHONE / project.name, project)
-    if profile == "hinoki":
-        replace(project / "project.pbxproj", "libphone_rsm1.a", "libphone_hinoki.a")
-    shutil.copyfile(PHONE / "Main.m", app / "Main.m")
-    sdk = subprocess.check_output(
-        ["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True
-    ).strip()
+        stage_hinoki(work / profile, "iphone", args.halo2 == "fork")
     subprocess.run(
-        ["cargo", "build", "--release", "--locked", "--target", "aarch64-apple-ios"],
-        cwd=app,
+        [sys.executable, PHONE / "build.py", "--work", work, "--profile", profile],
         check=True,
-        env=dict(
-            os.environ,
-            CARGO_TARGET_DIR=str(app / "target"),
-            SDKROOT=sdk,
-            IPHONEOS_DEPLOYMENT_TARGET="18.0",
-            RUSTFLAGS="-C target-cpu=apple-a17",
-        ),
     )
     if args.workers == [1, 4, 6, 8, 10] and args.repeats is None:
         blocks = [[6, 1, 8, 4, 10], [10, 4, 6, 8, 1], [8, 10, 1, 6, 4], [6], [6]]
@@ -352,7 +235,7 @@ def iphone(work, args):
             [
                 sys.executable,
                 PHONE / "device.py",
-                *[f"{name}@1/{w}" for w in counts],
+                *[f"{profile}@1/{w}" for w in counts],
                 "--work",
                 work,
                 "--output",
@@ -373,7 +256,7 @@ def iphone(work, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=["mac", "iphone", "android"])
-    parser.add_argument("profile", choices=["rsm3", "rsm2", *CURRENT, *HISTORICAL, "hinoki"])
+    parser.add_argument("profile", choices=["epoch", "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--halo2", choices=["fork", "upstream"], default="fork")

@@ -12,9 +12,9 @@ open DriftLab Binary Folding Coding
 
 structure Schedule where
   shape : Shape
-  logN : ℕ
-  queries : ℕ
-  cutoff : ℕ
+  -- Sample queries distinct positions out of 2^logN. Agreement must exceed cutoff.
+  (logN queries cutoff : ℕ)
+  -- width and pathBits enter the soundness bounds.
   width : ℕ+
   pathBits : ℕ
 

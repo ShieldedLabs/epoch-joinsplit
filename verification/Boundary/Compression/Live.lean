@@ -47,7 +47,7 @@ def issue (s : Online.Stamp) (p : Online.EntryPin) (later : stage ≠ .init)
 def trial (s : Online.Stamp) (p : Online.EntryPin) (later : stage ≠ .init)
     (u : Questions stage) (next : ∀ b, ClearCoins (u b zeroPads).query → Flow) : Flow :=
   .draw (issue s p later u) fun b y =>
-    match Inner.Attempts.decode (y : Draw (Round.hide b (u b zeroPads) (u b))) with
+    match Inner.Attempts.decode ((Round.hide b (u b zeroPads) (u b)).read zeroPads y) with
     | none => .stop
     | some x => next b x
 
@@ -76,12 +76,12 @@ theorem Live.trial {later : stage ≠ .init} {u : Questions stage}
   refine ⟨⟨ok.1,q,stage.coins g.table b,read,ok.2⟩,ks ++ [key b 0],?_,pin.extend⟩
   unfold Flow.trial at here
   have adv := here.draw (b := b) (seen 0)
-    (x := Round.parse b q (stage.coins g.table b)) (by
+    (x := Round.draw b q (stage.coins g.table b)) (by
       intro m v past
       obtain ⟨a,prev⟩ := past.walk
       exact walk.retained (labeled g.start) prev past.sub past.pre read (b := b) rfl
         (past.used (List.mem_append_right _ (List.mem_singleton_self _))))
-  erw [ok.2 zeroPads] at adv
+  erw [Round.read,ok.2 zeroPads] at adv
   exact adv
 
 end Ironwood.Boundary.Simulator.Flow

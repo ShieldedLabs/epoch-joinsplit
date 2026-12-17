@@ -33,7 +33,7 @@ The [parser](../../verification/Ironwood/Verifier/Recovery.lean) passes the
 frame and remaining proof bytes to the [entry and inner rounds](../../verification/Boundary/Compression/Front.lean),
 [bridge](../../verification/Boundary/Compression/BridgeGame.lean) and
 [three RS stages](../../verification/Boundary/Compression/OuterPipe.lean).
-The simulation uses the [typed proof](rs-knowledge.md) internally. The
+The simulation uses the [typed proof](knowledge.md) internally. The
 attacker never has to supply round identifiers or respect this structure.
 
 Two details prevent a simple substitution of hash outputs for typed coins.
@@ -246,8 +246,8 @@ The sibling slice borrows the original proof buffer throughout.
 
 ## Reproduce
 
-Run `./check rs-compression` for the [mathematical audit](../../verification/AuditCompression.lean).
-Run `./check rs-rust` for [fresh translation](../../verification/CheckRust.sh)
+Run `./check compression` for the [mathematical audit](../../verification/AuditCompression.lean).
+Run `./check rust` for [fresh translation](../../verification/CheckRust.sh)
 and the [Rust audit](../../verification/AuditRust.lean). The latter needs
 `AENEAS_HOME` pointing to a checkout containing `aeneas`, `charon` and
 `backends/lean`. It defaults to `$HOME/.local/share/aeneas-tools/aeneas`.

@@ -56,7 +56,7 @@ theorem Plays.replays {I : Circuit} {z : Plan} {names : List Attempts.Label}
 theorem legal_round {st : Stage} (r : Round st) {b : FieldStream.Block}
     (small : (label b).2 ≠ 0xffffffffffffffff) :
     Attempts.legal tags r.query (label b) := by
-  cases r <;> simp [Attempts.legal,tags,Ironwood.Inner.schedule,target128,Round.query,small]
+  cases r <;> simp [Attempts.legal,tags,Ironwood.Inner.schedule,target128,Round.query,Round.question,Question.localKey,small]
 
 theorem label_nonce (state : Channel.State) {bits : ℕ} (work : 0 < bits) (n : BitVec 64) :
     (label (Channel.block state bits n)).2 = UInt64.ofBitVec n := by

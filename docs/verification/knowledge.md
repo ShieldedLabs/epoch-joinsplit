@@ -1,15 +1,29 @@
-# RSM3 knowledge soundness in the typed game
+# Recovery JoinSplit knowledge soundness in the typed game
 
 For proof bytes and a single compression oracle, start with the
-[compression theorem](rs-compression.md). The query units and bounds differ.
+[compression theorem](compression.md). The query units and bounds differ.
 
-Run `./check rs-knowledge`. Start with [Reference.lean](../../verification/Boundary/Reference.lean).
-Go straight to `knowledge_soundness`. Its statement contains the whole
-game and the failure event. Read `verify` and `extract` for the algorithms.
-The intervening replay lemmas are internal to the proof.
-The [audit](../../verification/AuditTyped.lean) writes both theorem signatures,
-the oracle equations, the transfer rules and the axiom report to
-`target/typed-review.txt`.
+For the application claim, run `./check review` after preparation and read
+`target/knowledge.md`. The [knowledge experiment](../../verification/Review/Knowledge.lean)
+requires a single bounded circuit for every adversary. Its output is a
+[bit representation](../../verification/Review/Payload.lean) of the transfer.
+The [verifier](../../verification/Review/Verifier.lean) computes the same query
+tree as the reference, including rejection. The
+[guide](../../review/Knowledge.md) explains the scope and trust boundary.
+
+The [equality theorem](../../verification/Review/Proof/Verifier.lean)
+compares `Review.check` with `Reference.verify` in the typed oracle model.
+A verifier using a single compression table needs a separate argument
+about its queries. If it reconstructs the same `Online.Exits`, it can
+reuse `Reference.extract`. The [parser adapter](../../verification/Ironwood/Composition/Interpret.lean)
+proves that each pad reads the result of its own parser from one shared
+draw. This local fact alone gives no correspondence with Rust.
+
+The rest of this document describes the underlying construction for proof
+maintainers. Run `./check reference` to inspect the
+[reference implementation](../../verification/Boundary/Reference.lean). Its
+[audit](../../verification/AuditTyped.lean) writes the statements, oracle
+equations, transfer rules and axiom report to `target/typed-review.txt`.
 
 ## What does the theorem say?
 
@@ -32,9 +46,9 @@ tag and sample through [`reveal`](../../verification/Ironwood/Outer/Link.lean).
 The tape supports the simulation of duplicate draws and exhaustion.
 Each Merkle compression costs one call.
 
-## What needs human review?
+## How is the proof organized?
 
-1. **The game.** Read `Proof`, `stamp` and the definition of `run` inside
+1. **The experiment.** Read `Proof`, `stamp` and the definition of `run` inside
    `knowledge_soundness`. Structured
    [keys](../../verification/Ironwood/Online/Log.lean) bind the 200 public
    bytes directly, along with the branch identifiers and roots. Merkle
@@ -49,16 +63,18 @@ Each Merkle compression costs one call.
    the function mapping each possible pad to its clear request. One draw
    serves all pads. Within an inner branch, Lean proves that two verifier
    queries reuse an answer exactly when their labels and requests agree
-   for every pad. The type conversions and price proofs cannot distinguish
-   queries. Lean also derives the common replay from verifier success,
-   even in the presence of unrelated trials.
+   for every pad. Type conversions cannot distinguish verifier keys. The prover
+   may use arbitrary bijections between the masked answer spaces.
+   Lean also derives the common replay from verifier success, even in
+   the presence of unrelated trials.
 3. **The target.** Read `failure` and [`Opens`](../../lean/Security/Opening.lean).
    Compare the [transfer rules](../../lean/Spec/RecoveryJoinSplit.lean)
    with the transaction you intend to authorize. Check that the supplied
    circuit is the intended one.
-4. **The algorithm and cost.** Read `extract` and `extraction_cost`.
-   Lean proves the counted algorithm returns the same result. Review
-   the cost of implementing each operation below.
+4. **The algorithm and cost.** `extract` and `extraction_cost` give a
+   high-level inventory. The [circuit proof](../../verification/Review/Proof/Extract.lean)
+   additionally bounds decoder arithmetic, table reads and witness bits
+   in the [cost model](../../verification/Review/Cost.lean).
 
 ### Why can the layout be arbitrary?
 
@@ -71,8 +87,8 @@ layout can prevent honest proofs from passing.
 
 To apply the theorem to the Rust allocation, use the checked placement's
 [`p.layout`](../../verification/Boundary/Layout.lean) and compare the
-addresses with the implementation. The [Recovery privacy proof](rs-rank.md)
-uses coverage to establish the bridge equation. `./check rs-placement`
+addresses with the implementation. The [Recovery privacy proof](rank.md)
+uses coverage to establish the bridge equation. `./check placement`
 checks the exported allocation for this application.
 
 ### What binds the statement?
@@ -102,7 +118,7 @@ makes no concrete BLAKE3 security claim.
    proves that, outside the charged events, these words agree with
    the earlier snapshots used in the soundness proof. The extractor
    can wait for the completed log.
-4. Work backwards through the [three stages](../protocol/rs.md).
+4. Work backwards through the [three stages](../protocol/recovery.md).
    At each stage the recovered child and the fold path select the
    agreement set. Use that set to decode each parent lane. The
    [list bounds](../../verification/Ironwood/Outer/ReedSolomon.lean) control error
@@ -145,6 +161,11 @@ conversion fails.
 | 2 | 262,144 | 4,096 | 16 |
 | 1 | 1,048,576 | 65,536 | 16 |
 
-These are mathematical operations. Implementing and pricing the solvers,
-basis conversion, support selection and field arithmetic remains a human
-review task. This is not a machine-time or memory bound.
+The [bounded extractor](../../verification/Review/Proof/Backward.lean)
+charges arithmetic for interpolation, changes of basis, encoding, support
+selection and Merkle reads. It can repeat reads that the reference
+inventory shares. The bound of 2⁵⁴ abstract units also covers output wires
+for the transfer. It assumes an indexed log and excludes verifier work.
+Polynomials are coefficient arrays. The [division proof](../../verification/Review/Proof/Division.lean)
+derives the cost for a variable divisor from scalar operations. The bound
+gives no machine-time or memory guarantee.

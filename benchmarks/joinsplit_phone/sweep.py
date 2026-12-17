@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from report import RS, read
+from report import read
 
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
@@ -23,13 +23,12 @@ parser.add_argument(
 )
 parser.add_argument("--output", type=Path, default=repo / "target/new-runs")
 args = parser.parse_args()
-profile = RS
 install = not args.skip_install
 for block, seed in [("first", 44), ("repeat1", 54), ("repeat2", 54)][
     : 1 + args.repeats
 ]:
     out = args.output / block
-    cases = [f"{profile.wire.lower()}@1/{w}" for w in (1, 4, 8)]
+    cases = [f"epoch@1/{w}" for w in (1, 4, 8)]
     random.Random(seed).shuffle(cases)
     if block == "repeat2":
         cases.reverse()
@@ -37,7 +36,7 @@ for block, seed in [("first", 44), ("repeat1", 54), ("repeat2", 54)][
     for case in cases:
         record = out / (case.replace("/", "-") + ".json")
         if record.exists():
-            read(record, profile)
+            read(record)
         else:
             pending.append(case)
     if not pending:

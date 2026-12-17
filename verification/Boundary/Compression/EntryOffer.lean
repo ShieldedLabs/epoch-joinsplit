@@ -26,10 +26,9 @@ theorem label_injective : Function.Injective label := by
     (eight.injective (List.ofFn_injective block))
 
 def masked (b : Block) : Composition.Masked where
-  publicKey := Entry.request (label b)
-  clear _ := Entry.request (label b)
-  read _ := Equiv.refl _
-  same _ := rfl
+  publicKey := (.packet,label b)
+  atPad _ := (.packet,label b)
+  identify _ := Equiv.refl _
 
 theorem masked_iff (b c : Block) : masked b = masked c ↔ b = c := by
   refine ⟨fun eq => label_injective ?_,congrArg masked⟩

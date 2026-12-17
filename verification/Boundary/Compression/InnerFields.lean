@@ -1,3 +1,4 @@
+import Ironwood.Composition.Interpret
 import Boundary.Compression.Exclusions
 import Boundary.Compression.EntryOffer
 
@@ -58,20 +59,16 @@ inductive Round : Stage → Type
 namespace Round
 variable {s : Stage}
 
-def query : Round s → Ironwood.Inner.Query Unit GF128 Empty Composition.N 10 4
-  | .init => .prior (.later (.inr (.inl ())))
-  | .skip k => .prior (.skip k)
-  | .step n k => .step n k
-  | .mix t m => .prior (.mix t m)
-  | .frob n t m => .prior (.later (.inl ⟨n,t,m⟩))
+def question : Round s → Composition.Question
+  | .init => .packet
+  | .skip k => .skip k.1.2 k.2
+  | .step n k => .step n k.1 k.2
+  | .mix t m => .mix t m
+  | .frob n t m => .frob n t m
+
+def query (q : Round s) := q.question.localKey
 
 def request (q : Round s) (b : Block) : Composition.Request := (q.query,label b)
-
-theorem price (q z : Round s) (b : Block) :
-    Composition.fee (q.request b) = Composition.fee (z.request b) := by
-  unfold Composition.fee
-  rw [price_eq,price_eq]
-  cases q <;> cases z <;> rfl
 
 def parse (b : Block) : (q : Round s) → s.Coins ≃ Composition.Trial (q.request b)
   | .init => Equiv.prodCongr (Equiv.refl _) (Entry.high.trans (unexcluded _))
@@ -82,16 +79,16 @@ def parse (b : Block) : (q : Round s) → s.Coins ≃ Composition.Trial (q.reque
   | .frob .. => Equiv.prodCongr (Equiv.refl _)
       ((Equiv.funUnique (Fin 1) GF128).trans (unexcluded _))
 
-def hide (b : Block) (q : Round s) (interpret : Composition.Pads → Round s) : Composition.Masked where
-  publicKey := q.request b
-  clear p := (interpret p).request b
-  read p := (parse b q).symm.trans (parse b (interpret p))
-  same p := price (interpret p) q b
+def draw (b : Block) (q : Round s) :=
+  Composition.encodeDraw question (label b) (parse b) q
 
-theorem read (b : Block) (q : Round s) (interpret : Composition.Pads → Round s)
+def hide (b : Block) (q : Round s) (u : Composition.Pads → Round s) :=
+  Composition.interpret question (label b) (parse b) q u
+
+theorem read (b : Block) (q : Round s) (u : Composition.Pads → Round s)
     (p : Composition.Pads) (x : s.Coins) :
-    (hide b q interpret).read p (parse b q x) = parse b (interpret p) x := by
-  exact congrArg (parse b (interpret p)) ((parse b q).symm_apply_apply x)
+    (hide b q u).read p (draw b q x) = parse b (u p) x :=
+  Composition.read_interpret question (label b) (parse b) q u p x
 
 theorem family_inj {t : Stage} {b c : Block} {q : Round s} {j : Round t}
     {u : Composition.Pads → Round s} {v : Composition.Pads → Round t}
@@ -99,11 +96,11 @@ theorem family_inj {t : Stage} {b c : Block} {q : Round s} {j : Round t}
   label_injective (congrArg (fun m : Composition.Masked => m.publicKey.2) eq)
 
 def split (b : Block) (q : Round s) :=
-  (workFields s.fits s.size).trans (Equiv.prodCongr (parse b q) (Equiv.refl _))
+  (workFields s.fits s.size).trans (Equiv.prodCongr (draw b q) (Equiv.refl _))
 
 theorem locality (b : Block) (q : Round s) : Local (split b q) := by
   intro y r u i eq
-  exact work_local s.fits s.size ((parse b q).symm y) r u i eq
+  exact work_local s.fits s.size ((draw b q).symm y) r u i eq
 
 def assign {h : Online.Log} {c : Codec} (a : Online.Stamp) (p : Online.EntryPin)
     (b : Block) (q : Round s) (u : Composition.Pads → Round s)

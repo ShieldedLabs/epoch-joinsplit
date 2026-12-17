@@ -97,7 +97,7 @@ theorem scattered : (terms w v).sum =
     refine Finset.sum_eq_zero fun x _ => ?_
     have no := x.property
     unfold p at no
-    simp [f,Weights.place,scatter,no]
+    simp [f,Weights.place,no]
   rw [zero,add_zero,terms,List.sum_ofFn,← Weights.slot.symm.sum_comp (fun i => f i.val)]
   refine Finset.sum_congr rfl fun i _ => ?_
   let x := Weights.slot.symm i
@@ -110,7 +110,7 @@ theorem scattered : (terms w v).sum =
   change _ = Weights.place w x.val.1 x.val.2 * v (flat x.val.1 x.val.2)
   rw [ix]
   have h : marked 13 (flat x.val.1 x.val.2) := x.property
-  simp only [Weights.place,scatter,LinearMap.coe_mk,AddHom.coe_mk,dite_eq_left h,Function.comp_apply]
+  simp only [Weights.place_eq,scatter,LinearMap.coe_mk,AddHom.coe_mk,dite_eq_left h,Function.comp_apply]
   exact congrArg (fun k => w k * v (Weights.order i).val.val)
     (Weights.slot.apply_symm_apply i).symm
 

@@ -3,7 +3,7 @@ import Privacy.RS
 import Ironwood.Outer.Profile
 import Ironwood.Privacy.Algebra.Order
 
-/-! RSM3 in the ideal challenge experiment. Use every opened symbol and
+/-! Recovery in the ideal challenge experiment. Use every opened symbol and
 the whole terminal table, even though the wire can reconstruct some.
 Round indices count the number of folds left *after* that round. -/
 noncomputable section
@@ -97,8 +97,8 @@ def disclose (c : Coins s) (t : Input s) :
     observe c i (atDepth t c.r (i.val+1) i.isLt)
   openings.prod (anchors.prod steps)
 
-abbrev S₁ := Outer.RS.initial
-abbrev S₂ := Outer.RS.middle
+abbrev S₁ := Outer.First.schedule
+abbrev S₂ := Outer.Second.schedule
 abbrev S₃ := Outer.Third.schedule
 
 structure Plan where

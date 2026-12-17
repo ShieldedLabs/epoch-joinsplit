@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [lib]
+name = "phone_bench"
 path = "lib.rs"
 crate-type = ["staticlib"]
 

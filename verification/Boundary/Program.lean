@@ -4,7 +4,7 @@ import Ironwood.Online.Log
 The verifier can stop early. Missing answers never count as rejection
 or success in the replay lemmas. -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3
+namespace Ironwood.Boundary
 open DriftLab Outer.Family
 open scoped Classical
 variable {Q A B : Type} {O : Q → Type}
@@ -15,6 +15,7 @@ structure Check (O : Q → Type) (A : Type) where
 namespace Check
 
 def bind (x : Check O A) (f : A → Check O B) : Check O B :=
+  -- A failed check stops here. Only success can ask the next question.
   ⟨x.run.bind fun a => match a with
     | none => .done none
     | some y => (f y).run⟩
@@ -25,6 +26,7 @@ instance : Monad (Check O) where
   map f x := bind x (fun a => ⟨.done (some (f a))⟩)
 
 def require (p : Prop) [Decidable p] : Check O Unit :=
+  -- A successful guard returns () because only the decision matters.
   ⟨.done (if p then some () else none)⟩
 
 def need (a : Option A) : Check O A := ⟨.done a⟩
@@ -67,13 +69,12 @@ variable (l : Log O)
 end Check
 
 open Check
-abbrev Game := Check Online.Oracle
 
 def scope (c : Online.Context) {A : Type} : Algo (Online.Reply c) A → Algo Online.Oracle A
   | .done a => .done a
   | .query k f => .query ⟨c,k⟩ (fun a => scope c (f a))
 
-def atKey (c : Online.Context) (p : Check (Online.Reply c) A) : Game A := ⟨scope c p.run⟩
+def atKey (c : Online.Context) (p : Check (Online.Reply c) A) : Check Online.Oracle A := ⟨scope c p.run⟩
 
 theorem scope_replay (l : Online.Log) (c : Online.Context) (x : Algo (Online.Reply c) A) :
     (scope c x).replay l = x.replay (slice l c) := by
@@ -87,4 +88,4 @@ theorem scope_replay (l : Online.Log) (c : Online.Context) (x : Algo (Online.Rep
   unfold Pass atKey
   rw [scope_replay]
 
-end Ironwood.Boundary.RSM3
+end Ironwood.Boundary

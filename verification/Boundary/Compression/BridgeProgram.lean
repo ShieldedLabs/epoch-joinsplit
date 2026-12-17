@@ -13,10 +13,7 @@ set_option maxRecDepth 5500
 set_option synthInstance.maxSize 6000
 
 namespace Weights
-open Privacy.Mask
-export Ironwood.Privacy.Mask.Weights (linear order slot increasing)
-
-def place (w : Fin 2696 → GF128) : Composition.Word := scatter (w ∘ slot)
+export Ironwood.Privacy.Mask.Weights (linear order slot increasing place)
 
 end Weights
 

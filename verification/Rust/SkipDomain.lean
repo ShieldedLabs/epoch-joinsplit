@@ -79,23 +79,20 @@ theorem phi8_eq (v : U8) :
     · simp [phi8Aux, word, evalWord]
     · simp [word, evalWord]
 
-theorem lsbEquiv_testBit : ∀ (m : ℕ) (b : Fin m → Bool) (k : ℕ),
-    (lsbEquiv m b).val.testBit k = if h : k < m then b ⟨k, h⟩ else false
-  | 0, _, _ => by simp [lsbEquiv]
-  | m + 1, b, 0 => by
-    have h0 : (⟨0, Nat.zero_lt_succ m⟩ : Fin (m + 1)) = 0 := rfl
-    rw [dite_eq_left (Nat.zero_lt_succ m), h0]
-    change ((if b 0 then 1 else 0) + 2 * (lsbEquiv m (fun j => b j.succ)).val).testBit 0 = b 0
-    cases b 0 <;> simp [Nat.testBit_zero]
-  | m + 1, b, k + 1 => by
-    change ((if b 0 then 1 else 0) + 2 * (lsbEquiv m (fun j => b j.succ)).val).testBit (k + 1) = _
-    have hdiv : ((if b 0 then 1 else 0) + 2 * (lsbEquiv m (fun j => b j.succ)).val) / 2 =
-        (lsbEquiv m (fun j => b j.succ)).val := by
-      cases b 0 <;> (simp only [Bool.false_eq_true, ↓reduceIte]; omega)
-    rw [Nat.testBit_succ, hdiv, lsbEquiv_testBit m (fun j => b j.succ) k]
-    by_cases hk : k < m
-    · simp [hk, Nat.succ_lt_succ hk]
-    · simp [hk, show ¬(k + 1 < m + 1) by omega]
+theorem lsbEquiv_testBit (m : ℕ) (b : Fin m → Bool) (k : ℕ) :
+    (lsbEquiv m b).val.testBit k = if h : k < m then b ⟨k, h⟩ else false := by
+  rw [Nat.testBit_eq_decide_div_mod_eq]
+  split
+  · rename_i lt
+    have bit := congrArg (fun v => (v ⟨k,lt⟩).val)
+      (finFunctionFinEquiv.symm_apply_apply (fun i : Fin m => finTwoEquiv.symm (b i)))
+    change (lsbEquiv m b).val / 2^k % 2 = (finTwoEquiv.symm (b ⟨k,lt⟩)).val at bit
+    rw [bit]
+    cases b ⟨k,lt⟩ <;> rfl
+  · rename_i ge
+    have small := (lsbEquiv m b).isLt.trans_le (Nat.pow_le_pow_right (by decide) (le_of_not_gt ge))
+    rw [Nat.div_eq_of_lt small]
+    rfl
 
 theorem phi8_lane_gf64 (u : Fin 64) :
     phi8Aux u.val 8 = gf8ToGf64 (byteBasis.equivFun.symm (low ((lsbEquiv 6).symm u))) := by
@@ -119,7 +116,8 @@ theorem phi8_lane_gf64 (u : Fin 64) :
 
 theorem lane_eq (u : Fin 64) :
     LaneSkip.lane gf128Grid.nodes u = algebraMap GF64 GF128 (phi8Aux u.val 8) := by
-  rw [phi8_lane_gf64]
+  change laneValue ((lsbEquiv 6).symm u) = _
+  rw [phi8_lane_gf64, laneValue_eq]
   rfl
 
 theorem pair_eq_embed (a b c : GF64) :

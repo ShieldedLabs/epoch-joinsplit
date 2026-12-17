@@ -1,7 +1,7 @@
 import Privacy.Supported
 import Privacy.RSView
 
-/-! Link the RSM3 circuit and checked layout to the privacy sender.
+/-! Link the Recovery circuit and checked layout to the privacy sender.
 Trim only omitted witness pairs. Each mask is installed at its own
 marked slot, disjoint from every witness, pad and helper read. -/
 noncomputable section

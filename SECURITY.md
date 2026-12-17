@@ -24,7 +24,7 @@ assignment before the adversary runs. It charges errors to distinct trials
 in an ideal tagged experiment. A verifier accepting a serialized proof does
 not by itself supply the fixed assignment required by that theorem.
 
-In the [RSM3 experiment](verification/Boundary/Reference.lean) an adaptive
+In the [typed knowledge experiment](verification/Boundary/Reference.lean) an adaptive
 adversary submits 200 public bytes and typed prover messages. The verifier
 draws challenges from the same oracle, checks the openings and computes
 the final column. Lean proves that success supplies the replays needed
@@ -33,15 +33,17 @@ for extraction, including every interpretation of the inner pads.
 Structured trials bind the full statement in their keys. Merkle
 compression occupies a separate random domain. A masked inner key
 includes a function of possible pads. These are intermediate objects used in the
-[typed proof](docs/verification/rs-knowledge.md).
+[typed proof](docs/verification/knowledge.md).
 
 For a certified circuit and any fixed layout shared by verification
 and extraction, the probability of
 acceptance together with failure to recover a transfer opening those
 exact bytes is at most `q / 2^128 + 4 q (q + 1) / 2^256`. Count every
 oracle call, including retries and verification, in `q`. The
-[operation inventory](docs/verification/rs-knowledge.md) starts after
-verification and leaves solver costs to human review.
+[extractor bound](verification/Review/Knowledge.lean) is 2⁵⁴ abstract
+units under the [circuit model](verification/Review/Cost.lean), including
+decoder arithmetic. Verification and the one-time scan to index the
+compression log are separate. Each retained entry takes 256 trie edges.
 
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
 arbitrary proof bytes. The adversary, transcript and Merkle checks share one
@@ -57,7 +59,7 @@ The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
 public absorption, first entry binding, inner transcript, algebraic replay,
 bridge and final length check are connected. Successful execution from the outer stages
 through the terminal equation must match the Lean continuation and its
-history. The [review guide](docs/verification/rs-compression.md)
+history. The [review guide](docs/verification/compression.md)
 lists the unproved call sites and representation assumptions. This does
 not prove security for the concrete BLAKE3 function or compiled machine code.
 
@@ -73,13 +75,15 @@ bounds prior leaf queries and `b` bounds subsequent ones. With at most
 averages over fresh draws and does not cover adversarially chosen tapes.
 The sender can detect a dependent query sample. It does not compute
 the local ranks on the realized field draws. Check the
-[rank argument](docs/verification/rs-rank.md) and implementation mapping
+[rank argument](docs/verification/rank.md) and implementation mapping
 before relying on this bound. The theorem does not bound honest rejection.
 
-See the [typed](verification/AuditTyped.lean), [compression](verification/AuditCompression.lean)
-and [Rust](verification/AuditRust.lean) audits for the exact statements.
-The raw-compression privacy and completeness definitions in
-[Security.Recovery](lean/Security/Recovery.lean) remain targets.
+For the knowledge claim, run `./check review` after preparation and follow
+the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
+expands the internal construction for maintainers. See the
+[compression](verification/AuditCompression.lean) and [Rust](verification/AuditRust.lean)
+audits for the exact single-oracle statements. The raw-compression privacy
+and completeness definitions in [Security.Recovery](lean/Security/Recovery.lean) remain targets.
 
 The fixture spending key and deterministic regression seed are public test
 inputs. The example generates fresh proving randomness on each invocation.

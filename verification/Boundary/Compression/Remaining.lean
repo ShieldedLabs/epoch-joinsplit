@@ -114,7 +114,7 @@ theorem agreement {g : Context} {x : Public} {a : Frame} {bs : Sequence.Blocks}
       Verifier.Recovery.value a.x,Verifier.Recovery.value a.y⟩,Verifier.Recovery.value tr.a,
       Verifier.Recovery.value tr.d,Privacy.Mask.scatter (Verifier.Recovery.value ∘ tr.weights),
       Verifier.Recovery.value a.mu⟩ : Composition.Batch) = Crossing.v c g.table := by
-    rw [values]
+    rw [values,Crossing.v,Privacy.Mask.Weights.place_eq]
     simp only [tr,record,Verifier.Recovery.value,Equiv.symm_apply_apply]
     rfl
   have alphaEq : Verifier.Recovery.value tr.alpha = (Crossing.result c g.table).2 :=

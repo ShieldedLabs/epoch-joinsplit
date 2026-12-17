@@ -1,8 +1,8 @@
 import Checks
 import Ironwood.Outer.ReedSolomon
 
--- Keep the port list exact. Inspect the compiled import graph, including
--- private imports, without importing the application or other profiles.
+-- Check the compiled dependencies of the Reed–Solomon proof in isolation.
+-- Private imports count too.
 run_cmd do
   let expected ← IO.FS.lines "rs-modules.txt"
   let mut actual : Array String := #[]

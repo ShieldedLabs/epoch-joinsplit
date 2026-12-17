@@ -8,7 +8,7 @@ stop anywhere. Compare on one fixed table, starting from any consistent log.
 The extractor gets only the first-answer history, never the table.
 -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.Compression
+namespace Ironwood.Boundary.Compression
 open DriftLab Security
 open scoped BigOperators Classical
 set_option maxRecDepth 6000
@@ -75,4 +75,4 @@ theorem transfer {accepts : Accepts} {v : Verify} {e : Extractor} {u : Setup} {q
   · simp only [Function.uncurry]
     split <;> simp
 
-end Ironwood.Boundary.RSM3.Compression
+end Ironwood.Boundary.Compression

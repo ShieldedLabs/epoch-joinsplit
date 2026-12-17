@@ -60,14 +60,14 @@ def Receipt (t : InnerTape) (h : Online.Log) (s : Online.Stamp) (p : Online.Entr
     (block : FieldStream.Block) (u : Pads → Round st) :=
   (label block).2 ≠ 0xffffffffffffffff ∧
   ∃ (q : Round st) (x : st.Coins),
-    h.lookup (q.key u s p block) = some (Round.parse block q x) ∧
+    h.lookup (q.key u s p block) = some (Round.draw block q x) ∧
     ∀ w, Attempts.decode (Round.parse block (u w) x) = some (t.oracle (u w).query)
 
 theorem Receipt.follows (r : Receipt t h s p block u)
     (k : ∀ w, ClearCoins (u w).query → X) :
     Follows t h s p (fun w => .query (u w).query (fun y => .done (k w y))) [label block] := by
   obtain ⟨small,q,x,seen,passed⟩ := r
-  refine Plays.step (Round.hide block q u) (Round.parse block q x) (label block) seen
+  refine Plays.step (Round.hide block q u) (Round.draw block q x) (label block) seen
     (fun _ => rfl) (fun w => legal_round (u w) small)
     (fun w => t.oracle (u w).query) ?_ (fun w y => .done (k w y))
     (Plays.done (fun w => k w (t.oracle (u w).query)))

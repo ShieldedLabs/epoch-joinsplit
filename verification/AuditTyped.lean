@@ -2,15 +2,15 @@ import Checks
 import Boundary.Reference
 
 /-!
-# RSM3 knowledge review
+# Reference implementation audit
 
-Run ./check rs-knowledge. Read Reference.lean for the verifier, extraction
+For the knowledge claim, start with ./check review. For implementation details,
+run ./check reference. Read Reference.lean for the verifier, extraction
 algorithm and failure event. This audit expands the surrounding definitions
 that give the two statements their meaning. The import guard and axiom
 check below also cover the proofs that connect the verifier to replay.
 -/
 open Ironwood Ironwood.Boundary Ironwood.Outer Ironwood.Security
-open Ironwood.Boundary.RSM3
 
 #check Reference.knowledge_soundness
 #check Reference.extraction_cost
@@ -28,8 +28,11 @@ a work tag and an ordered sample of distinct positions in one call. -/
 #check DriftLab.Algo.expect.eq_2
 #print Online.Stamp
 #print Online.Context
+#print Online.family
 #print Online.Input
 #print Online.Reply
+#print Composition.Question
+#print Composition.Question.shape
 #print Composition.Masked
 #check InnerProof.schedule
 #check InnerProof.distinct
@@ -59,7 +62,7 @@ bytes and transfer conditions with the intended transaction rules. -/
 
 -- The schedule must include all the extra early observations and the
 -- 134-position terminal threshold. There are 27 + 5 terminal equations.
-example : [RS.initial, RS.middle, Third.schedule].map (fun s =>
+example : [First.schedule, Second.schedule, Third.schedule].map (fun s =>
     (s.logN,s.shape.m,s.shape.depth,s.queries,s.shape.anchors,s.shape.workBits,
       (List.range s.shape.depth).reverse.map s.shape.fresh,s.cutoff+1,s.width)) =
     [(20,16,4,56,2,12,[4,4,4,4],268407,197),
@@ -74,7 +77,7 @@ run_cmd do
     `Boundary.Packed, `Boundary.TransferInventory,
     `Boundary.TreeReads,
     `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
-    `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
+    `Boundary.VerifyInner, `Boundary.Authentication, `Boundary.Equations, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do
     if ((`Boundary).isPrefixOf n && !allowed.contains n) ||
         ((`Security).isPrefixOf n && n != `Security.Opening) ||

@@ -1,7 +1,7 @@
 # Fold dimensions for outer privacy
 
 Run `python3 benchmarks/offline-privacy/check.py` from the repository root.
-The check also runs as part of `./check rs-privacy`. It needs Python 3.10
+The check also runs as part of `./check privacy`. It needs Python 3.10
 or newer and uses no randomness or other dependencies.
 
 [Query.lean](../../verification/Privacy/Query.lean) explains the proof.

@@ -1,8 +1,8 @@
-# RSM3 privacy
+# Recovery JoinSplit privacy
 
 Start with [the Lean audit](../../verification/AuditPrivacy.lean).
 [Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
-alone. [RSM3.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
+alone. [Ironwood.Boundary.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
 the inner response and bridge.
 
 ## Guarantee
@@ -22,7 +22,7 @@ honest refusal probability.
 The model uses ideal indexed leaf hashing and an arbitrary deterministic
 parent function. Matching Rust to the model, including the concrete seed
 expansion, BLAKE3 and Fiat–Shamir, remains outside this result. The
-[knowledge bound](rs-knowledge.md) is separate.
+[knowledge bound](knowledge.md) is separate.
 
 ## Why three hidden values suffice
 
@@ -70,6 +70,6 @@ It never constructs the OOD or sumcheck rank systems. There is no
 verifier-side privacy check. Earlier mask layouts use a different
 parameter digest and incompatible proofs.
 
-After `./check prepare`, run `./check rs-placement`, `./check rs-privacy`
-and `./check rs-knowledge` for the placement, fixture, privacy audit and
+After `./check prepare`, run `./check placement`, `./check privacy`
+and `./check reference` for the placement, fixture, privacy audit and
 separate knowledge audit.

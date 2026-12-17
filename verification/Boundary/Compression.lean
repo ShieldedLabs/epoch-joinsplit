@@ -10,7 +10,7 @@ Only the verifier parses proof bytes. Extraction replays against the completed
 log to recover the three exits, then uses the typed proof's backward decoder.
 -/
 noncomputable section
-namespace Ironwood.Boundary.RSM3.Compression
+namespace Ironwood.Boundary.Compression
 open Security Simulator.Flow RecoveryJoinSplit
 open scoped Classical
 set_option maxRecDepth 6000
@@ -54,4 +54,4 @@ theorem extracts_iff (e : Extractor) (u : Setup) (x : Public) (π : Proof) (l : 
   · rintro ⟨s,t,_,encoded,found,valid⟩
     exact ⟨t,⟨s,encoded,valid⟩,found⟩
 
-end Ironwood.Boundary.RSM3.Compression
+end Ironwood.Boundary.Compression

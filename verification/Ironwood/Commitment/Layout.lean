@@ -5,7 +5,7 @@ public import Ironwood.Outer.Profile
 public import Mathlib.Data.BitVec
 import Mathlib.Tactic.FinCases
 
-/-! RSM3 uses little-endian lane indices and consecutive groups of four
+/-! Recovery uses little-endian lane indices and consecutive groups of four
 field elements in the same quadratic basis as the inner proof. -/
 
 @[expose] public section
@@ -24,10 +24,8 @@ def quad : (Fin 4 → Word) ≃ Block where
 
 /-- Coefficients of 1 and Y, each encoded by the coding library's word bijection. -/
 def halves : GF128 ≃ (Fin 2 → Fin (2^64)) :=
-  let dim : gf128QuadPowerBasis.dim = 2 := by
-    rw [gf128QuadPowerBasis, AdjoinRoot.powerBasis_dim, monbijouQuadPoly_monic_and_deg.2]
   gf128QuadPowerBasis.basis.equivFun.toEquiv.trans
-    ((finCongr dim).arrowCongr Ironwood.Coding.First.wordEquiv.symm)
+    ((finCongr dim2).arrowCongr Ironwood.Coding.First.wordEquiv.symm)
 
 /-- The constant coefficient occupies the low 64 bits. -/
 def bits : GF128 ≃ Word :=

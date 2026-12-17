@@ -1,35 +1,9 @@
 # Epoch and Hinoki on Recovery JoinSplit
 
-[View Epoch vs. Hinoki](current/Epoch-vs-Hinoki.pdf) · [Current data and methods](current/README.md)
-
-The current comparison runs Fast and Compact on the merged Epoch
-implementation against Hinoki with Suyash’s Halo 2 fork. For these slides
-use `current-fast`, `current-compact` and `hinoki`. The runner keeps the
-live Epoch schedule available as `rsm3`, the measured standard as `rsm2` and the earlier schedules as
-`fast`, `compact` and `default`.
-
-## Earlier measurements
-
-[View the 12-slide PDF](Epoch-benchmarks.pdf) · [Profile summaries](summary.csv) · [Worker medians](measurements.csv) · [Individual launches](runs.csv)
-
-On 16 December 2026 we measured one Recovery JoinSplit per fresh process
-on an iPhone 16 and a MacBook Air M4. The slides compare Epoch Fast and
-Compact with Hinoki, with the two devices together for each profile.
-The runner and CSVs retain the measured RSM1 parameters as `default`.
-Reproducing `default`, `fast` and `compact` requires [the measured source](https://github.com/ShieldedLabs/epoch-joinsplit/tree/621562a2937939814017682dd7b204318a342828)
-in local Git history.
-The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
-cover proving and verification after preparation.
-
-On 17 December 2026 we added a MacBook Pro M4 Pro and a Galaxy S23, measured
-with the same runner at [`7d9a586`](https://github.com/ShieldedLabs/epoch-joinsplit/tree/7d9a586f).
-Their rows are in the three CSVs. The slides do not include them.
-
-Fast and Compact are experimental parameter choices for the same circuit.
-The [runner](reproduce.py) stages each profile under `target/`, with separate
-proof identifiers and transcript domains. The results compare implementations
-and do not establish equivalent security guarantees. See the
-[verification boundary](../../SECURITY.md).
+Choose `epoch` to benchmark this checkout or `hinoki` for the pinned
+Orchard implementation. The [runner](reproduce.py) measures one system
+at a time. See the [verification boundary](../../SECURITY.md) for the
+assumptions behind the Epoch results.
 
 ## Getting Hinoki
 
@@ -45,27 +19,10 @@ locks. Git and Cargo cache the upstream sources outside the tracked files.
 | [suyash67/halo2](https://github.com/suyash67/halo2), the default | `9a210b2287e187a3700e2582fe8e87203807939c` |
 | [zcash/halo2](https://github.com/zcash/halo2), with `--halo2 upstream` | `687299c0d0002c7cc9521eb68eef061ad8ff9f05` |
 
-Both wrappers build `RecoveryBenchmarkFixture` during preparation. The
+The Hinoki wrappers build `RecoveryBenchmarkFixture` during preparation. The
 [fixture check](check_public.inc) compares all 200 public input bytes with
-[Epoch's fixture](../../fixtures/recovery/README.md) on both platforms.
+[Epoch's fixture](../../fixtures/recovery/README.md) on each platform.
 The wrappers call `prove()`, `to_bytes()` and `decode_and_verify()` upstream.
-
-## Hinoki preparation and binary projection
-
-The default Halo 2 is [suyash67/halo2 `hinoki-prep-time-bench`](https://github.com/suyash67/halo2/tree/hinoki-prep-time-bench)
-at [`9a210b22`](https://github.com/suyash67/halo2/commit/9a210b2287e187a3700e2582fe8e87203807939c).
-It includes [parallel binary projection](https://github.com/suyash67/halo2/pull/1)
-in both proving and verification. The Mac and iPhone runners use this revision
-by default.
-
-The earlier revision [`f5845a36`](https://github.com/suyash67/halo2/commit/f5845a3629684da9c42d12d90ed76ec8c0e817de)
-shortened key construction while preserving the key digest. On a MacBook Pro
-M4 Pro at eight workers, preparation took about 6.9 s with the Zcash pin
-and 1.6 s with that earlier fork revision.
-
-The earlier slides used the Zcash pin on the MacBook Air and iPhone. Add
-`--halo2 upstream` to a `hinoki` command to reproduce them. The MacBook Pro
-and Galaxy S23 rows use the fork.
 
 ## Run on a Mac
 
@@ -83,7 +40,7 @@ The script writes CSV to standard output and build messages to standard error.
 ```sh
 ./check prepare
 mkdir -p target/results
-for profile in current-fast current-compact hinoki; do
+for profile in epoch hinoki; do
   python3 benchmarks/comparison/reproduce.py mac "$profile" --repeats 5 > "target/results/$profile.csv"
 done
 ```
@@ -92,7 +49,7 @@ Without `--repeats`, the Mac sweep runs five launches per worker count
 for Epoch and three for Hinoki at 1, 4, 6, 8 and 10 workers. For a quicker check, add
 `--workers 1 8 --repeats 1`. The release build uses the native CPU, thin
 LTO and one code generation unit. The commands above group launches by
-profile. The measured Mac sweep alternated Fast and Compact and varied worker order.
+profile.
 Run on an otherwise idle machine when comparing small changes.
 
 ## Run on an iPhone
@@ -104,7 +61,7 @@ previous benchmark app with that identifier.
 
 ```sh
 rustup target add aarch64-apple-ios
-for profile in current-fast current-compact hinoki; do
+for profile in epoch hinoki; do
   python3 benchmarks/comparison/reproduce.py iphone "$profile" --repeats 5 \
     --device "$DEVICE" --bundle "$BUNDLE" --team "$TEAM"
 done
@@ -127,7 +84,7 @@ lowers the CPU frequency limits.
 rustup target add aarch64-linux-android
 export ANDROID_NDK_HOME=/path/to/ndk
 mkdir -p target/results
-for profile in fast hinoki compact default; do
+for profile in epoch hinoki; do
   python3 benchmarks/comparison/reproduce.py android "$profile" > "target/results/$profile.csv"
 done
 ```
@@ -149,12 +106,8 @@ Galaxy S23. Change `ANDROID_CPU` in the runner for another phone. Afterwards,
 
 ## Timing boundaries
 
-The current Epoch runner uses one pool for the entire session. The decoder
-reads the circuit on a pool worker. The archived Epoch profiles (`default`,
-`fast`, `compact`) retain their measured loader and wrappers. Their worker
-counts describe the Rayon pool. A separate reader thread also hashed the
-circuit at one and two workers. Keep that difference in mind when comparing
-preparation times with the current implementation.
+Epoch uses one worker pool for preparation, proving and verification.
+The decoder reads the circuit on a pool worker.
 
 - **Preparation** starts before worker pool creation. Epoch loads and checks
   the 388 MB precompiled circuit, compiles operands and prepares the key.
@@ -175,46 +128,11 @@ preparation times with the current implementation.
   the same with the peak resident set size, which also counts file-backed
   pages and is not a physical footprint. One MB is 1,000,000 bytes.
 
-## Earlier phase timings and loader experiments
+## Earlier measurements
 
-The runner above measures whole calls. The [phase means](phases.csv) and
-[individual phase trials](phase-trials.csv) come from instrumented builds.
-The means use five launches per profile at six workers on iPhone and eight
-on Mac, so the parts add to the totals up to rounding. Epoch uses the same
-launches as the worker charts at those counts. The updated Epoch runs use
-the merged parallel loader and the repeated-frame optimization in the
-[verifier](../../src/frobenius/evaluate.rs). We retained the Hinoki worker
-sweep and its separate instrumented trials from the same day.
+[Four-slide comparison and data](current/README.md) · [Earlier slides](Epoch-benchmarks.pdf) · [Summaries](summary.csv) · [Worker medians](measurements.csv) · [Individual launches](runs.csv)
 
-The initial commitment includes the first encoding and tree. Later
-commitments count toward the outer proof. Hinoki's inner proof includes
-the reductions that form its opening claim. The outer proof times BEEP.
-For verification, circuit evaluation covers Epoch's final equation or
-Hinoki's Pallas projection, bit weights and binary projection. The remaining
-time includes parsing, dispatch and cleanup.
-
-Hinoki's [binary projection](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_proofs/src/plonk/hinoki/proof/reductions/binary_sumcheck.rs#L324-L440)
-rewrites the terminal binary sumcheck claims as a linear claim on the
-committed witness bits. It accumulates coefficients from 1,049,872 gates,
-substitutes 650,612 derived expressions in reverse order and maps the
-coefficients to packed addresses. The weights depend on transcript
-challenges, so verification pays this cost even with a prepared key.
-The [opening verifier](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_proofs/src/plonk/hinoki/pcs/mod.rs#L332-L357)
-then batches this claim with the arithmetic claim before ring switching
-and BEEP verification.
-
-The projection timer covers construction of the bit coefficients. It
-starts after the mask calculation and stops before the mask weights are
-attached. The separate [ring switch](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_proofs/src/plonk/hinoki/pcs/ring_switch/mod.rs#L25-L72)
-timer includes the bit sumcheck, trace packing and assembly of the packed
-claim. On both devices that took about 2.58 ms, compared with roughly
-51 ms for the binary projection.
-
-The [loader comparison](loader-scaling.csv) and [trials](loader-trials.csv)
-isolate the shared circuit loader before and after the change in
-[PR #2](https://github.com/ShieldedLabs/epoch-joinsplit/pull/2)
-(`cf2c0ba` and `83ccf74`). The iPhone loader timer includes pool creation.
-The Mac pool is already running. The [decoding comparison](cutoff.csv) uses
-[paired trials](cutoff-trials.csv) with the same pool and varied order.
-Each percentage is the median of per-pair changes. Negative changes mean
-the candidate finished faster.
+These measurements cover previous experimental schedules. For their
+commands and hardware details, use the [archived instructions](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/README.md)
+and [runner](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/reproduce.py).
+The current runner uses a single Recovery schedule.

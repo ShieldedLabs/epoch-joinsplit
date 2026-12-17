@@ -6,26 +6,18 @@ import json
 import statistics
 import sys
 from pathlib import Path
-from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 WORKERS = (1, 4, 8)
 BLOCKS = ("first", "repeat1", "repeat2")
 ROOT = HERE.parent.parent
 DIGEST = (ROOT / "fixtures/recovery/kernel.blake3").read_text().strip()
+WIRE = "RSM3"
+PROTOCOL = "epoch-joinsplit/rs-query/v1"
+MAX_PROOF_BYTES = 83_564
 
 
-class Profile(NamedTuple):
-    wire: str
-    protocol: str
-    setup: str
-    maximum: int
-
-
-RS = Profile("RSM3", "epoch-joinsplit/rs-query/v1", "none", 83564)
-
-
-def read(path, profile=RS):
+def read(path):
     data = json.loads(path.read_text())
     if (
         data["status"] != "verified"
@@ -35,26 +27,25 @@ def read(path, profile=RS):
         raise ValueError(f"invalid proof, low power mode or verifier count in {path}")
     series = data["series"]
     if (
-        series.get("wire") != profile.wire
-        or series.get("protocol") != profile.protocol
-        or series.get("setup") != profile.setup
+        series.get("wire") != WIRE
+        or series.get("protocol") != PROTOCOL
+        or series.get("setup") != "none"
         or series.get("digest") != DIGEST
     ):
         raise ValueError(f"missing or incompatible protocol, setup or kernel in {path}")
     return data
 
 
-def summaries(directory, profile=RS):
-    case = profile.wire.lower()
+def summaries(directory):
     ids = set()
     reference = None
     for workers in WORKERS:
         samples = []
         for block in BLOCKS:
-            path = directory / block / f"{case}@1-{workers}.json"
+            path = directory / block / f"epoch@1-{workers}.json"
             if block != "first" and not path.parent.exists():
                 continue
-            data = read(path, profile)
+            data = read(path)
             series = data["series"]
             (sample,) = series["samples"]
             device = tuple(data[k] for k in ("os", "model", "logical_cpus"))
@@ -64,8 +55,8 @@ def summaries(directory, profile=RS):
                 device == reference
                 and series["workers"] == data["workers"] == workers
                 and data["run_id"] not in ids
-                and data["case"] == f"{case}@1"
-                and series["case"] == case
+                and data["case"] == "epoch@1"
+                and series["case"] == "epoch"
                 and series["kernel"] == "recovery.iwk"
                 and series["blowups"] == [16, 64, 1024]
                 and sample["sample"] == 1
@@ -73,7 +64,7 @@ def summaries(directory, profile=RS):
                 < sample["bytes"]
                 == data["bytes"]
                 <= sample["max_bytes"]
-                == profile.maximum
+                == MAX_PROOF_BYTES
                 and 0 < series["proof_sampled_bytes"] <= sample["peak_prove_bytes"]
                 and sample["peak_verified_bytes"] >= sample["peak_prove_bytes"]
                 and sample["prove_ms"] > 0
@@ -91,17 +82,17 @@ def summaries(directory, profile=RS):
             ),
             max(s["peak_prove_bytes"] for s in samples),
             sum(bool(s["thermal_before"] or s["thermal_after"]) for s in samples),
-            profile.wire,
-            profile.protocol,
+            WIRE,
+            PROTOCOL,
             DIGEST,
-            profile.setup,
+            "none",
             *reference,
         ]
 
 
-def report(directory, profile=RS):
+def report(directory):
     # Validate the entire sweep before publishing any measurements.
-    records = list(summaries(directory, profile))
+    records = list(summaries(directory))
     writer = csv.writer(sys.stdout)
     writer.writerow(
         [
@@ -128,4 +119,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "target/new-runs")
     args = parser.parse_args()
-    report(args.output, RS)
+    report(args.output)

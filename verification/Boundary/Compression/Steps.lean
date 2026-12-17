@@ -41,7 +41,7 @@ theorem StepReads.live (I : Circuit) {msg : Msg n} {y : Fin n → GF128}
     (same : ∀ w, (x w).y = y)
     (k : (Pads → State 0) → Msg n → Msg n → Flow)
     (pos : Live g cv (steps g.stamp g.pin n x pad k)) :
-    let m := fun w => combinePairs n msg (pad w)
+    let m := fun w => combine n msg (pad w)
     Sequence.sc t g.ideal g.stamp g.pin bs n x m ∧
     Live g (tail g.table bs n cv) (k (fun w => t.last I n (x w) (m w)) msg
       (t.sc n (x zeroPads) (m zeroPads))) := by
@@ -55,7 +55,7 @@ theorem StepReads.live (I : Circuit) {msg : Msg n} {y : Fin n → GF128}
     subst v
     have fixed : ∀ w, (x w).y = (x zeroPads).y := fun w => (same w).trans (same zeroPads).symm
     rw [steps,dite_eq_left fixed] at pos
-    let m := fun w => combinePairs (n+1) (pair (bs n),msg) (pad w)
+    let m := fun w => combine (n+1) (pair (bs n),msg) (pad w)
     have pass : Pass t g.table (bs n) (stepKey x pad (bs n)) :=
       ok.step (t := t) (fun w => (x w,(m w).1)) (fun w => congrFun (same w) 0)
     obtain ⟨receipt,after⟩ := pos.trial ok.log pass

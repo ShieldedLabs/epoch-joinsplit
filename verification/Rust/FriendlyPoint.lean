@@ -13,24 +13,6 @@ open scoped Classical
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000
 
-private theorem friendly_unit (i : Fin 7) : 1 + monbijouFriendlyGen i ≠ 0 := by
-  intro h0
-  have hpt : monbijouFriendlyPt i = 0 := by simp [monbijouFriendlyPt, h0]
-  let b : Fin 7 → Bool := fun j => decide (j = i)
-  have hbasis : DriftLab.Binary.basis monbijouFriendlyPt b = 0 := by
-    unfold DriftLab.Binary.basis
-    refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
-    simp [b, hpt]
-  let f : (Fin 7 → Bool) → Bool := fun m => decide (m = b)
-  have hsum : (∑ m : Fin 7 → Bool, DriftLab.Binary.basis monbijouFriendlyPt m *
-      DriftLab.R1CS.bit (f m)) = 0 := by
-    refine Finset.sum_eq_zero fun m _ => ?_
-    by_cases hm : m = b
-    · subst hm; simp [hbasis]
-    · simp [f, hm, DriftLab.R1CS.bit]
-  have hf := monbijouFriendlyPt_linIndep f hsum b
-  simp [f] at hf
-
 private theorem gen_array_eq :
     let a1 := ALPHA_8
     ∀ {a2 a4 i0 i1 i2 : U64},
@@ -107,7 +89,7 @@ theorem friendly_coords_eq :
       simp only [F128.ONE, bind_ok, xor_eq]
       apply WP.spec_bind (inv_eq (1 + gk))
       intro o ho
-      have hne : 1 + gk ≠ 0 := hgk_eq ▸ friendly_unit ⟨k.val, hk7⟩
+      have hne : 1 + gk ≠ 0 := hgk_eq ▸ generator_unit ⟨k.val, hk7⟩
       rw [ite_eq_right hne] at ho
       subst ho
       have hexp : core.option.Option.expect (some (1 + gk)⁻¹) (toStr "1 + g_k != 0") =
@@ -125,7 +107,7 @@ theorem friendly_coords_eq :
       · have hj_eq : j = ⟨k.val, hk7⟩ := Fin.ext heq
         subst hj_eq
         rw [List.getElem?_set_self (by scalar_tac), hprod, hgk_eq]
-        exact congrArg some (div_eq_mul_inv _ _).symm
+        rw [friendly_eq, div_eq_mul_inv]
     · have hk7 : k.val = 7 := by scalar_tac
       apply (WP.spec_ok _).mpr
       apply List.ext_getElem

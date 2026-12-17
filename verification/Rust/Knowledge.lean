@@ -14,7 +14,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.codec
-open Ironwood.Boundary Ironwood.Boundary.RSM3.Compression
+open Ironwood.Boundary Ironwood.Boundary.Compression
 open Ironwood.Boundary.Simulator.Flow EntryCodec
 open scoped Classical
 set_option maxRecDepth 6000

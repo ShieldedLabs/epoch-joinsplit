@@ -26,7 +26,9 @@ def foldVerifier {D : Type} (O : D → Type) (q : Shape) : (n : ℕ) →
   | 0, x, _ => .done x
   | n+1, x, m =>
     let a := m.1.toHeader.packet
+    -- Draw probe points after seeing the header a.
     .query (.probes x a m.1.origin) fun p =>
+    -- Bind the claimed endpoint values before drawing the fold challenge.
     .query (.close x a m.1.origin p m.1.endpoints m.1.nonce) fun c =>
     foldVerifier O q n (advance x a p m.1.endpoints c) m.2
 
