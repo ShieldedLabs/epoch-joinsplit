@@ -4,7 +4,6 @@
 
 pub(crate) mod algebra;
 pub(crate) mod evaluate;
-mod factored;
 mod profile;
 
 use crate::eq::{eq_range, eq_table, eq_table_scaled};
@@ -13,9 +12,8 @@ use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
 use crate::r1cs::circuit::{CircuitLayout, Port};
 use algebra::{
-    FrobTables, encode_omega, subset_sum_6b_pairs, switch_basis, tower_poly_mul, tower_poly_mul_adj,
+    FrobTables, bit_sums, encode_omega, switch_basis, tower_poly_mul, tower_poly_mul_adj,
 };
-use factored::prepare_factored_slice;
 use profile::LaneContext;
 use rayon::prelude::*;
 
@@ -318,7 +316,19 @@ pub(crate) fn prepare_frobenius(
             let pair = |f: usize, p: usize| witness.values[base_m + f * stride_m + p];
             if m_invs >= FACTORED_MIN {
                 let mut tiles = frame.into_active_words();
-                let part = prepare_factored_slice(ft, pair, &alpha, &mut tiles);
+                let mut part = [F128::ZERO; 128];
+                for batch in tiles.chunks_mut(4) {
+                    let sums = bit_sums(alpha.iter().enumerate().map(|(f, &a)| {
+                        let words: [F128; 4] = std::array::from_fn(|i| {
+                            batch.get(i).map_or(F128::ZERO, |t| pair(f, t.0))
+                        });
+                        (a, words)
+                    }));
+                    for ((_, tile), sum) in batch.iter_mut().zip(&sums) {
+                        *tile = ft.dual_bit_columns(tile);
+                        part = xor_columns(part, tower_poly_mul(sum, tile));
+                    }
+                }
                 return (prof, alpha, part, tiles);
             }
 
@@ -391,9 +401,7 @@ pub(crate) fn prepare_frobenius(
             let h_lane = ft.dual_bit_columns(&profile);
             let sums = active_weights
                 .par_chunks(4096)
-                .map(|chunk| {
-                    subset_sum_6b_pairs(chunk.iter().map(|&(m, wt)| (wt, witness.pair(m))))
-                })
+                .map(|chunk| bit_sums(chunk.iter().map(|&(m, wt)| (wt, [witness.pair(m)])))[0])
                 .reduce_with(xor_columns)
                 .expect("nonempty channel");
             Some((
