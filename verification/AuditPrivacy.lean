@@ -101,8 +101,9 @@ from the next fold. All these decisions use public data alone.
 **Fold certificates.** Read the argument next to Query.Certificate.
 For each position pattern accepted by src/outer/query.rs, check the
 encoder identities, pairing updates and the local linear systems.
-For every omitted reading check Links on all words. Check three
-facts per fold.
+For each omitted reading check Covered on the two RS encoders and
+the sampled positions. Lean proves replay through both links for
+every word and all allowed fold challenges. Check three facts per fold.
 
 * Pivots.recover identifies one fresh coin per input coordinate.
 * Pencils.isolate leaves a nonzero two-by-two determinant after
@@ -125,6 +126,7 @@ the construction of a certificate from their results.
 #print Crossing.deficient
 #print Offline.Encoders
 #check Offline.Encoders.ordered
+#print Offline.Covered
 #print Offline.Links
 #print Offline.Equations
 
@@ -162,6 +164,13 @@ checked placement supplies the required bridge equation.
 #check PublicTape.joint
 #check Plan.dense
 
+/-! **Optional development test.** Freeze one public tape. If containment
+fails, a uniform claim-preserving difference is reproducible with probability
+at most 2⁻¹²⁸. The Rust sample uses pseudorandom differences and checks exact
+matches. This lemma concerns only the fixed tape and the linear model.
+Neither the test nor this lemma supplies the fold certificates above. -/
+#check Plan.falsePass
+
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
     if (`Drift.LinearZK).isPrefixOf n || n == `Drift.Core.MerkleHiding then
@@ -171,7 +180,7 @@ run_cmd auditAxioms [
   ``Ironwood.Boundary.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
   ``Stage.opened_known, ``Stage.visible_eq,
-  ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
+  ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Pivots.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,

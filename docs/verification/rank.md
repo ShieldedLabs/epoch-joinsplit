@@ -61,17 +61,28 @@ coefficients. [Backwards.lean](../../verification/Privacy/Backwards.lean)
 derives uniformity and the global solution from those equations.
 [Minor.lean](../../verification/Privacy/Minor.lean) derives the ordinary
 and doubled minors. The [offline calculation](../../benchmarks/offline-privacy/README.md)
-checks dimensions and leading indices deterministically. There are no
-preprocessing trials or statistical confidence parameters.
+checks dimensions and leading indices deterministically. The bound above
+uses no empirical rank estimate.
 
 The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
 terminal reconstruction and [query positions](../../src/outer/query.rs).
 It skips a rank constraint when the next stage opens a full band of
 positions that determines the inherited reading. The proof still carries
-the reading. The [replay theorem](../../verification/Privacy/Replay.lean)
-recovers omitted constraints backwards from the terminal stage under
-the `Links` hypothesis. Checking that the Rust selection satisfies
-`Links` for every accepted pattern remains part of the human review.
+the reading. The verifier processes 56, 38 and 11 queries. Only the
+multiproof path lengths depend on subtree sharing. The [replay theorem](../../verification/Privacy/Replay.lean)
+derives recovery across both boundaries from `Covered`. This local
+identity says that if all newly sampled lanes vanish, so does the old
+evaluation of the same coefficients. It involves only the encoders,
+the coefficient split and the sampled positions. Checking that the
+Rust selection implies this identity remains part of the human review.
+
+For independent uniform position sets the chance that the shortcut
+applies anywhere is at most 1.027 per million. For a band of size
+`h`, multiply the expected number of old hits `k·w·h/N` by the chance
+`choose(j,h)/choose(M,h)` of opening the entire band. Here `k` of `N`
+positions are old, `j` of `M` are new and `w` is the new width. Sum
+over sizes 1, 1, 2, 4, … up to `j` and over both boundaries. This bounds
+use of the shortcut. Other position and field checks can still refuse.
 
 The sender never constructs the OOD or sumcheck rank systems. There is no
 verifier-side privacy check. Earlier mask layouts use a different
@@ -80,3 +91,40 @@ parameter digest and incompatible proofs.
 After `./check prepare`, run `./check placement`, `./check privacy`
 and `./check reference` for the placement, fixture, privacy audit and
 separate knowledge audit.
+
+## Sampling the Rust sender
+
+After `./check prepare`, run `./check privacy-sample`. Replay a run with
+`JOINSPLIT_AUDIT_SEED=<printed hex> ./check privacy-sample`. All sampling
+and large matrix operations live in test builds.
+
+* [Placement](../../src/composition/recovery.rs) uses the pinned witness
+  with fresh pads and masks. The test derives every mask address from
+  the odd prefixes and terminal slots, checks its seed stream value
+  after placement and checks that the bridge claim ignores it.
+  Separately, `./check placement` sends a deterministic address table
+  to [Lean](../../verification/CheckPlacement.lean).
+* The [sample](../../src/outer/privacy_audit.rs) freezes the public coins,
+  once with ordinary positions and once with forced overlaps at both
+  boundaries. It runs the outer sender with a random difference adjusted
+  in one coordinate to preserve the claim. It solves for 2,696 mask
+  coefficients and runs the sender again. The two executions must agree
+  on all 2,248 transmitted fields, every full opened leaf and the entire
+  terminal word. Changing one solved mask must break equality.
+* Three more solutions leave these observations unchanged. The actual
+  encoder checks that their effects on the three selected lanes form a
+  nonsingular diagonal matrix at **every** unopened address. The forced
+  case also requires the solver to reject a change to one covered
+  opening with every other opening fixed.
+
+[Plan.falsePass](../../verification/Privacy/Coverage.lean) proves a
+conditional sampling guarantee. If containment fails on one fixed tape,
+a separating functional kills every mask but varies on the claim kernel.
+A uniform difference lands in its zero set with probability at most
+2⁻¹²⁸. Repetitions on that same tape with independent uniform differences
+multiply this bound. A new tape tests a different claim about the map.
+
+The Rust experiment uses pseudorandom streams and bypasses Fiat–Shamir
+absorption and grinding. The lemma gives no frequency estimate for bad
+tapes, implementation errors or refusals. Samples do not construct
+`Query.Certificate` or establish the distribution of production coins.

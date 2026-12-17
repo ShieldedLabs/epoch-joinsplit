@@ -111,10 +111,17 @@ pub(super) fn read_fold_coins(
 pub(crate) struct Exchange {
     pub channel: ChainedChannel,
     pub wire: Vec<u8>,
+    #[cfg(test)]
+    pub(crate) audit: Option<super::privacy_audit::Trace>,
 }
 
 impl Exchange {
     pub fn fields(&mut self, values: &[F128]) {
+        #[cfg(test)]
+        if let Some(trace) = &mut self.audit {
+            trace.fields.extend_from_slice(values);
+            return;
+        }
         for &x in values {
             push_f128(&mut self.wire, x);
         }
@@ -122,6 +129,10 @@ impl Exchange {
     }
 
     pub fn digest(&mut self, d: Digest) {
+        #[cfg(test)]
+        if self.audit.is_some() {
+            return;
+        }
         self.wire.extend_from_slice(&d);
         self.channel.observe_digest(&d);
     }
@@ -147,6 +158,10 @@ impl Exchange {
         width: usize,
         bound: u64,
     ) -> Result<Vec<F128>, String> {
+        #[cfg(test)]
+        if self.audit.is_some() {
+            return Ok(self.channel.verify_and_sample_vec(0, 0, count).unwrap());
+        }
         let (nonce, v) = self
             .channel
             .sample_filtered_vec_with_pow(bits, bound, count, |_| true)
@@ -156,6 +171,10 @@ impl Exchange {
     }
 
     pub fn positions(&mut self, s: Stage) -> Result<Vec<usize>, String> {
+        #[cfg(test)]
+        if let Some(trace) = &self.audit {
+            return Ok(trace.positions(s));
+        }
         // Each profile permits at most 64 draws per nonce, including duplicates.
         // Three words fit in counter zero and eight more blocks suffice.
         let sample =
@@ -194,6 +213,7 @@ mod tests {
         let mut write = Exchange {
             channel,
             wire: Vec::new(),
+            audit: None,
         };
         assert_eq!(write.positions(stage).unwrap_err(), "query space exhausted");
         assert_eq!(write.channel, channel);
@@ -230,6 +250,7 @@ mod tests {
             let mut io = Exchange {
                 channel: channel(),
                 wire: Vec::new(),
+                audit: None,
             };
             let sent = io.fold_coins(stage, 1).unwrap();
             assert!(u64::from(u32::from_le_bytes(io.wire[..].try_into().unwrap())) < limit);

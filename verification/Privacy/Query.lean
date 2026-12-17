@@ -139,8 +139,10 @@ terminal word is a direct coordinate. This gives Steps.later.
 
 For each stage boundary keep every wire coordinate except the folded
 readings at addresses x for which covered(x / w, ys) holds. Here w
-is the width of the new stage and ys lists its openings. Check Links
-on all words. At zero only the constant basis element contributes.
+is the width of the new stage and ys lists its openings. Check Covered
+on the split column, independently of the four previous fold coins.
+Equations.replay proves that the folded link reads exactly this column.
+At zero only the constant basis element contributes.
 On [h,2h) for h a power of two, the highest active basis coordinate
 is one and higher coordinates vanish. The h new openings span the
 readings in this band by interpolation on the h low basis elements.

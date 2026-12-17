@@ -56,7 +56,9 @@ experiments and identifies the human assumptions. The prover uses 2,696
 masks and checks only [query positions](src/outer/query.rs) for rank.
 The [offline calculation](benchmarks/offline-privacy/check.py) checks the
 dimensions and leading indices of the other equations. The [argument joining them](verification/Privacy/Query.lean)
-requires human review. Knowledge and privacy use the same placement.
+requires human review. The optional [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
+checks the field disclosures and hidden leaves on individual challenge tapes.
+Knowledge and privacy use the same placement.
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
@@ -71,8 +73,9 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check reference` | For maintainers, audits the reference implementation behind the knowledge theorem. |
 | `./check compression` | Audits the single-oracle byte verifier, extractor and implementation transfer theorem. |
 | `./check rust` | Regenerates the Rust translation, checks correspondence lemmas and audits the conditional bound. Requires [Charon and Aeneas](docs/verification/compression.md). |
-| `./check placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
-| `./check privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
+| `./check placement` | Exports one Rust allocation and checks its addresses in Lean against the pinned circuit and mask layout. Run after preparation. |
+| `./check privacy` | Audits the conditional ideal privacy theorem, fold dimensions, query checks and fixture replay after preparation. |
+| `./check privacy-sample` | Samples two tapes and solves for matching masks and three independent hidden changes. Run after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the Recovery schedule and calculates wire costs with Python 3. |

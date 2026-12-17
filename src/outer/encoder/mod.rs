@@ -85,6 +85,18 @@ impl Encoder {
         );
     }
 
+    #[cfg(test)]
+    pub(super) fn visit_leaves(&self, msg: &[F128], mut visit: impl FnMut(usize, &[F128])) {
+        let block = self.block_leaves();
+        let mut buf = vec![F128::ZERO; block * self.shape.width()];
+        for pos in (0..self.shape.n()).step_by(block) {
+            self.encode_block(msg, pos, &mut buf);
+            for (i, leaf) in buf.chunks_exact(self.shape.width()).enumerate() {
+                visit(pos + i, leaf);
+            }
+        }
+    }
+
     pub fn commit(&self, msg: &[F128]) -> Commitment {
         let width = self.shape.width();
         assert_eq!(msg.len(), width * self.shape.k);
