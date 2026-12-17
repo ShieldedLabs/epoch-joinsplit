@@ -232,6 +232,16 @@ Given the schedule, path, root, prior message and aligned input,
   The retained link stores the split index and reuses the draw allocation.
   No prefix is moved or copied. The terminal transpose must use the suffix
   starting at that index.
+* [Stages.lean](../../verification/Rust/Stages.lean) decomposes a successful
+  translated `Key::verify_stages` call on a configured key. The driver
+  uses encoders 0, 1 and 2 in order, with two transitions and a final
+  disclosure. [Transition.lean](../../verification/Rust/Transition.lean)
+  proves the correspondence for each nonterminal transition from a
+  matching entry and reader state, given the stage descriptors and
+  capacity bounds. It follows the folds, next entry, Merkle opening and
+  weight draw through the update of the deferred target and link.
+  The next entry is ready for the following stage with the same
+  compression history as the Lean game.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical
@@ -257,6 +267,8 @@ Given the schedule, path, root, prior message and aligned input,
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.
 The sibling slice borrows the original proof buffer throughout.
+The terminal solver uses indexed loops and a separate pivot elimination
+function so the translation exposes its arithmetic and slice updates.
 
 ### Outstanding obligations
 
@@ -268,8 +280,8 @@ The sibling slice borrows the original proof buffer throughout.
   Translating the top-level function must also justify that decomposition.
   In particular, each nonterminal stage appends one link. The terminal
   loop retrieves encoders by insertion order to avoid carrying borrowed
-  encoders through the fold. The stage loop proof must establish that
-  each index selects the encoder used for its opening.
+  encoders through the fold. The terminal proof must match
+  each index to the encoder used for the opening in the driver.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
@@ -287,8 +299,10 @@ The sibling slice borrows the original proof buffer throughout.
   and byte-table lookup. The external definitions also model Rust's
   `Option` propagation, splitting a slice into its first element and
   remaining suffix, and `slice::as_chunks` as full arrays plus the unused
-  suffix. The models of `Vec::remove` and `Vec::append` erase the allocator,
-  check bounds and model the resulting lists, assuming allocation succeeds.
+  suffix. The models of `Vec::remove`, `Vec::append` and `Vec::truncate`
+  erase the allocator and model the resulting lists, assuming allocation
+  succeeds. Truncation keeps the requested prefix or the whole vector
+  if it is shorter.
   The build checks for the AArch64 reduction kernel.
   Other architectures, compiler and binary remain outside this proof.
   The ideal oracle replaces compression,

@@ -143,3 +143,9 @@ def alloc.vec.Vec.append {T : Type _} (_ : Type _) (x y : alloc.vec.Vec T) :
   if h : x.val.length + y.val.length ≤ Usize.max then
     ok (.from (x.val ++ y.val) (by rw [List.length_append]; exact h), .new T)
   else fail .maximumSizeExceeded
+
+def alloc.vec.Vec.truncate {T : Type _} (_ : Type _) (v : alloc.vec.Vec T) (len : Usize) :
+    Result (alloc.vec.Vec T) :=
+  ok (.from (v.val.take len.val) (by
+    rw [List.length_take]
+    exact (min_le_right _ _).trans v.property))

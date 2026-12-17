@@ -6,7 +6,7 @@ import Rust.StageLast
 import Rust.Schedule
 import Rust.OuterFields
 import Rust.OuterDraw
-import Rust.LinkBatch
+import Rust.Transition
 import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
@@ -98,6 +98,10 @@ open Ironwood.Verifier.Rust
 #check Fold.successor
 #check Fold.combine
 #check Fold.handoff
+#check Stage.driver
+#check Stage.transition
+#check Stage.disclosure
+#check Fold.transition
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -149,6 +153,7 @@ run_cmd auditAxioms [
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.drawWeights, ``Wire.sample, ``Stage.last,
   ``Wire.foldDraw, ``Fold.target, ``Fold.project, ``Fold.fresh, ``Fold.mix, ``Wire.foldTranscript, ``Fold.round, ``Fold.reduce,
   ``Fold.offset, ``Fold.factor, ``Fold.init, ``Fold.firstStage, ``Fold.successor, ``Fold.combine, ``Fold.handoff,
+  ``Stage.driver, ``Stage.transition, ``Stage.disclosure, ``Fold.transition,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

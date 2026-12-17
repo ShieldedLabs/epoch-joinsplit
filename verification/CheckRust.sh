@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extract the production verifier through the bridge and selected outer operations.
+# Extract the production verifier through the bridge and the full outer stage driver.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tools="${AENEAS_HOME:-$HOME/.local/share/aeneas-tools/aeneas}"
@@ -54,12 +54,7 @@ roots=(
     --start-from 'crate::outer::_::new'
     --start-from 'crate::outer::layout::_::build'
     --start-from 'crate::outer::layout::_::terminal'
-    --start-from crate::outer::protocol::verify_open_stage
-    --start-from crate::outer::opening::authenticate
-    --start-from crate::outer::exchange::read_and_observe_fields
-    --start-from 'crate::outer::claim::_::new'
-    --start-from 'crate::outer::claim::_::reduce'
-    --start-from 'crate::outer::claim::_::combine'
+    --start-from 'crate::outer::_::verify_stages'
     --include crate::field::gf128::dot
     --include crate::field::gf128::UnredAcc
     --include 'crate::field::gf128::_::default'
@@ -68,7 +63,6 @@ roots=(
     --start-from 'crate::field::gf128::_::sq'
     --start-from crate::composition::recovery::begin_with_oracle
     --start-from 'crate::transcript::_::verify_fields'
-    --start-from crate::outer::exchange::read_and_verify_positions
     --start-from 'crate::outer::_::bind_first'
     --start-from 'crate::codec::_::finish'
 )
@@ -107,7 +101,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
-    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch; do
+    Accumulator InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch Stages Transition; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

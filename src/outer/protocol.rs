@@ -263,6 +263,55 @@ fn verify_open_stage<O: CompressionOracle>(
     Ok((positions, values))
 }
 
+impl Deferred {
+    /// Bind the next root and all entry answers before opening this word.
+    fn transition<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        code: &Encoder,
+        next: &Encoder,
+        entry: VerifiedEntry,
+    ) -> Result<VerifiedEntry, &'static str> {
+        let depth = self.folds.len();
+        let mut pending = entry.anchors;
+        self.reduce(reader, channel, code.shape, &mut pending)?;
+        let root = reader.read_digest()?;
+        let answers = exchange::take_fields(reader, next.shape.anchors)?;
+        let next_entry = VerifiedEntry::bind(root, answers, channel, next.shape)?;
+        let folds = &self.folds[depth..];
+        let (positions, values) =
+            verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
+        let weights = exchange::read_and_draw_bounded(
+            reader,
+            channel,
+            LINK_BITS,
+            pending.len() + positions.len(),
+            4,
+            1u64 << 32,
+        )?;
+        self.combine(pending, positions, &values, weights);
+        Ok(next_entry)
+    }
+
+    fn disclose<O: CompressionOracle>(
+        &mut self,
+        reader: &mut WireReader<'_>,
+        channel: &mut OracleChannel<O>,
+        code: &Encoder,
+        entry: VerifiedEntry,
+    ) -> Result<Vec<F128>, &'static str> {
+        let depth = self.folds.len();
+        let mut pending = entry.anchors;
+        self.reduce(reader, channel, code.shape, &mut pending)?;
+        let tail = exchange::read_and_observe_fields(reader, channel, TERMINAL - pending.len())?;
+        let h = terminal::reconstruct(&pending, &tail)?;
+        let folds = &self.folds[depth..];
+        verify_open_stage(reader, channel, code, &entry.root, folds, Some(&h))?;
+        Ok(h)
+    }
+}
+
 impl Key<'_> {
     pub(crate) fn bind_first<O: CompressionOracle>(
         &self,
@@ -277,42 +326,15 @@ impl Key<'_> {
         &self,
         reader: &mut WireReader<'_>,
         channel: &mut OracleChannel<O>,
-        mut entry: VerifiedEntry,
+        entry: VerifiedEntry,
         target: F128,
     ) -> Result<(Deferred, Vec<F128>), &'static str> {
         let mut claim = Deferred::new(target);
-        for (i, code) in self.encoders.iter().enumerate() {
-            let depth = claim.folds.len();
-            let mut pending = entry.anchors;
-            claim.reduce(reader, channel, code.shape, &mut pending)?;
-            let folds = &claim.folds[depth..];
-            if let Some(next) = self.encoders.get(i + 1) {
-                // Bind the next root and all entry answers before opening this word.
-                let root = reader.read_digest()?;
-                let answers = exchange::take_fields(reader, next.shape.anchors)?;
-                let next_entry = VerifiedEntry::bind(root, answers, channel, next.shape)?;
-                let (positions, values) =
-                    verify_open_stage(reader, channel, code, &entry.root, folds, None)?;
-                let split = pending.len();
-                let weights = exchange::read_and_draw_bounded(
-                    reader,
-                    channel,
-                    LINK_BITS,
-                    split + positions.len(),
-                    4,
-                    1u64 << 32,
-                )?;
-                claim.combine(pending, positions, &values, weights);
-                entry = next_entry;
-            } else {
-                let tail =
-                    exchange::read_and_observe_fields(reader, channel, TERMINAL - pending.len())?;
-                let h = terminal::reconstruct(&pending, &tail)?;
-                verify_open_stage(reader, channel, code, &entry.root, folds, Some(&h))?;
-                return Ok((claim, h));
-            }
-        }
-        unreachable!("fixed nonempty schedule")
+        let [first, second, third] = &self.encoders;
+        let entry = claim.transition(reader, channel, first, second, entry)?;
+        let entry = claim.transition(reader, channel, second, third, entry)?;
+        let h = claim.disclose(reader, channel, third, entry)?;
+        Ok((claim, h))
     }
 
     pub(crate) fn execute(

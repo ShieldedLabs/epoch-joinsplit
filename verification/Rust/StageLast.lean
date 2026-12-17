@@ -44,7 +44,7 @@ private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
   simpa only [data,List.map_ofFn,Function.comp_def,at_index] using eq
 
 include p table packed in
-theorem last (id : code.id.bv = 2) (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
+theorem last (fmtEq : layout p = Commitment.LaneCodec.third) (f : Channel.Table) {r w} (aligned : Wire.Aligned r w)
     (fmt : Format (Terminal.Tail F128) 18) (tail : Terminal.Tail F128) (cv : Digest)
     {prior : List Key} {c : Live}
     (tracked : Wire.Following prior (Channel.absorb f (Channel.empty cv) (fmt.bytes tail)) c)
@@ -70,10 +70,6 @@ theorem last (id : code.id.bv = 2) (f : Channel.Table) {r w} (aligned : Wire.Ali
   refine ⟨u,t,advanced,final,?_⟩
   intro X finish trial
   refine (play (Last.authenticate x (OuterMerkle.toDigest root) h finish) l ok).trans ?_
-  have fmtEq : layout p = Commitment.LaneCodec.third := by
-    unfold layout
-    rw [id]
-    rfl
   specialize proof (fun j _ => if x.ordinary.holds h then Game.done (some (finish j h))
     else Game.done none) (fun _ _ _ => rfl)
   rw [fmtEq] at proof
