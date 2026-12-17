@@ -10,29 +10,31 @@ const BATCH_BITS: usize = 2048;
 const FRAME_SHIFT: u32 = 16;
 const LOCAL_MASK: u32 = (1 << FRAME_SHIFT) - 1;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Program {
     // Whole-word ports precede run ports in each program.
     ports: Vec<Instruction>,
     whole: usize,
     addresses: Vec<u32>,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Instruction {
     start: u32,
     pattern: u32,
     constant: u64,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Batch {
     bases: Box<[u32]>,
     program: usize,
     whole_start: usize,
     run_start: usize,
+    #[serde(skip)]
     absolute_words: std::sync::OnceLock<Box<[u32]>>,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CopyWalk {
+    #[serde(skip)]
     columns: Option<CopyColumns>,
     programs: Vec<Program>,
     batches: Vec<Batch>,

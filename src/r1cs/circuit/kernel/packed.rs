@@ -23,6 +23,7 @@ struct Image<T> {
     group_of_chip: Vec<Option<usize>>,
     groups: Vec<ChipGroup>,
     nodes: Invocations,
+    wiring: T,
     templates: Vec<T>,
     chips: Vec<(String, usize, T)>,
 }
@@ -32,12 +33,15 @@ fn codec() -> impl Options {
 }
 
 fn encode<T: Serialize>(value: T) -> Vec<u8> {
-    miniz_oxide::deflate::compress_to_vec(&codec().serialize(&value).unwrap(), 5)
+    lz4_flex::compress_prepend_size(&codec().serialize(&value).unwrap())
 }
 
 fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
-    let raw = miniz_oxide::inflate::decompress_to_vec_with_limit(bytes, 32 << 20)
-        .map_err(|_| "bad circuit block")?;
+    let (len, data) = lz4_flex::block::uncompressed_size(bytes).map_err(|e| e.to_string())?;
+    if len > 32 << 20 {
+        return Err("oversized circuit block".into());
+    }
+    let raw = lz4_flex::decompress(data, len).map_err(|e| e.to_string())?;
     codec().deserialize(&raw).map_err(|e| e.to_string())
 }
 
@@ -88,6 +92,7 @@ impl KernelCircuit {
             group_of_chip: c.group_of_chip,
             groups: c.groups,
             nodes: c.nodes,
+            wiring: encode((c.ports.walk.unwrap(), c.ports.patterns, c.extra_copy_shapes)),
             templates,
             chips,
         };
@@ -129,32 +134,43 @@ fn authenticate(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+type Wiring = (
+    crate::r1cs::copy_walk::CopyWalk,
+    Vec<Box<[super::super::RunShape]>>,
+    Vec<[u8; 3]>,
+);
 type Template = ((usize, u32, u32), Side, Side, FrameProgram);
 
 impl Image<&[u8]> {
     fn compile(self) -> Result<KernelCircuit, String> {
-        let (templates, sides) = rayon::join(
-            || {
-                self.templates
-                    .par_iter()
-                    .map(|block| {
-                        let (dimensions, a, c, program): Template = decode(block)?;
-                        Ok((
-                            dimensions,
-                            StoredCsr::from_side(a),
-                            StoredCsr::from_side(c),
-                            Arc::new(program),
-                        ))
-                    })
-                    .collect::<Result<Vec<_>, String>>()
-            },
-            || {
-                self.chips
-                    .par_iter()
-                    .map(|(_, _, block)| decode(block).map(StoredCsr::from_side))
-                    .collect::<Result<Vec<_>, _>>()
-            },
-        );
+        // Build the column index while the worker pool expands the chip programs.
+        let wiring = || {
+            let (mut walk, patterns, extra): Wiring = decode(self.wiring)?;
+            walk.build_columns(&patterns);
+            Ok::<_, String>((PortTable::generated(walk, patterns), extra))
+        };
+        let templates = || {
+            self.templates
+                .par_iter()
+                .map(|block| {
+                    let (dimensions, a, c, program): Template = decode(block)?;
+                    Ok((
+                        dimensions,
+                        StoredCsr::from_side(a),
+                        StoredCsr::from_side(c),
+                        Arc::new(program),
+                    ))
+                })
+                .collect::<Result<Vec<_>, String>>()
+        };
+        let sides = || {
+            self.chips
+                .par_iter()
+                .map(|(_, _, block)| decode(block).map(StoredCsr::from_side))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let (ports, (templates, sides)) = rayon::join(wiring, || rayon::join(templates, sides));
+        let (ports, extra_copy_shapes) = ports?;
         let templates = templates?;
         let defs = self
             .chips
@@ -177,14 +193,12 @@ impl Image<&[u8]> {
             groups: self.groups,
             nodes: self.nodes,
             defs,
-            ports: PortTable::default(),
-            extra_copy_shapes: Vec::new(),
+            ports,
+            extra_copy_shapes,
         };
-        let ports = crate::r1cs::copy_walk::compile(&layout, self.whole_ports + self.run_ports)
-            .ok_or("invalid Recovery copy wiring")?;
         Ok(KernelCircuit {
             digest: self.source,
-            layout: layout.with_ports(ports),
+            layout,
         })
     }
 }

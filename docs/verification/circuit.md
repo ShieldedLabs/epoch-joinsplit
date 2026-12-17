@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 17,677,664 bytes |
+| Rust deployment image | 21,872,475 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -156,13 +156,16 @@ The separate addition of commitment randomness uses complete addition.
 
 The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the pinned
 IWK1 export once. It compares the copy wiring derived from the call graph
-with every exported port. The deployment file stores the graph and group
-placements. The loader derives all 70,578 ports from them.
+with every exported port. The deployment image stores frame-relative copy programs
+and their frame bases. The loader indexes the programs directly, without
+replaying the packer or materializing all 70,578 ports. The index and resolved
+word addresses are never serialized.
 
+LZ4 blocks allow parallel decoding of the wiring and chip data.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table
-positions share a 2,906-byte template. Their B programs take 7,494,151 bytes
+positions share a 6,646-byte template. Their B programs take 7,668,055 bytes
 in total. The loader shares the entire immutable frame program as well as
 the A and C programs across chips that use one template.
 
