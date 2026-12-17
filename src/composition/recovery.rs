@@ -165,8 +165,10 @@ impl RecoveryCircuit {
 }
 
 /// The verifier and prover share one circuit, one placement and one mask schedule.
-pub struct RecoveryKey<'c> {
-    circuit: &'c CircuitLayout,
+pub type RecoveryKey<'c> = Key<'c, CircuitLayout>;
+
+pub struct Key<'c, C> {
+    circuit: &'c C,
     layout: &'c CompositionLayout,
     outer: outer::Key<'c>,
     domain: [u8; 32],
@@ -210,12 +212,20 @@ impl<'c> RecoveryKey<'c> {
             pool: super::build_qos_pool(workers),
         })
     }
+}
+
+impl<C> Key<'_, C> {
+    /// The returned oracle includes every call made through the last opening.
+    /// The concrete BLAKE3 oracle is stateless and is discarded by verify_checked.
     pub(crate) fn verify_with_oracle<O: crate::compression::CompressionOracle>(
         &self,
         public: &[u64],
         bytes: &[u8],
         oracle: O,
-    ) -> Result<(), &'static str> {
+    ) -> Result<O, &'static str>
+    where
+        C: bridge::CircuitEvaluation,
+    {
         let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
         let (mut reader, mut channel, frame) =
             begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
@@ -259,11 +269,15 @@ impl<'c> RecoveryKey<'c> {
         if linear.xor(outer) != claim.target {
             return Err("outer final linear equation failed");
         }
-        reader.finish()
+        reader.finish()?;
+        Ok(channel.oracle)
     }
+}
 
+impl RecoveryKey<'_> {
     pub(crate) fn verify_checked(&self, public: &[u64], bytes: &[u8]) -> Result<(), &'static str> {
         self.verify_with_oracle(public, bytes, crate::compression::Blake3Compression)
+            .map(|_| ())
     }
 
     pub fn verify(&self, public: &[u64], bytes: &[u8]) -> Result<(), String> {

@@ -332,8 +332,39 @@ pub(crate) fn verify_crossing<'a>(
     })
 }
 
+/// The deterministic circuit calculation has no access to the transcript.
+/// The public Recovery key always uses the compiled circuit layout.
+pub(crate) trait CircuitEvaluation {
+    fn verifier_dimensions(&self) -> (usize, usize, usize);
+    fn contract(
+        &self,
+        func: &PublicFunctional,
+        rho: &[F128; 7],
+        public: &[F128],
+        h: &[F128],
+        eq: &[F128],
+    ) -> F128;
+}
+
+impl CircuitEvaluation for CircuitLayout {
+    fn verifier_dimensions(&self) -> (usize, usize, usize) {
+        CircuitLayout::verifier_dimensions(self)
+    }
+
+    fn contract(
+        &self,
+        func: &PublicFunctional,
+        rho: &[F128; 7],
+        public: &[F128],
+        h: &[F128],
+        eq: &[F128],
+    ) -> F128 {
+        crate::frobenius::evaluate::contract(self, func, rho, public, h, eq)
+    }
+}
+
 pub(crate) fn eval_linear_terminal(
-    circuit: &CircuitLayout,
+    circuit: &impl CircuitEvaluation,
     layout: &CompositionLayout,
     public: &[F128],
     batch: &Batched,
@@ -341,14 +372,7 @@ pub(crate) fn eval_linear_terminal(
     eq: &[F128],
 ) -> F128 {
     let sum = batch.eval_pads_and_helpers(layout, h, eq);
-    let term = crate::frobenius::evaluate::contract(
-        circuit,
-        &batch.base.func,
-        &batch.base.rho,
-        public,
-        h,
-        eq,
-    );
+    let term = circuit.contract(&batch.base.func, &batch.base.rho, public, h, eq);
     sum.xor(term)
 }
 

@@ -1,19 +1,29 @@
 import Rust.FinalEquation
-import Rust.Knowledge
+import Boundary.Compression.Implementation
 
 /-! The application evaluation has no compression effects. Once its
 value is identified, the translated outer calls and final comparison
 determine the completed log and consumption of the original proof. -/
 noncomputable section
-namespace Ironwood.Verifier.Rust.Fold
+namespace Ironwood.Verifier.Rust
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator.Flow Ironwood.Composition
 open EntryCodec (Live)
+open Ironwood.Boundary.Compression
 set_option maxHeartbeats 1700000
 set_option maxRecDepth 8000
 set_option synthInstance.maxSize 7000
 attribute [local irreducible] Front.chain Raw.program Table.play Pipe.run
+
+def report {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
+    (u : Security.Setup) (x : Security.Public) (a : Recovery.Frame)
+    (used : ℕ) : Front.End := fun p _ cv batch alpha =>
+  Front.chain (Tail.consume used)
+    (Pipe.finish (binary kernel.dimensions) (fun _ => layout) u
+      ⟨x,a.root,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
+
+namespace Fold
 
 theorem consume {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
     (u : Security.Setup) (q : Security.Public)
@@ -49,4 +59,5 @@ theorem consume {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
   simp only [Tail.consume,beq_self_eq_true]
   rw [Raw.program,Table.play]
 
-end Ironwood.Verifier.Rust.Fold
+end Fold
+end Ironwood.Verifier.Rust

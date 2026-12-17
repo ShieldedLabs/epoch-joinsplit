@@ -2,11 +2,10 @@
 
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
-[Rust bound](../../verification/Rust/Knowledge.lean) still requires
-`Corresponds` for the production verifier from the outer stages through the terminal equation.
-[Fold.consume](../../verification/Rust/Consumption.lean) proves the stage
-and consumption part given the application value. The circuit contraction
-and the enclosing Rust call remain open.
+[Rust bound](../../verification/Rust/Knowledge.lean) takes a successful
+call to the **translated verifier driver**. It is conditional on the
+circuit pairing, placement, dimensions and construction of the outer key.
+The concrete Recovery circuit has yet to discharge those hypotheses.
 
 ## Read the claim first
 
@@ -63,6 +62,22 @@ reduces correspondence to a deterministic check on each fixed table.
 Every successful execution must give Lean acceptance and the same ordered
 first-answer history, starting with any consistent adversary history.
 Rejected executions cannot cause the joint failure event.
+
+[Verification.lean](../../verification/Rust/Verification.lean) defines
+acceptance by calling the translated `public_words` and
+`Key::verify_with_oracle`. The latter returns the supplied oracle after
+the last check. The ordinary Rust caller discards the stateless BLAKE3
+oracle. In the experiment, its state records the queries. The proof
+derives the successful subcalls and the last oracle from that return
+value, including propagation of errors and the final equality.
+
+The Rust driver is generic over compression and a deterministic
+[`CircuitEvaluation`](../../src/composition/bridge.rs). The public
+`RecoveryKey` fixes the latter to `CircuitLayout` by a type alias.
+The implementation uses static dispatch. The audit translates the
+generic driver and prints the exact mathematical obligation for the
+circuit implementation. It does not yet prove the implementation
+that calls `frobenius::evaluate::contract`.
 
 The [production entry point](../../src/composition/recovery.rs) shares
 `begin_with_oracle` with the [translated prefix proof](../../verification/Rust/Begin.lean).
@@ -355,13 +370,12 @@ function so the translation exposes its arithmetic and slice updates.
 
 ### Outstanding obligations
 
-* Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
-  with the part of `verify_with_oracle` from `verify_stages` through
-  the terminal equation. Prove that `eval_linear_terminal` computes
-  `Fold.linearValue` by connecting the Frobenius contraction to the
-  circuit pairing in `PadSum.linear`. The existing proof composes
-  successful calls. Translating the top-level function must also
-  justify that decomposition.
+* Prove [`CircuitPairing`](../../verification/Rust/Application.lean) for
+  the production Frobenius contraction. This is a deterministic identity
+  on the packed statement, switched coefficients and folded values.
+  It has no oracle or verifier acceptance hypothesis. The copy traversal,
+  frame operand programs, switch arithmetic and parallel reductions in
+  the circuit path remain outside the translation.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
@@ -399,5 +413,6 @@ and the [Rust audit](../../verification/AuditRust.lean). The latter needs
 The backend must use the same Lean toolchain as this project. Tested with
 Aeneas `nightly-2026.12.03-bdd300b` and Charon `0.1.332` at `c15e066e`.
 Both audits print theorem statements and check axiom dependencies. Inspect
-the hypotheses as well as the axioms. In particular, `Corresponds` is a
-hypothesis and will never appear in an axiom report.
+the hypotheses as well as the axioms. The audit prints `CircuitPairing`
+and `PadSum.Placed` explicitly because theorem hypotheses do not appear
+in an axiom report.

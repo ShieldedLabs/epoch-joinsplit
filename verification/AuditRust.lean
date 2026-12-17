@@ -165,8 +165,11 @@ open Ironwood.Verifier.Rust
 #check BridgeDraw.weights
 #check BridgeDraw.alpha
 #check BridgeProof.crossing
-#print accepts
-#print Corresponds
+#print acceptsCall
+#print CircuitPairing
+#print PadSum.Placed
+#check verified_calls
+#check application
 #check knowledge_bound
 
 run_cmd auditAxioms [
@@ -209,4 +212,5 @@ run_cmd auditAxioms [
   ``Native.mac, ``Native.finish, ``Native.dot_eq,
   ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
   ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,
-  ``CompressionWords.encoded, ``Framing.read_encode, ``refines, ``knowledge_bound]
+  ``CompressionWords.encoded, ``Framing.read_encode, ``verified_calls, ``application,
+  ``refines, ``knowledge_bound]

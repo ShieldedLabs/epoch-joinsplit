@@ -1,15 +1,8 @@
-import Rust.Crossing
-import Rust.Wire
-import Rust.Masks
-import Rust.Key
-import Boundary.Compression.Implementation
+import Rust.Application
 
-/-!
-# Production verifier cut at the outer stages
-
-The suffix receives the actual values returned by Rust. On success it
-reports the trace and final reader. Rust's finish checks exact consumption.
--/
+/-! The acceptance event is a successful call to the translated Rust
+driver on the submitted bytes. The remaining hypotheses concern the
+compiled circuit, the placement and the deterministic contraction. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust
 open Aeneas Aeneas.Std Result WP
@@ -21,53 +14,13 @@ set_option maxRecDepth 6000
 set_option maxHeartbeats 800000
 set_option synthInstance.maxSize 6000
 
-abbrev Suffix := Channel.Table → Statement.Words → WireReader → Live →
-  outer.protocol.VerifiedEntry → composition.bridge.VerifiedCrossing →
-  WireReader → List Security.Key → Prop
-
-def accepts (key : outer.Key) (d : Seed) (suffix : Suffix) : Accepts := fun f x π calls =>
-  ∃ b input w r c frame entry live chals after vc mid last,
-    Statement.bytes b = x ∧ proof input.val = π ∧
-    recovery.public_words b = ok w ∧
-    composition.recovery.begin_with_oracle (Framing.keyOracle f) d 26#usize w.to_slice
-      input 21#usize [] = ok (.Ok (r,c,frame)) ∧
-    outer.protocol.Key.bind_first (Framing.keyOracle f) key frame.root frame.answers c =
-      ok (.Ok entry,live) ∧
-    inner.replay.verify_inner_transcript (First.methods f) 21#usize frame.inner
-      composition.recovery.INNER live = ok (.Ok chals,after) ∧
-    composition.bridge.verify_crossing (First.methods f) 17#usize key.masks chals
-      frame.inner.cts frame.responses frame.mask after = ok (.Ok vc,mid) ∧
-    suffix f w r mid entry vc last calls ∧ WireReader.finish last = ok (.Ok ())
-
 variable {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Composition.Layout)
     (d : Seed)
-
-def report (u : Security.Setup) (x : Security.Public) (a : Recovery.Frame)
-    (used : ℕ) : Front.End := fun p _ cv batch alpha =>
-  Front.chain (Tail.consume used)
-    (Pipe.finish (binary kernel.dimensions) (fun _ => layout) u
-      ⟨x,a.root,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
 
 def resume (u : Security.Setup) (x : Security.Public) (a : Recovery.Frame)
     (f : Channel.Table) (s : Channel.State) (used : ℕ) :=
   Front.chain (Front.begin a (binary kernel.dimensions x) (report kernel layout u x a used))
     (Entry.innerGame (Entry.nonce a) (First.pins f s a) (First.state f s a))
-
-/-- The remaining verifier receives the translated bridge output and
-reader. Neither the mathematical tape nor the game history is an input. -/
-def Corresponds (key : outer.Key) (u : Security.Setup) (suffix : Suffix) : Prop :=
-  ∀ f x input w r c frame a entry p vc t cv b alpha last calls,
-    Statement.limbs w = Entry.words x →
-    Decoded input a r frame →
-    First.Bound a p entry →
-    BridgeProof.Represents 17#usize t key.masks vc b alpha →
-    b.response.plan = t.plan (binary kernel.dimensions x) (Tagged.pads a) →
-    InnerDraw.Clean cv c →
-    suffix f w r c entry vc last calls →
-    ∃ used, Wire.Aligned a.tailBytes last ⟨a.tailBytes,used⟩ ∧
-    ∀ m, Sampling.Consistent f m →
-      InnerDraw.play f m c (report kernel layout u x a used p t cv b alpha) =
-        (Channel.log f m calls,true)
 
 private theorem space (f : Channel.Table) (s : Channel.State) (a : Recovery.Frame) :
     (First.state f s a).pending.length ≤ 56 := by
@@ -105,13 +58,20 @@ private theorem publicStep (u : Security.Setup) (f : Channel.Table)
       (Tail.invoke (Pipe.finish (binary kernel.dimensions) (fun _ => layout)) u x a) z.2)) z.1)
     same).trans run
 
-theorem refines {u : Security.Setup} {suffix : Suffix}
-    {key : outer.Key} (config : First.Parameters key)
-    (count : key.masks.total_masks.val = 2696)
-    (rest : Corresponds kernel layout key u suffix) :
-    Refines (accepts key d suffix) (verifier kernel layout (Channel.seed (bytes d.val))) u := by
-  rintro f _ _ calls ⟨b,input,w,r,c,frame,entry,live,chals,after,vc,mid,last,
-    rfl,rfl,pub,start,bound,innerRun,cross,pass,done⟩ m consistent
+variable {T : Type} (ev : composition.bridge.CircuitEvaluation T) (key : composition.recovery.Key T)
+
+theorem refines {u : Security.Setup}
+    (config : Stage.Configured key.outer) (prepared : MaskRuns.Prepared key.outer.masks)
+    (dims : ev.verifier_dimensions key.circuit = ok (21#usize,17#usize,26#usize))
+    (place : PadSum.Placed key.layout layout)
+    (pairing : CircuitPairing kernel.dimensions layout ev key.circuit) :
+    Refines (acceptsCall ev key)
+      (verifier kernel layout (Channel.seed (bytes key.domain.val))) u := by
+  rintro f _ _ calls ⟨b,input,w,rfl,rfl,pub,pass⟩ m consistent
+  obtain ⟨r,c,frame,entry,live,chals,after,vc,mid,deferred,word,last,final,tbl,packed,linear,y,
+    start,bound,innerRun,cross,stages,weights,pack,app,terminal,check,done,rfl⟩ :=
+    verified_calls ev key dims (w := w) pass
+  let d := key.domain
   have hw := statement kernel.dimensions b
   rw [pub,spec_ok] at hw
   have h := begin_with_oracle f d w _ hw.2 input
@@ -124,34 +84,36 @@ theorem refines {u : Security.Setup} {suffix : Suffix}
   obtain ⟨_,_,_,eq,decoded,stored⟩ := h
   cases eq
   obtain ⟨shape,tracked⟩ := First.bind_first f
-    (s := initial f d (Statement.bytes b)) (c := ⟨_,_⟩) ⟨stored,rfl⟩ config decoded bound
+    (s := initial f d (Statement.bytes b)) (c := ⟨_,_⟩) ⟨stored,rfl⟩ config.entry decoded bound
   obtain ⟨t,out,rep,clean,replay⟩ := InnerReplay.transcript_eq f decoded.inner
     InnerReplay.inner_pow tracked (space _ _ _) (First.pins f (initial f d (Statement.bytes b)) a) innerRun
   let I := binary kernel.dimensions (Statement.bytes b)
   have alg := InnerAlgebraic.bridge_expand_eq I 17#usize (by decide) rep
     (InnerAlgebraic.matches_cts_of_frame decoded.inner)
   obtain ⟨cv,batch,alpha,linked,plan,ready,game⟩ := BridgeProof.crossing f (Front.input a I out t)
-    count alg decoded.inner.x decoded.inner.y decoded.mask decoded.nonce clean cross
-  obtain ⟨used,aligned,run⟩ :=
-    rest f _ input w _ mid _ a entry _ vc t cv batch alpha last calls hw.2 decoded
-      shape linked plan ready pass
-  have complete : used = a.tailBytes.size := (Wire.finish aligned).mp done
-  subst used
+    prepared.size alg decoded.inner.x decoded.inner.y decoded.mask decoded.nonce clean cross
+  have value := application kernel.dimensions layout ev key.circuit pairing place pub pack linked
+    plan (rs := deferred.folds) (h := word) weights app
+  have run := Fold.consume kernel layout u (Statement.bytes b) config prepared decoded shape linked
+    ready stages weights terminal value check done consistent
   apply publicStep kernel layout d u f _ _ _ _ consistent parsed
   unfold resume
-  exact (replay _ _ m consistent).trans ((game _ m consistent).trans (run m consistent))
+  exact (replay _ _ m consistent).trans ((game _ m consistent).trans run)
 
-theorem knowledge_bound {u : Security.Setup} {suffix : Suffix}
-    {masks : outer.layout.MaskSchedule} {key : outer.Key}
+theorem knowledge_bound (u : Security.Setup)
+    {masks : outer.layout.MaskSchedule}
     (scheduled : outer.layout.MaskSchedule.build = ok masks)
-    (built : outer.Key.new masks = ok key)
-    (rest : Corresponds kernel layout key u suffix)
+    (built : outer.Key.new masks = ok key.outer)
+    (dims : ev.verifier_dimensions key.circuit = ok (21#usize,17#usize,26#usize))
+    (place : PadSum.Placed key.layout layout)
+    (pairing : CircuitPairing kernel.dimensions layout ev key.circuit)
     (q : ℕ) (adv : Security.Game (Security.Public × Security.Proof)) (cap : adv.within q) :
-    failure (accepts key d suffix) (extractor kernel layout (Channel.seed (bytes d.val))) u adv ≤
+    failure (acceptsCall ev key)
+      (extractor kernel layout (Channel.seed (bytes key.domain.val))) u adv ≤
       Security.knowledgeError q := by
-  have count := (Draw.post scheduled MaskRuns.build).size
   obtain ⟨rfl,config⟩ := Draw.post built (Stage.key masks)
   exact transfer (knowledge kernel layout _ u q)
-    (refines kernel layout d config.entry count rest) adv cap
+    (refines kernel layout ev key config (Draw.post scheduled MaskRuns.build) dims place pairing)
+    adv cap
 
 end Ironwood.Verifier.Rust

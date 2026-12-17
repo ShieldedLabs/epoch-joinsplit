@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extract the production verifier through the bridge and the outer stage driver and terminal evaluation.
+# Extract the verifier driver and its callees, generic over the compression oracle and circuit evaluator.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tools="${AENEAS_HOME:-$HOME/.local/share/aeneas-tools/aeneas}"
@@ -17,6 +17,7 @@ mkdir -p verification/.lake
 build=$(mktemp -d "$PWD/verification/.lake/extract.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 roots=(
+    --start-from 'crate::composition::recovery::_::verify_with_oracle'
     --opaque crate::field
     --include 'crate::field::gf128::_::new'
     --include 'crate::field::gf128::_::lo'
@@ -104,10 +105,10 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
-    Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch Stages Transition \
+    Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
-    PublicPairs PadSum PadArrays PadEval PadClaim; do
+    PublicPairs PadSum PadArrays PadEval PadClaim Verification Application Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean
