@@ -108,7 +108,7 @@ fn hash_encoded_caps_default<H: MerkleHasher>(
 }
 
 #[inline]
-fn subtree_lvl_offset(sub_log: usize, lvl: usize) -> usize {
+pub(crate) fn subtree_lvl_offset(sub_log: usize, lvl: usize) -> usize {
     (1usize << (sub_log + 1)) - (1usize << (sub_log + 1 - lvl))
 }
 
@@ -145,30 +145,23 @@ pub(crate) fn hash_subtree_group_siblings_default<H: MerkleHasher>(
         }
     }
 }
+
+/// At a given level, sorted queries for the same parent are consecutive.
+/// A sibling is missing exactly when both ends of that run lie in one child.
+pub(crate) fn missing_siblings(positions: &[usize], level: usize) -> impl Iterator<Item = usize> {
+    positions
+        .chunk_by(move |a, b| (a >> level) / 2 == (b >> level) / 2)
+        .filter_map(move |group| {
+            let child = group[0] >> level;
+            (child == (group[group.len() - 1] >> level)).then_some(child ^ 1)
+        })
+}
+
 /// Exact number of deduplicated bottom-up Merkle siblings for `sorted_positions`.
 pub fn expected_sibling_count(log_n: usize, sorted_positions: &[usize]) -> usize {
-    if sorted_positions.is_empty() {
-        return 0;
-    }
-    let mut count = 0usize;
-    let mut cur = sorted_positions.to_vec();
-    for _ in 0..log_n {
-        let mut next = Vec::with_capacity(cur.len());
-        let mut i = 0usize;
-        while i < cur.len() {
-            let idx = cur[i];
-            if (idx & 1) == 0 && i + 1 < cur.len() && cur[i + 1] == idx + 1 {
-                next.push(idx >> 1);
-                i += 2;
-            } else {
-                count += 1;
-                next.push(idx >> 1);
-                i += 1;
-            }
-        }
-        cur = next;
-    }
-    count
+    (0..log_n)
+        .map(|level| missing_siblings(sorted_positions, level).count())
+        .sum()
 }
 
 #[inline]
@@ -273,6 +266,11 @@ mod tests {
                         }
                     }
                 }
+                let mut actual = Vec::new();
+                for (h, level) in levels[..log_n].iter().enumerate() {
+                    actual.extend(missing_siblings(&positions, h).map(|i| level[i]));
+                }
+                assert_eq!(actual, siblings);
                 let verify = |positions: &[usize], siblings: &[Digest], root: &Digest| {
                     verify_multiproof::<Blake3Merkle>(
                         STAGE, log_n, WIDTH, root, positions, &opened, siblings,

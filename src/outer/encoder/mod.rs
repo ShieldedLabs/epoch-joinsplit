@@ -139,20 +139,30 @@ impl Encoder {
         let width = self.shape.width();
         let weights = monomial_weights_gf64(&self.domain.coords(pos, 6, self.domain.tw.len()));
         let red = Gf64Reducer::new();
-        // Reopening contracts many branches onto one small subtree. Collect
-        // the products unreduced, then reduce just once per output element.
+        // The first weight is one. Add its chunk at the final reduction.
         let size = out.len();
+        let (first, rest) = msg.split_at(size);
+        let mut chunks = rest.chunks_exact(size);
+        debug_assert_eq!(chunks.len(), weights.len() - 1);
+
+        // Combine four products per pass over the unreduced accumulators.
         let mut acc = vec![PrecompGf64::new(0).mul_unred(F128::ZERO); size];
-        let mut add = |src: &[F128], scale: u64| {
+        let (groups, tail) = weights[1..].as_chunks::<4>();
+        for &scales in groups {
+            let terms = scales.map(|w| (PrecompGf64::new(w), chunks.next().unwrap()));
+            for (i, sum) in acc.iter_mut().enumerate() {
+                for (w, src) in terms {
+                    *sum = sum.add(w.mul_unred(src[i]));
+                }
+            }
+        }
+        for (src, &scale) in chunks.zip(tail) {
             let w = PrecompGf64::new(scale);
-            for (a, &x) in acc[size - src.len()..].iter_mut().zip(src) {
+            for (a, &x) in acc.iter_mut().zip(src) {
                 *a = a.add(w.mul_unred(x));
             }
-        };
-        for (v, &a) in msg.chunks_exact(size).zip(&weights).skip(1) {
-            add(v, a);
         }
-        for ((dst, &x), a) in out.iter_mut().zip(msg).zip(acc) {
+        for ((dst, &x), a) in out.iter_mut().zip(first).zip(acc) {
             *dst = red.xor_reduce(x, a);
         }
         butterfly::descend(&self.domain, width, pos, 6, out);
@@ -217,8 +227,8 @@ mod tests {
 
     #[test]
     fn streamed_commitment_and_folded_links_match_dense_evaluations() {
-        // Whole blocks with one or two subtrees, then a streamed quarter.
-        for k in [64, 128, 256] {
+        // Cover whole blocks, streamed quarters and grouped subtree reconstruction.
+        for k in [64, 128, 256, 1024] {
             check_streamed_commitment(k);
         }
     }
@@ -230,7 +240,7 @@ mod tests {
             log_n: 10,
             anchors: 2,
             fresh: &[2; 4],
-            queries: 6,
+            queries: 7,
             query_bits: 0,
             fold_bits: 0,
         };
@@ -242,7 +252,7 @@ mod tests {
         let cap = commit(4);
         assert_eq!(cap.root(), commit(1).root());
         assert_eq!(cap.root(), dense_root(&enc, &word));
-        let q = [0, 63, 64, 255, 256, 1023];
+        let q = [0, 1, 63, 64, 255, 256, 1023];
         let (leaves, path) = cap.open(&enc, &word, &q);
         assert!(verify_multiproof::<H>(
             1,
