@@ -8,7 +8,8 @@ still pays for loading it, checking its digest and compiling the operands.
 
 [View the current comparison](comparison/current/Epoch-vs-Hinoki.pdf) · [Measurements and methods](comparison/current/README.md)
 
-The slides compare Epoch and Hinoki on an iPhone 16 and a MacBook Air M4.
+The slides compare Epoch Fast and Compact with Hinoki on an iPhone 16
+and a MacBook Air M4.
 They separate preparation, proving and verification, then break down the
 prover and verifier costs in milliseconds. The [earlier Fast and Compact
 slides](comparison/Epoch-benchmarks.pdf) and [historical measurements](comparison/README.md#earlier-measurements)

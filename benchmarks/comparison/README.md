@@ -2,9 +2,11 @@
 
 [View Epoch vs. Hinoki](current/Epoch-vs-Hinoki.pdf) · [Current data and methods](current/README.md)
 
-The current comparison uses the merged Epoch implementation and Suyash’s
-Halo 2 fork on an iPhone 16 and a MacBook Air M4. Both systems use the
-same worker count throughout preparation, proving and verification.
+The current comparison runs Fast and Compact on the merged Epoch
+implementation against Hinoki with Suyash’s Halo 2 fork. For these slides
+use `current-fast`, `current-compact` and `hinoki`. The runner keeps the
+standard Epoch schedule available as `rsm2` and the earlier schedules as
+`fast`, `compact` and `default`.
 
 ## Earlier measurements
 
@@ -15,8 +17,7 @@ on an iPhone 16 and a MacBook Air M4. The slides compare Epoch Fast and
 Compact with Hinoki, with the two devices together for each profile.
 The runner and CSVs retain the measured RSM1 parameters as `default`.
 Reproducing `default`, `fast` and `compact` requires [the measured source](https://github.com/ShieldedLabs/epoch-joinsplit/tree/621562a2937939814017682dd7b204318a342828)
-in local Git history. Use `rsm2` for the current checkout. The historical
-measurements and the current proof use different schedules.
+in local Git history.
 The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
 cover proving and verification after preparation.
 
@@ -82,7 +83,7 @@ The script writes CSV to standard output and build messages to standard error.
 ```sh
 ./check prepare
 mkdir -p target/results
-for profile in rsm2 hinoki; do
+for profile in current-fast current-compact hinoki; do
   python3 benchmarks/comparison/reproduce.py mac "$profile" --repeats 5 > "target/results/$profile.csv"
 done
 ```
@@ -91,7 +92,7 @@ Without `--repeats`, the Mac sweep runs five launches per worker count
 for Epoch and three for Hinoki at 1, 4, 6, 8 and 10 workers. For a quicker check, add
 `--workers 1 8 --repeats 1`. The release build uses the native CPU, thin
 LTO and one code generation unit. The commands above group launches by
-profile. The current measurements alternated systems and varied worker order.
+profile. The measured Mac sweep alternated Fast and Compact and varied worker order.
 Run on an otherwise idle machine when comparing small changes.
 
 ## Run on an iPhone
@@ -103,7 +104,7 @@ previous benchmark app with that identifier.
 
 ```sh
 rustup target add aarch64-apple-ios
-for profile in rsm2 hinoki; do
+for profile in current-fast current-compact hinoki; do
   python3 benchmarks/comparison/reproduce.py iphone "$profile" --repeats 5 \
     --device "$DEVICE" --bundle "$BUNDLE" --team "$TEAM"
 done
