@@ -20,7 +20,8 @@ fixture.mkdir(parents=True, exist_ok=True)
 if args.profile == "epoch":
     for name in ["public.bin", "private.bin"]:
         shutil.copyfile(repo / "fixtures/recovery" / name, fixture / name)
-    shutil.copyfile(repo / "circuits/recovery.iwk", fixture / "recovery.iwk")
+    (fixture / "recovery.iwk").unlink(missing_ok=True)
+    shutil.copyfile(repo / "circuits/recovery.bin", fixture / "recovery.bin")
 shutil.copyfile(here / "Main.m", work / "Main.m")
 shutil.copytree(
     here / "JoinSplitBench.xcodeproj",
