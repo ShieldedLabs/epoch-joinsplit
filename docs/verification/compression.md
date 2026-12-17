@@ -252,6 +252,15 @@ Given the schedule, path, root, prior message and aligned input,
   the Rust reverse loop computes the unique solution. At each step,
   matching the computed suffix is equivalent to satisfying all equations
   processed so far.
+* [Solve.lean](../../verification/Rust/Solve.lean) connects the translated
+  `reconstruct` to `Terminal.reconstruct` on success. [System.lean](../../verification/Rust/System.lean)
+  and [Residual.lean](../../verification/Rust/Residual.lean) prove that
+  the equations built from the 27 anchors and five final probes hold
+  precisely when the complete word satisfies those probes. Rust computes
+  the first 32 coordinates and appends the 96 disclosed coordinates.
+  [Disclosure.lean](../../verification/Rust/Disclosure.lean) follows the
+  final reduction through disclosure and authentication of that same
+  word, leaving the ordinary linear equation as the final test.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical
@@ -284,8 +293,7 @@ function so the translation exposes its arithmetic and slice updates.
 
 * Instantiate the suffix in [Knowledge.lean](../../verification/Rust/Knowledge.lean)
   with the part of `verify_with_oracle` from `verify_stages` through
-  the terminal equation. Connect the stage entries and exits, authentication paths,
-  terminal reconstruction, linear evaluation, final equality and reader
+  the terminal equation. Connect the three stage proofs, linear evaluation, final equality and reader
   state to the game. The existing proof composes successful calls.
   Translating the top-level function must also justify that decomposition.
   In particular, each nonterminal stage appends one link. The terminal
