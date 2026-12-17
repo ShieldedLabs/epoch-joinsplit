@@ -33,9 +33,9 @@ def recovery (i : Fin 13) : Fold :=
 variable (s : Fold)
 
 def bits := Nat.log2 (s.prefixSize-1) + 1
-def forms := s.probes + 2
+abbrev forms := s.probes + 2
 def free := (s.prefixSize / s.width - s.low) * s.lanes
-def size := s.probes * s.bits + 2 * s.free
+abbrev size := s.probes * s.bits + 2 * s.free
 def address (j : Fin s.free) := (s.low + j.val / s.lanes) * s.width + j.val % s.lanes
 def pivot (j : Fin s.free) : Bits s.bits := fun i => (s.address j).testBit i.val
 

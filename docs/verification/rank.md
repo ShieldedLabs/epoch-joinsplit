@@ -75,9 +75,11 @@ of the required minors without a supplied determinant or a sampled tape.
 [Lift](../../verification/Privacy/Lift.lean) identifies distinct marked
 addresses for both endpoints. [Local](../../verification/Privacy/Local.lean)
 uses them to construct changes that fix the fold exit and identify the
-selected public weights. Each normalized sumcheck coordinate is modeled
-as one selected weight plus a shift computed with the selected weights
-zeroed. [Translation](../../verification/Privacy/Translation.lean) proves
+selected public weights. [Install](../../verification/Privacy/Install.lean)
+adds the folded public weights to the unweighted running claim.
+[Weights](../../verification/Privacy/Weights.lean) proves that each
+normalized sumcheck coefficient is one selected weight plus a shift
+computed with the selected weights zeroed. [Translation](../../verification/Privacy/Translation.lean) proves
 these inputs are uniform before refusal, even when the shift depends on
 the OOD points. [Propagation](../../verification/Privacy/Propagation.lean)
 follows the masks across both stage boundaries, proves that all 128

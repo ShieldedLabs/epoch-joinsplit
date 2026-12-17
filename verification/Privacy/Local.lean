@@ -13,7 +13,7 @@ set_option synthInstance.maxSize 4096
 namespace Fold
 variable (i : Fin 13)
 
-private def layer {s : Outer.Schedule} (c : Coins s) (j : Fin s.shape.depth) : F × (ℕ → F) :=
+def layer {s : Outer.Schedule} (c : Coins s) (j : Fin s.shape.depth) : F × (ℕ → F) :=
   (c.r j, fun a =>
     if h : a < 2^s.shape.m * 2^(j.val+1) then
       let pos := (Mask.address s.shape.m (j.val+1)).symm ⟨a,h⟩
@@ -53,15 +53,25 @@ theorem change_effect (p : Plan) (v : Fin (recovery i).prefixSize → F) (a : Fi
 
 end Fold
 
+/-- Split the ideal tape into ordinary challenges, one mask multiplier,
+and the 2,696 public weights. This indexing is shared by every fold. -/
+abbrev Draws (n : ℕ) := Crossing.Input (2696+(n+1))
+
+namespace Draws
+variable {n : ℕ} (z : Draws n)
+def ordinary : Crossing.Input n := fun j => z (Fin.natAdd _ j.castSucc)
+def alpha := z (Fin.natAdd _ (Fin.last n))
+def weights : Masks := fun j => z (Fin.castAdd _ j)
+end Draws
+
 /-- Draw labels refer to the unconditioned tape. Only the OOD draws
 and public weights used together in one block need distinct labels. -/
 structure Block (n : ℕ) (i : Fin 13) where
   positions : Fold.Positions i
-  labels : (Fin ((Fold.recovery i).probes * (Fold.recovery i).bits) ⊕ Fin 2696) ↪ Fin n
-  alpha : Fin n
+  points : Fin ((Fold.recovery i).probes * (Fold.recovery i).bits) ↪ Fin n
 
 namespace Block
-variable {n : ℕ} {i : Fin 13} (b : Block n i) (plan : Crossing.Input n → Plan)
+variable {n : ℕ} {i : Fin 13} (b : Block n i) (plan : Draws n → Plan)
 
 def corrections := (Fold.corrections b.positions.sites b.positions.old (Fold.profile i).property
   b.positions.pass).choose
@@ -72,7 +82,11 @@ theorem preserves (j) :
       ∀ l, (Fold.recovery i).lanes ≤ l.val → x l = 0 :=
   (Fold.corrections b.positions.sites b.positions.old (Fold.profile i).property b.positions.pass).choose_spec j
 
-def source : Fin (Fold.recovery i).size ↪ Fin n :=
+def labels : (Fin ((Fold.recovery i).probes * (Fold.recovery i).bits) ⊕ Fin 2696) ↪ Fin (2696+(n+1)) :=
+  ((b.points.trans Fin.castSuccEmb).sumMap (Function.Embedding.refl _)).trans
+    ((Equiv.sumComm _ _).trans finSumFinEquiv).toEmbedding
+
+def source : Fin (Fold.recovery i).size ↪ Fin (2696+(n+1)) :=
   let f : Fin (2*(Fold.recovery i).free) ↪ Fin 2696 :=
     finProdFinEquiv.symm.toEmbedding.trans (Fold.pivots i)
   finSumFinEquiv.symm.toEmbedding.trans (((Function.Embedding.refl _).sumMap f).trans b.labels)
@@ -80,19 +94,19 @@ def source : Fin (Fold.recovery i).size ↪ Fin n :=
 /-- Project Q onto the free directions with selected weights set to zero.
 On a vanishing denominator division returns zero, so the translation
 retains the original uniform weights even on these refused tapes. -/
-def background (z : Crossing.Input n) (t : Fin (2*(Fold.recovery i).free)) : F :=
+def background (z : Draws n) (t : Fin (2*(Fold.recovery i).free)) : F :=
   let p := plan z
   let x : Fin 2 × Fin (Fold.recovery i).free := finProdFinEquiv.symm t
   let q := (Fold.round i p).2
   (∑ a : Fin (Fold.recovery i).prefixSize,
-    q (2*a.val + x.1.val) * Fold.direction i b.corrections x.2 a) / (z b.alpha * Fold.gain i p)
+    q (2*a.val + x.1.val) * Fold.direction i b.corrections x.2 a) / (Draws.alpha z * Fold.gain i p)
 
 def inputs := translate b.source (b.background plan)
 def system := Fold.matrix i b.corrections
 def bad := Crossing.deficient b.system
 
 theorem failure :
-    (Draw.uniform (Fin n → F)).prob (fun z => b.bad (b.inputs plan z)) ≤ (2:ℝ)^19 / 2^256 := by
+    (Draw.uniform (Draws n)).prob (fun z => b.bad (b.inputs plan z)) ≤ (2:ℝ)^19 / 2^256 := by
   unfold inputs
   rw [uniform b.source (b.background plan) b.bad]
   exact Fold.rankLoss i b.corrections

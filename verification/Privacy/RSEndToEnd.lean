@@ -35,7 +35,7 @@ theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certifi
     {Ω : Type} {n : ℕ} (coins : Draw Ω) (run : Ω → PublicTape n)
     (audit : ∀ z, (run z).Audited p.layout (binary kernel.dimensions x))
     (l : Log (Trees.Oracle F))
-    (after : Ω → Seeds → (Fin n → F) → Concrete.View → Trees.Observer F) (abort : ℝ)
+    (after : Ω → Seeds → Query.Draws n → Concrete.View → Trees.Observer F) (abort : ℝ)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y r v, Trees.Limited b (after z y r v)) :
     let I := binary kernel.dimensions x
     |coins.mean (fun z => (run z).real I l (after z) abort (p.rsBits w) (p.rsWord w)) -

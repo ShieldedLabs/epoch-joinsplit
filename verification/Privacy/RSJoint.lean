@@ -14,8 +14,8 @@ set_option maxRecDepth 4096
 /-- A fixed accepted query pattern with fresh independent field draws.
 The public release rule covers singular folds and terminal reconstruction. -/
 structure Outer (n : ℕ) where
-  plan : (Fin n → F) → Plan
-  release : (Fin n → F) → Bool
+  base : Crossing.Input n → Plan
+  release : Query.Draws n → Bool
 
 /-- The outer query pattern can depend on the public inner message.
 None means the position check failed. No proof is published on that branch. -/
@@ -28,7 +28,7 @@ structure PublicTape (n : ℕ) where
 
 namespace PublicTape
 variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
-  (l : Log (Trees.Oracle F)) (D : Seeds → (Fin n → F) → View → Trees.Observer F)
+  (l : Log (Trees.Oracle F)) (D : Seeds → Query.Draws n → View → Trees.Observer F)
   (abort : ℝ) (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 def claim (y : Seeds) : Claim :=
@@ -37,13 +37,13 @@ def claim (y : Seeds) : Claim :=
 
 /-- One certificate per public branch that passes the query check. -/
 def Audited : Prop :=
-  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o.plan o.release (e.claim L I y))
+  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o.base o.release (e.claim L I y))
 
-def publish (y : Seeds) (observe : (Fin n → F) → Plan → ℝ) :=
+def publish (y : Seeds) (observe : Query.Draws n → Plan → ℝ) :=
   match e.outer y with
   | none => abort
-  | some o => (Draw.uniform (Fin n → F)).mean fun z =>
-      if o.release z then observe z (o.plan z) else abort
+  | some o => (Draw.uniform (Query.Draws n)).mean fun z =>
+      if o.release z then observe z (Query.prepare o.base z) else abort
 
 def real := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun p =>

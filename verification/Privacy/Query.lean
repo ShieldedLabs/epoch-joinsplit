@@ -54,22 +54,27 @@ private theorem output_size (keep : Finset Index) :
     Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
   output_size_aux F ↥keep
 
-structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) → Bool) (c : Claim) where
-  encoders : ∀ z, Encoders (plan z)
+structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → Bool) (c : Claim) where
+  encoders : ∀ z, Encoders (prepare base z)
   keep : Finset Index
-  links : ∀ z, release z = true → Links (plan z) keep
-  equations : ∀ z, release z = true → Equations (plan z) c
+  links : ∀ z, release z = true → Links (prepare base z) keep
+  alpha : ∀ z, release z = true → Draws.alpha z ≠ 0
+  equations : ∀ z, release z = true → Equations (prepare base z) c
   fold : ∀ i : Fin 13, Block n i
-  steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (plan z) keep)
-    fold (plan z) (fun i => (fold i).system ((fold i).inputs plan z)))
+  steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (prepare base z) keep)
+    fold (prepare base z) z)
 
-theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool}
-    {c : Claim} (cert : Certificate plan release c) (z) (pass : release z = true)
-    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs plan z)) : Fill (plan z) cert.keep := by
+theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
+    {c : Claim} (cert : Certificate base release c) (z) (pass : release z = true)
+    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs (prepare base) z)) : Fill (prepare base z) cert.keep := by
   intro y a
   obtain ⟨steps⟩ := cert.steps z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
-  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (output_size cert.keep) good (y,tail 9,tail 27,tail 6)
+  have rank (i) : ¬∀ cols, (((cert.fold i).actual (prepare base z) z).submatrix id cols).det = 0 := by
+    rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
+    exact good i
+  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (output_size cert.keep) rank
+    (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
   obtain ⟨one,rest⟩ := Prod.mk.inj rest
   obtain ⟨two,three⟩ := Prod.mk.inj rest
@@ -121,7 +126,7 @@ first. Fold.change then lifts each change through earlier folds using
 only their even slots, dividing by 1+r each time. Fold.terminal_finish
 and Fold.terminal_change verify the result at the terminal word.
 Fold.later proves that later fold inputs stay fixed. Check the local
-readings in Steps.direct and Steps.column.
+readings in Steps.fixedExit.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
@@ -186,7 +191,7 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors in read. This gives the OOD part of Steps.column.
+by these factors in read. This gives the OOD part of Steps.fixedExit.
 
 ### Why the local inputs are uniform
 
@@ -195,7 +200,7 @@ and (Q₀+Q₁)/(1+r). In read, scale the first by (1+r)/r. Multiply
 the second by 1+r and add the scaled first. This gives Q₀ and Q₁.
 Divide both by α times Fold.gain, the product of earlier even weights.
 
-Check the draw labels and the following identity for Steps.column.
+Block.normalized proves the following identity for the prepared plan.
 Each chosen weight enters Q at its leading index via the even ancestors
 in Fold.pair. Its multiplier is exactly α times Fold.gain. The compensators
 use only unselected indices. The OOD and link mixes add fixed terms.
@@ -205,7 +210,7 @@ plus Block.background evaluated with all selected weights erased.
 Lean proves distinctness of the marked addresses and uniformity of
 this translation on the entire tape. The OOD coordinates are unchanged.
 No conditioning on release or independence between folds is needed.
-Fold.change uses the same addresses for the private changes. Steps.column
+Fold.change uses the same addresses for the private changes. Steps.fixedExit
 identifies their effect on the remaining OOD and sumcheck readings.
 
 ### Where the human rank argument ends
@@ -273,15 +278,15 @@ theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
     · exact moves (s := S₃) (view := p.view) (stage := p.tape.last) p.third p.last largeLane (k := 6) (by decide) rfl
         (fun j => ⟨j,rfl⟩) v fixed (fun a => shape.third (u a)) (fun a => (spec a).2.2.2)
 
-variable {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool} {c : Claim}
+variable {base : Crossing.Input n → Plan} {release : Draws n → Bool} {c : Claim}
 
-theorem Certificate.exception (cert : Certificate plan release c) :
-    (Draw.uniform (Fin n → F)).prob (fun z => release z = true ∧ ¬(plan z).Private c) ≤
+theorem Certificate.exception (cert : Certificate base release c) :
+    (Draw.uniform (Draws n)).prob (fun z => release z = true ∧ ¬(prepare base z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
-  let d := Draw.uniform (Fin n → F)
-  let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs plan z)
+  let d := Draw.uniform (Draws n)
+  let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs (prepare base) z)
   have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=
-    (cert.fold i).failure plan
+    (cert.fold i).failure (prepare base)
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
   by_contra! no
@@ -299,29 +304,29 @@ theorem budget {a b : ℕ} (cap : a + b ≤ 2^128) : error a b < 1 / (2:ℝ)^233
 
 /-- Compare publication and refusal in the two experiments. The observer
 sees the entire field tape. The simulator takes just the public claim. -/
-theorem privacy (cert : Certificate plan release c) (abort : ℝ)
+theorem privacy (cert : Certificate base release c) (abort : ℝ)
     (x : Word) (valid : c.form x = c.target)
-    (l : Log (Trees.Oracle F)) (D : (Fin n → F) → View → Trees.Observer F)
+    (l : Log (Trees.Oracle F)) (D : Draws n → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
-    let draws := Draw.uniform (Fin n → F)
-    let tape := fun z => (plan z).tape
+    let draws := Draw.uniform (Draws n)
+    let tape := fun z => (prepare base z).tape
     |draws.mean (fun z => if release z then (tape z).real l (D z) x else abort) -
      draws.mean (fun z => if release z then (tape z).simulateFrom l (D z) c.dummy else abort)| ≤
       error a b := by
-  exact (Plan.advantage _ plan release abort x valid l D prior cap).trans
+  exact (Plan.advantage _ (prepare base) release abort x valid l D prior cap).trans
     (add_le_add (le_refl _) cert.exception)
 
 /-- The concrete target for one attempt at a certified query pattern. -/
-theorem outerPrivacy (cert : Certificate plan release c) (abort : ℝ)
+theorem outerPrivacy (cert : Certificate base release c) (abort : ℝ)
     (x : Word) (valid : c.form x = c.target)
-    (l : Log (Trees.Oracle F)) (D : (Fin n → F) → View → Trees.Observer F)
+    (l : Log (Trees.Oracle F)) (D : Draws n → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y))
     (queries : a + b ≤ 2^128) :
-    let draws := Draw.uniform (Fin n → F)
-    let tape := fun z => (plan z).tape
+    let draws := Draw.uniform (Draws n)
+    let tape := fun z => (prepare base z).tape
     |draws.mean (fun z => if release z then (tape z).real l (D z) x else abort) -
      draws.mean (fun z => if release z then (tape z).simulateFrom l (D z) c.dummy else abort)| <
       1 / (2:ℝ)^233 :=
-  lt_of_le_of_lt (privacy cert abort x valid l D prior cap) (budget queries)
+  (privacy cert abort x valid l D prior cap).trans_lt (budget queries)
 
 end Ironwood.Privacy.RS.Query

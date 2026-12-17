@@ -99,7 +99,7 @@ theorem slot_pair (i : Fin 13) (a : Fin 2 × Fin (recovery i).prefixSize) :
   exact congrArg (fun j : Mask.Positions 13 => j.val.val)
     (Mask.Weights.order.apply_symm_apply (pairAddress i a))
 
-private theorem support {ι : Type} (e : ι ↪ Fin 2696) (x : ι → F) {a : ℕ}
+theorem support {ι : Type} (e : ι ↪ Fin 2696) (x : ι → F) {a : ℕ}
     (nz : initial (Function.extend e x 0) a ≠ 0) : ∃ j, (Mask.Weights.order (e j)).val.val = a := by
   unfold initial at nz
   split at nz
@@ -113,7 +113,7 @@ private theorem support {ι : Type} (e : ι ↪ Fin 2696) (x : ι → F) {a : �
 
 /-- Until depth d, every occupied address is even. Each step contributes
 one common multiplier and moves the occupied addresses down by one bit. -/
-private theorem sparse (d : ℕ) (h : ∀ a, initial w a ≠ 0 → 2^d ∣ a)
+theorem sparse (d : ℕ) (h : ∀ a, initial w a ≠ 0 → 2^d ∣ a)
     {k : ℕ} (le : k ≤ d) (a : ℕ) :
     state p w k a = scale p k * initial w (a*2^k) := by
   induction k generalizing a with
@@ -134,7 +134,7 @@ private theorem sparse (d : ℕ) (h : ∀ a, initial w a ≠ 0 → 2^d ∣ a)
 
 variable {p} {c : Claim}
 
-private theorem regular (eq : Offline.Equations p c) (i : Fin 13) : (round i p).1 ≠ 1 := by
+theorem regular (eq : Offline.Equations p c) (i : Fin 13) : (round i p).1 ≠ 1 := by
   unfold round
   split
   · exact (eq.first _).2

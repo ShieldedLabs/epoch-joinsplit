@@ -1,5 +1,5 @@
 import Privacy.Direct
-import Privacy.Propagation
+import Privacy.Weights
 
 /-!
 # From local equations to a global solution
@@ -19,7 +19,7 @@ set_option maxRecDepth 4096
 
 variable {n : ℕ} {Y : Type} {observe : Masks → Y}
   {blocks : ∀ i, Block n i} {p : Plan}
-  {A : ∀ i, Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F}
+  {z : Draws n}
 
 abbrev Coordinates {i} (b : Block n i) := (b.Index → F) × (Fin (recovery i).forms → F)
 
@@ -29,29 +29,40 @@ def move {i} (b : Block n i) (p : Plan) (j : Fin (recovery i).free) :=
 /-- Identify the effect of changes on the sender's outputs. Interpolation
 and the low corrections are derived from the position check in Block. -/
 structure Steps (size : ℕ) (observe : Masks → Y) (blocks : ∀ i, Block n i) (p : Plan)
-    (A : ∀ i, Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F) where
+    (z : Draws n) where
   count : 128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) = size
   read : Y → (Fin 128 → F) × (∀ i, Coordinates (blocks i))
   localRead : ∀ i, (ℕ → F) →ₗ[F] Coordinates (blocks i)
   agrees : ∀ m, read (observe m) = (terminalMap p m, fun i => localRead i (layerMap p i.val m))
-  direct : ∀ i v, (localRead i (layerMap p i.val (Fold.change i p v))).1 = (blocks i).read v
-  column : ∀ i l, (localRead i (layerMap p i.val (move (blocks i) p l))).2 = fun j => A i j l
+  fixedExit : ∀ i v, localRead i (layerMap p i.val (Fold.change i p v)) =
+    ((blocks i).read v, (blocks i).residual z p v)
 
 variable {size : ℕ} {c : Claim}
 
-def Steps.effect (s : Steps size observe blocks p A) (i : Fin 13) :=
+def Steps.effect (s : Steps size observe blocks p z) (i : Fin 13) :=
   (s.localRead i).comp (layerMap p i.val)
 
-private theorem Steps.later (s : Steps size observe blocks p A) (eq : Offline.Equations p c)
+private theorem Steps.later (s : Steps size observe blocks p z) (eq : Offline.Equations p c)
     (i j : Fin 13) (lt : i < j) (v) : s.effect j (Fold.change i p v) = 0 := by
   rw [effect,LinearMap.comp_apply,Fold.later i v eq j lt,map_zero]
 
-private theorem Steps.diagonal (s : Steps size observe blocks p A) (i)
+def Block.actual {i : Fin 13} (b : Block n i) (p : Plan) (z : Draws n) :
+    Matrix (Fin (recovery i).forms) (Fin (recovery i).free) F :=
+  Matrix.of fun j l => b.residual z p (direction i b.corrections l) j
+
+theorem Block.actual_eq {i : Fin 13} (b : Block n i) (base : Crossing.Input n → Plan)
+    (alpha : Draws.alpha z ≠ 0) (eq : Offline.Equations (prepare base z) c) :
+    b.actual (prepare base z) z = b.system (b.inputs (prepare base) z) := by
+  ext j l
+  exact congrFun (b.residual_direction z base alpha eq l) j
+
+private theorem Steps.diagonal (s : Steps size observe blocks p z) (i)
     (v : Fin (recovery i).free → F) :
-    s.effect i (∑ l, v l • move (blocks i) p l) = (0, A i *ᵥ v) := by
+    s.effect i (∑ l, v l • move (blocks i) p l) = (0, (blocks i).actual p z *ᵥ v) := by
   have zero (l) : (s.effect i (move (blocks i) p l)).1 = 0 :=
-    (s.direct _ _).trans ((blocks i).fixed l)
-  have column (l) : (s.effect i (move (blocks i) p l)).2 = fun j => A i j l := s.column i l
+    (congrArg Prod.fst (s.fixedExit i _)).trans ((blocks i).fixed l)
+  have column (l) : (s.effect i (move (blocks i) p l)).2 = fun j => (blocks i).actual p z j l :=
+    congrArg Prod.snd (s.fixedExit i _)
   rw [map_sum]
   apply Prod.ext
   · simp [Prod.fst_sum,zero]
@@ -70,9 +81,9 @@ private theorem onto {m n : ℕ} (M : Matrix (Fin m) (Fin n) F)
   funext i
   simp [Finset.sum_apply,mulVec_single,mulVec,dotProduct,mul_comm]
 
-theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
+theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p z)
     (eq : Offline.Equations p c) (card : Fintype.card Y = Fintype.card F ^ size)
-    (good : ∀ i, ¬∀ cols, ((A i).submatrix id cols).det = 0) :
+    (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
     Function.Surjective observe := by
   have reach : Function.Surjective (s.read ∘ observe) := by
     rintro ⟨t,y⟩
@@ -86,7 +97,7 @@ theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
         let gap := y i - s.effect i m
         obtain ⟨x,hx⟩ := (blocks i).onto gap.1
         let a := Fold.change i p x
-        obtain ⟨v,hv⟩ := onto (A i) (good i) (gap.2 - (s.effect i a).2)
+        obtain ⟨v,hv⟩ := onto ((blocks i).actual p z) (good i) (gap.2 - (s.effect i a).2)
         refine ⟨m + (a + ∑ l, v l • move (blocks i) p l),?_,?_⟩
         · simp [a,move,ht,terminal_change _ _ eq]
         intro j hj
@@ -96,7 +107,7 @@ theorem Steps.solve [Fintype Y] (s : Steps size observe blocks p A)
           rw [map_add,s.diagonal,hv]
           suffices h : s.effect i a + (0, gap.2 - (s.effect i a).2) = gap by
             rw [h]; exact add_sub_cancel _ _
-          exact Prod.ext (by simp only [Prod.fst_add,add_zero]; exact (s.direct i x).trans hx) (by simp)
+          exact Prod.ext (by simp only [Prod.fst_add,add_zero]; exact (congrArg Prod.fst (s.fixedExit i x)).trans hx) (by simp)
         have pos : i.val = 12-l := rfl
         have lt : i < j := by omega
         simp only [map_add,map_sum,map_smul,a,move,s.later eq i j lt,smul_zero,

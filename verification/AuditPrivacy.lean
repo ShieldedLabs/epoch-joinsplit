@@ -85,6 +85,10 @@ from the next fold. All these decisions use public data alone.
 -/
 #print PublicTape
 #print Concrete.Outer
+#print Query.Draws
+#print Query.prepare
+#print Query.Fold.install
+#print Query.Fold.attach
 #print Trees.Oracle
 #print Trees.Limited
 #print Trees.Forest.simulate
@@ -104,10 +108,10 @@ RS identity Covered for every omitted link. At each fold check that
 
 * Fold.Positions.old gives the inherited readings and the position
   checker establishes Fold.PositionTest,
-* the draw labels and normalized readings match Block.inputs,
+* the OOD labels and base coefficients match the sender,
 * Steps.count and agrees identify the repacked outputs on mask differences,
   including the reconstructed terminal word, and
-* Steps.direct and column identify the local readings on each change.
+* Steps.fixedExit identifies the local readings on each change.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -126,6 +130,7 @@ The local rank argument below is independent of the low coefficients.
 #print Query.Fold.change
 #print Query.Block.source
 #print Query.Block.background
+#print Query.Block.residual
 #print Query.Block.inputs
 #print Query.translate
 #print Query.Steps
@@ -171,6 +176,8 @@ checked placement supplies the required bridge equation.
 #check Query.Fold.change_effect
 #check Query.uniform
 #check Query.Block.failure
+#check Query.Block.normalized
+#check Query.Block.actual_eq
 #check Crossing.Isolated.nonzero
 #check Crossing.Pencils.doubled
 #check Crossing.Pencils.certificate
@@ -210,6 +217,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
   ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,

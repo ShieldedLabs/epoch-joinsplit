@@ -64,7 +64,7 @@ def pairAddress : Fin 2 × Fin (recovery i).prefixSize ↪ Positions 13 := by
 def pair := (pairAddress i).trans Weights.order.symm.toEquiv.toEmbedding
 
 def lead : Fin (recovery i).free ↪ Fin (recovery i).prefixSize := by
-  obtain ⟨_,_,_,_,_,_,inside,_⟩ := valid i
+  have inside := (valid i).2.2.2.2.2.2.1
   refine ⟨fun j => ⟨_,(inside j).2.1⟩,?_⟩
   intro a b h
   exact Fin.ext ((inside a).2.2.symm.trans
