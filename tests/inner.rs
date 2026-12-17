@@ -4,7 +4,7 @@ use epoch_joinsplit::{
         InnerError, InnerPads, InnerPowConfig, InnerProof, prove_inner, verify_inner_transcript,
     },
     r1cs::{CircuitLayout, KernelCircuit, WitnessGenerator, WitnessView, pack_witness_f128},
-    transcript::ChainedChannel,
+    transcript::{ChainedChannel, ChannelError},
 };
 
 #[test]
@@ -65,9 +65,22 @@ fn inner_transcript_and_word_claim_are_stable() -> Result<(), String> {
         Ok((challenges, ch.state()))
     };
     assert_eq!(verify(&inner.proof), Ok((inner.chals, state)));
+    // With grinding disabled, a nonzero nonce must be rejected at every draw.
+    let rejected = Err(InnerError::Channel(ChannelError::NonZeroNonceWithoutPow));
+    for i in 0..m {
+        let mut malformed = inner.proof.clone();
+        malformed.nonces.sumcheck_nonces[i] = 1;
+        assert_eq!(verify(&malformed), rejected);
+    }
+    for i in 0..inner.proof.nonces.frob_nonces.len() {
+        let mut malformed = inner.proof.clone();
+        malformed.nonces.frob_nonces[i] = 1;
+        assert_eq!(verify(&malformed), rejected);
+    }
+    let mut malformed = inner.proof.clone();
+    malformed.nonces.sumcheck_nonces.pop();
+    assert_eq!(verify(&malformed), Err(InnerError::LengthMismatch));
     let mut malformed = inner.proof;
-    malformed.nonces.frob_nonces[6] = 1;
-    assert!(matches!(verify(&malformed), Err(InnerError::Channel(_))));
     malformed.cts.sumcheck.pop();
     assert_eq!(verify(&malformed), Err(InnerError::LengthMismatch));
     Ok(())

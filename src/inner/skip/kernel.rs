@@ -36,19 +36,15 @@ const fn gf8_lagrange_s64(j: u8, w: u8) -> u8 {
     gf8_mul(num, gf8_inv(den))
 }
 
-/// Precomputed L1D-resident (`48 KiB`) skip tables and Barycentric subspace constants.
+/// Scalar and SIMD kernels share the same 32 KiB coset table.
 #[repr(align(64))]
 pub struct SkipTables {
-    #[cfg(target_arch = "aarch64")]
-    tabs_neon: [[[uint8x16_t; 4]; 256]; 2],
     coset_lde_bytes: Box<[[[u8; SKIP_LANES]; 256]; 2]>,
     pub(crate) conv64: [[u64; 256]; 8],
     pub(crate) phi8: [u64; 256],
     #[cfg(test)]
     pub(crate) pts_u7: [F128; SUBSPACE_U7_LEN],
     pub(crate) d_friendly: F128,
-    #[cfg(test)]
-    inv_c_s: F128,
 }
 
 impl SkipTables {
@@ -77,91 +73,15 @@ impl SkipTables {
             }
         }
 
-        #[cfg(target_arch = "aarch64")]
-        let tabs_neon = unsafe {
-            let z = vdupq_n_u8(0);
-            let mut tn = [[[z; 4]; 256]; 2];
-            for parity in 0..2 {
-                for val in 0..256 {
-                    for reg in 0..4 {
-                        tn[parity][val][reg] =
-                            vld1q_u8(coset_lde_bytes[parity][val].as_ptr().add(16 * reg));
-                    }
-                }
-            }
-            tn
-        };
-
-        // 2. Pull canonical `GF(2^8) ⊂ GF(2^64) ⊂ GF(2^128)` tower embedding from the field module:
-        let t8 = Gf8Tower::global();
-        let phi8 = t8.phi8;
-        let conv64 = t8.conv64;
-        let d_friendly = t8.d_friendly;
-
-        #[cfg(test)]
-        let pts_u7: [F128; SUBSPACE_U7_LEN] = std::array::from_fn(|u| F128::new(phi8[u], 0));
-        #[cfg(test)]
-        let inv_c_s = (1..SKIP_LANES)
-            .fold(F128::ONE, |acc, u| acc.mul(pts_u7[u]))
-            .inv()
-            .expect("non-zero subspace derivative c_S");
-
+        let tower = Gf8Tower::global();
         Self {
-            #[cfg(target_arch = "aarch64")]
-            tabs_neon,
             coset_lde_bytes,
-            conv64,
-            phi8,
+            conv64: tower.conv64,
+            phi8: tower.phi8,
             #[cfg(test)]
-            pts_u7,
-            d_friendly,
-            #[cfg(test)]
-            inv_c_s,
+            pts_u7: std::array::from_fn(super::point),
+            d_friendly: tower.d_friendly,
         }
-    }
-
-    /// Return `Some(u)` (`u in 0..128`) if `z == pts_u7[u]`, else `None`.
-    #[cfg(test)]
-    #[inline]
-    pub(crate) fn index_in_u7(&self, z: F128) -> Option<usize> {
-        if z.hi() != 0 {
-            return None;
-        }
-        let lo = z.lo();
-        (0..SUBSPACE_U7_LEN).find(|&u| self.pts_u7[u].lo() == lo)
-    }
-
-    /// Compute the 64 Lagrange basis weights `[L_0^S(z), ..., L_{63}^S(z)]` at any `z in F128`.
-    #[cfg(test)]
-    pub fn lagrange_weights_s(&self, z: F128) -> [F128; SKIP_LANES] {
-        if let Some(u) = self.index_in_u7(z) {
-            if u < SKIP_LANES {
-                return std::array::from_fn(|k| if k == u { F128::ONE } else { F128::ZERO });
-            }
-            let pt = u - SKIP_LANES;
-            return std::array::from_fn(|k| {
-                let b = self.coset_lde_bytes[(k >> 3) & 1][1usize << (k & 7)]
-                    [pt ^ (16 * ((k >> 4) & 3))];
-                F128::new(self.phi8[b as usize], 0)
-            });
-        }
-        let d: [F128; SKIP_LANES] = std::array::from_fn(|k| z.xor(self.pts_u7[k]));
-        let mut pref = [F128::ZERO; SKIP_LANES];
-        pref[0] = d[0];
-        for k in 1..SKIP_LANES {
-            pref[k] = pref[k - 1].mul(d[k]);
-        }
-        let z_s = pref[SKIP_LANES - 1];
-        let mut inv_acc = z_s.inv().expect("z not in S");
-        let scale_s = z_s.mul(self.inv_c_s);
-        let mut out = [F128::ZERO; SKIP_LANES];
-        for k in (1..SKIP_LANES).rev() {
-            let inv_dk = inv_acc.mul(pref[k - 1]);
-            inv_acc = inv_acc.mul(d[k]);
-            out[k] = scale_s.mul(inv_dk);
-        }
-        out[0] = scale_s.mul(inv_acc);
-        out
     }
 
     /// Lift 64 lane sums `on_s` on `S = {0..64} \subset GF(2^8)` to the 64 evaluations on
@@ -181,20 +101,6 @@ impl SkipTables {
             }
             red.reduce(acc)
         })
-    }
-
-    /// Compute the 63 linear Barycentric weights `\beta_{\Lambda, u}(z)` (`u = 0..63`,
-    /// corresponding to `\Lambda_u = \phi_8(64 \oplus (u + 1))` with `\phi_8(64)` omitted,
-    /// matching `LaneSkip.lean`) for any degree-`<= 126` polynomial vanishing on `S`
-    /// (`P(\phi_8(64)) = \bigoplus_{u=0}^{62} P(\Lambda_u)`), together with the 64 lane
-    /// weights `L_k^S(z)` (`k = 0..64`), in **1 single field inversion**!
-    #[cfg(test)]
-    pub fn coset63_weights_and_lanes(
-        &self,
-        z: F128,
-    ) -> ([F128; SKIP_LANES - 1], [F128; SKIP_LANES]) {
-        assert!(!super::is_in_skip_domain_s(z), "z must not lie in S");
-        super::coset63_weights_and_lanes(z)
     }
 
     #[inline(always)]
@@ -293,25 +199,19 @@ pub(super) fn run_abc_blocks_portable(
         let w_fold = w_lo ^ w_hi;
         let base_w = blk * BLOCK_PACKETS;
 
-        let mut lane_lo = [0u64; SKIP_LANES];
-        let mut lane_hi = [0u64; SKIP_LANES];
-        for q in 0..64usize {
-            let c0 = c_words[base_w + q];
-            let c1 = c_words[base_w + 64 + q];
-            let bit = 1u64 << q;
-            let mut m0 = c0;
-            while m0 != 0 {
-                let k = m0.trailing_zeros() as usize;
-                lane_lo[k] |= bit;
-                m0 &= m0 - 1;
+        let transpose = |words: &[u64]| {
+            let mut lanes = [0u64; SKIP_LANES];
+            for (q, &word) in words.iter().enumerate() {
+                let mut bits = word;
+                while bits != 0 {
+                    lanes[bits.trailing_zeros() as usize] |= 1 << q;
+                    bits &= bits - 1;
+                }
             }
-            let mut m1 = c1;
-            while m1 != 0 {
-                let k = m1.trailing_zeros() as usize;
-                lane_hi[k] |= bit;
-                m1 &= m1 - 1;
-            }
-        }
+            lanes
+        };
+        let lane_lo = transpose(&c_words[base_w..base_w + 64]);
+        let lane_hi = transpose(&c_words[base_w + 64..base_w + 128]);
         for k in 0..SKIP_LANES {
             let g0 = st.map_u64_to_gf64(lane_lo[k]);
             let g1 = st.map_u64_to_gf64(lane_hi[k]);
@@ -332,61 +232,41 @@ impl SkipTables {
     unsafe fn lde_word_neon(&self, w: u64) -> [uint8x16_t; 4] {
         unsafe {
             let b = w.to_le_bytes();
-            let t0 = &self.tabs_neon[0][b[0] as usize];
-            let t1 = &self.tabs_neon[1][b[1] as usize];
-            let t2 = &self.tabs_neon[0][b[2] as usize];
-            let t3 = &self.tabs_neon[1][b[3] as usize];
-            let t4 = &self.tabs_neon[0][b[4] as usize];
-            let t5 = &self.tabs_neon[1][b[5] as usize];
-            let t6 = &self.tabs_neon[0][b[6] as usize];
-            let t7 = &self.tabs_neon[1][b[7] as usize];
-            let xor8 = |a0, a1, a2, a3, a4, a5, a6, a7| {
-                let x = veor3_u8(a0, a1, a2);
-                let y = veor3_u8(a3, a4, a5);
-                let z = veorq_u8(a6, a7);
-                veor3_u8(x, y, z)
-            };
-            [
-                xor8(t0[0], t1[0], t2[1], t3[1], t4[2], t5[2], t6[3], t7[3]),
-                xor8(t0[1], t1[1], t2[0], t3[0], t4[3], t5[3], t6[2], t7[2]),
-                xor8(t0[2], t1[2], t2[3], t3[3], t4[0], t5[0], t6[1], t7[1]),
-                xor8(t0[3], t1[3], t2[2], t3[2], t4[1], t5[1], t6[0], t7[0]),
-            ]
+            // Byte m contributes quarter q XOR (m / 2) of its parity table.
+            std::array::from_fn(|q| {
+                let load = |m: usize| {
+                    let bytes = &self.coset_lde_bytes[m % 2][b[m] as usize];
+                    let quarter = &bytes.as_chunks::<16>().0[q ^ (m / 2)];
+                    vld1q_u8(quarter.as_ptr())
+                };
+                let a = veor3_u8(load(0), load(1), load(2));
+                let b = veor3_u8(load(3), load(4), load(5));
+                veor3_u8(a, b, veorq_u8(load(6), load(7)))
+            })
         }
     }
 
     #[inline(always)]
-    #[allow(clippy::too_many_arguments)]
-    unsafe fn eval_8_packets_neon(
-        &self,
-        a_words: &[u64],
-        b_words: &[u64],
-        sub: usize,
-        tbl_lo: uint8x16_t,
-        tbl_hi: uint8x16_t,
-        x2_lo: uint8x16_t,
-        x2_hi: uint8x16_t,
-        mask0f: uint8x16_t,
-    ) -> [uint8x16_t; 4] {
+    unsafe fn eval_8_packets_neon(&self, a: &[u64], b: &[u64], start: usize) -> [uint8x16_t; 4] {
         unsafe {
-            let a6 = self.lde_word_neon(a_words[sub + 6]);
-            let b6 = self.lde_word_neon(b_words[sub + 6]);
-            let a7 = self.lde_word_neon(a_words[sub + 7]);
-            let b7 = self.lde_word_neon(b_words[sub + 7]);
-            let mut acc = [
-                gf8x16_mul_pair(a6[0], b6[0], a7[0], b7[0], tbl_lo, tbl_hi, mask0f),
-                gf8x16_mul_pair(a6[1], b6[1], a7[1], b7[1], tbl_lo, tbl_hi, mask0f),
-                gf8x16_mul_pair(a6[2], b6[2], a7[2], b7[2], tbl_lo, tbl_hi, mask0f),
-                gf8x16_mul_pair(a6[3], b6[3], a7[3], b7[3], tbl_lo, tbl_hi, mask0f),
-            ];
-            for pair in (0..3usize).rev() {
-                let ae = self.lde_word_neon(a_words[sub + 2 * pair]);
-                let be = self.lde_word_neon(b_words[sub + 2 * pair]);
-                let ao = self.lde_word_neon(a_words[sub + 2 * pair + 1]);
-                let bo = self.lde_word_neon(b_words[sub + 2 * pair + 1]);
+            let lo = vld1q_u8(GF8_RED_LO_TBL.as_ptr());
+            let hi = vld1q_u8(GF8_RED_HI_TBL.as_ptr());
+            let x2_lo = vld1q_u8(GF8_X2_LO_TBL.as_ptr());
+            let x2_hi = vld1q_u8(GF8_X2_HI_TBL.as_ptr());
+            let mask = vdupq_n_u8(0x0f);
+            let pair = |i: usize| -> [uint8x16_t; 4] {
+                let k = start + 2 * i;
+                let ae = self.lde_word_neon(a[k]);
+                let be = self.lde_word_neon(b[k]);
+                let ao = self.lde_word_neon(a[k + 1]);
+                let bo = self.lde_word_neon(b[k + 1]);
+                std::array::from_fn(|r| gf8x16_mul_pair(ae[r], be[r], ao[r], bo[r], lo, hi, mask))
+            };
+            let mut acc = pair(3);
+            for i in (0..3).rev() {
+                let p = pair(i);
                 for r in 0..4 {
-                    let p = gf8x16_mul_pair(ae[r], be[r], ao[r], bo[r], tbl_lo, tbl_hi, mask0f);
-                    acc[r] = gf8_x2_horner(acc[r], p, x2_lo, x2_hi, mask0f);
+                    acc[r] = gf8_x2_horner(acc[r], p[r], x2_lo, x2_hi, mask);
                 }
             }
             acc
@@ -484,68 +364,31 @@ impl SkipTables {
         blocks: std::ops::Range<usize>,
     ) -> ([F128; SKIP_LANES], [F128; SKIP_LANES]) {
         unsafe {
-            let tbl_lo = vld1q_u8(GF8_RED_LO_TBL.as_ptr());
-            let tbl_hi = vld1q_u8(GF8_RED_HI_TBL.as_ptr());
-            let x2_lo = vld1q_u8(GF8_X2_LO_TBL.as_ptr());
-            let x2_hi = vld1q_u8(GF8_X2_HI_TBL.as_ptr());
-            let mask0f = vdupq_n_u8(0x0f);
-            let z = vdupq_n_u8(0);
-
             let mut ab_acc = [UnredAcc::default(); SKIP_LANES];
             let mut c_s_acc = [UnredAcc::default(); SKIP_LANES];
-            let mut reg_lo = [[z; 8]; 4];
-            let mut reg_hi = [[z; 8]; 4];
-            let mut gf64_lo = [0u64; SKIP_LANES];
-            let mut gf64_hi = [0u64; SKIP_LANES];
+
+            let eval_half = |base: usize| {
+                let mut regs = [[vdupq_n_u8(0); 8]; 4];
+                for m in 0..8 {
+                    let packets = self.eval_8_packets_neon(a_words, b_words, base + 8 * m);
+                    for r in 0..4 {
+                        regs[r][m] = packets[r];
+                    }
+                }
+                let mut out = [0u64; SKIP_LANES];
+                for (reg, dst) in regs.into_iter().zip(out.as_chunks_mut::<16>().0) {
+                    self.collapse_quarter_in_regs(reg, dst);
+                }
+                out
+            };
 
             for blk in blocks {
-                assert!(blk < eq_outer.len());
                 let base_w = blk * BLOCK_PACKETS;
-                assert!(base_w + BLOCK_PACKETS <= a_words.len());
-                assert!(base_w + BLOCK_PACKETS <= b_words.len());
-                assert!(base_w + BLOCK_PACKETS <= c_words.len());
                 let w = eq_outer[blk];
                 let (w_lo, w_hi) = (w.lo(), w.hi());
                 let w_fold = w_lo ^ w_hi;
-
-                for m in 0..8usize {
-                    let r_lo = self.eval_8_packets_neon(
-                        a_words,
-                        b_words,
-                        base_w + 8 * m,
-                        tbl_lo,
-                        tbl_hi,
-                        x2_lo,
-                        x2_hi,
-                        mask0f,
-                    );
-                    let r_hi = self.eval_8_packets_neon(
-                        a_words,
-                        b_words,
-                        base_w + 64 + 8 * m,
-                        tbl_lo,
-                        tbl_hi,
-                        x2_lo,
-                        x2_hi,
-                        mask0f,
-                    );
-                    for r in 0..4 {
-                        reg_lo[r][m] = r_lo[r];
-                        reg_hi[r][m] = r_hi[r];
-                    }
-                }
-
-                for r in 0..4usize {
-                    self.collapse_quarter_in_regs(
-                        reg_lo[r],
-                        (&mut gf64_lo[16 * r..16 * (r + 1)]).try_into().unwrap(),
-                    );
-                    self.collapse_quarter_in_regs(
-                        reg_hi[r],
-                        (&mut gf64_hi[16 * r..16 * (r + 1)]).try_into().unwrap(),
-                    );
-                }
-
+                let gf64_lo = eval_half(base_w);
+                let gf64_hi = eval_half(base_w + 64);
                 for pt in 0..SKIP_LANES {
                     ab_acc[pt].mac_fixed(w_lo, w_hi, w_fold, gf64_lo[pt], gf64_hi[pt]);
                 }

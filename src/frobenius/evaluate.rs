@@ -50,9 +50,9 @@ impl Switch {
         // Column b sums w[i] over invocations with bit b set in alpha[i].
         // This is the same adjoint as in contract, with invocations in
         // place of lanes and the terminal weights in place of tau.
-        let columns = subset_sum_6b_pairs(alpha.iter().enumerate().map(|(i, &a)| {
+        let [columns] = bit_sums(alpha.iter().enumerate().map(|(i, &a)| {
             let addr = first + i;
-            (a, h[addr / high.len()].mul(high[addr % high.len()]))
+            (a, [h[addr / high.len()].mul(high[addr % high.len()])])
         }));
         let image = tower_poly_mul_adj(&columns, &self.encoded);
         let table = build_byte_table(&image);
