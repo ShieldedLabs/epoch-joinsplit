@@ -133,18 +133,18 @@ fn field_frame(chip: &ChipDef) -> Option<FieldFrame> {
     if !crate::r1cs::sliced::eligible(chip) {
         return None;
     }
-    let bits = chip.output.len();
+    let bits = chip.program.output.len();
     let name = chip.name.as_str();
     if name.starts_with("integerSquare") {
-        return (bits == 2 * chip.input_bits).then_some(FieldFrame::IntegerSquare);
+        return (bits == 2 * chip.program.input_bits).then_some(FieldFrame::IntegerSquare);
     }
     if let Some(linear) = linear_frame(chip) {
         return Some(linear);
     }
-    let product = (name == "pallasMul" && chip.input_bits == 2 * bits)
-        || (name == "pallasSquare" && chip.input_bits == bits);
-    let output = chip.output_start_pin.filter(|_| product)?;
-    chip.steps.iter().find_map(|step| match step {
+    let product = (name == "pallasMul" && chip.program.input_bits == 2 * bits)
+        || (name == "pallasSquare" && chip.program.input_bits == bits);
+    let output = chip.program.output_start_pin.filter(|_| product)?;
+    chip.program.steps.iter().find_map(|step| match step {
         Step::ProductDivRem {
             rem_pin,
             width,
@@ -166,10 +166,10 @@ fn field_frame(chip: &ChipDef) -> Option<FieldFrame> {
 /// A frame whose output is, in order, the remainders of its linear quotient hints, each a
 /// combination of whole input values. Recognized by its hints alone.
 fn linear_frame(chip: &ChipDef) -> Option<FieldFrame> {
-    let output = chip.output_start_pin?;
+    let output = chip.program.output_start_pin?;
     let mut modulus: Option<&num_bigint::BigUint> = None;
     let mut combinations = Vec::new();
-    for step in chip.steps.iter() {
+    for step in chip.program.steps.iter() {
         let Step::LinearDivRem {
             rem_pin,
             modulus: m,
@@ -194,7 +194,7 @@ fn linear_frame(chip: &ChipDef) -> Option<FieldFrame> {
         for (c, x) in coeffs.iter().zip(xs) {
             // Each operand must be `bits` consecutive input pins.
             let first = x.contiguous()? as usize;
-            if x.len() != bits || first - 1 + bits > chip.input_bits {
+            if x.len() != bits || first - 1 + bits > chip.program.input_bits {
                 return None;
             }
             terms.push((c.clone(), first - 1));
@@ -202,7 +202,7 @@ fn linear_frame(chip: &ChipDef) -> Option<FieldFrame> {
         combinations.push(terms);
     }
     let modulus = modulus?;
-    (combinations.len() * modulus.bits() as usize == chip.output.len())
+    (combinations.len() * modulus.bits() as usize == chip.program.output.len())
         .then(|| FieldFrame::Linear(modulus.clone(), combinations))
 }
 
@@ -236,18 +236,18 @@ pub(super) fn defer_call(
     witness: &mut [u64],
     deferral: &mut Deferral,
 ) -> bool {
-    let site = &caller.calls[site_idx];
+    let site = &caller.program.calls[site_idx];
     let callee_idx = site.callee_idx as usize;
     let callee = &circuit.defs[callee_idx];
     let queue = &mut deferral.queues[callee_idx];
     let Some(kind) = &queue.field else {
         return false;
     };
-    let bits = callee.output.len();
-    let target = match callee.output_start_pin {
+    let bits = callee.program.output.len();
+    let target = match callee.program.output_start_pin {
         Some(pin) => (callee_base, pin),
         None => {
-            let read_later = caller.calls.iter().any(|other| {
+            let read_later = caller.program.calls.iter().any(|other| {
                 other.arg_spans.iter().any(|span| {
                     matches!(span, ArgSpan::ChildOut { call_idx, .. } if *call_idx as usize == site_idx)
                 })
@@ -278,7 +278,7 @@ pub(super) fn defer_call(
         FieldFrame::Product(modulus) => (|| {
             let modulus = limbs::limbs::<4>(modulus)?;
             let x = narrow(0, bits)?;
-            let y = if callee.input_bits == bits {
+            let y = if callee.program.input_bits == bits {
                 x
             } else {
                 narrow(bits, bits)?
@@ -288,7 +288,9 @@ pub(super) fn defer_call(
             out[..4].copy_from_slice(&rest);
             Some(out)
         })(),
-        FieldFrame::IntegerSquare => narrow(0, callee.input_bits).map(|x| limbs::mul(&x, &x)),
+        FieldFrame::IntegerSquare => {
+            narrow(0, callee.program.input_bits).map(|x| limbs::mul(&x, &x))
+        }
     };
     let output: smallvec::SmallVec<[u64; 4]> = match fixed {
         Some(value) => limbs::significant(&value).into(),
@@ -296,14 +298,14 @@ pub(super) fn defer_call(
             let value = match kind {
                 FieldFrame::Product(modulus) => {
                     let x = read_bits(witness, callee_base, 0, bits);
-                    if callee.input_bits == bits {
+                    if callee.program.input_bits == bits {
                         &x * &x % modulus
                     } else {
                         x * read_bits(witness, callee_base, bits, bits) % modulus
                     }
                 }
                 FieldFrame::IntegerSquare => {
-                    let x = read_bits(witness, callee_base, 0, callee.input_bits);
+                    let x = read_bits(witness, callee_base, 0, callee.program.input_bits);
                     &x * &x
                 }
                 FieldFrame::Linear(modulus, combinations) => {

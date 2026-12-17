@@ -4,7 +4,7 @@
 use rayon::prelude::*;
 use std::collections::HashMap;
 
-use super::circuit::{ArgSpan, CopyShape, PatternIds, Port, PortRuns, PortTable, RunShape};
+use super::circuit::{ArgSpan, CircuitLayout, PatternIds, Port, PortRuns, PortTable, RunShape};
 
 const BATCH_BITS: usize = 2048;
 const FRAME_SHIFT: u32 = 16;
@@ -471,7 +471,7 @@ struct Site {
 
 // Compute addresses using the same fixed frame calls used by the witness writer.
 struct Frames<'a> {
-    circuit: &'a CopyShape<'a>,
+    circuit: &'a CircuitLayout,
     bases: Vec<u32>,
 }
 impl Frames<'_> {
@@ -483,7 +483,7 @@ impl Frames<'_> {
     }
     fn visit_bases(&self, s: Site, mut f: impl FnMut(u32)) {
         let node = self.circuit.nodes.frame(s.node);
-        let site = &self.circuit.defs[node.chip_idx].calls[s.index];
+        let site = &self.circuit.defs[node.chip_idx].program.calls[s.index];
         f(self.base(s.node));
         f(self.base(self.child(s)));
         for a in &site.arg_spans {
@@ -499,7 +499,7 @@ impl Frames<'_> {
         if template.batch == 0 {
             let root = slot(0);
             let pub_slot = bases.binary_search(&0).unwrap() as u32;
-            for bit in 0..c.defs[0].input_bits as u32 {
+            for bit in 0..c.defs[0].program.input_bits as u32 {
                 let mut e = Equation::default();
                 e.add(root, bit + 1);
                 e.add(pub_slot, 65 + bit);
@@ -508,7 +508,7 @@ impl Frames<'_> {
         }
         for &s in &template.sites {
             let node = c.nodes.frame(s.node);
-            let site = &c.defs[node.chip_idx].calls[s.index];
+            let site = &c.defs[node.chip_idx].program.calls[s.index];
             let parent = slot(s.node);
             let child = slot(self.child(s));
             let callee = &c.defs[site.callee_idx as usize];
@@ -536,6 +536,7 @@ impl Frames<'_> {
                                 let n = node.child_nodes[*call_idx as usize] as usize;
                                 let from = slot(n);
                                 for &p in c.defs[c.nodes.frame(n).chip_idx]
+                                    .program
                                     .output
                                     .form((start_bit + j) as usize)
                                     .iter()
@@ -554,7 +555,7 @@ impl Frames<'_> {
                 for j in 0..site.ret_bits {
                     let mut e = Equation::default();
                     e.add(parent, site.ret_pin + j);
-                    for &p in callee.output.form(j as usize).iter() {
+                    for &p in callee.program.output.form(j as usize).iter() {
                         e.add(child, p)
                     }
                     eqs.push(e);
@@ -565,7 +566,7 @@ impl Frames<'_> {
                 for &p in form.iter() {
                     e.add(parent, p)
                 }
-                for &p in callee.output.form(j).iter() {
+                for &p in callee.program.output.form(j).iter() {
                     e.add(child, p)
                 }
                 eqs.push(e);
@@ -690,33 +691,37 @@ impl Compiler<'_> {
     }
 }
 
-pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> {
+pub(super) fn compile(c: &CircuitLayout, num_ports: usize) -> Option<PortTable> {
     // Small kernels keep the direct index. IWK1 also permits custom public
     // bindings and other port orders; an exact-match failure keeps that index.
     if num_ports < 4096
         || c.nodes.is_empty()
         || c.nodes.frame(0).chip_idx != 0
         || c.defs.is_empty()
-        || c.defs[0].input_bits >= ((1 << 16) - 1) * 64
+        || c.defs[0].program.input_bits >= ((1 << 16) - 1) * 64
     {
         return None;
     }
     let mut counts = Vec::new();
-    for chip in c.defs {
-        if chip.used_words > 1 << 16 || chip.local_bits > 1 << 22 {
+    for chip in &c.defs {
+        if chip.used_words > 1 << 16 || chip.program.local_bits > 1 << 22 {
             return None;
         }
         let last = (chip.used_words * 64) as u32;
-        if chip.input_bits > last as usize
-            || chip.output.iter().any(|f| f.iter().any(|&p| p > last))
+        if chip.program.input_bits > last as usize
+            || chip
+                .program
+                .output
+                .iter()
+                .any(|f| f.iter().any(|&p| p > last))
         {
             return None;
         }
         let mut sizes = Vec::new();
-        for site in &chip.calls {
+        for site in &chip.program.calls {
             let callee = c.defs.get(site.callee_idx as usize)?;
-            if site.ret_pin != 0 && site.ret_bits as usize > callee.output.len()
-                || site.expected.len() > callee.output.len()
+            if site.ret_pin != 0 && site.ret_bits as usize > callee.program.output.len()
+                || site.expected.len() > callee.program.output.len()
                 || site.ret_pin != 0
                     && site.ret_pin.checked_add(site.ret_bits.saturating_sub(1))? > last
                 || site.expected.iter().any(|f| f.iter().any(|&p| p > last))
@@ -725,7 +730,7 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> 
                     .iter()
                     .map(|a| span_len(a) as u64)
                     .sum::<u64>()
-                    != callee.input_bits as u64
+                    != callee.program.input_bits as u64
             {
                 return None;
             }
@@ -751,9 +756,9 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> 
                     len,
                 } = arg
                 {
-                    let other = chip.calls.get(*call_idx as usize)?;
+                    let other = chip.program.calls.get(*call_idx as usize)?;
                     if *start_bit as usize + *len as usize
-                        > c.defs.get(other.callee_idx as usize)?.output.len()
+                        > c.defs.get(other.callee_idx as usize)?.program.output.len()
                     {
                         return None;
                     }
@@ -772,11 +777,11 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> 
         let group = c.groups.get((*c.group_of_chip.get(node.chip_idx)?)?)?;
         if group.chip_idx != node.chip_idx
             || node.inv_idx >= group.invocations
-            || node.child_nodes.len() != chip.calls.len()
+            || node.child_nodes.len() != chip.program.calls.len()
         {
             return None;
         }
-        for (site, &child) in chip.calls.iter().zip(node.child_nodes) {
+        for (site, &child) in chip.program.calls.iter().zip(node.child_nodes) {
             if child as usize >= c.nodes.len()
                 || c.nodes.frame(child as usize).chip_idx != site.callee_idx as usize
             {
@@ -800,7 +805,7 @@ pub(super) fn compile(c: &CopyShape<'_>, num_ports: usize) -> Option<PortTable> 
         batches: Vec::new(),
     };
     let mut pending = Vec::new();
-    let mut size = c.defs[0].input_bits;
+    let mut size = c.defs[0].program.input_bits;
     for (n, node) in c.nodes.frames().enumerate() {
         for (i, &count) in counts[node.chip_idx].iter().enumerate() {
             if count != 0 {

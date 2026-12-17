@@ -57,10 +57,10 @@ fn runs(step: &Step) -> bool {
 
 /// Whether every step of `chip` is one this module runs.
 pub fn eligible(chip: &ChipDef) -> bool {
-    chip.calls.is_empty()
-        && chip.priv_slots == 0
-        && !chip.steps.is_empty()
-        && chip.steps.iter().all(runs)
+    chip.program.calls.is_empty()
+        && chip.program.priv_slots == 0
+        && !chip.program.steps.is_empty()
+        && chip.program.steps.iter().all(runs)
 }
 
 #[inline]
@@ -178,7 +178,7 @@ fn store(chip: &ChipDef, vals: &[u64], lanes: usize) -> PhaseBuffer<u64> {
 pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
     let mut ranges = Vec::new();
     let mut begin = None;
-    for (at, step) in chip.steps.iter().enumerate() {
+    for (at, step) in chip.program.steps.iter().enumerate() {
         match (step, begin) {
             (Step::LateBegin, _) => begin = Some(at + 1),
             (Step::LateEnd, Some(first)) => {
@@ -203,19 +203,19 @@ pub fn fill(
 ) -> Filled {
     // Never read a predicted output when recomputing it.
     let pins = if late.is_empty() {
-        chip.input_bits
+        chip.program.input_bits
     } else {
         64 * chip.used_words
     };
     let mut vals = load(chip, witness, bases, unit, pins);
     let mut outputs = Vec::new();
     if late.is_empty() {
-        run(&chip.steps, &mut vals, bases.len());
-        outputs = integers(&bus_rows(&vals, &chip.output));
+        run(&chip.program.steps, &mut vals, bases.len());
+        outputs = integers(&bus_rows(&vals, &chip.program.output));
         outputs.truncate(bases.len());
     } else {
         for &(first, end) in late {
-            run(&chip.steps[first..end], &mut vals, bases.len());
+            run(&chip.program.steps[first..end], &mut vals, bases.len());
         }
     }
     Filled {

@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 17,677,119 bytes |
+| Rust deployment image | 17,677,664 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -162,8 +162,8 @@ placements. The loader derives all 70,578 ports from them.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table
-positions share a 2,911-byte template. Their B programs take 7,494,151 bytes
-in total. The loader shares the immutable witness instructions as well as
+positions share a 2,906-byte template. Their B programs take 7,494,151 bytes
+in total. The loader shares the entire immutable frame program as well as
 the A and C programs across chips that use one template.
 
 The IWK1 reader checks each affine instruction against consecutive gates

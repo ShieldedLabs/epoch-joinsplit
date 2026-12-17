@@ -27,7 +27,7 @@ impl FrameWriter<'_> {
             fill_blake3_compress_words(&mut witness[w_base..w_base + 186]);
             return Ok(());
         }
-        if chip.name == "blake3Merkle" && chip.input_bits == 897 && chip.used_words == 191 {
+        if chip.name == "blake3Merkle" && chip.program.input_bits == 897 && chip.used_words == 191 {
             super::blake3::fill_merkle(&mut witness[w_base..w_base + 191]);
             return Ok(());
         }
@@ -40,11 +40,11 @@ impl FrameWriter<'_> {
             return Ok(());
         }
 
-        let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.priv_slots];
+        let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.program.priv_slots];
         let mut st_idx = 0usize;
 
-        while st_idx < chip.steps.len() {
-            match &chip.steps[st_idx] {
+        while st_idx < chip.program.steps.len() {
+            match &chip.program.steps[st_idx] {
                 Step::LateBegin => {
                     if let Some(end) = self.deferred.late_end(node.chip_idx, w_base, st_idx + 1) {
                         st_idx = end;
@@ -372,7 +372,7 @@ impl FrameWriter<'_> {
                 }
                 Step::Call { site_idx } => {
                     let s_idx = *site_idx as usize;
-                    let site = &chip.calls[s_idx];
+                    let site = &chip.program.calls[s_idx];
                     let child_node_idx = node.child_nodes[s_idx] as usize;
                     let callee_base = self.frame(child_node_idx);
                     self.bind_inputs(
@@ -398,7 +398,7 @@ impl FrameWriter<'_> {
                     let callee = &circuit.defs[site.callee_idx as usize];
                     // A deferred callee without contiguous output pins had its output written
                     // straight to the return pins.
-                    let returned = ahead && callee.output_start_pin.is_none();
+                    let returned = ahead && callee.program.output_start_pin.is_none();
 
                     if site.ret_pin > 0 && site.ret_bits > 0 && !returned {
                         copy_output(

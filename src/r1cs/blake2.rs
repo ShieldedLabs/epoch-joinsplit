@@ -227,14 +227,14 @@ impl Blake2Chip {
         };
         let (bits, additions) = kind.word();
         let local_bits = 64 * kind.words() - (64 * NODE_WORDS - NODE_BITS);
-        let shaped = chip.input_bits == INPUT * bits
-            && chip.local_bits == local_bits
+        let shaped = chip.program.input_bits == INPUT * bits
+            && chip.program.local_bits == local_bits
             && chip.used_words == kind.words()
             && chip.packets() == kind.packets().next_power_of_two()
-            && chip.steps.len() == additions + 1
-            && chip.output.len() == 8 * bits
-            && chip.calls.is_empty()
-            && chip.priv_slots == 0;
+            && chip.program.steps.len() == additions + 1
+            && chip.program.output.len() == 8 * bits
+            && chip.program.calls.is_empty()
+            && chip.program.priv_slots == 0;
         shaped.then_some(kind)
     }
 

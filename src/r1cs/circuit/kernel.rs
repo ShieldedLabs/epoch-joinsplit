@@ -5,7 +5,7 @@ mod packed;
 
 use super::{
     AddChunk, AddWord, ArgRun, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout,
-    CopyShape, DefHead, FlatPorts, Form, Invocations, MuxBits, PortTable, Step, index_copy_shapes,
+    FlatPorts, Form, FrameProgram, Invocations, MuxBits, PortTable, Step, index_copy_shapes,
 };
 use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
 use std::fs;
@@ -31,35 +31,25 @@ pub(in crate::r1cs) struct Reader<'a> {
     pub(in crate::r1cs) remaining: usize,
 }
 
-struct DefBody {
-    local_a: StoredCsr,
-    local_b: StoredCsr,
-    local_c: StoredCsr,
-    steps: std::sync::Arc<[Step]>,
-}
-
-impl DefHead {
-    fn finish(self, body: DefBody) -> ChipDef {
-        let mut def = ChipDef {
-            name: self.name,
-            is_blake3: self.is_blake3,
-            is_blake3_xof: self.is_blake3_xof,
+impl ChipDef {
+    fn new(
+        name: String,
+        (used_words, word_stride_log, packet_log): (usize, u32, u32),
+        [local_a, local_b, local_c]: [StoredCsr; 3],
+        program: std::sync::Arc<FrameProgram>,
+    ) -> Self {
+        let mut def = Self {
+            is_blake3: name == "blake3Compress",
+            is_blake3_xof: name == "blake3CompressXof",
+            name,
             blake2: None,
-            used_words: self.used_words,
-            word_stride_log: self.word_stride_log,
-            packet_log: self.packet_log,
-            input_bits: self.input_bits,
-            local_bits: self.local_bits,
-            priv_slots: self.priv_slots,
-            priv_slot_bits: self.priv_slot_bits,
-            output_start_pin: self.output_start_pin,
-            output_pins: self.output_pins,
-            local_a: body.local_a,
-            local_b: body.local_b,
-            local_c: body.local_c,
-            output: self.output,
-            calls: self.calls,
-            steps: body.steps,
+            used_words,
+            word_stride_log,
+            packet_log,
+            local_a,
+            local_b,
+            local_c,
+            program,
         };
         def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
         def
@@ -632,10 +622,8 @@ impl CircuitLayout {
         })
     }
 
-    fn read_def(r: &mut Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<(DefHead, DefBody), String> {
+    fn read_def(r: &mut Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<ChipDef, String> {
         let name = r.string()?;
-        let is_blake3 = name == "blake3Compress";
-        let is_blake3_xof = name == "blake3CompressXof";
         let used_words = r.u32()? as usize;
         let word_stride_log = r.u32()?;
         let packet_log = r.u32()?;
@@ -697,19 +685,8 @@ impl CircuitLayout {
                 };
             }
         }
-        let body = DefBody {
-            local_a,
-            local_b: jobs.compile(b),
-            local_c,
-            steps: steps.into(),
-        };
-        let head = DefHead {
-            name,
-            is_blake3,
-            is_blake3_xof,
-            used_words,
-            word_stride_log,
-            packet_log,
+        let program = FrameProgram {
+            steps,
             input_bits,
             local_bits,
             priv_slots,
@@ -719,7 +696,12 @@ impl CircuitLayout {
             output,
             calls,
         };
-        Ok((head, body))
+        Ok(ChipDef::new(
+            name,
+            (used_words, word_stride_log, packet_log),
+            [local_a, jobs.compile(b), local_c],
+            program.into(),
+        ))
     }
 
     fn read(mut r: Reader<'_>, jobs: &SideJobs<'_, '_>) -> Result<Self, String> {
@@ -735,54 +717,9 @@ impl CircuitLayout {
         if num_defs > r.remaining {
             return Err("truncated circuit".into());
         }
-        let mut heads = Vec::with_capacity(num_defs);
-        let mut bodies = Vec::with_capacity(num_defs);
-        for _ in 0..num_defs {
-            let (head, body) = Self::read_def(&mut r, jobs)?;
-            heads.push(head);
-            bodies.push(body);
-        }
-        let (heads, group_of_chip, groups, nodes, ports, extra_copy_shapes) =
-            Self::read_tail(&mut r, heads, whole_ports)?;
-        let defs = heads
-            .into_iter()
-            .zip(bodies)
-            .map(|(head, body)| head.finish(body))
-            .collect();
-        Ok(Self {
-            extra_copy_shapes,
-            public_words,
-            word_log,
-            packet_log,
-            port_log,
-            whole_ports,
-            run_ports,
-            scalar_copy_eq,
-            defs,
-            group_of_chip,
-            groups,
-            nodes,
-            ports,
-        })
-    }
-
-    /// The frame placement, call graph and copy ports that follow the definitions.
-    #[allow(clippy::type_complexity)]
-    fn read_tail(
-        r: &mut Reader<'_>,
-        heads: Vec<DefHead>,
-        whole_ports: usize,
-    ) -> Result<
-        (
-            Vec<DefHead>,
-            Vec<Option<usize>>,
-            Vec<ChipGroup>,
-            Invocations,
-            PortTable,
-            Vec<[u8; 3]>,
-        ),
-        String,
-    > {
+        let defs = (0..num_defs)
+            .map(|_| Self::read_def(&mut r, jobs))
+            .collect::<Result<_, _>>()?;
         let group_map_len = r.u32()? as usize;
         let mut group_of_chip = Vec::with_capacity(group_map_len);
         for _ in 0..group_map_len {
@@ -805,17 +742,23 @@ impl CircuitLayout {
             });
         }
 
-        let nodes = Invocations::read(r)?;
-
-        let num_ports = r.u32()? as usize;
-        let shape = CopyShape {
-            defs: &heads,
-            nodes: &nodes,
-            groups: &groups,
-            group_of_chip: &group_of_chip,
+        let layout = Self {
+            public_words,
+            word_log,
+            packet_log,
+            port_log,
             whole_ports,
+            run_ports,
+            scalar_copy_eq,
+            defs,
+            group_of_chip,
+            groups,
+            nodes: Invocations::read(&mut r)?,
+            ports: PortTable::default(),
+            extra_copy_shapes: Vec::new(),
         };
-        let mut generated = crate::r1cs::copy_walk::compile(&shape, num_ports);
+        let num_ports = r.u32()? as usize;
+        let mut generated = crate::r1cs::copy_walk::compile(&layout, num_ports);
         let mut flat = FlatPorts::default();
         let mut words = Vec::new();
         let mut runs = Vec::new();
@@ -875,19 +818,16 @@ impl CircuitLayout {
             return Err("trailing circuit bytes".into());
         }
 
-        let mut ports = generated.unwrap_or_else(|| flat.finish());
-        let extra_copy_shapes = index_copy_shapes(&mut ports);
+        Ok(layout.with_ports(generated.unwrap_or_else(|| flat.finish())))
+    }
+
+    fn with_ports(mut self, mut ports: PortTable) -> Self {
+        self.extra_copy_shapes = index_copy_shapes(&mut ports);
         if let Some(walk) = &mut ports.walk {
             walk.build_columns(&ports.patterns);
         }
-        Ok((
-            heads,
-            group_of_chip,
-            groups,
-            nodes,
-            ports,
-            extra_copy_shapes,
-        ))
+        self.ports = ports;
+        self
     }
 }
 

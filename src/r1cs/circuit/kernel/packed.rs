@@ -55,27 +55,11 @@ impl KernelCircuit {
             .defs
             .into_par_iter()
             .map(|d| {
-                let head = DefHead {
-                    name: String::new(),
-                    is_blake3: d.is_blake3,
-                    is_blake3_xof: d.is_blake3_xof,
-                    used_words: d.used_words,
-                    word_stride_log: d.word_stride_log,
-                    packet_log: d.packet_log,
-                    input_bits: d.input_bits,
-                    local_bits: d.local_bits,
-                    priv_slots: d.priv_slots,
-                    priv_slot_bits: d.priv_slot_bits,
-                    output_start_pin: d.output_start_pin,
-                    output_pins: d.output_pins,
-                    output: d.output,
-                    calls: d.calls,
-                };
                 let template = encode((
-                    head,
+                    (d.used_words, d.word_stride_log, d.packet_log),
                     d.local_a.compiled(),
                     d.local_c.compiled(),
-                    d.steps.as_ref(),
+                    d.program.as_ref(),
                 ));
                 (d.name, template, encode(d.local_b.compiled()))
             })
@@ -145,7 +129,7 @@ fn authenticate(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-type Template = (DefHead, Side, Side, Vec<Step>);
+type Template = ((usize, u32, u32), Side, Side, FrameProgram);
 
 impl Image<&[u8]> {
     fn compile(self) -> Result<KernelCircuit, String> {
@@ -154,12 +138,12 @@ impl Image<&[u8]> {
                 self.templates
                     .par_iter()
                     .map(|block| {
-                        let (head, a, c, steps): Template = decode(block)?;
+                        let (dimensions, a, c, program): Template = decode(block)?;
                         Ok((
-                            head,
+                            dimensions,
                             StoredCsr::from_side(a),
                             StoredCsr::from_side(c),
-                            Arc::<[Step]>::from(steps),
+                            Arc::new(program),
                         ))
                     })
                     .collect::<Result<Vec<_>, String>>()
@@ -172,57 +156,35 @@ impl Image<&[u8]> {
             },
         );
         let templates = templates?;
-        let (heads, bodies): (Vec<_>, Vec<_>) = self
+        let defs = self
             .chips
             .into_iter()
             .zip(sides?)
-            .map(|((name, i, _), local_b)| {
-                let (mut head, local_a, local_c, steps) = templates[i].clone();
-                head.name = name;
-                (
-                    head,
-                    DefBody {
-                        local_a,
-                        local_b,
-                        local_c,
-                        steps,
-                    },
-                )
+            .map(|((name, i, _), b)| {
+                let (dimensions, a, c, program) = templates[i].clone();
+                ChipDef::new(name, dimensions, [a, b, c], program)
             })
-            .unzip();
-        let shape = CopyShape {
-            defs: &heads,
-            nodes: &self.nodes,
-            groups: &self.groups,
-            group_of_chip: &self.group_of_chip,
-            whole_ports: self.whole_ports,
-        };
-        let mut ports = crate::r1cs::copy_walk::compile(&shape, self.whole_ports + self.run_ports)
-            .ok_or("invalid Recovery copy wiring")?;
-        let extra_copy_shapes = index_copy_shapes(&mut ports);
-        ports.walk.as_mut().unwrap().build_columns(&ports.patterns);
-        let defs = heads
-            .into_iter()
-            .zip(bodies)
-            .map(|(head, body)| head.finish(body))
             .collect();
+        let layout = CircuitLayout {
+            public_words: self.public_words,
+            word_log: self.word_log,
+            packet_log: self.packet_log,
+            port_log: self.port_log,
+            whole_ports: self.whole_ports,
+            run_ports: self.run_ports,
+            scalar_copy_eq: self.scalar_copy_eq,
+            group_of_chip: self.group_of_chip,
+            groups: self.groups,
+            nodes: self.nodes,
+            defs,
+            ports: PortTable::default(),
+            extra_copy_shapes: Vec::new(),
+        };
+        let ports = crate::r1cs::copy_walk::compile(&layout, self.whole_ports + self.run_ports)
+            .ok_or("invalid Recovery copy wiring")?;
         Ok(KernelCircuit {
             digest: self.source,
-            layout: CircuitLayout {
-                public_words: self.public_words,
-                word_log: self.word_log,
-                packet_log: self.packet_log,
-                port_log: self.port_log,
-                whole_ports: self.whole_ports,
-                run_ports: self.run_ports,
-                scalar_copy_eq: self.scalar_copy_eq,
-                group_of_chip: self.group_of_chip,
-                groups: self.groups,
-                nodes: self.nodes,
-                defs,
-                ports,
-                extra_copy_shapes,
-            },
+            layout: layout.with_ports(ports),
         })
     }
 }
@@ -264,7 +226,7 @@ mod tests {
                 );
             }
             assert!(
-                codec().serialize(&*x.steps).unwrap() == codec().serialize(&*y.steps).unwrap(),
+                codec().serialize(&*x.program).unwrap() == codec().serialize(&*y.program).unwrap(),
                 "witness program mismatch in {}",
                 x.name
             );

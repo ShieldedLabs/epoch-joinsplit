@@ -142,7 +142,9 @@ pub(crate) fn write_private(
         deferred: Deferral::new(circuit),
     };
     let base = writer.frame(0);
-    let n = circuit.defs[circuit.nodes.frame(0).chip_idx].input_bits;
+    let n = circuit.defs[circuit.nodes.frame(0).chip_idx]
+        .program
+        .input_bits;
     if n.div_ceil(64) + 1 != circuit.public_words {
         return Err("standalone root input width does not match public word count".into());
     }
@@ -275,7 +277,16 @@ fn copy_output(
     if let Some(pin) = chip.output_span(start, len) {
         copy_bit_span(witness, base, (pin - 1) as usize, dst, bit, len);
     } else {
-        copy_bus(witness, unit, &chip.output, base, start, len, dst, bit);
+        copy_bus(
+            witness,
+            unit,
+            &chip.program.output,
+            base,
+            start,
+            len,
+            dst,
+            bit,
+        );
     }
 }
 
@@ -293,7 +304,7 @@ impl<'a> FrameWriter<'a> {
         let circuit = self.circuit;
         let node = circuit.nodes.frame(node_idx);
         let chip = &circuit.defs[node.chip_idx];
-        let site = &chip.calls[s_idx];
+        let site = &chip.program.calls[s_idx];
         let child_node_idx = node.child_nodes[s_idx] as usize;
         let child_node = circuit.nodes.frame(child_node_idx);
         let callee = &circuit.defs[child_node.chip_idx];
@@ -362,7 +373,7 @@ impl<'a> FrameWriter<'a> {
                     let bytes = match priv_slots[s] {
                         Some(b) => b,
                         None => {
-                            let sb = chip.priv_slot_bits[s];
+                            let sb = chip.program.priv_slot_bits[s];
                             let slice = self.take(sb / 8)?;
                             priv_slots[s] = Some(slice);
                             slice
@@ -400,7 +411,7 @@ impl<'a> FrameWriter<'a> {
                 }
             }
         }
-        debug_assert_eq!(dst_bit, callee.input_bits);
+        debug_assert_eq!(dst_bit, callee.program.input_bits);
         Ok(())
     }
 }

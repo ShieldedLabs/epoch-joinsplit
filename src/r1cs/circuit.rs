@@ -419,6 +419,15 @@ pub struct ChipDef {
     pub used_words: usize,
     pub word_stride_log: u32,
     pub packet_log: u32,
+    pub local_a: StoredCsr,
+    pub local_b: StoredCsr,
+    pub local_c: StoredCsr,
+    pub program: std::sync::Arc<FrameProgram>,
+}
+
+/// Chips with different matrix coefficients can run the same witness program.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+pub struct FrameProgram {
     pub input_bits: usize,
     pub local_bits: usize,
     pub priv_slots: usize,
@@ -427,12 +436,9 @@ pub struct ChipDef {
     pub output_start_pin: Option<u32>,
     /// The first pin and the count of the leading output bits that are consecutive pins.
     pub output_pins: (u32, usize),
-    pub local_a: StoredCsr,
-    pub local_b: StoredCsr,
-    pub local_c: StoredCsr,
     pub output: Bus,
     pub calls: Vec<CallSite>,
-    pub steps: std::sync::Arc<[Step]>,
+    pub steps: Vec<Step>,
 }
 
 impl ChipDef {
@@ -451,37 +457,9 @@ impl ChipDef {
     /// still returns the rest by whole words.
     #[inline]
     pub fn output_span(&self, start: usize, len: usize) -> Option<u32> {
-        let (first, run) = self.output_pins;
+        let (first, run) = self.program.output_pins;
         (len != 0 && start + len <= run).then(|| first + start as u32)
     }
-}
-
-/// A chip definition without its matrices and steps: what places and wires its frames.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
-pub(super) struct DefHead {
-    name: String,
-    is_blake3: bool,
-    is_blake3_xof: bool,
-    pub used_words: usize,
-    pub word_stride_log: u32,
-    packet_log: u32,
-    pub input_bits: usize,
-    pub local_bits: usize,
-    priv_slots: usize,
-    priv_slot_bits: Vec<usize>,
-    output_start_pin: Option<u32>,
-    output_pins: (u32, usize),
-    pub output: Bus,
-    pub calls: Vec<CallSite>,
-}
-
-/// What the copy walk reads of a circuit, available before its matrices and steps.
-pub(super) struct CopyShape<'a> {
-    pub defs: &'a [DefHead],
-    pub nodes: &'a Invocations,
-    pub groups: &'a [ChipGroup],
-    pub group_of_chip: &'a [Option<usize>],
-    pub whole_ports: usize,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
