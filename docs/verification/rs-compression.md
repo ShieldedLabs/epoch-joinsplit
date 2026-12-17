@@ -111,8 +111,12 @@ verify the native accumulator against the inner product with the scattered
 weight vector. [MaskTerminal.lean](../../verification/Rust/MaskTerminal.lean)
 connects `MaskWeights::terminal` to the bridge. For address `a` it multiplies
 the terminal word at `a / 8192` by the coefficient at `a % 8192`.
-The proof takes both arrays as inputs. Their construction from the folds
-and the reconstruction equations must still be connected.
+[Precomp.lean](../../verification/Rust/Precomp.lean) checks the NEON
+fixed-challenge multiplier. [Equality.lean](../../verification/Rust/Equality.lean)
+proves that the translated `eq_table_boolean` builds the multilinear basis
+coefficients in little-endian order. The proof of `MaskRuns.fromFolds`
+takes the fold challenges and terminal word as inputs. Their construction
+from the transcript and reconstruction equations remains open.
 
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers

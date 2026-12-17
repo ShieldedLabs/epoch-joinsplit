@@ -75,6 +75,10 @@ open Ironwood.Verifier.Rust
 #check MaskRuns.ordered
 #check MaskRuns.evaluate
 #check MaskRuns.bridge
+#check Native.precompute
+#check Native.Equality.basis_eq
+#check Native.Equality.table
+#check MaskRuns.fromFolds
 #check Stage.link
 #check Stage.last
 #check Wire.initial
@@ -122,6 +126,7 @@ run_cmd auditAxioms [
   ``Stage.key, ``Stage.Configured.entry,
   ``MaskRuns.build, ``MaskRuns.Prepared.iterator, ``MaskRuns.advance, ``MaskRuns.ordered,
   ``MaskRuns.evaluate, ``MaskRuns.bridge,
+  ``Native.precompute, ``Native.Equality.basis_eq, ``Native.Equality.table, ``MaskRuns.fromFolds,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,

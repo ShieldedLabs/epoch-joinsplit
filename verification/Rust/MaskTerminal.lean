@@ -1,4 +1,5 @@
 import Rust.MaskDot
+import Rust.Equality
 import Rust.Crossing
 
 /-! The address split at 13 folds selects a terminal value and its
@@ -80,5 +81,25 @@ theorem bridge {port t schedule vc b alpha}
   obtain ⟨w,data,place⟩ := crossing.weights
   rw [place]
   exact terminal hw he (crossing.masks.symm ▸ prepared) data
+
+/- The actual 13 folds supply all 8192 coefficients, least significant
+coordinate first. Equality.basis_eq identifies these with the binary basis. -/
+include hw in
+theorem fromFolds {port t schedule vc b alpha}
+    (prepared : Prepared schedule)
+    (crossing : BridgeProof.Represents port t schedule vc b alpha)
+    {point} {r : ℕ → GF128} (folds : Values point 13 r) :
+    epoch_joinsplit.eq.eq_table_boolean point ⦃ tbl =>
+      vc.mask_weights.terminal h tbl.deref ⦃ y =>
+        y = Outer.Equation.dot b.weights
+          (fun i j => pull word (Native.Equality.weight r 13) (flat i j)) ⦄ ⦄ := by
+  apply spec_mono (Native.Equality.table point r (by rw [folds.size]; decide) folds.get)
+  intro tbl values
+  rw [folds.size] at values
+  apply bridge hw _ prepared crossing
+  have data : tbl.deref.val = tbl.val := by simp [alloc.vec.Vec.deref]
+  constructor
+  · rw [data]; exact values.1
+  · rw [data]; exact values.2
 
 end Ironwood.Verifier.Rust.MaskRuns

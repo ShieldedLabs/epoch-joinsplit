@@ -46,6 +46,8 @@ roots=(
     --start-from crate::composition::bridge::verify_crossing
     --include crate::field::gf128::UnredGf64
     --include crate::field::gf128::PrecompGf64
+    --include crate::field::gf128::PrecompR
+    --start-from crate::eq::eq_table_boolean
     --include crate::field::gf128::Gf64Reducer
     --include 'crate::field::gf128::_::add'
     --include 'crate::field::gf128::_::mul_unred'
@@ -94,7 +96,7 @@ for part in TypesExternal Types FunsExternal Funs; do
     lean -DwarningAsError=true -o "$build/Rust/Leaf/$part.olean" "$source_file"
 done
 lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lean"
-for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
+for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire \
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
     Anchors First OuterFields OuterDraw Opening History Ordered Resume \
