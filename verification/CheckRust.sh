@@ -88,7 +88,7 @@ lean -DwarningAsError=true -o "$build/Rust/Public.olean" "$build/Rust/Public.lea
 for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields EntryCodec InnerCodec InnerParser EntryParser InnerFrame \
     FrameGate Dispatch CompressionWords Framing Absorption Observe PublicChannel Begin Cursor FieldTrial Draw Positions Replay Wire \
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
-    Anchors First OuterFields OuterDraw Opening \
+    Anchors First OuterFields OuterDraw Opening History Ordered Resume \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator InnerAlgebraic BridgeDraw Crossing Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"

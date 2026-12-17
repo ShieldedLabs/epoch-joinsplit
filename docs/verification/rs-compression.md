@@ -106,8 +106,17 @@ counter zero and 562 further blocks.
 
 [Wire.lean](../../verification/Rust/Wire.lean) checks the production
 `read_and_verify_positions` call, including its four-byte nonce, given
-the stage parameters and aligned input. It also proves that
-`reader.finish()` succeeds exactly when Lean consumed the entire tail.
+the stage parameters and aligned input. [Ordered.lean](../../verification/Rust/Ordered.lean)
+uses the returned length check to identify the increasing enumeration
+of the sampled set, including when a candidate repeats. It proves agreement
+with `Query.game` for every continuation and consistent initial history.
+[History.lean](../../verification/Rust/History.lean) accounts for the calls
+that Rust retains across a squeeze. [Resume.lean](../../verification/Rust/Resume.lean)
+lets the transcript resume at the extended Merkle history with its pending
+bytes intact.
+
+`Wire.lean` also proves that `reader.finish()` succeeds exactly when Lean
+consumed the entire tail.
 The conditional bound uses that equivalence. The intervening code must
 maintain alignment between Rust's original slice and Lean's tail bytes.
 
