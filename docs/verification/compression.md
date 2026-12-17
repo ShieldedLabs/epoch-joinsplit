@@ -146,8 +146,7 @@ table entries are subset sums for any initial scratch contents.
 [ByteMap.lean](../../verification/Rust/ByteMap.lean) identify Rust's
 little-endian lookup with evaluation of a binary-linear map on the
 same basis. The table builder proof concerns the returned value.
-The global cache and use of the tables by the complete contraction
-still need to be connected.
+The global cache still needs to be connected to the table builder.
 
 [Karatsuba.lean](../../verification/Rust/Karatsuba.lean) checks that the
 translated 64-coefficient product accumulates the ordinary convolution,
@@ -176,6 +175,27 @@ four-bit buckets for frame invocations and trace-dual lane profiles.
 updates. [Digit.lean](../../verification/Rust/Digit.lean) checks that
 folding a digit emits its highest bit sum and preserves the others.
 The prover retains its separate six-bit and NEON implementations.
+
+[SwitchTable.lean](../../verification/Rust/SwitchTable.lean) checks
+`Switch::prepare` given the Galois tables and the seven challenges. It
+also proves that a lane table and an invocation table each evaluate
+a weighted sum of switched products. [Coefficient.lean](../../verification/Rust/Coefficient.lean)
+checks the shared loop over nonzero lanes.
+[Profile.lean](../../verification/Rust/Profile.lean) proves that either
+branch of `Switch::contract` computes the same profile. Its traversal
+hypothesis says that the source folds the weights in the specified sum.
+[Indexed.lean](../../verification/Rust/Indexed.lean) discharges it for
+an indexed sequence given the values of its input function.
+
+[CopyRun.lean](../../verification/Rust/CopyRun.lean) discharges the traversal
+for copy runs with in-bounds addresses and a specified weight function.
+[CopySlots.lean](../../verification/Rust/CopySlots.lean) and
+[CopyBatches.lean](../../verification/Rust/CopyBatches.lean) check both
+loops, including all occurrences of repeated batch IDs.
+[Relocate.lean](../../verification/Rust/Relocate.lean) checks port selection,
+the 16-bit split between frame and offset, and relocation before division
+by two. The result identifies the sum over the stored columns. The link
+from those columns to the certified copy constraints remains open.
 
 [Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
 `MaskSchedule::build` supplies the count and ordered addresses.
@@ -436,9 +456,9 @@ function so the translation exposes its arithmetic and slice updates.
 * Prove [`CircuitPairing`](../../verification/Rust/Application.lean) for
   the production Frobenius contraction. This is a deterministic identity
   on the packed statement, switched coefficients and folded values.
-  It has no oracle or verifier acceptance hypothesis. The copy traversal,
-  frame operand programs, inputs to the subset sums and parallel
-  reductions still have to be related to the certified circuit.
+  It has no oracle or verifier acceptance hypothesis. The stored copy columns,
+  frame operand programs, terminal weights and parallel reductions
+  still have to be related to the certified circuit.
 * Connect the loaded circuit, private addresses and dimensions to the
   certified circuit. Show that compilation uses `MaskSchedule::build`
   and the returned `CompositionLayout::extras` for that circuit. The
@@ -460,7 +480,9 @@ function so the translation exposes its arithmetic and slice updates.
   suffix. The models of `Vec::remove`, `Vec::append` and `Vec::truncate`
   erase the allocator and model the resulting lists, assuming allocation
   succeeds. Truncation keeps the requested prefix or the whole vector
-  if it is shorter.
+  if it is shorter. The copy batch's prover-only `OnceLock` cache
+  is represented by an optional value. The verifier traversal proof
+  holds for every value of that field.
   The build checks for the AArch64 reduction kernel.
   Other architectures, compiler and binary remain outside this proof.
   The ideal oracle replaces compression,

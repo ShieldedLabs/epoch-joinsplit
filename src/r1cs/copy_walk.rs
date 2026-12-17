@@ -61,6 +61,24 @@ pub(crate) struct CopyColumns {
     columns: Vec<(CopyColumn, usize, Box<[ColumnSlot]>)>,
 }
 
+impl ColumnSlot {
+    #[inline]
+    fn location(self, whole: usize, batch: &Batch, unit: bool) -> (usize, usize) {
+        let op = self.op as usize;
+        let port = if op < whole {
+            batch.whole_start + op
+        } else {
+            batch.run_start + (op - whole)
+        };
+        let m = if unit {
+            0
+        } else {
+            resolve(self.address, &batch.bases) as usize / 2
+        };
+        (port, m)
+    }
+}
+
 pub struct ColumnUses<'a> {
     walk: &'a CopyWalk,
     index: &'a CopyColumns,
@@ -73,24 +91,35 @@ impl ColumnUses<'_> {
         self.count
     }
 
+    /// Visit all batches of a program together so the address and
+    /// port offsets are shared by every use of the slot.
+    #[inline]
+    pub(crate) fn fold<T>(self, mut sum: T, step: impl Fn(T, usize, usize) -> T) -> T {
+        let mut i = 0;
+        while i < self.slots.len() {
+            let slot = self.slots[i];
+            let program = slot.program as usize;
+            let whole = self.walk.programs[program].whole;
+            let ids = &self.index.by_program[program];
+            let mut j = 0;
+            while j < ids.len() {
+                let batch = &self.walk.batches[ids[j] as usize];
+                let (port, m) = slot.location(whole, batch, self.unit);
+                sum = step(sum, port, m);
+                j += 1;
+            }
+            i += 1;
+        }
+        sum
+    }
+
     pub fn pairs(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.slots.iter().flat_map(move |slot| {
             let program = slot.program as usize;
-            let op = slot.op as usize;
             let whole = self.walk.programs[program].whole;
             self.index.by_program[program].iter().map(move |&b| {
                 let batch = &self.walk.batches[b as usize];
-                let port = if op < whole {
-                    batch.whole_start + op
-                } else {
-                    batch.run_start + op - whole
-                };
-                let m = if self.unit {
-                    0
-                } else {
-                    resolve(slot.address, &batch.bases) as usize / 2
-                };
-                (port, m)
+                slot.location(whole, batch, self.unit)
             })
         })
     }
@@ -843,6 +872,11 @@ mod tests {
             .map(|(kind, uses)| {
                 let pairs: Vec<_> = uses.pairs().collect();
                 assert_eq!(pairs.len(), uses.len());
+                let folded = uses.fold(Vec::new(), |mut acc, p, m| {
+                    acc.push((p, m));
+                    acc
+                });
+                assert_eq!(folded, pairs);
                 (kind, pairs)
             })
             .collect();

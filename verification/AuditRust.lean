@@ -1,6 +1,6 @@
 import Checks
 import Rust.Prepared
-import Rust.Columns
+import Rust.CopyRun
 import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
@@ -173,6 +173,16 @@ open Ironwood.Verifier.Rust
 #check Native.Convolution.adjoint
 #print Native.Columns.Pairs
 #check Native.Columns.subset
+#print Native.SwitchBasis.Valid
+#check Native.SwitchBasis.prepare
+#check Native.SwitchBasis.invocations
+#print Native.SwitchBasis.Traversal
+#check Native.SwitchBasis.contract
+#check Native.SwitchBasis.indexed
+#check Native.Copy.location
+#print Native.Copy.Checked
+#check Native.Copy.fold
+#check Native.Copy.copies
 #check Native.mac
 #check Native.finish
 #check Native.dot_eq
@@ -239,6 +249,9 @@ run_cmd auditAxioms [
   ``Native.Convolution.sixtyFour, ``Native.Convolution.multiply,
   ``Native.Convolution.prepare_map, ``Native.Convolution.adjoint,
   ``Native.Columns.subset,
+  ``Native.SwitchBasis.prepare, ``Native.SwitchBasis.invocations,
+  ``Native.SwitchBasis.contract, ``Native.SwitchBasis.indexed,
+  ``Native.Copy.location, ``Native.Copy.fold, ``Native.Copy.copies,
   ``Native.mac, ``Native.finish, ``Native.dot_eq,
   ``InnerAlgebraic.replay_inner_algebraic_eq, ``InnerAlgebraic.bridge_expand_eq,
   ``BridgeDraw.weights, ``BridgeDraw.alpha, ``BridgeProof.crossing,
