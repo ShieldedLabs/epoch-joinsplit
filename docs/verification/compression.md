@@ -242,6 +242,16 @@ Given the schedule, path, root, prior message and aligned input,
   weight draw through the update of the deferred target and link.
   The next entry is ready for the following stage with the same
   compression history as the Lean game.
+* [Echelon.lean](../../verification/Rust/Echelon.lean) proves that
+  successful forward elimination on a square system with one appended
+  right-hand side yields a unit upper triangular system with the same
+  solutions. Each skipped column puts the pivot count behind the column
+  count, so such a run cannot report success. [Pivot.lean](../../verification/Rust/Pivot.lean)
+  checks the normalization and elimination operations on the augmented
+  equations. [Back.lean](../../verification/Rust/Back.lean) proves that
+  the Rust reverse loop computes the unique solution. At each step,
+  matching the computed suffix is equivalent to satisfying all equations
+  processed so far.
 * [StageLast.lean](../../verification/Rust/StageLast.lean) matches the
   terminal opening to `Last.authenticate` given the packed reconstructed
   word and a normalized domain table. It returns the mathematical

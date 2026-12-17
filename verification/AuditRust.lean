@@ -7,6 +7,7 @@ import Rust.Schedule
 import Rust.OuterFields
 import Rust.OuterDraw
 import Rust.Transition
+import Rust.Back
 import Rust.FriendlyPoint
 
 open Ironwood.Verifier.Rust
@@ -102,6 +103,8 @@ open Ironwood.Verifier.Rust
 #check Stage.transition
 #check Stage.disclosure
 #check Fold.transition
+#check Gauss.forward
+#check Gauss.back
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -154,6 +157,7 @@ run_cmd auditAxioms [
   ``Wire.foldDraw, ``Fold.target, ``Fold.project, ``Fold.fresh, ``Fold.mix, ``Wire.foldTranscript, ``Fold.round, ``Fold.reduce,
   ``Fold.offset, ``Fold.factor, ``Fold.init, ``Fold.firstStage, ``Fold.successor, ``Fold.combine, ``Fold.handoff,
   ``Stage.driver, ``Stage.transition, ``Stage.disclosure, ``Fold.transition,
+  ``Gauss.pivot, ``Gauss.search, ``Gauss.swap, ``Gauss.forward, ``Gauss.back,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,
