@@ -1,9 +1,7 @@
 //! Accumulate repeated frame instances in six-bit buckets and retain the
 //! transposed local profiles for the final word coefficients.
 use super::Tile;
-#[cfg(not(target_arch = "aarch64"))]
-use super::algebra::subset_sum_6b_pairs;
-use super::algebra::{FrobTables, tower_poly_mul};
+use super::algebra::{FrobTables, subset_sum_6b_pairs, tower_poly_mul};
 use crate::field::F128;
 #[cfg(target_arch = "aarch64")]
 use std::arch::aarch64::*;
@@ -36,49 +34,19 @@ pub(super) fn prepare_factored_slice(
     ft: &FrobTables,
     pair: impl Fn(usize, usize) -> F128,
     alpha: &[F128],
-    chunk: &[Tile],
-    out: &mut [Tile],
+    chunk: &mut [Tile],
 ) -> [F128; 128] {
-    let m_invs = alpha.len();
-    debug_assert_eq!(chunk.len(), out.len());
-    #[cfg(target_arch = "aarch64")]
-    let len = chunk.len();
     let mut h_part = [F128::ZERO; 128];
-
-    if m_invs < 24 {
-        for (&(p, ref d_p), tile) in chunk.iter().zip(out) {
-            let mut s_pa = [F128::ZERO; 128];
-            for f in 0..m_invs {
-                let w = pair(f, p);
-                if w == F128::ZERO {
-                    continue;
-                }
-                let af = alpha[f];
-                let mut lo = af.lo();
-                while lo != 0 {
-                    let b = lo.trailing_zeros() as usize;
-                    s_pa[b] = s_pa[b].xor(w);
-                    lo &= lo - 1;
-                }
-                let mut hi = af.hi();
-                while hi != 0 {
-                    let b = hi.trailing_zeros() as usize;
-                    s_pa[64 + b] = s_pa[64 + b].xor(w);
-                    hi &= hi - 1;
-                }
-            }
-            let h_loc = ft.dual_bit_columns(d_p);
-            let prod = tower_poly_mul(&s_pa, &h_loc);
-            for b in 0..128 {
-                h_part[b] = h_part[b].xor(prod[b]);
-            }
-            *tile = (p, h_loc);
-        }
-        return h_part;
-    }
+    // Only the transposed columns are needed after this point. Keep them
+    // in the original tile until the switching challenges are available.
+    let mut accumulate = |tile: &mut Tile, sums: &[F128; 128]| {
+        tile.1 = ft.dual_bit_columns(&tile.1);
+        h_part = super::xor_columns(h_part, tower_poly_mul(sums, &tile.1));
+    };
 
     #[cfg(target_arch = "aarch64")]
-    {
+    if alpha.len() >= 24 {
+        let len = chunk.len();
         let alpha_6b: Vec<_> = alpha
             .iter()
             .copied()
@@ -199,32 +167,19 @@ pub(super) fn prepare_factored_slice(
                     }
 
                     for sub in 0..cnt {
-                        let (p, ref d_p) = chunk[idx + sub];
-                        let h_loc = ft.dual_bit_columns(d_p);
-                        let prod = tower_poly_mul(&s_all[sub], &h_loc);
-                        for b in 0..128 {
-                            h_part[b] = h_part[b].xor(prod[b]);
-                        }
-                        out[idx + sub] = (p, h_loc);
+                        accumulate(&mut chunk[idx + sub], &s_all[sub]);
                     }
                 }
                 idx += cnt;
             }
         });
+        return h_part;
     }
 
-    #[cfg(not(target_arch = "aarch64"))]
-    {
-        for (&(p, ref d_p), tile) in chunk.iter().zip(out) {
-            let s_pa = subset_sum_6b_pairs((0..m_invs).map(|f| (alpha[f], pair(f, p))));
-            let h_loc = ft.dual_bit_columns(d_p);
-            let prod = tower_poly_mul(&s_pa, &h_loc);
-            for b in 0..128 {
-                h_part[b] = h_part[b].xor(prod[b]);
-            }
-            *tile = (p, h_loc);
-        }
+    for tile in chunk {
+        let p = tile.0;
+        let sums = subset_sum_6b_pairs(alpha.iter().enumerate().map(|(f, &a)| (a, pair(f, p))));
+        accumulate(tile, &sums);
     }
-
     h_part
 }

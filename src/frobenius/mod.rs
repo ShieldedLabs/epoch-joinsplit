@@ -8,7 +8,7 @@ mod factored;
 mod profile;
 
 use crate::eq::{eq_range, eq_table, eq_table_scaled};
-use crate::field::{F128, UnredAcc, apply_byte_table, fill_byte_table};
+use crate::field::{F128, UnredAcc, apply_byte_table, build_byte_table, fill_byte_table};
 use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
 use crate::r1cs::circuit::{CircuitLayout, Port};
@@ -29,10 +29,10 @@ pub struct PublicFunctional {
     pub delta: F128,
 }
 
-/// Compact `(m, weight)` accumulator avoiding multi-MiB dense zero-page allocations on `4 MiB` domains.
+/// Sparse contributions to a shared lane profile, indexed by packed word.
 #[derive(Default)]
 struct ChannelAccum {
-    entries: Vec<(u32, F128)>,
+    entries: Vec<(usize, F128)>,
 }
 
 impl ChannelAccum {
@@ -43,41 +43,25 @@ impl ChannelAccum {
     }
 
     #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    #[inline]
     pub fn add(&mut self, m: usize, val: F128) {
         if val != F128::ZERO {
-            self.entries.push((m as u32, val));
+            self.entries.push((m, val));
         }
     }
 
     pub fn into_coalesced(mut self) -> Vec<(usize, F128)> {
-        if self.entries.is_empty() {
-            return Vec::new();
-        }
         self.entries.sort_unstable_by_key(|&(m, _)| m);
-        let mut out: Vec<(usize, F128)> = Vec::with_capacity(self.entries.len());
-        let mut cur_m = self.entries[0].0 as usize;
-        let mut cur_v = F128::ZERO;
-        for (m, v) in self.entries {
-            let mu = m as usize;
-            if mu == cur_m {
-                cur_v = cur_v.xor(v);
-            } else {
-                if cur_v != F128::ZERO {
-                    out.push((cur_m, cur_v));
-                }
-                cur_m = mu;
-                cur_v = v;
+        // dedup_by keeps the second argument. Wait until the whole run
+        // is combined before discarding a weight that cancels to zero.
+        self.entries.dedup_by(|next, kept| {
+            if next.0 != kept.0 {
+                return false;
             }
-        }
-        if cur_v != F128::ZERO {
-            out.push((cur_m, cur_v));
-        }
-        out
+            kept.1 = kept.1.xor(next.1);
+            true
+        });
+        self.entries.retain(|&(_, weight)| weight != F128::ZERO);
+        self.entries
     }
 }
 
@@ -283,13 +267,19 @@ pub struct PreparedFrobenius {
     h_tiles: Vec<PhaseBuffer<Tile>>,
 }
 
+fn xor_columns(mut a: [F128; 128], b: [F128; 128]) -> [F128; 128] {
+    for (x, y) in a.iter_mut().zip(b) {
+        *x = x.xor(y);
+    }
+    a
+}
+
 /// Phase 1 of post-zerocheck Frobenius switching: computes the 128 Frobenius trace coordinates `U_k`
 /// (`\sum_k \phi^k(U_k) = v`) and retains `PreparedFrobenius` before `rho` is sampled.
 pub(crate) fn prepare_frobenius(
     circuit: &CircuitLayout,
     witness: WitnessView<'_>,
     func: &PublicFunctional,
-    parallel: bool,
 ) -> ([F128; 128], PreparedFrobenius) {
     let copy = decompose_copy_ports(circuit, func);
     let lane_ctx = LaneContext::new(func);
@@ -325,35 +315,31 @@ pub(crate) fn prepare_frobenius(
             let alpha = eq_range(&func.pkt_point[cp_log..], high_base, m_invs);
 
             let (prof, frame) = lane_ctx.transpose(chip, &x_loc);
-            let active_words = frame.active_words();
-
-            // A repeated profile retains one local tile. For very short
-            // groups it is cheaper to apply the scales here and retain one
-            // tile per invocation. Both write straight into phase storage.
-            let factored = m_invs >= FACTORED_MIN;
-            let width = if factored { 1 } else { m_invs };
-            let mut tiles = PhaseBuffer::filled(active_words.len() * width, EMPTY_TILE);
             let pair = |f: usize, p: usize| witness.values[base_m + f * stride_m + p];
-            let part = if factored {
-                prepare_factored_slice(ft, pair, &alpha, active_words, &mut tiles)
-            } else {
-                let mut acc = [UnredAcc::default(); 128];
-                for (i, &(p, ref lanes)) in active_words.iter().enumerate() {
-                    for (f, &a) in alpha.iter().enumerate() {
-                        let tile = &mut tiles[i * width + f];
-                        let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
-                        *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
-                        let w = pair(f, p);
-                        if w != F128::ZERO {
-                            for (sum, &v) in acc.iter_mut().zip(&tile.1) {
-                                sum.mac(w, v);
-                            }
+            if m_invs >= FACTORED_MIN {
+                let mut tiles = frame.into_active_words();
+                let part = prepare_factored_slice(ft, pair, &alpha, &mut tiles);
+                return (prof, alpha, part, tiles);
+            }
+
+            // Short groups retain one scaled tile per invocation.
+            let active_words = frame.active_words();
+            let mut tiles = PhaseBuffer::filled(active_words.len() * m_invs, EMPTY_TILE);
+            let mut acc = [UnredAcc::default(); 128];
+            for (i, &(p, ref lanes)) in active_words.iter().enumerate() {
+                for (f, &a) in alpha.iter().enumerate() {
+                    let tile = &mut tiles[i * m_invs + f];
+                    let scaled = lanes.map(|v| if v == F128::ZERO { v } else { a.mul(v) });
+                    *tile = (base_m + f * stride_m + p, ft.dual_bit_columns(&scaled));
+                    let w = pair(f, p);
+                    if w != F128::ZERO {
+                        for (sum, &v) in acc.iter_mut().zip(&tile.1) {
+                            sum.mac(w, v);
                         }
                     }
                 }
-                acc.map(|a| a.reduce())
-            };
-            (prof, alpha, part, tiles)
+            }
+            (prof, alpha, acc.map(|a| a.reduce()), tiles)
         })
         .collect();
     for (g, (prof, alpha, part, tiles)) in circuit.groups.iter().zip(groups) {
@@ -378,9 +364,7 @@ pub(crate) fn prepare_frobenius(
         if tiles.is_empty() {
             continue;
         }
-        for (sum, x) in h_global.iter_mut().zip(part) {
-            *sum = sum.xor(x);
-        }
+        h_global = xor_columns(h_global, part);
         if m_invs >= FACTORED_MIN {
             factored_groups.push(FactoredGroupPrep {
                 base_m: g.word_base / 2,
@@ -395,62 +379,39 @@ pub(crate) fn prepare_frobenius(
 
     sparse_tiles[0][0].1[0] = d_pin0;
 
-    let non_empty_chs: Vec<(usize, ChannelAccum)> = ch_accums
-        .into_iter()
+    let prepared: Vec<_> = ch_accums
+        .into_par_iter()
         .enumerate()
-        .filter(|(_, acc)| !acc.is_empty())
-        .collect();
-    let prep_one_ch =
-        |(ch_idx, acc_ch): (usize, ChannelAccum)| -> Option<([F128; 128], SharedChannelPrep)> {
-            let coalesced = acc_ch.into_coalesced();
-            if coalesced.is_empty() {
+        .filter_map(|(index, channel)| {
+            let active_weights = channel.into_coalesced();
+            if active_weights.is_empty() {
                 return None;
             }
-            let prof_arr = channel_profile(circuit, &func.lane_weights, ch_idx);
-            let h_lane = ft.dual_bit_columns(&prof_arr);
-            let s_u = if parallel && coalesced.len() >= 8192 && rayon::current_num_threads() > 1 {
-                coalesced
-                    .par_chunks(4096)
-                    .map(|chunk| {
-                        subset_sum_6b_pairs(chunk.iter().map(|&(m, wt)| (wt, witness.pair(m))))
-                    })
-                    .reduce(
-                        || [F128::ZERO; 128],
-                        |mut a, b| {
-                            for i in 0..128 {
-                                a[i] = a[i].xor(b[i]);
-                            }
-                            a
-                        },
-                    )
-            } else {
-                subset_sum_6b_pairs(coalesced.iter().map(|&(m, wt)| (wt, witness.pair(m))))
-            };
-            let prod = tower_poly_mul(&s_u, &h_lane);
+            let profile = channel_profile(circuit, &func.lane_weights, index);
+            let h_lane = ft.dual_bit_columns(&profile);
+            let sums = active_weights
+                .par_chunks(4096)
+                .map(|chunk| {
+                    subset_sum_6b_pairs(chunk.iter().map(|&(m, wt)| (wt, witness.pair(m))))
+                })
+                .reduce_with(xor_columns)
+                .expect("nonempty channel");
             Some((
-                prod,
+                tower_poly_mul(&sums, &h_lane),
                 SharedChannelPrep {
-                    active_weights: coalesced,
+                    active_weights,
                     h_lane,
                 },
             ))
-        };
-
-    let ch_results: Vec<Option<([F128; 128], SharedChannelPrep)>> =
-        if parallel && non_empty_chs.len() > 1 && rayon::current_num_threads() > 1 {
-            non_empty_chs.into_par_iter().map(prep_one_ch).collect()
-        } else {
-            non_empty_chs.into_iter().map(prep_one_ch).collect()
-        };
-
-    let mut channels = Vec::with_capacity(ch_results.len());
-    for res in ch_results.into_iter().flatten() {
-        let (prod, ch_prep) = res;
-        for b in 0..128 {
-            h_global[b] = h_global[b].xor(prod[b]);
-        }
-        channels.push(ch_prep);
-    }
+        })
+        .collect();
+    let channels = prepared
+        .into_iter()
+        .map(|(prod, channel)| {
+            h_global = xor_columns(h_global, prod);
+            channel
+        })
+        .collect();
 
     // Convert each copy tile in place, then move it into the retained part.
     let transpose = |tiles: &mut [(usize, [F128; 128])]| {
@@ -466,21 +427,12 @@ pub(crate) fn prepare_frobenius(
         }
         acc.map(|a| a.reduce())
     };
-    let mut merge = |h: [F128; 128]| {
-        for (a, b) in h_global.iter_mut().zip(h) {
-            *a = a.xor(b);
-        }
-    };
-    if parallel {
-        let sums: Vec<_> = sparse_tiles
-            .par_iter_mut()
-            .map(|block| transpose(block))
-            .collect();
-        sums.into_iter().for_each(merge);
-    } else {
-        for block in &mut sparse_tiles {
-            merge(transpose(block));
-        }
+    let sparse = sparse_tiles
+        .par_iter_mut()
+        .map(|block| transpose(block))
+        .reduce_with(xor_columns);
+    if let Some(sums) = sparse {
+        h_global = xor_columns(h_global, sums);
     }
     h_tiles.extend(sparse_tiles);
     (
@@ -508,14 +460,72 @@ fn trace_coordinates(h_global: &[F128; 128]) -> [F128; 128] {
     u_k
 }
 
+impl FactoredGroupPrep {
+    /// A local word shares one switch table across all invocations.
+    fn column(
+        &self,
+        h: &[F128; 128],
+        omega: &algebra::EncodedOmega,
+        mut emit: impl FnMut(usize, F128),
+    ) {
+        let basis = tower_poly_mul_adj(h, omega);
+        TLS_BYTE_TBL.with(|cell| {
+            let mut table = cell.borrow_mut();
+            fill_byte_table(&basis, &mut table);
+            for (f, &a) in self.alpha.iter().enumerate() {
+                emit(f, apply_byte_table(&table, a));
+            }
+        });
+    }
+
+    fn add_to(self, output: &mut [F128], omega: &algebra::EncodedOmega) {
+        let n = self.alpha.len();
+        let stride = self.stride_m;
+        let tiles = &self.active_p_hloc;
+        let dst = &mut output[self.base_m..];
+        // Direct accumulation needs no workspace. It also handles layouts
+        // in which a local word extends past the invocation's stride.
+        let width = tiles.iter().map(|(p, _)| p + 1).max().unwrap_or(0);
+        if rayon::current_num_threads() == 1 || tiles.len() < 8 || width > stride {
+            for (p, h) in tiles.iter() {
+                self.column(h, omega, |f, value| {
+                    let slot = &mut dst[f * stride + p];
+                    *slot = slot.xor(value);
+                });
+            }
+            return;
+        }
+
+        let mut columns = PhaseBuffer::zeroed_field(tiles.len() * n);
+        columns
+            .par_chunks_exact_mut(n)
+            .zip(tiles.par_iter())
+            .for_each(|(column, (_, h))| {
+                self.column(h, omega, |f, value| column[f] = value);
+            });
+
+        // Only the used words of the last invocation need to fit.
+        dst[..(n - 1) * stride + width]
+            .par_chunks_mut(stride)
+            .with_min_len(64)
+            .enumerate()
+            .for_each(|(f, frame)| {
+                for (col, &(p, _)) in tiles.iter().enumerate() {
+                    frame[p] = frame[p].xor(columns[col * n + f]);
+                }
+            });
+    }
+}
+
 impl PreparedFrobenius {
     /// Phase 2 of post-zerocheck Frobenius switching: once the 7 Frobenius challenges `rho` are
     /// sampled, produce the switched per-word functional `q[0..N_128]` (`q_m = \sum_j \tau_j L_\rho(D_{m,j})`).
-    pub(crate) fn finish(self, rho: &[F128; 7], parallel: bool) -> PhaseBuffer<F128> {
+    pub(crate) fn finish(mut self, rho: &[F128; 7]) -> PhaseBuffer<F128> {
         let ft = FrobTables::global();
         let omega = switch_basis(ft, rho);
         let enc_omega = encode_omega(&omega);
 
+        let parallel = rayon::current_num_threads() > 1;
         let mut q_out = PhaseBuffer::zeroed_field(self.n128);
 
         // Reduce retained tiles first, while the output is still demand-zero.
@@ -545,126 +555,86 @@ impl PreparedFrobenius {
             drop(self.h_tiles);
         }
 
-        // Repeated frame profiles.
-        let mut col_buf = PhaseBuffer::default();
-        for fg in self.factored_groups {
-            let m_invs = fg.alpha.len();
-            let active_len = fg.active_p_hloc.len();
-            if parallel && rayon::current_num_threads() > 1 && active_len >= 8 {
-                let total_cols = active_len * m_invs;
-                if col_buf.len() < total_cols {
-                    col_buf.resize(total_cols, F128::ZERO);
-                }
-                let cols_slice = &mut col_buf[..total_cols];
-                cols_slice
-                    .par_chunks_exact_mut(m_invs)
-                    .zip(fg.active_p_hloc.par_iter())
-                    .for_each(|(col_out, &(_p, ref h_loc))| {
-                        let b_pa = tower_poly_mul_adj(h_loc, &enc_omega);
-                        TLS_BYTE_TBL.with(|cell| {
-                            let mut tbl = cell.borrow_mut();
-                            fill_byte_table(&b_pa, &mut tbl);
-                            for (dst, &af) in col_out.iter_mut().zip(&fg.alpha) {
-                                *dst = apply_byte_table(&tbl, af);
-                            }
-                        });
-                    });
-
-                let group_end = fg.base_m
-                    + (m_invs - 1) * fg.stride_m
-                    + fg.active_p_hloc
-                        .iter()
-                        .map(|&(p, _)| p + 1)
-                        .max()
-                        .unwrap_or(0);
-                if m_invs >= 128 && group_end <= fg.base_m + m_invs * fg.stride_m {
-                    let group_q = &mut q_out[fg.base_m..fg.base_m + m_invs * fg.stride_m];
-                    let inv_chunk = 64usize;
-                    group_q
-                        .par_chunks_mut(inv_chunk * fg.stride_m)
-                        .enumerate()
-                        .for_each(|(c_idx, q_sub)| {
-                            let f_start = c_idx * inv_chunk;
-                            let f_cnt = q_sub.len() / fg.stride_m;
-                            for (col_idx, &(p, _)) in fg.active_p_hloc.iter().enumerate() {
-                                let col_src = &cols_slice[col_idx * m_invs + f_start..][..f_cnt];
-                                for (f_loc, &qv) in col_src.iter().enumerate() {
-                                    let dst = &mut q_sub[f_loc * fg.stride_m + p];
-                                    *dst = dst.xor(qv);
-                                }
-                            }
-                        });
-                } else {
-                    for (col_idx, &(p, _)) in fg.active_p_hloc.iter().enumerate() {
-                        let col_src = &cols_slice[col_idx * m_invs..(col_idx + 1) * m_invs];
-                        for (f, &qv) in col_src.iter().enumerate() {
-                            let dst = &mut q_out[fg.base_m + f * fg.stride_m + p];
-                            *dst = dst.xor(qv);
-                        }
-                    }
-                }
-            } else {
-                TLS_BYTE_TBL.with(|cell| {
-                    let mut tbl = cell.borrow_mut();
-                    for &(p, ref h_loc) in fg.active_p_hloc.iter() {
-                        let b_pa = tower_poly_mul_adj(h_loc, &enc_omega);
-                        fill_byte_table(&b_pa, &mut tbl);
-                        for (f, &af) in fg.alpha.iter().enumerate() {
-                            let dst = &mut q_out[fg.base_m + f * fg.stride_m + p];
-                            *dst = dst.xor(apply_byte_table(&tbl, af));
-                        }
-                    }
-                });
-            }
+        // Repeated frame profiles. Allocate only the current group's
+        // columns and release them before processing the next group.
+        for group in self.factored_groups {
+            group.add_to(&mut q_out, &enc_omega);
         }
 
-        drop(col_buf);
-
-        // Shared-profile channels (`copy_lo64`, `copy_hi64`, `copy_lo32`, `copy_hi32`):
-        if parallel && rayon::current_num_threads() > 1 && !self.channels.is_empty() {
-            let ch_evals: Vec<Vec<F128>> = self
-                .channels
-                .par_iter()
-                .map(|ch| {
-                    let b_lane = tower_poly_mul_adj(&ch.h_lane, &enc_omega);
-                    if ch.active_weights.len() >= 4096 {
-                        let mut local_tbl = Box::new([[F128::ZERO; 256]; 16]);
-                        fill_byte_table(&b_lane, &mut local_tbl);
-                        ch.active_weights
-                            .par_iter()
-                            .with_min_len(1024)
-                            .map(|&(_, wt)| apply_byte_table(&local_tbl, wt))
-                            .collect()
-                    } else {
-                        TLS_BYTE_TBL.with(|cell| {
-                            let mut tbl = cell.borrow_mut();
-                            fill_byte_table(&b_lane, &mut tbl);
-                            ch.active_weights
-                                .iter()
-                                .map(|&(_, wt)| apply_byte_table(&tbl, wt))
-                                .collect()
-                        })
-                    }
-                })
-                .collect();
-            for (ch, vals) in self.channels.iter().zip(ch_evals) {
-                for (&(m, _), qv) in ch.active_weights.iter().zip(vals) {
-                    q_out[m] = q_out[m].xor(qv);
-                }
+        // Shared-profile channels own the weights until this last use.
+        // Replace each weight with its coefficient, then add contributions
+        // in order because different channels may target the same word.
+        self.channels.par_iter_mut().for_each(|ch| {
+            let table = build_byte_table(&tower_poly_mul_adj(&ch.h_lane, &enc_omega));
+            ch.active_weights
+                .par_iter_mut()
+                .with_min_len(1024)
+                .for_each(|(_, weight)| {
+                    *weight = apply_byte_table(&table, *weight);
+                });
+        });
+        for ch in self.channels {
+            for (m, value) in ch.active_weights {
+                q_out[m] = q_out[m].xor(value);
             }
-        } else {
-            TLS_BYTE_TBL.with(|cell| {
-                let mut tbl = cell.borrow_mut();
-                for ch in &self.channels {
-                    let b_lane = tower_poly_mul_adj(&ch.h_lane, &enc_omega);
-                    fill_byte_table(&b_lane, &mut tbl);
-                    for &(m, wt) in &ch.active_weights {
-                        q_out[m] = q_out[m].xor(apply_byte_table(&tbl, wt));
-                    }
-                }
-            });
         }
 
         q_out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn coalescing_handles_cancellation_within_a_run() {
+        let mut channel = ChannelAccum::default();
+        for (word, bit) in [(5, 1), (3, 0), (5, 1), (3, 0), (5, 2), (2, 3)] {
+            channel.add(word, F128::basis(bit));
+        }
+        assert_eq!(
+            channel.into_coalesced(),
+            [(2, F128::basis(3)), (5, F128::basis(2))]
+        );
+    }
+
+    #[test]
+    fn repeated_frames_use_only_live_words_of_the_last_stride() {
+        let value = |i: usize| {
+            F128::new(
+                i as u64 + 1,
+                (i as u64 + 3).wrapping_mul(0x517cc1b727220a95),
+            )
+        };
+        let omega = encode_omega(&std::array::from_fn(value));
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(4)
+            .build()
+            .unwrap();
+        // Eight local words, including a partial final stride and a layout
+        // where adjacent invocations contribute to some of the same words.
+        for stride in [16, 4] {
+            let group = FactoredGroupPrep {
+                base_m: 1,
+                stride_m: stride,
+                alpha: (0..129).map(value).collect(),
+                active_p_hloc: (0..8)
+                    .map(|p| (p, std::array::from_fn(|i| value(128 * p + i))))
+                    .collect::<Vec<_>>()
+                    .into(),
+            };
+            let mut expected = vec![F128::ONE; 1 + 128 * stride + 8];
+            let mut actual = expected.clone();
+            for (p, h) in group.active_p_hloc.iter() {
+                let table = build_byte_table(&tower_poly_mul_adj(h, &omega));
+                for (f, &a) in group.alpha.iter().enumerate() {
+                    let slot = &mut expected[1 + f * stride + p];
+                    *slot = slot.xor(apply_byte_table(&table, a));
+                }
+            }
+            pool.install(|| group.add_to(&mut actual, &omega));
+            assert_eq!(actual, expected);
+        }
     }
 }

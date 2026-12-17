@@ -64,6 +64,11 @@ impl FrameTiles {
         &mut self.items[*slot].1
     }
 
+    pub(super) fn into_active_words(mut self) -> PhaseBuffer<Tile> {
+        self.items.truncate(self.len);
+        self.items
+    }
+
     pub(super) fn active_words(&self) -> &[Tile] {
         &self.items[..self.len]
     }

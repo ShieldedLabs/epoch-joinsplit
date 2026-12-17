@@ -368,8 +368,8 @@ mod tests {
         eq: &[F128],
     ) -> F128 {
         let witness = PhaseBuffer::zeroed_field(circuit.num_words() / 2);
-        let (_, prepared) = prepare_frobenius(circuit, WitnessView::dense(&witness), func, true);
-        let coefficients = prepared.finish(rho, true);
+        let (_, prepared) = prepare_frobenius(circuit, WitnessView::dense(&witness), func);
+        let coefficients = prepared.finish(rho);
         let mut sum = UnredAcc::default();
         for (m, &coefficient) in coefficients.iter().enumerate() {
             let weight = if m < public.len() {
