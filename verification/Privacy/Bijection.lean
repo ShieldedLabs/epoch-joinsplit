@@ -1,5 +1,4 @@
 import Privacy.RSView
-import Boundary.Placement
 
 /-!
 # The tight field transcript
@@ -87,8 +86,7 @@ def independent (p : Plan) : View →ₗ[F] Wire where
 
 /-- Flat address 99 × 4096, in the same increasing order as the weights. -/
 def spare : Fin 2248 :=
-  Mask.Weights.order.symm ⟨⟨405504,by decide⟩,
-    (Boundary.Placement.reserved_iff 13 405504).mp (by decide +kernel)⟩
+  Mask.Weights.order.symm ⟨⟨405504,by decide⟩, by unfold Mask.marked; decide +kernel⟩
 
 private theorem square_size (K I : Type) [Fintype K] [Fintype I] [DecidableEq I]
     (n : ℕ) (h : Fintype.card I + 1 = n) :
