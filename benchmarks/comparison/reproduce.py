@@ -31,6 +31,10 @@ VARIANTS = {
     "fast": ("RSF1", (19, 17), (78, 47), 14, 98444),
     "compact": ("RSC1", (21, 19), (45, 32), 18, 74060),
 }
+# Same experimental tradeoffs on the current source, with its additional
+# entry answers and fresh points. The historical profiles remain reproducible.
+CURRENT = {"current-fast": ("RSF2", 99_372), "current-compact": ("RSC2", 74_988)}
+HISTORICAL = ("default", *VARIANTS)
 PHONE_DIR = "/data/local/tmp/epoch-comparison"
 # LLVM's cortex-x3 omits the crypto extensions. Qualcomm kernels do not expose SVE.
 ANDROID_CPU = "-C target-cpu=cortex-x3 -C target-feature=+aes,+sha2,+sha3,-sve,-sve2"
@@ -63,14 +67,7 @@ def replace(path, old, new, count=1):
     path.write_text(text.replace(old, new))
 
 
-def stage_epoch(dest, profile):
-    dest.mkdir()
-    if profile == "rsm2":
-        for name in ("src", "fixtures"):
-            shutil.copytree(ROOT / name, dest / name)
-        for name in ("Cargo.toml", "Cargo.lock"):
-            shutil.copyfile(ROOT / name, dest / name)
-        return
+def stage_historical(dest):
     # Preserve the three measured variants, including their original rank policy.
     base = "621562a2937939814017682dd7b204318a342828"
     archive = dest.with_suffix(".tar")
@@ -84,11 +81,26 @@ def stage_epoch(dest, profile):
     )
     subprocess.run(["tar", "-xf", archive, "-C", dest], check=True)
     archive.unlink()
-    if profile == "default":
+
+
+def stage_epoch(dest, profile):
+    dest.mkdir()
+    current = profile not in HISTORICAL
+    if current:
+        for name in ("src", "fixtures"):
+            shutil.copytree(ROOT / name, dest / name)
+        for name in ("Cargo.toml", "Cargo.lock"):
+            shutil.copyfile(ROOT / name, dest / name)
+    else:
+        stage_historical(dest)
+    if profile in ("rsm2", "default"):
         return
-    tag, lengths, queries, work, size = VARIANTS[profile]
+    variant = profile.removeprefix("current-")
+    tag, lengths, queries, work, size = VARIANTS[variant]
+    if current:
+        tag, size = CURRENT[profile]
     outer = dest / "src/outer/mod.rs"
-    domain = f"benchmark/{tag}/rs/" + ("draw96/" if profile == "fast" else "") + "v1"
+    domain = f"benchmark/{tag}/rs/" + ("draw96/" if variant == "fast" else "") + "v1"
     text, n = re.subn(
         r'(pub const PROTOCOL_DOMAIN: &str = )"[^"]+";',
         rf'\1"{domain}";',
@@ -110,6 +122,17 @@ def stage_epoch(dest, profile):
         assert n == 2
     outer.write_text(text)
     recovery = dest / "src/composition/recovery.rs"
+    if current:
+        replace(recovery, "83_564", str(size))
+        replace(recovery, "RSM2", tag, 5)
+        if variant == "fast":
+            # Fast requests 78 distinct positions in its first stage.
+            replace(
+                dest / "src/transcript/cursor.rs",
+                "let mut remaining = 64;",
+                "let mut remaining = 96;",
+            )
+        return
     replace(recovery, "82_636", str(size))
     replace(recovery, "RSM1", tag, 6)
     if profile == "fast":
@@ -170,7 +193,7 @@ def stage_cli(work, profile, platform, fork):
         HERE / platform / "driver.rs", src / ("main.rs" if hinoki else "session.rs")
     )
     case = HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs")
-    if not hinoki and profile != "rsm2":
+    if not hinoki and profile in HISTORICAL:
         case = crate / case.relative_to(ROOT)
     shutil.copyfile(case, src / "case.rs")
     build = ["cargo", "build", "--release", "--locked"]
@@ -273,7 +296,7 @@ def android(work, profile, workers, repeats, fork):
 
 def iphone(work, args):
     profile = args.profile
-    name = "rsm1" if profile == "default" else profile
+    name = "rsm1" if profile == "default" else profile.removeprefix("current-")
     app = work / name
     if profile == "hinoki":
         stage_hinoki(app, "iphone", args.halo2 == "fork")
@@ -284,7 +307,7 @@ def iphone(work, args):
             shutil.copyfile(PHONE / f, app / f)
         replace(app / "Cargo.toml", 'path = "../.."', 'path = "../epoch"')
         lib = app / "lib.rs"
-        if profile != "rsm2":
+        if profile in HISTORICAL:
             # Replay the historical prover API with its matching harness.
             shutil.copyfile(work / "epoch/benchmarks/joinsplit_phone/lib.rs", lib)
             replace(lib, ".num_threads(1)", ".num_threads(workers)")
@@ -350,7 +373,7 @@ def iphone(work, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=["mac", "iphone", "android"])
-    parser.add_argument("profile", choices=["rsm2", "default", "fast", "compact", "hinoki"])
+    parser.add_argument("profile", choices=["rsm2", *CURRENT, *HISTORICAL, "hinoki"])
     parser.add_argument("--workers", nargs="+", type=int, default=[1, 4, 6, 8, 10])
     parser.add_argument("--repeats", type=int)
     parser.add_argument("--halo2", choices=["fork", "upstream"], default="fork")
