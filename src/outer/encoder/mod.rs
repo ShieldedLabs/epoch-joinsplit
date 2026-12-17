@@ -65,22 +65,29 @@ impl Encoder {
             shape,
         }
     }
-    fn block(&self) -> usize {
-        self.shape.k / 4
-    }
 
-    fn quarter(&self, msg: &[F128], pos: usize, out: &mut [F128]) {
-        let width = self.shape.width();
-        butterfly::contract(&self.domain, msg, width, pos, out);
-        butterfly::descend(&self.domain, width, pos, self.block().ilog2() as usize, out);
+    fn block_leaves(&self) -> usize {
+        // Stream quarters when they hold at least one 64-leaf Merkle subtree.
+        let k = self.shape.k;
+        if k / 4 >= 64 { k / 4 } else { k }
     }
 
     fn encode_block(&self, msg: &[F128], pos: usize, buf: &mut [F128]) {
-        if self.block() <= 64 {
-            self.subtree(msg, pos, buf);
+        let width = self.shape.width();
+        // Small messages fit in one block. A single transform then produces
+        // all sibling subtrees together, without reconstructing each separately.
+        if buf.len() == msg.len() {
+            buf.copy_from_slice(msg);
         } else {
-            self.quarter(msg, pos, buf);
+            butterfly::contract(&self.domain, msg, width, pos, buf);
         }
+        butterfly::descend(
+            &self.domain,
+            width,
+            pos,
+            self.block_leaves().ilog2() as usize,
+            buf,
+        );
     }
 
     // Stream the commitment blocks again without hashing or retaining the tree.
@@ -92,7 +99,7 @@ impl Encoder {
         hidden: bool,
     ) -> bool {
         let width = self.shape.width();
-        let block = self.block().max(64);
+        let block = self.block_leaves();
         let mut buf = vec![F128::ZERO; block * width];
         for pos in (0..self.shape.n()).step_by(block) {
             self.encode_block(msg, pos, &mut buf);
@@ -109,10 +116,9 @@ impl Encoder {
     pub fn commit(&self, msg: &[F128]) -> Commitment {
         let width = self.shape.width();
         assert_eq!(msg.len(), width * self.shape.k);
-        // Stream quarters on large domains. The small exit fits a subtree at a time.
 
         let mut roots = vec![[0; 32]; self.shape.n() / 64];
-        let block = self.block().max(64);
+        let block = self.block_leaves();
         roots
             .par_chunks_exact_mut(block / 64)
             .enumerate()
@@ -209,11 +215,18 @@ mod tests {
         hashes[0]
     }
 
-    // Compare the dual after every remaining fold to explicit dense folds.
     #[test]
     fn streamed_commitment_and_folded_links_match_dense_evaluations() {
+        // Whole blocks with one or two subtrees, then a streamed quarter.
+        for k in [64, 128, 256] {
+            check_streamed_commitment(k);
+        }
+    }
+
+    // Compare the dual after every remaining fold to explicit dense folds.
+    fn check_streamed_commitment(k: usize) {
         let s = Stage {
-            k: 256,
+            k,
             log_n: 10,
             anchors: 2,
             fresh: &[2; 4],
@@ -262,7 +275,7 @@ mod tests {
         let vals: Vec<_> = leaves.iter().step_by(s.width()).copied().collect();
         let mut dual = enc.transpose(&q, &coeffs, &[]);
         assert_eq!(dot(&col, &dual), dot(&vals, &coeffs));
-        let folds = (0..8).map(field).collect::<Vec<_>>();
+        let folds = (0..k.ilog2() as usize).map(field).collect::<Vec<_>>();
         for (j, &r) in folds.iter().enumerate() {
             fold_layer_in_place(&mut dual, r, false);
             assert_eq!(dual, enc.transpose(&q, &coeffs, &folds[..j + 1]));
