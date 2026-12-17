@@ -5,33 +5,23 @@ use crate::field::{F128, PrecompR, UnredAcc, apply_u64_byte_table, build_u64_byt
 use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::circuit::ChipDef;
 
-struct LaneTable {
-    factor: F128,
-    lane: Box<[PrecompR; 64]>,
+pub(super) struct LaneContext {
+    factors: [F128; 3],
+    lane_weights: [F128; 64],
     table: Box<[[F128; 256]; 8]>,
 }
 
-pub(super) struct LaneContext([LaneTable; 3]);
-
 impl LaneContext {
-    /// The first operand table contains the unscaled lane weights.
     pub(super) fn lane_sum(&self, mask: u64) -> F128 {
-        apply_u64_byte_table(&self.0[0].table, mask)
+        apply_u64_byte_table(&self.table, mask)
     }
 
     pub(super) fn new(func: &PublicFunctional) -> Self {
-        Self([F128::ONE, func.beta, func.gamma].map(|factor| {
-            let weights = if factor == F128::ONE {
-                func.lane_weights
-            } else {
-                func.lane_weights.map(|w| w.mul(factor))
-            };
-            LaneTable {
-                factor,
-                lane: Box::new(weights.map(PrecompR::new)),
-                table: build_u64_byte_table(&weights),
-            }
-        }))
+        Self {
+            factors: [F128::ONE, func.beta, func.gamma],
+            lane_weights: func.lane_weights,
+            table: build_u64_byte_table(&func.lane_weights),
+        }
     }
 }
 
@@ -91,13 +81,10 @@ impl LaneContext {
         let mut whole64 = vec![F128::ZERO; chip.used_words];
         let mut lo32 = vec![F128::ZERO; chip.used_words];
         let mut unit = UnredAcc::default();
-        for (side, lanes) in [&chip.local_a, &chip.local_b, &chip.local_c]
+        for (side, factor) in [&chip.local_a, &chip.local_b, &chip.local_c]
             .into_iter()
-            .zip(&self.0)
+            .zip(self.factors)
         {
-            let factor = lanes.factor;
-            let lane = &lanes.lane;
-            let table = &lanes.table;
             let program = side.forward();
             for ((unit_mask, [rotate, broadcast, parity], maps), &xp) in
                 program.packets().zip(x_loc)
@@ -105,35 +92,18 @@ impl LaneContext {
                 if xp == F128::ZERO {
                     continue;
                 }
+                // Scale the packet once so all three sides share the same lane table.
+                let scaled = xp.mul(factor);
                 if unit_mask != 0 {
-                    unit.mac(xp, apply_u64_byte_table(table, unit_mask));
+                    unit.mac(scaled, self.lane_sum(unit_mask));
                 }
-                let scaled = if factor == F128::ONE {
-                    xp
-                } else {
-                    xp.mul(factor)
-                };
-                // Whole-word accumulators already use a shared scale. For
-                // the remaining terms, cache the 64 scaled weights only
-                // when the direct walk would do more multiplications.
-                let whole =
-                    |shift, mask| shift == 0 && (mask == u64::MAX || mask == u32::MAX as u64);
-                let touched = rotate.iter().fold(parity.len(), |n, t| {
-                    let mask = program.mask(t);
-                    if whole(t.address % 64, mask) {
-                        n
-                    } else {
-                        n + mask.count_ones() as usize
-                    }
-                });
-                let weights: Option<[F128; 64]> =
-                    (touched > 64).then(|| std::array::from_fn(|i| lane[i].mul(xp)));
-                let weight = |i: usize| weights.as_ref().map_or_else(|| lane[i].mul(xp), |w| w[i]);
+                let packet = PrecompR::new(scaled);
+                let weight = |i: usize| packet.mul(self.lane_weights[i]);
                 for t in rotate {
                     let word = (t.address / 64) as usize;
                     let shift = t.address % 64;
                     let mut bits = program.mask(t);
-                    if whole(shift, bits) {
+                    if shift == 0 && (bits == u64::MAX || bits == u32::MAX as u64) {
                         let weights = if bits == u64::MAX {
                             &mut whole64
                         } else {
@@ -153,14 +123,14 @@ impl LaneContext {
                 for t in broadcast {
                     let q = t.address as usize;
                     let slot = &mut tiles.tile_mut(q / 128)[q % 128];
-                    *slot = slot.xor(xp.mul(apply_u64_byte_table(table, program.mask(t))));
+                    *slot = slot.xor(packet.mul(self.lane_sum(program.mask(t))));
                 }
                 for map in maps {
                     let word = map.word as usize;
                     let base = (word % 2) * 64;
                     let tile = tiles.tile_mut(word / 2);
                     for (slot, &mask) in tile[base..base + 64].iter_mut().zip(&map.masks) {
-                        *slot = slot.xor(xp.mul(apply_u64_byte_table(table, mask)));
+                        *slot = slot.xor(packet.mul(self.lane_sum(mask)));
                     }
                 }
                 for t in parity {
