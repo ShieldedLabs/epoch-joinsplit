@@ -104,7 +104,15 @@ proves that each step consumes the next address of a strided interval.
 [MaskOrder.lean](../../verification/Rust/MaskOrder.lean) shows that all
 visited positions are marked, in strictly increasing order. Their number
 is the full cardinality, so the iterator agrees with `Weights.order` at
-every index. The use of these weights in the terminal sum remains open.
+every index.
+
+[MaskDot.lean](../../verification/Rust/MaskDot.lean) uses this order to
+verify the native accumulator against the inner product with the scattered
+weight vector. [MaskTerminal.lean](../../verification/Rust/MaskTerminal.lean)
+connects `MaskWeights::terminal` to the bridge. For address `a` it multiplies
+the terminal word at `a / 8192` by the coefficient at `a % 8192`.
+The proof takes both arrays as inputs. Their construction from the folds
+and the reconstruction equations must still be connected.
 
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers

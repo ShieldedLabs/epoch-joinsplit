@@ -24,9 +24,19 @@ pub struct MaskSchedule {
     pub runs: Vec<MarkRun>,
 }
 
-struct Marked<'a> {
+pub(crate) struct Marked<'a> {
     runs: &'a [MarkRun],
     next: usize,
+}
+
+impl Marked<'_> {
+    fn dot(self, weights: &[F128], at: impl Fn(usize) -> F128) -> F128 {
+        let mut sum = UnredAcc::default();
+        for (i, addr) in self.enumerate() {
+            sum.mac(weights[i], at(addr));
+        }
+        sum.reduce()
+    }
 }
 
 impl Iterator for Marked<'_> {
@@ -115,7 +125,7 @@ impl MaskSchedule {
     }
 
     /// Canonical transcript order. Runs are disjoint and increasing.
-    pub(crate) fn marked_addresses(&self) -> impl Iterator<Item = usize> + '_ {
+    pub(crate) fn marked_addresses(&self) -> Marked<'_> {
         Marked {
             runs: &self.runs,
             next: 0,
@@ -154,25 +164,15 @@ impl<'a> MaskWeights<'a> {
         Ok(Self { schedule, weights })
     }
 
-    fn entries(&self) -> impl Iterator<Item = (usize, F128)> + '_ {
-        self.schedule
-            .marked_addresses()
-            .zip(self.weights.iter().copied())
-    }
-
     pub fn evaluate(&self, at: impl Fn(usize) -> F128) -> F128 {
-        let mut sum = UnredAcc::default();
-        for (addr, weight) in self.entries() {
-            sum.mac(weight, at(addr));
-        }
-        sum.reduce()
+        self.schedule.marked_addresses().dot(&self.weights, at)
     }
 
     pub fn install(&self, q: &mut [F128], alpha: F128) -> Result<(), String> {
         if q.len() != self.schedule.word_len() {
             return Err("LinearClaim q length mismatch".into());
         }
-        for (i, w) in self.entries() {
+        for (i, &w) in self.schedule.marked_addresses().zip(&self.weights) {
             if q[i] != F128::ZERO {
                 return Err(format!("q[{i}] is nonzero on reserved ZK mask slot"));
             }

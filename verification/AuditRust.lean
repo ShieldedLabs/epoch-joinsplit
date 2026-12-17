@@ -1,5 +1,6 @@
 import Checks
 import Rust.Knowledge
+import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
 import Rust.Schedule
@@ -72,6 +73,8 @@ open Ironwood.Verifier.Rust
 #check MaskRuns.Prepared.iterator
 #check MaskRuns.advance
 #check MaskRuns.ordered
+#check MaskRuns.evaluate
+#check MaskRuns.bridge
 #check Stage.link
 #check Stage.last
 #check Wire.initial
@@ -118,6 +121,7 @@ run_cmd auditAxioms [
   ``Ironwood.Verifier.Subspace.recurrence, ``Native.coordinates, ``Native.Table.evaluate, ``Stage.first, ``Stage.second, ``Stage.third,
   ``Stage.key, ``Stage.Configured.entry,
   ``MaskRuns.build, ``MaskRuns.Prepared.iterator, ``MaskRuns.advance, ``MaskRuns.ordered,
+  ``MaskRuns.evaluate, ``MaskRuns.bridge,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
