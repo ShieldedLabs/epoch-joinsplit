@@ -127,3 +127,12 @@ The decoder reads the circuit on a pool worker.
   preparation and reads it before verification. The Android driver does
   the same with the peak resident set size, which also counts file-backed
   pages and is not a physical footprint. One MB is 1,000,000 bytes.
+
+## Earlier measurements
+
+[Four-slide comparison and data](current/README.md) · [Earlier slides](Epoch-benchmarks.pdf) · [Summaries](summary.csv) · [Worker medians](measurements.csv) · [Individual launches](runs.csv)
+
+These measurements cover previous experimental schedules. For their
+commands and hardware details, use the [archived instructions](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/README.md)
+and [runner](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/reproduce.py).
+The current runner uses a single Recovery schedule.
