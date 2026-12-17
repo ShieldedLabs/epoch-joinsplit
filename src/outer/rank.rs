@@ -1,5 +1,5 @@
-//! Honest-sender check. All inputs are public given the inner transcript
-//! and the challenge tape. No witness, private mask or outer answer enters.
+//! Field elimination and the honest sender's rank check. The audit uses only
+//! the inner transcript and challenge tape, never the witness or mask.
 use super::{MaskSchedule, encoder::Encoder, probes::Evaluation};
 use crate::{
     F128,
@@ -59,12 +59,15 @@ fn interpolation(mut a: Vec<Vec<u64>>) -> Option<Vec<Vec<u64>>> {
     Some(a)
 }
 
-fn independent(mut a: Vec<Row>) -> bool {
+/// Normalize pivots and clear the entries below them. Only the first
+/// `columns` may supply pivots. Any appended right-hand side follows the
+/// same operations. Return whether every equation got a pivot.
+pub(super) fn echelon(a: &mut [Row], columns: usize) -> bool {
     if a.is_empty() {
         return true;
     }
     let mut i = 0;
-    for j in 0..a[0].len() {
+    for j in 0..columns {
         let Some(k) = (i..a.len()).find(|&k| a[k][j] != F128::ZERO) else {
             continue;
         };
@@ -128,7 +131,7 @@ impl Round {
         if columns.len() < self.side.len() {
             return false;
         }
-        let full = |columns: &[usize]| independent(self.residual(h, columns));
+        let full = |columns: &[usize]| echelon(&mut self.residual(h, columns), columns.len());
         // The last stage has many more columns than equations. Stop on a
         // full minor, but retry all columns before declaring a deficiency.
         let trial = self.side.len() + m;
