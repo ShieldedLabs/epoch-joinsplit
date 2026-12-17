@@ -1,5 +1,5 @@
 #!/bin/bash
-# Extract the production verifier through the bridge and the full outer stage driver.
+# Extract the production verifier through the bridge and the outer stage driver and terminal evaluation.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tools="${AENEAS_HOME:-$HOME/.local/share/aeneas-tools/aeneas}"
@@ -103,7 +103,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Knowledge Offset FoldEntry LinkBatch Stages Transition \
-    Residual System Solve Disclosure Pipeline; do
+    Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean

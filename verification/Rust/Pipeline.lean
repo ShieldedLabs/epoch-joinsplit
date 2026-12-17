@@ -17,7 +17,7 @@ set_option maxRecDepth 8100
 set_option synthInstance.maxSize 7000
 
 /-- Keep the actual intermediate buffers, with the ordered updates
-which the terminal linear evaluator must transpose. -/
+used for direct evaluation on the terminal word. -/
 def History (setup : Online.Setup) (off : F128)
     (start : State F128 Outer.First.shape Outer.First.shape.depth)
     (out : Deferred) (z : Pipe.C) :=

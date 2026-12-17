@@ -40,6 +40,7 @@ theorem round {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
     ∃ (y : State F128 s n) (b : Security.Digest) (u : WireIn) (z : F128),
       z ≠ 1 ∧ y.path = x.path.push z ∧ y.count = s.fresh n ∧
       y.ordinary.linear = Binary.fold z x.ready.linear ∧
+      (Outer.Wire.linear x → Outer.Wire.linear y) ∧
       out.folds.val = d.folds.val ++ [z] ∧ out.links = d.links ∧
       Updated offset d out next n y ∧ Wire.Aligned origin reader u ∧
       Framing.Stored (Channel.empty b) after.channel ∧
@@ -70,7 +71,7 @@ theorem round {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
       param.bits count read ask reply draw
   obtain ⟨ne,path,links,updated⟩ :=
     step_eq x h p e z t input room fit data coords fields values update
-  refine ⟨_,b,u,z.2.1,ne,rfl,rfl,rfl,path,links,updated,move,stored,?_⟩
+  refine ⟨_,b,u,z.2.1,ne,rfl,rfl,rfl,(fun lin => Outer.Wire.stays_linear x lin h.packet p e z),path,links,updated,move,stored,?_⟩
   intro D X O lane go l ok
   rw [play lane x go l ok,ite_eq_right ne]
 

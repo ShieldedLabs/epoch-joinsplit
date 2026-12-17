@@ -9,6 +9,7 @@ import Rust.OuterDraw
 import Rust.Transition
 import Rust.Back
 import Rust.Pipeline
+import Rust.Deferred
 import Rust.FriendlyPoint
 import Rust.FoldedSum
 
@@ -115,6 +116,11 @@ open Ironwood.Verifier.Rust
 #check Gauss.reconstruct
 #check Fold.disclose
 #check Fold.pipeline
+#check Native.probes
+#check Native.StoredLink.value
+#check Fold.History.buffers
+#check Fold.History.holds_iff
+#check Fold.terminal
 #check Stage.last
 #check Wire.initial
 #check Wire.positions
@@ -170,6 +176,8 @@ run_cmd auditAxioms [
   ``Stage.driver, ``Stage.transition, ``Stage.disclosure, ``Fold.transition,
   ``Gauss.pivot, ``Gauss.search, ``Gauss.swap, ``Gauss.forward, ``Gauss.back,
   ``Gauss.table, ``Gauss.build, ``Gauss.unique, ``Gauss.reconstruct, ``Fold.disclose, ``Fold.pipeline,
+  ``Native.probes, ``Native.linkTerm_eq, ``Native.StoredLink.value,
+  ``Fold.History.buffers, ``Fold.History.holds_iff, ``Fold.terminal,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
   ``Framing.fields_loop, ``First.bind_first, ``First.play,
   ``InnerDraw.initial, ``InnerDraw.send, ``InnerDraw.filtered,

@@ -41,6 +41,7 @@ def Chain (offset : F128) (out : Deferred) (last : State F128 shape 0) :
   | n+1,x,d => ∃ (y : State F128 shape n) (b : Deferred) (a : Buffer) (z : F128),
       z ≠ 1 ∧ y.path = x.path.push z ∧ y.count = shape.fresh n ∧
       y.ordinary.linear = Binary.fold z x.ready.linear ∧
+      (Outer.Wire.linear x → Outer.Wire.linear y) ∧
       b.folds.val = d.folds.val ++ [z] ∧ b.links = d.links ∧ Updated offset d b a n y ∧
       Chain offset out last n y b
 
@@ -99,7 +100,7 @@ private theorem sequence (size : dim.val = s.shape.m + s.shape.depth)
     obtain ⟨cfg,b,u,t,v,j,param,inc,step,tail⟩ := iteration p left size run
     obtain ⟨eq,all⟩ := ready
     have few : s.shape.fresh n ≤ 5 := lim.batch ⟨n,by omega⟩
-    obtain ⟨y,h,m,z,ne,shift,count,linear,folds,links,updated,move,stored,play⟩ :=
+    obtain ⟨y,h,m,z,ne,shift,count,linear,stays,folds,links,updated,move,stored,play⟩ :=
       round aligned f start param lim.small lim.positive x eq all (by omega) (by omega) step
     obtain ⟨nextReady,added⟩ := progress updated (count.trans_le few)
     have seen : b.folds.val = priorFolds ++ Verifier.Leaf.draws y.path := by
@@ -109,7 +110,7 @@ private theorem sequence (size : dim.val = s.shape.m + s.shape.depth)
     obtain ⟨last,digest,endAt,target,exit,final,same,le,chain,done,empty,finish⟩ :=
       ih y (by omega) nextReady seen space (by omega) move stored tail
     refine ⟨last,digest,endAt,target,exit,final,same.trans links,by omega,
-      ⟨y,b,v,z,ne,shift,count,linear,folds,links,updated,chain⟩,done,empty,?_⟩
+      ⟨y,b,v,z,ne,shift,count,linear,stays,folds,links,updated,chain⟩,done,empty,?_⟩
     intro D X O lane go l ok
     exact (play lane (lane.game go n) l ok).trans (finish lane go l ok)
 

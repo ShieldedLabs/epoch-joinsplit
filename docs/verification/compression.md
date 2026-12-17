@@ -302,6 +302,20 @@ the original tail. Thus `Wire.finish` can relate the last Rust offset to
 the length of that exact tail. The proof records how each probe and link
 was inserted for use in verifying the final contraction.
 
+[Buffers.lean](../../verification/Rust/Buffers.lean) derives the 13
+challenges, bounds on every stored point and the two links with nine
+and five challenges remaining. It also propagates zero quadratic
+coefficients to the final equation. [Deferred.lean](../../verification/Rust/Deferred.lean)
+proves that the production `Deferred::terminal` computes the sum of
+the weighted mask, the deferred probes and those two links on the same
+reconstructed word. [ProbeTerms.lean](../../verification/Rust/ProbeTerms.lean)
+checks the split of each point at its last seven coordinates.
+[LinkTerm.lean](../../verification/Rust/LinkTerm.lean) checks the position
+order and the slice of weights after the probes. Rust contracts each
+requested RS evaluation directly, using the same domain evaluator
+as the terminal opening. It stores the split index so the two parts
+of the weight vector can be read without moving either part.
+
 The two loops over terminal positions and sibling digests are methods
 on the domain and channel. This isolates their borrows for Aeneas.
 The sibling slice borrows the original proof buffer throughout.

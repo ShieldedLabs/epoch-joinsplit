@@ -18,7 +18,7 @@ theorem Chain.count {s : Shape} {off d out n} {x : State F128 s n} {y}
   induction n generalizing d with
   | zero => omega
   | succ n ih =>
-    obtain ⟨z,_,_,_,_,_,qty,_,_,_,_,tail⟩ := chain
+    obtain ⟨z,_,_,_,_,_,qty,_,_,_,_,_,tail⟩ := chain
     cases n with
     | zero =>
       obtain ⟨rfl,_⟩ := tail
