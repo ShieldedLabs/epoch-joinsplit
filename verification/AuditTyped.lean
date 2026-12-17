@@ -45,6 +45,9 @@ bytes and transfer conditions with the intended transaction rules. -/
 #check Reference.extract
 #print Certified
 #print Dimensions
+#print R1CS.Circuit.JoinSplit.RootGroups
+#print Boundary.decode
+#print Boundary.readPacked
 #print Composition.Layout
 #print Online.Exits
 #print Commitment.treeLog

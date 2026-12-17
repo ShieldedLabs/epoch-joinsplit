@@ -101,8 +101,17 @@ makes no concrete BLAKE3 security claim.
    agreement set. Use that set to decode each parent lane. The
    [list bounds](../../verification/Ironwood/Outer/ReedSolomon.lean) control error
    probabilities. The algorithm never enumerates those lists.
-5. Restore the packed witness using the placement, then extract the
-   original transfer using the circuit certificate.
+5. Restore the packed witness from the private addresses and the public
+   statement. [Read each 64-bit word](../../verification/Boundary/Packed.lean)
+   from the low or high half of its field element. The
+   [transfer decoder](../../lean/Proofs/Transaction/Transfer.lean) uses the
+   circuit's root groups to locate the spending key, notes and paths.
+
+The verifier uses the circuit and its dimensions. The extractor takes
+only the root groups, private address map, statement, verifier outputs
+and compression history. The theorem uses the circuit certificate to
+connect these inputs to the transfer rules. The cost bound holds for
+arbitrary root groups and address maps.
 
 The [normalized additive basis](../../verification/Ironwood/Outer/Additive.lean)
 multiplies the normalized vanishing factors selected by the bits of

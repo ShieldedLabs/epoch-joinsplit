@@ -127,7 +127,7 @@ theorem Distinct.placed (ok : Distinct L) (pub : Layout.Public I)
   refine ⟨?_,?_,fun p => placed_at ok w p .r,fun p => placed_at ok w p .s,
     fun p => placed_at ok w p .c⟩
   · intro p
-    change Layout.restore L.privateAt I (place L w p) = w
+    change Layout.restore L.privateAt (I.publicBits ()) (place L w p) = w
     funext i
     unfold Layout.restore
     split

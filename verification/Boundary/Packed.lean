@@ -78,4 +78,26 @@ theorem unpack_half (w : Packed) (i : Fin C.numWords) :
     dsimp [u]
     omega
 
+open Ironwood.R1CS.Circuit.JoinSplit
+
+/-- Read the low or high half of a decoded field element directly. -/
+def readPacked (w : Packed) : Ironwood.R1CS.Witness (2^21) := fun i =>
+  half (LaneCodec.bits (w ⟨i.val/2,by unfold N; omega⟩)) i.val
+
+def decode (groups : RootGroups) (x : Security.Public) (w : Packed) :=
+  (TransferProof.decode groups x (readPacked w)).map Prod.snd
+
+theorem opens (cert : Recovery.Certificate C) (x : Security.Public) (w : Packed)
+    (sol : Solves (binary d x) w) :
+    ∃ t, decode cert.root.groups x w = some t ∧ Security.Opens x t := by
+  obtain ⟨s,t,decoded,encoded,valid⟩ := Recovery.sound cert x _
+    (satisfies d cert.publicSize x w sol)
+  have same : words d (bits w) = fun i => readPacked w (i.cast d.words) :=
+    funext (unpack_half d w)
+  have resize {n : ℕ} (h : n = 2^21) :
+      TransferProof.decode cert.root.groups x (fun i => readPacked w (i.cast h)) =
+        TransferProof.decode cert.root.groups x (readPacked w) := by subst n; rfl
+  rw [Recovery.extract,same,resize] at decoded
+  exact ⟨t,by rw [decode,decoded]; rfl,s,encoded,valid⟩
+
 end Ironwood.Boundary

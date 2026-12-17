@@ -67,6 +67,7 @@ def bridge (plan : Plan) (m : BridgeProof) : Check Composition.Answer (Batch × 
   pure (batch,challenge.2)
 
 variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C)
+  (groups : R1CS.Circuit.JoinSplit.RootGroups)
   (layout : Composition.Layout) (privateAt : Fin N → Option Slot)
 
 /-- Rejection returns none. Acceptance returns only the three roots,
@@ -96,14 +97,13 @@ def extract (x : Public) (exits : Exits) (log : Commitment.History) : Option Tra
     ((Outer.Link.splitColumn GF128 5 7).symm third)
   let table := decodeStage Outer.RS.primary trees.first exits.first
     ((Outer.Link.splitColumn GF128 4 12).symm second)
-  let packed := Layout.restore privateAt (binary kernel.dimensions x) table
-  Boundary.decode kernel.dimensions kernel.certificate x packed
+  let packed := Layout.restore privateAt (statementBits x) table
+  Boundary.decode groups x packed
 
 /-- Costed implementation using an index over the final compression history. -/
 def inspect (x : Public) (z : Exits) (l : Commitment.History) :=
   let index := Index.build l
-  let (value,work) := Inventory.recover kernel.dimensions kernel.certificate
-    privateAt x index z
+  let (value,work) := Inventory.recover groups privateAt x index z
   (value,index.edges,work)
 
 /-! ## Proofs -/
@@ -142,7 +142,7 @@ theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
   exact ⟨t,bound x proof.first,⟨entry,replay,passed,rfl,stages⟩,saved⟩
 
 theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
-    (inspect kernel privateAt x z l).1 = extract kernel privateAt x z l := by
+    (inspect groups privateAt x z l).1 = extract groups privateAt x z l := by
   unfold inspect extract
   dsimp only
   rw [Inventory.recover_eq]
@@ -158,7 +158,7 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
     (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
     (saved : (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z)
     (ok : t.Recovered Setup.standard (binary kernel.dimensions x) layout h) :
-    ∃ w, extract kernel layout.privateAt x z (raw h) = some w ∧ Security.Opens x w := by
+    ∃ w, extract kernel.certificate.root.groups layout.privateAt x z (raw h) = some w ∧ Security.Opens x w := by
   obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
   obtain ⟨packed,found,sol⟩ := ok
   obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
@@ -169,7 +169,7 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
     congr 1 <;> funext i <;> exact safe.tree_extract _ _ _ 0 i.val
   obtain ⟨w,result,valid⟩ := Boundary.opens kernel.dimensions kernel.certificate x _ sol
   refine ⟨w,?_,valid⟩
-  change Boundary.decode _ _ x (layout.words (binary kernel.dimensions x)
+  change Boundary.decode _ x (layout.words (binary kernel.dimensions x)
     (Online.backward Setup.standard z (z.trees (Commitment.treeLog (raw h))))) = some w
   rw [trees,back]
   exact result
@@ -186,7 +186,7 @@ theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
       match out with
       | (_,none) => False
       | (x,some exits) =>
-        match extract kernel layout.privateAt x exits (Online.raw log) with
+        match extract kernel.certificate.root.groups layout.privateAt x exits (Online.raw log) with
         | none => True
         | some transfer => ¬Security.Opens x transfer
     let q := maxCalls run
@@ -212,11 +212,11 @@ theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
 /-- Inventory for the same extractor, after verification. Each triple
 counts column decodes, positions and the strict degree bound. -/
 theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
-    (inspect kernel privateAt x z l).1 = extract kernel privateAt x z l ∧
-    let (_,edges,work) := inspect kernel privateAt x z l
+    (inspect groups privateAt x z l).1 = extract groups privateAt x z l ∧
+    let (_,edges,work) := inspect groups privateAt x z l
     edges = 256 * (Commitment.treeLog l).length ∧ work.reverseProbes ≤ 7733245 ∧
     work.stages = [⟨32,2^17,128⟩,⟨16,2^18,4096⟩,⟨16,2^20,65536⟩] ∧
     work.witnessReads = 342 := by
-  exact ⟨measured kernel privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
+  exact ⟨measured groups privateAt x z l,Index.edges l,Inventory.recover_cost ..⟩
 
 end Ironwood.Boundary.RSM2.Reference
