@@ -121,3 +121,9 @@ def core.slice.Slice.as_chunks {T : Type _} (n : Usize) (s : Slice T) :
     let tail := Slice.from (s.val.drop (count*n.val))
       (by rw [List.length_drop]; exact (Nat.sub_le _ _).trans s.property)
     ok (blocks,tail)
+
+def core.slice.Slice.split_first {T : Type _} (s : Slice T) :
+    Result (Option (T × Slice T)) :=
+  match h : s.val with
+  | [] => ok none
+  | x :: xs => ok (some (x,Slice.from xs (by have := s.property; rw [h,List.length_cons] at this; omega)))

@@ -50,6 +50,7 @@ roots=(
     --include 'crate::field::gf128::_::add'
     --include 'crate::field::gf128::_::mul_unred'
     --start-from 'crate::outer::_::new'
+    --start-from 'crate::outer::layout::_::build'
     --start-from crate::outer::protocol::verify_open_stage
     --start-from crate::outer::opening::authenticate
     --start-from crate::outer::exchange::read_and_observe_fields
@@ -98,6 +99,7 @@ for part in Arithmetic Simd Scalar SkipDomain FriendlyPoint Statement Fields Ent
     Anchors First OuterFields OuterDraw Opening History Ordered Resume \
     Subfield Monomials TerminalValues Coordinates Evaluation Basis Layer Domain \
     Siblings StageCalls StageOpening Schedule Key StageLink StageLast \
+    MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \
     Accumulator InnerAlgebraic BridgeDraw Crossing Knowledge; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"

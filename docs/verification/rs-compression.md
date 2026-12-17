@@ -94,9 +94,17 @@ batch to the plan for the exact statement, the two responses and the
 mask value. It checks the nonzero response challenge, the two mixing
 coefficients, the 2,248 weights, the 16-bit nonce and the work and
 nonzero tests on the mask coefficient. It proves the target equation
-and tracks all four draws in the same history. This uses the key's mask
-count. The correspondence between each weight and the address visited
-in the terminal evaluation is still to be proved.
+and tracks all four draws in the same history.
+
+[Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
+`MaskSchedule::build` supplies the count and ordered addresses.
+[MaskRuns.lean](../../verification/Rust/MaskRuns.lean) checks the endpoints
+against the number of free pairs at each fold. [MaskIterator.lean](../../verification/Rust/MaskIterator.lean)
+proves that each step consumes the next address of a strided interval.
+[MaskOrder.lean](../../verification/Rust/MaskOrder.lean) shows that all
+visited positions are marked, in strictly increasing order. Their number
+is the full cardinality, so the iterator agrees with `Weights.order` at
+every index. The use of these weights in the terminal sum remains open.
 
 [Replay.lean](../../verification/Rust/Replay.lean) separately proves that
 successful field and position draws advance the same table game. It covers
@@ -204,7 +212,8 @@ The sibling slice borrows the original proof buffer throughout.
 * Connect the loaded circuit, addresses, dimensions and domain derivation
   to the fixed Lean parameters. The Rust theorem takes any fixed seed
   and a key returned by `outer::Key::new`. The enclosing `RecoveryKey`
-  must supply the same seed and mask schedule. The placement and circuit checks provide
+  must supply the same seed and use the schedule from `MaskSchedule::build`.
+  The placement and circuit checks provide
   evidence for one artifact. The theorem starts with canonical
   `public_words` input and makes no promise for arbitrary limb slices.
 * Review Charon and Aeneas translation and the external definitions for
@@ -215,8 +224,9 @@ The sibling slice borrows the original proof buffer throughout.
   equality. This relies on the little-endian two-limb layout, constants,
   transmute and instruction semantics, including carryless multiplication
   and byte-table lookup. The external definitions also model Rust's
-  `Option` propagation and `slice::as_chunks` as full arrays plus the
-  unused suffix. The build checks for the AArch64 reduction kernel.
+  `Option` propagation, splitting a slice into its first element and
+  remaining suffix, and `slice::as_chunks` as full arrays plus the unused
+  suffix. The build checks for the AArch64 reduction kernel.
   Other architectures, compiler and binary remain outside this proof.
   The ideal oracle replaces compression,
   including both the chaining and XOF views. Concrete BLAKE3 security

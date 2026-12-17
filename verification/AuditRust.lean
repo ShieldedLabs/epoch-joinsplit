@@ -67,6 +67,11 @@ open Ironwood.Verifier.Rust
 #check Stage.third
 #check Stage.key
 #check Stage.Configured.entry
+#print MaskRuns.Prepared
+#check MaskRuns.build
+#check MaskRuns.Prepared.iterator
+#check MaskRuns.advance
+#check MaskRuns.ordered
 #check Stage.link
 #check Stage.last
 #check Wire.initial
@@ -112,6 +117,7 @@ run_cmd auditAxioms [
   ``Native.Basis.advance_eq, ``Native.Basis.layer_eq, ``Native.Basis.domain,
   ``Ironwood.Verifier.Subspace.recurrence, ``Native.coordinates, ``Native.Table.evaluate, ``Stage.first, ``Stage.second, ``Stage.third,
   ``Stage.key, ``Stage.Configured.entry,
+  ``MaskRuns.build, ``MaskRuns.Prepared.iterator, ``MaskRuns.advance, ``MaskRuns.ordered,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.last,
   ``Wire.initial, ``Wire.nonce, ``Wire.positions, ``Wire.finish,
