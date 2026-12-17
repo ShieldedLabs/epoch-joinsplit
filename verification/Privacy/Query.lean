@@ -26,33 +26,33 @@ def Reserve (c : Coins s) (t : Input s) (L : Fin 3 → Fin (2^s.shape.depth))
   ∀ j (i : Fin k), (lane c t v (L j)).coeff (s.queries + i.val) =
     if i.val = 0 then a j else 0
 
-/-- Solve for the transmitted field coordinates and one shared triple.
+/-- Solve for the retained field coordinates and one shared triple.
 No prescription of the mask announcement is needed. -/
-def Fill (p : Plan) :=
-  ∀ (y : Wire) (a : Secret), ∃ r : Masks,
-    p.wire (scatter r) = y ∧
+def Fill (p : Plan) (keep : Finset Index) :=
+  ∀ (y : ↥keep → F) (a : Secret), ∃ r : Masks,
+    kept p keep (scatter r) = y ∧
     Reserve p.first Plan.start smallLane 9 (scatter r) a ∧
     Reserve p.second p.middle smallLane 27 (scatter r) a ∧
     Reserve p.third p.last largeLane 6 (scatter r) a
 
-/-- All transmitted coordinates plus the three high tails at each stage. -/
-abbrev Output := Wire × (Fin 3 → Fin 9 → F) × (Fin 3 → Fin 27 → F) × (Fin 3 → Fin 6 → F)
+/-- Retained coordinates plus the three high tails at each stage. -/
+abbrev Output (keep : Finset Index) := (↥keep → F) × (Fin 3 → Fin 9 → F) × (Fin 3 → Fin 27 → F) × (Fin 3 → Fin 6 → F)
 
-def output (p : Plan) (m : Masks) : Output :=
+def output (p : Plan) (keep : Finset Index) (m : Masks) : Output keep :=
   let v := scatter m
-  (p.wire v,
+  (kept p keep v,
    fun j i => (lane p.first Plan.start v (smallLane j)).coeff (S₁.queries + i.val),
    fun j i => (lane p.second p.middle v (smallLane j)).coeff (S₂.queries + i.val),
    fun j i => (lane p.third p.last v (largeLane j)).coeff (S₃.queries + i.val))
 
-private theorem output_size_aux (K I : Type) [Fintype K] [Fintype I] [DecidableEq I]
-    (h : Fintype.card I = 2247) :
+private theorem output_size_aux (K I : Type) [Fintype K] [Fintype I] [DecidableEq I] :
     Fintype.card ((I → K) × (Fin 3 → Fin 9 → K) × (Fin 3 → Fin 27 → K) ×
-      (Fin 3 → Fin 6 → K)) = Fintype.card K ^ 2373 := by
-  simp only [Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,h,← pow_mul,← pow_add]
+      (Fin 3 → Fin 6 → K)) = Fintype.card K ^ (Fintype.card I + 126) := by
+  simp only [Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,← pow_mul,← pow_add]
 
-private theorem output_size : Fintype.card Output = Fintype.card F ^ 2373 :=
-  output_size_aux F Index wire_size
+private theorem output_size (keep : Finset Index) :
+    Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
+  output_size_aux F ↥keep
 
 /-- The local coordinates must be jointly uniform before any refusals.
 Only the marginal law of each individual fold is used. -/
@@ -69,20 +69,22 @@ structure Block (n : ℕ) where
 def Block.bad (b : Block n) := Crossing.deficient b.system
 
 structure Certificate (plan : (Fin n → F) → Plan) (release : (Fin n → F) → Bool) (c : Claim) where
-  bases : ∀ z, Bases (plan z)
+  encoders : ∀ z, Encoders (plan z)
+  keep : Finset Index
+  links : ∀ z, release z = true → Links (plan z) keep
   equations : ∀ z, release z = true → Equations (plan z) c
   fold : Fin 13 → Block n
-  steps : ∀ z, release z = true → Nonempty (Steps (output (plan z))
+  steps : ∀ z, release z = true → Nonempty (Steps (Fintype.card ↥keep + 126) (output (plan z) keep)
     (r := fun i => (fold i).forms) (d := fun i => (fold i).free)
     (fun i => (fold i).system ((fold i).inputs z)))
 
 theorem Certificate.solve {plan : (Fin n → F) → Plan} {release : (Fin n → F) → Bool}
     {c : Claim} (cert : Certificate plan release c) (z) (pass : release z = true)
-    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs z)) : Fill (plan z) := by
+    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs z)) : Fill (plan z) cert.keep := by
   intro y a
   obtain ⟨steps⟩ := cert.steps z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
-  obtain ⟨m,h⟩ := steps.solve output_size good (y,tail 9,tail 27,tail 6)
+  obtain ⟨m,h⟩ := steps.solve (output_size cert.keep) good (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
   obtain ⟨one,rest⟩ := Prod.mk.inj rest
   obtain ⟨two,three⟩ := Prod.mk.inj rest
@@ -102,8 +104,10 @@ The direct part has 1,751 nonzero lanes (15·56 + 15·38 + 31·11),
 94 inherited readings (56 + 38), 126 high coefficients (3·(9+27+6))
 and 128 terminal entries. The remaining 274 forms are the two sumcheck
 values per fold, anchor slopes, fresh differences and incoming projections.
-In total 2,099 + 274 = 2,247 + 126. Steps.solve uses this equality to
-prove the repacking loses nothing. Check each coordinate on a scattered
+Before filtering, 2,099 + 274 = 2,247 + 126. Omitting k inherited
+readings subtracts k from both the direct count and the wire count.
+Steps.solve uses the resulting equality to prove the repacking loses
+nothing. Check each coordinate on a scattered
 mask difference (Steps.agrees). All the operations below are linear for
 fixed public coins.
 
@@ -133,10 +137,20 @@ terminal word is a direct coordinate. This gives Steps.later.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
+For each stage boundary keep every wire coordinate except the folded
+readings at addresses x for which covered(x / w, ys) holds. Here w
+is the width of the new stage and ys lists its openings. Check Links
+on all words. At zero only the constant basis element contributes.
+On [h,2h) for h a power of two, the highest active basis coordinate
+is one and higher coordinates vanish. The h new openings span the
+readings in this band by interpolation on the h low basis elements.
+The tests compare the actual old and new functionals at both boundaries.
+
 At fold i (zero based), an old address x uses the old normalized
 coordinate s_i(x) on V and weight 1 on U. After fixing E the coefficient
-on V is s_i(x)+r/(1+r), nonzero because the sender takes r outside
-GF(2^64). Two addresses differing just in bit i give the same suffix
+on V is s_i(x)+r/(1+r). For r outside GF(2^64) it cannot vanish.
+Inside that subfield the sender checks (1+s_i(x))r ≠ s_i(x) directly.
+Two addresses differing just in bit i give the same suffix
 and distinct coefficients. Their pair specifies both a reading on V
 and one on E, which goes to the next fold. Reject leftover pairs after
 the last fold. Later folds only need the surviving paired addresses.
@@ -265,17 +279,17 @@ private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.
   rw [← head a,← head b,zero]
 
 theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
-    (eqs : Equations p c) (fill : Fill p) : p.Private c := by
+    (eqs : Equations p c) {keep : Finset Index} (links : Links p keep) (fill : Fill p keep) : p.Private c := by
   constructor
   · intro delta valid
-    obtain ⟨u,hu,_⟩ := fill (p.wire delta) 0
-    have hv := eqs.replay delta valid u (by rw [map_sub,hu,sub_self])
+    obtain ⟨u,hu,_⟩ := fill (kept p keep delta) 0
+    have hv := eqs.replay links delta valid u (by rw [map_sub,hu,sub_self])
     rw [map_sub,sub_eq_zero] at hv
     exact ⟨u,hv.symm⟩
   · choose u spec using fill 0
     let v := scatter ∘ u
     have fixed (a) : p.view (v a) = 0 := by
-      have hv := eqs.replay 0 (map_zero _) (u a) (by rw [zero_sub,map_neg,(spec a).1,neg_zero])
+      have hv := eqs.replay links 0 (map_zero _) (u a) (by rw [zero_sub,map_neg,(spec a).1,neg_zero])
       rwa [zero_sub,map_neg,neg_eq_zero] at hv
     refine ⟨u,fixed,?_,?_,?_⟩
     · exact moves (s := S₁) (view := p.view) (stage := p.tape.first) p.first Plan.start smallLane (k := 9) (by decide) rfl
@@ -298,7 +312,8 @@ theorem Certificate.exception (cert : Certificate plan release c) :
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
   by_contra! no
-  exact h (sufficient (cert.bases z) (cert.equations z pass) (cert.solve z pass no))
+  exact h (sufficient (cert.encoders z).ordered (cert.equations z pass)
+    (cert.links z pass) (cert.solve z pass no))
 
 def error (a b : ℕ) : ℝ := ((a:ℝ) + b) / 2^384 + 13 * ((2:ℝ)^19 / 2^256)
 

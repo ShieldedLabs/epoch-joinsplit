@@ -78,8 +78,9 @@ security are outside the theorem.
 **Sender.** Match the three schedules, mask order, field observations
 and running claim to the definitions below. Query failure maps to none.
 Release requires a nonzero mask multiplier, an invertible terminal
-system, folds outside the 64-bit subfield and OOD coordinates unequal
-to one. Each incoming projected evaluation must have head different
+system, folds other than zero and one and OOD coordinates unequal
+to one. For subfield folds check the inherited projection coefficients
+for nonvanishing. Each incoming projected evaluation must have head different
 from the next fold. All these decisions use public data alone.
 -/
 #print PublicTape
@@ -99,7 +100,8 @@ from the next fold. All these decisions use public data alone.
 /-!
 **Fold certificates.** Read the argument next to Query.Certificate.
 For each position pattern accepted by src/outer/query.rs, check the
-basis order, pairing updates and the local linear systems. Check three
+encoder identities, pairing updates and the local linear systems.
+For every omitted reading check Links on all words. Check three
 facts per fold.
 
 * Pivots.recover identifies one fresh coin per input coordinate.
@@ -121,7 +123,9 @@ the construction of a certificate from their results.
 #print Query.Steps
 #print Query.output
 #print Crossing.deficient
-#print Offline.Bases
+#print Offline.Encoders
+#check Offline.Encoders.ordered
+#print Offline.Links
 #print Offline.Equations
 
 /-!
@@ -129,7 +133,8 @@ the construction of a certificate from their results.
 
 Lean bounds each fold's rank loss by 2^(-237), using a second draw
 only in the proof. On good draws a translation of the 2,696 masks
-matches the 2,247 wire fields. Replay recovers the remaining messages.
+matches the retained wire fields. Replay recovers the rest of the
+2,247 fields and the remaining messages.
 Each of three polynomials per stage has one prescribed leading coefficient.
 At any hidden address a guessed tuple determines all three, even
 after conditioning on the fields. The same triple serves all trees.

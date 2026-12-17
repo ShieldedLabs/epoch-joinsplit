@@ -3,7 +3,7 @@ import Privacy.Wire
 /-! Where can a change of masks reach after the first eight folds? -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Concrete DriftLab.Binary Ironwood.Commitment.Address Ironwood.Coding
+open Concrete DriftLab.Binary Polynomial Ironwood.Commitment.Address Ironwood.Coding
 open Mask (marked count even_slot odd_slot)
 open scoped Classical
 set_option synthInstance.maxSize 4096
@@ -60,6 +60,22 @@ def Ordered {s : Ironwood.Outer.Schedule} (c : Ironwood.Outer.RS.Code s F) : Pro
   ∀ (x : s.Column F) (d : ℕ), (∀ j, d < (index _ j).val → x j = 0) →
     (c.basis x).val.natDegree ≤ d
 
+theorem additive_ordered {s : Ironwood.Outer.Schedule}
+    (x : s.Position ↪ F) (fits : s.shape.m ≤ s.logN) :
+    Ordered (Ironwood.Outer.RS.Additive.code x fits) := by
+  intro a d ha
+  apply natDegree_le_iff_coeff_eq_zero.mpr
+  intro n hn
+  change (Ironwood.Outer.RS.Additive.expand x fits a).coeff n = 0
+  simp only [Ironwood.Outer.RS.Additive.expand, LinearMap.coe_mk, AddHom.coe_mk,
+    finsetSum_coeff, AddMonoidAlgebra.coeff_smul_apply, smul_eq_mul]
+  apply Finset.sum_eq_zero
+  intro b _
+  by_cases h : d < (index _ b).val
+  · rw [ha b h, zero_mul]
+  · rw [coeff_eq_zero_of_natDegree_lt
+      ((Ironwood.Outer.RS.Additive.degree x fits b).trans_lt (by omega)), mul_zero]
+
 variable {s : Ironwood.Outer.Schedule}
 
 def lane (c : Coins s) (t : Input s) (v : Ironwood.Composition.Word)
@@ -92,6 +108,15 @@ structure Bases (p : Plan) : Prop where
   one : Ordered p.first.code
   two : Ordered p.second.code
   three : Ordered p.third.code
+
+/-- Match the three encoders to the standard Recovery profile. -/
+structure Encoders (p : Plan) : Prop where
+  first : p.first.code = Ironwood.Outer.RS.primary
+  second : p.second.code = Ironwood.Outer.RS.secondary
+  third : p.third.code = Ironwood.Outer.RS.exitCode
+
+theorem Encoders.ordered {p : Plan} (e : Encoders p) : Bases p :=
+  ⟨e.first ▸ additive_ordered _ _, e.second ▸ additive_ordered _ _, e.third ▸ additive_ordered _ _⟩
 
 variable {p : Plan}
 
