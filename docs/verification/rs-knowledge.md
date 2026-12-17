@@ -1,7 +1,9 @@
 # RSM2 knowledge soundness
 
 Run `./check rs-knowledge`. Start with [Reference.lean](../../verification/Boundary/Reference.lean).
-Read `knowledge_soundness` and the definitions above the proof section.
+Go straight to `knowledge_soundness`. Its statement contains the whole
+game and the failure event. Read `verify` and `extract` for the algorithms.
+The intervening replay lemmas are internal to the proof.
 The [audit](../../verification/AuditTyped.lean) writes both theorem signatures,
 the oracle equations, the transfer rules and the axiom report to
 `target/typed-review.txt`.
@@ -15,18 +17,19 @@ verifier accepts and the extractor fails to return a transfer opening
 those exact bytes** is at most `q / 2^128 + 4 q (q + 1) / 2^256`.
 
 This is a joint probability. It gives no lower bound on honest acceptance.
-The theorem takes *q* directly from `maxCalls`, the longest path in the
-combined query tree. This counts repeated keys, speculative trials and
+The theorem uses [`maxCalls`](../../verification/Boundary/Ideal.lean)
+to set *q* to the longest path in the combined query tree. This counts repeated keys, speculative trials and
 verification. The maximum also ranges over branches with inconsistent
 answers to repeated queries, which can make the bound conservative.
-Each new key gets an independent
-uniform answer. One trial can return many field elements. For example,
+Each new key gets an independent uniform answer. One trial can return
+many field elements. For example,
 a position trial returns a work tag and an ordered sample of distinct
 positions. Each Merkle compression costs one call.
 
 ## What needs human review?
 
-1. **The game.** Read `Proof`, `stamp` and `experiment`. Structured
+1. **The game.** Read `Proof`, `stamp` and the definition of `run` inside
+   `knowledge_soundness`. Structured
    [keys](../../verification/Ironwood/Online/Log.lean) bind the 200 public
    bytes directly, along with the branch identifiers and roots. Merkle
    compression has a separate domain. Check whether that idealization
@@ -34,22 +37,28 @@ positions. Each Merkle compression costs one call.
 2. **Acceptance.** Follow `verify` to [the inner rounds](../../verification/Boundary/VerifyInner.lean),
    `bridge` and [the RS stages](../../verification/Boundary/VerifyOuter.lean).
    The inner proof carries masked messages and 31 trial identifiers.
+   Lean checks the order of the 31 inner draws, from the packet
+   and skip through 21 sumcheck rounds, one mix and seven Frobenius rounds.
    Each [inner query](../../verification/Boundary/InnerTrial.lean) includes
    the function mapping each possible pad to its clear request. One draw
-   serves all pads. Lean derives the common replay from success, even in
-   the presence of unrelated trials. The reviewer need not establish that
-   replay separately.
-3. **The target.** Read `failure` and compare [the opening rules](../../lean/Spec/RecoveryJoinSplit.lean)
+   serves all pads. Within an inner branch, Lean proves that two verifier
+   queries reuse an answer exactly when their labels and requests agree
+   for every pad. The type conversions and price proofs cannot distinguish
+   queries. Lean also derives the common replay from verifier success,
+   even in the presence of unrelated trials.
+3. **The target.** Read `failure` and [`Opens`](../../lean/Security/Opening.lean).
+   Compare the [transfer rules](../../lean/Spec/RecoveryJoinSplit.lean)
    with the transaction you intend to authorize. Check that the supplied
    circuit and placement are the intended ones.
 4. **The algorithm and cost.** Read `extract` and `extraction_cost`.
    Lean proves the counted algorithm returns the same result. Review
    the cost of implementing each operation below.
 
-The [simultaneous transcript theorem](../../verification/Boundary/Typed.lean)
-is an internal proof step. Its statement rule reads the bytes from the
-first stamp in this application. The adversary can choose a branch after
-seeing answers, but changing the statement changes the structured keys.
+The [composition proof](../../verification/Ironwood/Composition/Knowledge.lean)
+uses the first stamp to select the instance for each branch. The adversary
+can choose a branch after seeing answers, but changing the statement
+changes the structured keys. The composition proof accounts for collisions
+and late guesses when relating earlier tree snapshots to the final log.
 
 This is a mathematical verifier. Relating Rust to it requires checking
 the byte parser, how the streaming hash binds the statement and trial
@@ -62,7 +71,8 @@ makes no concrete BLAKE3 security claim.
 1. Verification saves the three roots, fold paths and final column.
    The 27 entry and five final equations determine the 32 missing
    coordinates alongside the 96 supplied.
-2. Index the completed Merkle compression log. The
+2. Build a [reverse index](../../verification/Boundary/Index.lean) from
+   each Merkle digest to its producing compression input. The
    [backward pass](../../verification/Boundary/BackwardPass.lean) uses
    no new oracle calls or prover rewinds.
 3. Recover partial words from the three Merkle roots. The log argument
@@ -87,10 +97,12 @@ returns to those coordinates after polynomial recovery.
 ## What is counted?
 
 [`Reference.extraction_cost`](../../verification/Boundary/Reference.lean)
-counts [`Typed.inspect`](../../verification/Boundary/Typed.lean) after
-verification finishes the terminal solve. For *h* Merkle
-log entries the bounds are 1,152 *h* index edges, 7,733,245 reverse
-probes and 342 witness reads.
+counts `Reference.inspect` after verification finishes the terminal solve.
+The index scans the completed compression log once. Each entry retained by
+[`treeLog`](../../verification/Ironwood/Commitment/TreeLog.lean) writes
+exactly 256 trie edges, one per bit of the output digest. Other entries
+write none. Even an overwrite traverses the full path. Recovery then
+uses at most 7,733,245 reverse probes and exactly 342 witness reads.
 Once the [backward pass](../../verification/Boundary/DecodeInventory.lean)
 starts, it charges these 64 full-field column decodes, even if transfer
 conversion fails.

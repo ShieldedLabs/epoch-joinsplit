@@ -31,6 +31,9 @@ a work tag and an ordered sample of distinct positions in one call. -/
 #print Online.Input
 #print Online.Reply
 #print Composition.Masked
+#check InnerProof.schedule
+#check InnerProof.distinct
+#check InnerCheck.Ticket.masked_eq_iff
 #print Outer.Link.Sample
 #print Outer.Link.Result
 
@@ -41,6 +44,8 @@ bytes and transfer conditions with the intended transaction rules. -/
 #print Certified
 #print Placement.Checked
 #print Online.Exits
+#print Commitment.treeLog
+#print Commitment.isTree
 #print Security.Opens
 #print RecoveryJoinSplit.opens
 #print RecoveryJoinSplit.transferRules
@@ -59,18 +64,20 @@ example : [RS.initial, RS.middle, Third.schedule].map (fun s =>
 -- independent of byte replay, the privacy proof and extracted Rust.
 run_cmd do
   let allowed := [`Boundary.BackwardPass, `Boundary.Circuit, `Boundary.DecodeInventory,
-    `Boundary.HashLog, `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
-    `Boundary.Packed, `Boundary.Placement, `Boundary.Setup, `Boundary.TransferInventory,
-    `Boundary.TreeReads, `Boundary.Typed, `Boundary.Witness,
+    `Boundary.Ideal, `Boundary.Index, `Boundary.Layout,
+    `Boundary.Packed, `Boundary.Placement, `Boundary.TransferInventory,
+    `Boundary.TreeReads, `Boundary.Witness,
     `Boundary.Program, `Boundary.InnerTrial, `Boundary.InnerRounds, `Boundary.MaskedPath,
     `Boundary.VerifyInner, `Boundary.VerifyOuter, `Boundary.Reference]
   for n in (← Lean.getEnv).header.moduleNames do
     if ((`Boundary).isPrefixOf n && !allowed.contains n) ||
+        ((`Security).isPrefixOf n && n != `Security.Opening) ||
         ((`Ironwood.Verifier).isPrefixOf n && n != `Ironwood.Verifier.Arithmetic) ||
         (`Ironwood.Privacy.Simulation).isPrefixOf n || (`Privacy).isPrefixOf n || (`Rust).isPrefixOf n then
       throwError "Unexpected dependency in the typed protocol proof: {n}"
 
 run_cmd auditAxioms [``Reference.knowledge_soundness, ``Reference.extraction_cost,
-  ``Reference.calls_iff, ``Reference.accepted, ``Reference.measured, ``inner_ok, ``stages_ok,
-  ``Typed.end_to_end, ``Typed.saved, ``Typed.counted, ``Typed.agrees, ``Online.backward_eq,
+  ``InnerCheck.Ticket.masked_eq_iff, ``Reference.control, ``Reference.accepted, ``Reference.measured,
+  ``Index.edges, ``Index.producer, ``inner_ok, ``stages_ok,
+  ``Composition.Transcript.recoverAt, ``Online.backward_eq,
   ``Online.Transcript.independent, ``RS.Code.correct, ``Commitment.Proof.recover]

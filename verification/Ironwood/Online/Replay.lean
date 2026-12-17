@@ -80,14 +80,7 @@ def Linked : Prop :=
 theorem linked_congr (R : Link GF128 p.Position K p.shape b p.queries)
     (enc : L.old.encode = R.old.encode) (layout : L.layout = R.layout) :
     Linked L fmt a h l x m o y ↔ Linked R fmt a h l x m o y := by
-  have batch (z : Link.Opened GF128 p.Position p.shape b p.queries) :
-      L.batchWith z o.values = R.batchWith z o.values := by
-    unfold Link.batchWith Link.batchAt
-    congr 1
-    · simp only [Link.pull,layout]
-    · funext i
-      rcases i with i | i | i <;> simp only [Link.evaluation,Link.pull,layout,enc]
-  simp only [Linked,batch]
+  simp only [Linked,Link.batchWith,enc,layout]
   exact Iff.rfl
 
 variable {L fmt a h l x m o y}

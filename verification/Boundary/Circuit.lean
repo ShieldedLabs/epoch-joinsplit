@@ -1,4 +1,4 @@
-import Security.Verifier
+import Security.Opening
 import Proofs.Recovery.Soundness
 import Proofs.Recovery.Dimensions
 import Ironwood.Coding.Index

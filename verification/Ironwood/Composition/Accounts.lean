@@ -14,33 +14,9 @@ open scoped Classical
 
 namespace Adaptive
 
-abbrev Policy := Online.Log → Stamp → EntryPin → Circuit × Layout
-
-def active (h : Online.Log) (a : Stamp) (p : EntryPin) :=
-  slice h (.inner a p) ≠ [] ∨ slice h (.bridge a p) ≠ []
-
-/-- The prefix strictly before the first trial, or all of h if still unused. -/
-def prior (h : Online.Log) (a : Stamp) (p : EntryPin) : Online.Log :=
-  List.reverseRec (motive := fun _ => Online.Log) []
-    (fun l e prev => if active (l ++ [e]) a p then prev else l ++ [e]) h
-
-theorem prior_fixed (h : Online.Log) {i j : Context} {k : Input i} (x : Reply i k)
-    (used : i = j ∨ slice h j ≠ []) (a : Stamp) (p : EntryPin)
-    (kind : j = .inner a p ∨ j = .bridge a p) :
-    prior (h ++ [⟨⟨i,k⟩,x⟩]) a p = prior h a p := by
-  have ne : slice (h ++ [⟨⟨i,k⟩,x⟩]) j ≠ [] := by
-    by_cases eq : i = j
-    · subst j; simp [same]
-    · rw [other h x eq]; exact used.resolve_left eq
-  have hit : active (h ++ [⟨⟨i,k⟩,x⟩]) a p := by
-    rcases kind with rfl | rfl
-    · exact Or.inl ne
-    · exact Or.inr ne
-  simp [prior,hit]
-
-
-def selectAt (f : Policy) (h : Online.Log) (a : Stamp) (p : EntryPin) :=
-  f (prior h a p) a p
+/-- The statement is part of the first stamp, so the circuit and layout
+are fixed whenever a branch is queried, even speculatively. -/
+abbrev Policy := Stamp → Circuit × Layout
 
 end Adaptive
 open Adaptive
@@ -59,11 +35,11 @@ def charge : (i : Context) → DriftLab.Log (Reply i) → ℝ
 
 def localAt : (i : Context) → Allowance (charge i)
   | .inner a p =>
-    let (I,L) := selectAt f l a p
+    let (I,L) := f a
     let w := L.opening I (candidate s l a p)
     innerAccount I w.words w.pads
   | .bridge a p =>
-    let (I,L) := selectAt f l a p
+    let (I,L) := f a
     (bridgeLoss (L.opening I (candidate s l a p))).account
   | .raw => unused
   | .first .. => unused
@@ -83,7 +59,7 @@ def book : Book charge where
     intro h i k x j active
     cases j with
     | inner a p | bridge a p =>
-      simp only [localAt, selectAt, prior_fixed h x active a p (by simp),
+      simp only [localAt,
         stable s h x active a p (by simp [Context.roots])]
       rfl
     | _ => rfl
@@ -92,7 +68,7 @@ variable {s}
 
 def Adaptive.account (ok : Valid s) := (Online.account ok).add (book f s).combined
 
-abbrev account (ok : Valid s) := Adaptive.account (fun _ _ _ => (I,L)) ok
+abbrev account (ok : Valid s) := Adaptive.account (fun _ => (I,L)) ok
 
 def bound := Online.bound l + Book.total charge l
 

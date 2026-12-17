@@ -1,4 +1,7 @@
-import Boundary.Typed
+import Boundary.BackwardPass
+import Boundary.Circuit
+import Boundary.Ideal
+import Boundary.Layout
 import Boundary.VerifyInner
 import Boundary.VerifyOuter
 import Ironwood.Privacy.Algebra.Order
@@ -11,14 +14,15 @@ The verifier uses the same oracle, so verification reuses earlier answers.
 A trial key includes the 200 statement bytes and the roots of its branch.
 Merkle compression has its own domain. Both kinds of calls count toward q.
 
-Read the definitions above the proof section, then `knowledge_soundness`
-and `extraction_cost`. The proofs use the simultaneous guarantee in
-Boundary.Typed.
+Start with `knowledge_soundness` for the game and failure event. Follow
+`verify` and `extract` for the two algorithms. `extraction_cost` counts the
+work after acceptance.
 -/
 noncomputable section
 namespace Ironwood.Boundary.RSM2.Reference
 open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
 open RecoveryJoinSplit Online RSM2.Check
+open DriftLab.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
 set_option maxHeartbeats 350000
@@ -94,44 +98,19 @@ def extract (x : Public) (exits : Exits) (log : Commitment.History) : Option Tra
   let packed := Layout.restore p.layout.privateAt (binary kernel.dimensions x) table
   Boundary.decode kernel.dimensions kernel.certificate x packed
 
-abbrev Adversary := Algo Online.Oracle (Public × Proof)
+/-- Costed implementation using an index over the final compression history. -/
+def inspect (x : Public) (z : Exits) (l : Commitment.History) :=
+  let index := Index.build l
+  let (value,work) := Inventory.recover kernel.dimensions kernel.certificate
+    p.layout.privateAt x index z
+  (value,index.edges,work)
 
-def experiment (adversary : Adversary) : Algo Online.Oracle (Public × Option Exits) :=
-  adversary.bind fun (x,proof) =>
-    (verify kernel p x proof).run.bind fun result => .done (x,result)
+/-! ## Proofs -/
 
-/-- Rejecting is never a knowledge failure. An accepted proof must
-yield an opening of these exact bytes under the Recovery rules. -/
-def failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
-  match out with
-  | (_,none) => False
-  | (x,some exits) => ¬∃ transfer, extract kernel p x exits (Online.raw log) = some transfer ∧
-                       Security.Opens x transfer
+private def statement (a : Stamp) : Public :=
+  Vector.ofFn (fun i => UInt8.ofFin (a.statement i))
 
-/-- Longest path in the query tree. A retry costs one call, even when
-the oracle reuses an answer. Include all possible replies at each node. -/
-def maxCalls {X : Type} : Algo Online.Oracle X → ℕ
-  | .done _ => 0
-  | .query _ next => 1 + Finset.univ.sup (fun a => maxCalls (next a))
-
-/-! ## Connection to the transcript theorem -/
-
-theorem calls_iff {X : Type} (run : Algo Online.Oracle X) (q : ℕ) :
-    Calls run q ↔ maxCalls run ≤ q := by
-  induction run generalizing q with
-  | done => simp [Calls,maxCalls]
-  | query k next ih =>
-    cases q with
-    | zero => simp [Calls,maxCalls]
-    | succ q =>
-      simp only [Calls,maxCalls,ih,Nat.add_comm 1,Nat.succ_le_succ_iff,
-        Finset.sup_le_iff,Finset.mem_univ,true_implies]
-
-private def statement : Typed.StatementRule :=
-  fun _ a _ => Vector.ofFn (fun i => UInt8.ofFin (a.statement i))
-
-private theorem bound (x : Public) (id : CommitmentId) (h : Online.Log) (pin : EntryPin) :
-    x = statement h (stamp x id) pin := by
+private theorem bound (x : Public) (id : CommitmentId) : statement (stamp x id) = x := by
   ext i hi
   simp [statement,stamp]
 
@@ -146,7 +125,9 @@ theorem bridge_ok {l : Log Composition.Answer} {plan : Plan} {m : BridgeProof}
 
 theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
     (ok : Pass log (verify kernel p x proof) z) :
-    ∃ t, Typed.accepts kernel p statement log x t ∧ Typed.save t = some z := by
+    ∃ t : Composition.Transcript, statement t.outer.a = x ∧
+      t.Accepts Setup.standard (binary kernel.dimensions x) p.layout log ∧
+      (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z := by
   simp only [verify,pass_bind,pass_key,pass_ask] at ok
   obtain ⟨points,entry,plan,hi,⟨b,alpha⟩,hb,outer⟩ := ok
   have replay := inner_ok _ hi
@@ -157,55 +138,84 @@ theorem accepted {x : Public} {proof : Proof} {log : Online.Log} {z : Exits}
     ⟨proof.stages.transcript (stamp x proof.first) (stamp x proof.second) (stamp x proof.third)
       (p.layout.claim (binary kernel.dimensions x) b alpha) first second third,
       points,proof.inner.labels,b,proof.bridge.nonce,alpha⟩
-  exact ⟨t,⟨bound x proof.first _ t.pin,entry,replay,passed,rfl,stages⟩,saved⟩
+  exact ⟨t,bound x proof.first,⟨entry,replay,passed,rfl,stages⟩,saved⟩
 
 theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
-    (Typed.inspect kernel p x z l).1 = extract kernel p x z l := by
-  unfold Typed.inspect extract
+    (inspect kernel p x z l).1 = extract kernel p x z l := by
+  unfold inspect extract
   dsimp only
-  rw [Inventory.recover_eq,Raw.treeCalls,Raw.entries_history]
+  rw [Inventory.recover_eq]
   rfl
 
-private theorem bad (adversary : Adversary) (log : Online.Log) (out : Public × Option Exits)
-    (run : (experiment kernel p adversary).replay log = some out)
-    (miss : failure kernel p log out) : Typed.failure kernel p statement log := by
-  rw [experiment,Algo.replay_bind,Option.bind_eq_some_iff] at run
-  obtain ⟨⟨x,proof⟩,_,h⟩ := run
-  rw [Algo.replay_bind,Option.bind_eq_some_iff] at h
-  obtain ⟨_|z,ok,eq⟩ := h
+private def policy : Adaptive.Policy :=
+  fun a => (binary kernel.dimensions (statement a),p.layout)
+
+/-- Use the same table as the composition proof. On a safe log,
+discarding non-tree calls and waiting for verification to finish
+preserves every word the proof recovered. -/
+private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h : Online.Log}
+    (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
+    (saved : (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z)
+    (ok : t.Recovered Setup.standard (binary kernel.dimensions x) p.layout h) :
+    ∃ w, extract kernel p x z (raw h) = some w ∧ Security.Opens x w := by
+  obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
+  obtain ⟨packed,found,sol⟩ := ok
+  obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
+  have back := Online.backward_eq Setup.standard safe early exit decoded
+  let z := t.outer.exits col
+  have trees : z.trees (Commitment.treeLog (raw h)) = z.trees (raw h) := by
+    unfold Online.Exits.trees
+    congr 1 <;> funext i <;> exact safe.tree_extract _ _ _ 0 i.val
+  obtain ⟨w,result,valid⟩ := Boundary.opens kernel.dimensions kernel.certificate x _ sol
+  refine ⟨w,?_,valid⟩
+  change Boundary.decode _ _ x (p.layout.words (binary kernel.dimensions x)
+    (Online.backward Setup.standard z (z.trees (Commitment.treeLog (raw h))))) = some w
+  rw [trees,back]
+  exact result
+
+/-! ## Guarantees -/
+
+/-- The adversary and verifier share one oracle. Rejection contributes
+zero to the failure probability. After acceptance, the extractor must
+return a transfer that opens precisely the submitted statement. -/
+theorem knowledge_soundness (adversary : Algo Online.Oracle (Public × Proof)) :
+    let run := adversary.bind fun (x,proof) =>
+      (verify kernel p x proof).run.bind fun result => .done (x,result)
+    let failure (log : Online.Log) (out : Public × Option Exits) : Prop :=
+      match out with
+      | (_,none) => False
+      | (x,some exits) =>
+        match extract kernel p x exits (Online.raw log) with
+        | none => True
+        | some transfer => ¬Security.Opens x transfer
+    let q := maxCalls run
+    run.prob failure ≤ (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 := by
+  intro run failure q
+  refine control (policy kernel p) run failure ?_
+  intro log out seen miss safe early
+  unfold run at seen
+  rw [Algo.replay_bind,Option.bind_eq_some_iff] at seen
+  obtain ⟨⟨x,proof⟩,_,verified⟩ := seen
+  rw [Algo.replay_bind,Option.bind_eq_some_iff] at verified
+  obtain ⟨_|z,ok,eq⟩ := verified
   · cases eq
     exact False.elim miss
   · cases eq
-    obtain ⟨t,pass,saved⟩ := accepted kernel p ok
-    refine ⟨x,t,pass,?_⟩
-    rintro ⟨s,w,found,_,encoded,valid⟩
-    rw [Typed.extract,saved,Option.bind_some,measured] at found
-    exact miss ⟨w,found,s,encoded,valid⟩
-
-/-- The budget includes all adversary and verifier queries. -/
-theorem knowledge_with_budget (adversary : Adversary) (q : ℕ)
-    (budget : Calls (experiment kernel p adversary) q) :
-    (experiment kernel p adversary).prob (failure kernel p) ≤
-      (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 := by
-  refine le_trans ?_ ((Typed.end_to_end kernel p).knowledge statement q _ budget)
-  exact Algo.prob_le_of_replay _ (bad kernel p adversary)
-
-/-- Joint probability of acceptance and failed extraction for any
-adaptive adversary, charging calls by both parties. -/
-theorem knowledge_soundness (adversary : Adversary) :
-    let run := experiment kernel p adversary
-    let q := maxCalls run
-    run.prob (failure kernel p) ≤ (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256 :=
-  knowledge_with_budget kernel p adversary _ ((calls_iff _ _).mpr le_rfl)
+    obtain ⟨t,rfl,pass,saved⟩ := accepted kernel p ok
+    refine ⟨t,publicPrefix kernel.dimensions _,pass,?_⟩
+    intro sol
+    obtain ⟨w,found,valid⟩ := recover kernel p safe early saved sol
+    simp only [failure,found] at miss
+    exact miss valid
 
 /-- Inventory for the same extractor, after verification. Each triple
 counts column decodes, positions and the strict degree bound. -/
 theorem extraction_cost (x : Public) (z : Exits) (l : Commitment.History) :
-    (Typed.inspect kernel p x z l).1 = extract kernel p x z l ∧
-    let (_,edges,work) := Typed.inspect kernel p x z l
-    edges ≤ 1152 * l.length ∧ work.reverseProbes ≤ 7733245 ∧
+    (inspect kernel p x z l).1 = extract kernel p x z l ∧
+    let (_,edges,work) := inspect kernel p x z l
+    edges = 256 * (Commitment.treeLog l).length ∧ work.reverseProbes ≤ 7733245 ∧
     work.stages = [⟨32,2^17,128⟩,⟨16,2^18,4096⟩,⟨16,2^20,65536⟩] ∧
-    work.witnessReads = 342 :=
-  ⟨measured kernel p x z l,(Typed.end_to_end kernel p).cost x z l⟩
+    work.witnessReads = 342 := by
+  exact ⟨measured kernel p x z l,Index.edges l,Inventory.recover_cost ..⟩
 
 end Ironwood.Boundary.RSM2.Reference

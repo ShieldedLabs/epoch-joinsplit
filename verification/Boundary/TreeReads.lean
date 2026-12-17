@@ -6,22 +6,22 @@ is one reverse lookup at a time. Missing or malformed nodes erase their
 entire subtree. The path specification remains convenient for soundness. -/
 noncomputable section
 namespace Ironwood.Boundary.Index
-open Commitment Outer
+open Commitment Outer DriftLab.FiatShamir.Blake3
 
 inductive Plan (α : Type) where
   | done (value : α)
-  | ask (d : Security.Digest) (next : Option Security.Key → Plan α)
+  | ask (d : Digest) (next : Option Commitment.Key → Plan α)
 
 namespace Plan
 variable {α β : Type}
 
-def run (t : Tables) : Plan α → α
-  | .done x => x
-  | .ask d k => run t (k (t.producer d))
-
-def reads (t : Tables) : Plan α → ℕ
-  | .done _ => 0
-  | .ask d k => 1 + reads t (k (t.producer d))
+/-- One interpreter returns the value and counts every reverse lookup,
+including a lookup that ends a branch with a missing producer. -/
+def run (t : Reverse) : Plan α → α × ℕ
+  | .done x => (x,0)
+  | .ask d next =>
+    let (x,n) := run t (next (t.producer d))
+    (x,1+n)
 
 def within (n : ℕ) : Plan α → Prop
   | .done _ => True
@@ -31,18 +31,18 @@ def bind (f : α → Plan β) : Plan α → Plan β
   | .done x => f x
   | .ask d k => .ask d fun a => bind f (k a)
 
-theorem run_bind (t : Tables) (p : Plan α) (f : α → Plan β) :
-    (p.bind f).run t = (f (p.run t)).run t := by
+theorem run_bind (t : Reverse) (p : Plan α) (f : α → Plan β) :
+    ((p.bind f).run t).1 = ((f (p.run t).1).run t).1 := by
   induction p with
   | done => rfl
   | ask d k ih => exact ih _
 
-theorem reads_le {p : Plan α} {n : ℕ} (h : p.within n) (t : Tables) : p.reads t ≤ n := by
+theorem reads_le {p : Plan α} {n : ℕ} (h : p.within n) (t : Reverse) : (p.run t).2 ≤ n := by
   induction p generalizing n with
   | done => exact Nat.zero_le _
   | ask d k ih =>
     rw [within] at h
-    rw [reads]
+    simp only [run]
     have := ih _ (h.2 (t.producer d))
     have := h.1
     omega
@@ -66,22 +66,9 @@ theorem within_bind {n m : ℕ} {p : Plan α} {f : α → Plan β}
     rw [show n+m-1 = n-1+m by omega]
     exact ih a (hp.2 a)
 
-variable (t : Tables)
-
-def measure : Plan α → α × ℕ
-  | .done x => (x,0)
-  | .ask d f =>
-    let (x,n) := measure (f (t.producer d))
-    (x,1+n)
-
-theorem measure_eq (p : Plan α) : measure t p = (p.run t,p.reads t) := by
-  induction p with
-  | done => rfl
-  | ask d f ih => simp only [measure,ih,run,reads]
 end Plan
 
 variable {α : Type} (s : Layout α)
-open DriftLab.FiatShamir.Blake3
 
 def blocks (base : ℕ) : (n : ℕ) → Bool → Digest → Plan (Option (Fin n → Block))
   | 0, _, d => .done (if d = s.iv then some Fin.elim0 else none)
@@ -106,14 +93,14 @@ theorem blocks_bound (base n : ℕ) (last : Bool) (d : Digest) :
     · exact Plan.within_bind (m := 0) (ih false cv) fun _ => trivial
     · trivial
 
-theorem blocks_eq (l : Security.History) (base n : ℕ) (last : Bool) (d : Digest) :
-    (blocks s base n last d).run (build l) =
-      Blocks.read Leaf.flags s.iv (s.counter base) (Raw.treeCalls l) n last d := by
+theorem blocks_eq (l : Commitment.History) (base n : ℕ) (last : Bool) (d : Digest) :
+    ((blocks s base n last d).run (build l)).1 =
+      Blocks.read Leaf.flags s.iv (s.counter base) (treeLog l) n last d := by
   induction n generalizing last d with
   | zero => rfl
   | succ n ih =>
     rw [blocks,Plan.run,producer,Blocks.read]
-    cases Commitment.producer (Raw.treeCalls l) d with
+    cases Commitment.producer (treeLog l) d with
     | none => rfl
     | some e =>
       rcases e with ⟨cv,b,ctr,len,tag⟩
@@ -143,15 +130,15 @@ def fill : ℕ → Digest → ℕ → Plan (Chunk α)
         .done fun i => if i < mid then left i else right i
       else .done fun _ => none
 
-theorem fill_eq (l : Security.History) (n : ℕ) (d : Digest) (base i : ℕ) :
-    (fill s n d base).run (build l) i = Commitment.extract s (Raw.treeCalls l) n d base i := by
+theorem fill_eq (l : Commitment.History) (n : ℕ) (d : Digest) (base i : ℕ) :
+    ((fill s n d base).run (build l)).1 i = Commitment.extract s (treeLog l) n d base i := by
   induction n generalizing d base with
   | zero =>
     rw [fill,Plan.run_bind,blocks_eq,Commitment.extract]
     rfl
   | succ n ih =>
     rw [fill,Plan.run,producer,Commitment.extract]
-    cases Commitment.producer (Raw.treeCalls l) d with
+    cases Commitment.producer (treeLog l) d with
     | none => rfl
     | some e =>
       rcases e with ⟨cv,⟨a,b⟩,ctr,len,tag⟩
@@ -192,8 +179,8 @@ def trees (z : Online.Exits) : Plan Online.Trees :=
   (fill LaneCodec.third Third.logN z.c 0).bind fun c =>
   .done ⟨fun i => a i.val,fun i => b i.val,fun i => c i.val⟩
 
-theorem trees_eq (l : Security.History) (z : Online.Exits) :
-    (trees z).run (build l) = z.trees (Raw.treeCalls l) := by
+theorem trees_eq (l : Commitment.History) (z : Online.Exits) :
+    ((trees z).run (build l)).1 = z.trees (treeLog l) := by
   simp only [trees,Plan.run_bind,Plan.run,Online.Exits.trees,fill_eq]
   rfl
 
