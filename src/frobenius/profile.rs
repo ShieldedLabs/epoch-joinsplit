@@ -104,19 +104,6 @@ impl TileScratch {
     }
 }
 
-thread_local! {
-    static TLS_TILE_SCRATCH: std::cell::RefCell<TileScratch> = std::cell::RefCell::new(TileScratch::new());
-}
-
-/// Borrow the thread-local reusable `TileScratch`, avoiding repeated multi-MiB macOS VM page faults.
-pub fn with_tile_scratch<R>(circuit: &CircuitLayout, f: impl FnOnce(&mut TileScratch) -> R) -> R {
-    TLS_TILE_SCRATCH.with(|cell| {
-        let mut scratch = cell.borrow_mut();
-        scratch.ensure_circuit(circuit);
-        f(&mut scratch)
-    })
-}
-
 /// Structured chip-local metadata (`whole64`, `lo32`, `d_pin0`), while active `F128` residual tiles
 /// stay borrowed in place inside `TileScratch::active_words()` with zero `2 KiB` moves or sorts.
 pub(super) struct StructuredLocalMeta {

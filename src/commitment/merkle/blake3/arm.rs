@@ -263,8 +263,6 @@ unsafe fn hash_8leaves_regs(
     pa0: *const u32,
     ma: &mut MsgBlock4,
     mb: &mut MsgBlock4,
-    prior: Option<&[F128]>,
-    last: bool,
 ) -> ([uint32x4_t; 8], [uint32x4_t; 8]) {
     unsafe {
         let (cnta_lo, cnta_hi) = counter_vec4(stage_id, pos0);
@@ -278,12 +276,8 @@ unsafe fn hash_8leaves_regs(
         let pb2 = pb1.add(row_u32s);
         let pb3 = pb2.add(row_u32s);
 
-        let init = |offset: usize| match prior {
-            None => iv_regs(),
-            Some(cv) => std::array::from_fn(|i| vreinterpretq_u32_u64(cv[offset + i].0)),
-        };
-        let mut cva = init(0);
-        let mut cvb = init(8);
+        let mut cva = iv_regs();
+        let mut cvb = iv_regs();
         for b in 0..num_blocks {
             let b_off = b * 16;
             store_block4_transposed(
@@ -301,10 +295,10 @@ unsafe fn hash_8leaves_regs(
                 mb,
             );
             let mut flags = 0u32;
-            if b == 0 && prior.is_none() {
+            if b == 0 {
                 flags |= CHUNK_START;
             }
-            if b + 1 == num_blocks && last {
+            if b + 1 == num_blocks {
                 flags |= CHUNK_END;
             }
             compress8(
@@ -350,8 +344,6 @@ pub unsafe fn hash_leaves_neon(
                 base_ptr.add(i * row_u32s),
                 &mut ma,
                 &mut mb,
-                None,
-                true,
             );
             store_cv4(&cva, &mut out[i..i + 4]);
             store_cv4(&cvb, &mut out[i + 4..i + 8]);
@@ -406,21 +398,18 @@ pub unsafe fn hash_level_neon(children: &[Digest], parents: &mut [Digest]) {
     }
 }
 
-// Each emitted block is contiguous in leaf order. The caller supplies a
-// power-of-two number of whole subtrees and at least 64 leaves in total.
+// The caller supplies a power-of-two number of complete subtrees and at least 64 leaves.
 pub(super) unsafe fn reduce_encoded_blocks(
     stage_id: u16,
+    first: u64,
     width: usize,
     sub_log: usize,
-    total_leaves: usize,
+    values: &[F128],
     out_caps: &mut [Digest],
-    chained: Option<(u64, &[F128])>,
-    produce: impl FnOnce(&mut dyn FnMut(u64, &[F128])),
 ) {
     unsafe {
         let num_blocks = width / 4;
         let row_u32s = width * 4;
-        let prior = |pos: u64| chained.map(|(first, cv)| &cv[(pos - first) as usize * 2..]);
         let zero = vdupq_n_u32(0);
         let mut ma = MsgBlock4([[0; 4]; 16]);
         let mut mb = MsgBlock4([[0; 4]; 16]);
@@ -428,135 +417,104 @@ pub(super) unsafe fn reduce_encoded_blocks(
         let mut m_l1_b = MsgBlock4([[0; 4]; 16]);
         let mut cv_buf = [std::mem::MaybeUninit::<[uint32x4_t; 8]>::uninit(); 128];
 
-        let chunk_leaves = total_leaves.min(1024);
+        let chunk_leaves = (values.len() / width).min(1024);
         let chunk_subs = chunk_leaves >> sub_log;
-        let mut fill_leaves = 0usize;
-        let mut sub_off = 0usize;
+        for (i, (leaves, caps)) in values
+            .chunks_exact(chunk_leaves * width)
+            .zip(out_caps.chunks_exact_mut(chunk_subs))
+            .enumerate()
+        {
+            let start = first + (i * chunk_leaves) as u64;
+            for (g, block) in leaves.chunks_exact(16 * width).enumerate() {
+                let global_pos = start + (g * 16) as u64;
+                let ptr = block.as_ptr().cast::<u32>();
+                let (cv0, cv1) = hash_8leaves_regs(
+                    stage_id, global_pos, num_blocks, row_u32s, ptr, &mut ma, &mut mb,
+                );
+                pack_pairs_to_msg(&cv0, &cv1, &mut m_l1_a);
 
-        produce(&mut |first, blk| {
-            let b_rows = blk.len() / width;
-            debug_assert!(b_rows >= 16 && (b_rows & 15) == 0);
-            let blk_ptr = blk.as_ptr().cast::<u32>();
-            let mut r = 0usize;
-            while r < b_rows {
-                let step_leaves = (b_rows - r).min(chunk_leaves - fill_leaves);
-                let groups16 = step_leaves >> 4;
-                let cv_base = fill_leaves >> 3;
-                for g in 0..groups16 {
-                    let local_r = r + (g << 4);
-                    let global_pos = first + local_r as u64;
-                    let (cv0, cv1) = hash_8leaves_regs(
-                        stage_id,
-                        global_pos,
-                        num_blocks,
-                        row_u32s,
-                        blk_ptr.add(local_r * row_u32s),
-                        &mut ma,
-                        &mut mb,
-                        prior(global_pos),
-                        true,
-                    );
-                    pack_pairs_to_msg(&cv0, &cv1, &mut m_l1_a);
+                let (cv2, cv3) = hash_8leaves_regs(
+                    stage_id,
+                    global_pos + 8,
+                    num_blocks,
+                    row_u32s,
+                    ptr.add(8 * row_u32s),
+                    &mut ma,
+                    &mut mb,
+                );
+                pack_pairs_to_msg(&cv2, &cv3, &mut m_l1_b);
 
-                    let (cv2, cv3) = hash_8leaves_regs(
-                        stage_id,
-                        global_pos + 8,
-                        num_blocks,
-                        row_u32s,
-                        blk_ptr.add((local_r + 8) * row_u32s),
-                        &mut ma,
-                        &mut mb,
-                        prior(global_pos + 8),
-                        true,
-                    );
-                    pack_pairs_to_msg(&cv2, &cv3, &mut m_l1_b);
+                let mut cv_l1_a = iv_regs();
+                let mut cv_l1_b = iv_regs();
+                compress8(
+                    &mut cv_l1_a,
+                    &m_l1_a,
+                    zero,
+                    zero,
+                    &mut cv_l1_b,
+                    &m_l1_b,
+                    zero,
+                    zero,
+                    64,
+                    PARENT,
+                );
+                cv_buf[2 * g].write(cv_l1_a);
+                cv_buf[2 * g + 1].write(cv_l1_b);
+            }
 
-                    let mut cv_l1_a = iv_regs();
-                    let mut cv_l1_b = iv_regs();
-                    compress8(
-                        &mut cv_l1_a,
-                        &m_l1_a,
-                        zero,
-                        zero,
-                        &mut cv_l1_b,
-                        &m_l1_b,
-                        zero,
-                        zero,
-                        64,
-                        PARENT,
+            let mut cur_nodes = chunk_leaves >> 1;
+            for _lvl in 2..=sub_log {
+                let next_nodes = cur_nodes >> 1;
+                if next_nodes >= 8 {
+                    let pairs8 = next_nodes >> 3;
+                    for p in 0..pairs8 {
+                        pack_pairs_to_msg(
+                            cv_buf[4 * p].assume_init_ref(),
+                            cv_buf[4 * p + 1].assume_init_ref(),
+                            &mut ma,
+                        );
+                        pack_pairs_to_msg(
+                            cv_buf[4 * p + 2].assume_init_ref(),
+                            cv_buf[4 * p + 3].assume_init_ref(),
+                            &mut mb,
+                        );
+                        let mut cva = iv_regs();
+                        let mut cvb = iv_regs();
+                        compress8(
+                            &mut cva, &ma, zero, zero, &mut cvb, &mb, zero, zero, 64, PARENT,
+                        );
+                        cv_buf[2 * p].write(cva);
+                        cv_buf[2 * p + 1].write(cvb);
+                    }
+                } else if next_nodes == 4 {
+                    let m = pack_pairs_in_regs(
+                        cv_buf[0].assume_init_ref(),
+                        cv_buf[1].assume_init_ref(),
                     );
-                    cv_buf[cv_base + 2 * g].write(cv_l1_a);
-                    cv_buf[cv_base + 2 * g + 1].write(cv_l1_b);
+                    cv_buf[0].write(compress4(&iv_regs(), &m, zero, zero, 64, PARENT));
+                } else {
+                    break;
                 }
+                cur_nodes = next_nodes;
+            }
 
-                fill_leaves += step_leaves;
-                r += step_leaves;
-
-                if fill_leaves == chunk_leaves {
-                    let mut cur_nodes = chunk_leaves >> 1;
-                    for _lvl in 2..=sub_log {
-                        let next_nodes = cur_nodes >> 1;
-                        if next_nodes >= 8 {
-                            let pairs8 = next_nodes >> 3;
-                            for p in 0..pairs8 {
-                                pack_pairs_to_msg(
-                                    cv_buf[4 * p].assume_init_ref(),
-                                    cv_buf[4 * p + 1].assume_init_ref(),
-                                    &mut ma,
-                                );
-                                pack_pairs_to_msg(
-                                    cv_buf[4 * p + 2].assume_init_ref(),
-                                    cv_buf[4 * p + 3].assume_init_ref(),
-                                    &mut mb,
-                                );
-                                let mut cva = iv_regs();
-                                let mut cvb = iv_regs();
-                                compress8(
-                                    &mut cva, &ma, zero, zero, &mut cvb, &mb, zero, zero, 64,
-                                    PARENT,
-                                );
-                                cv_buf[2 * p].write(cva);
-                                cv_buf[2 * p + 1].write(cvb);
-                            }
-                        } else if next_nodes == 4 {
-                            let m = pack_pairs_in_regs(
-                                cv_buf[0].assume_init_ref(),
-                                cv_buf[1].assume_init_ref(),
-                            );
-                            cv_buf[0].write(compress4(&iv_regs(), &m, zero, zero, 64, PARENT));
-                        } else {
-                            break;
-                        }
-                        cur_nodes = next_nodes;
-                    }
-
-                    if cur_nodes == chunk_subs && chunk_subs >= 4 {
-                        for s in 0..(chunk_subs >> 2) {
-                            store_cv4(
-                                cv_buf[s].assume_init_ref(),
-                                &mut out_caps[sub_off + 4 * s..sub_off + 4 * s + 4],
-                            );
-                        }
-                    } else {
-                        let mut tmp = [[0u8; 32]; 4];
-                        store_cv4(cv_buf[0].assume_init_ref(), &mut tmp);
-                        if chunk_subs == 2 {
-                            out_caps[sub_off] = hash_parent_portable(&tmp[0], &tmp[1]);
-                            out_caps[sub_off + 1] = hash_parent_portable(&tmp[2], &tmp[3]);
-                        } else {
-                            let p0 = hash_parent_portable(&tmp[0], &tmp[1]);
-                            let p1 = hash_parent_portable(&tmp[2], &tmp[3]);
-                            out_caps[sub_off] = hash_parent_portable(&p0, &p1);
-                        }
-                    }
-
-                    sub_off += chunk_subs;
-                    fill_leaves = 0;
+            if cur_nodes == chunk_subs && chunk_subs >= 4 {
+                for s in 0..(chunk_subs >> 2) {
+                    store_cv4(cv_buf[s].assume_init_ref(), &mut caps[4 * s..4 * s + 4]);
+                }
+            } else {
+                let mut tmp = [[0u8; 32]; 4];
+                store_cv4(cv_buf[0].assume_init_ref(), &mut tmp);
+                if chunk_subs == 2 {
+                    caps[0] = hash_parent_portable(&tmp[0], &tmp[1]);
+                    caps[1] = hash_parent_portable(&tmp[2], &tmp[3]);
+                } else {
+                    let p0 = hash_parent_portable(&tmp[0], &tmp[1]);
+                    let p1 = hash_parent_portable(&tmp[2], &tmp[3]);
+                    caps[0] = hash_parent_portable(&p0, &p1);
                 }
             }
-        });
-        debug_assert_eq!(fill_leaves, 0);
-        debug_assert_eq!(sub_off, out_caps.len());
+        }
     }
 }
 
@@ -605,8 +563,6 @@ pub unsafe fn hash_4subtrees_siblings_neon(
                     sub_ptr.add(r * row_u32s),
                     &mut ma,
                     &mut mb,
-                    None,
-                    true,
                 );
                 store_cv4(&cva, &mut out_l0[r..r + 4]);
                 store_cv4(&cvb, &mut out_l0[r + 4..r + 8]);

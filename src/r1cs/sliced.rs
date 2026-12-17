@@ -84,18 +84,26 @@ fn integers(rows: &[u64]) -> Vec<Vec<u64>> {
     out
 }
 
-/// Writes each invocation's integer, `width` bits of it, from pin `pin`.
-fn write_integers(vals: &mut [u64], pin: u32, width: u32, values: &[Vec<u64>]) {
-    let (pin, width) = (pin as usize, width as usize);
-    for limb in 0..width.div_ceil(64) {
+/// Pack the requested low bits of each lane into one word per pin.
+/// The last source word may also contain bits outside the requested range.
+fn pack_pins(pins: &mut [u64], lanes: usize, word: impl Fn(usize, usize) -> u64) {
+    assert!(lanes <= BATCH);
+    for (i, dst) in pins.chunks_mut(64).enumerate() {
         let mut block = [0u64; 64];
-        for (lane, value) in values.iter().enumerate() {
-            block[lane] = value.get(limb).copied().unwrap_or(0);
+        for (lane, slot) in block[..lanes].iter_mut().enumerate() {
+            *slot = word(lane, i);
         }
         transpose(&mut block);
-        let bits = (width - 64 * limb).min(64);
-        vals[pin + 64 * limb..pin + 64 * limb + bits].copy_from_slice(&block[..bits]);
+        dst.copy_from_slice(&block[..dst.len()]);
     }
+}
+
+/// Writes each invocation's integer, `width` bits of it, from pin `pin`.
+fn write_integers(vals: &mut [u64], pin: u32, width: u32, values: &[Vec<u64>]) {
+    let dst = &mut vals[pin as usize..][..width as usize];
+    pack_pins(dst, values.len(), |lane, i| {
+        values[lane].get(i).copied().unwrap_or(0)
+    });
 }
 
 fn big(limbs: &[u64]) -> BigUint {
@@ -134,21 +142,19 @@ pub struct Filled {
     pub outputs: Vec<Vec<u64>>,
 }
 
-/// The bits of the slots at the words `bases`, indexed by pin: pin 0 is the unit and pin
-/// `q + 1` is local bit `q`, with one lane per slot.
-fn load(chip: &ChipDef, witness: &[u64], bases: &[usize], unit: bool) -> PhaseBuffer<u64> {
-    assert!(bases.len() <= BATCH);
-    let words = chip.used_words;
-    let mut vals = PhaseBuffer::filled(64 * words + 1, 0);
+/// Pin zero holds the unit. The following pins hold the requested prefix of each frame.
+fn load(
+    chip: &ChipDef,
+    witness: &[u64],
+    bases: &[usize],
+    unit: bool,
+    pins: usize,
+) -> PhaseBuffer<u64> {
+    let mut vals = PhaseBuffer::filled(64 * chip.used_words + 1, 0);
     vals[0] = if unit { u64::MAX } else { 0 };
-    for word in 0..words {
-        let mut block = [0u64; 64];
-        for (lane, &base) in bases.iter().enumerate() {
-            block[lane] = witness[base + word];
-        }
-        transpose(&mut block);
-        vals[1 + 64 * word..65 + 64 * word].copy_from_slice(&block);
-    }
+    pack_pins(&mut vals[1..][..pins], bases.len(), |lane, i| {
+        witness[bases[lane] + i]
+    });
     vals
 }
 
@@ -195,7 +201,7 @@ pub fn fill_late(
     bases: &[usize],
     unit: bool,
 ) -> PhaseBuffer<u64> {
-    let mut vals = load(chip, witness, bases, unit);
+    let mut vals = load(chip, witness, bases, unit, 64 * chip.used_words);
     for &(first, end) in ranges {
         run(&chip.steps[first..end], &mut vals, bases.len());
     }
@@ -206,10 +212,8 @@ pub fn fill_late(
 /// them, from the inputs already in `witness`. It only reads `witness`; the caller writes
 /// the result back.
 pub fn fill(chip: &ChipDef, witness: &[u64], bases: &[usize], unit: bool) -> Filled {
-    let mut vals = load(chip, witness, bases, unit);
-    // Only the inputs are taken from the witness. Everything else starts at zero, as it does
-    // in the walk, so an output written ahead of the frame cannot reach the frame's own.
-    vals[1 + chip.input_bits..].fill(0);
+    // Read only inputs so the output written ahead cannot influence the recomputation.
+    let mut vals = load(chip, witness, bases, unit, chip.input_bits);
     run(&chip.steps, &mut vals, bases.len());
     let mut outputs = integers(&bus_rows(&vals, &chip.output));
     outputs.truncate(bases.len());
@@ -445,18 +449,12 @@ pub fn eval_abc(
 ) {
     let packets = chip.packets();
     let lanes = a.len() / packets;
-    debug_assert!(lanes <= BATCH);
     let words = chip.used_words;
     let mut vals = vec![0u64; 64 * words + 1];
     vals[0] = 0u64.wrapping_sub(unit & 1);
-    for word in 0..words {
-        let mut block = [0u64; 64];
-        for (lane, slot) in block.iter_mut().enumerate().take(lanes) {
-            *slot = witness[first_base + lane * stride + word];
-        }
-        transpose(&mut block);
-        vals[1 + 64 * word..65 + 64 * word].copy_from_slice(&block);
-    }
+    pack_pins(&mut vals[1..], lanes, |lane, i| {
+        witness[first_base + lane * stride + i]
+    });
     for (csr, out) in [(&chip.local_a, a), (&chip.local_b, b), (&chip.local_c, c)] {
         for packet in 0..packets {
             let row = 64 * packet;
@@ -481,6 +479,19 @@ pub fn eval_abc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packing_stops_at_the_last_input_pin() {
+        for n in [0usize, 1, 63, 64, 65, 127, 128] {
+            let mut pins = [0; 128];
+            pack_pins(&mut pins[..n], 3, |lane, i| {
+                assert!(i < n.div_ceil(64));
+                [u64::MAX, 0, u64::MAX][lane]
+            });
+            assert!(pins[..n].iter().all(|&p| p == 0b101));
+            assert!(pins[n..].iter().all(|&p| p == 0));
+        }
+    }
 
     #[test]
     fn transpose_exchanges_rows_and_columns() {

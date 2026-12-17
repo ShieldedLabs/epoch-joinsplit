@@ -356,43 +356,34 @@ impl<'a> Reader<'a> {
         }
         Ok(n)
     }
-    pub(in crate::r1cs) fn visit_u32s(
+    pub(in crate::r1cs) fn extend_u32s(
         &mut self,
-        n: usize,
-        mut emit: impl FnMut(u32),
+        mut n: usize,
+        dest: &mut impl Extend<u32>,
     ) -> Result<(), String> {
-        self.remaining = self
-            .remaining
-            .checked_sub(n.checked_mul(4).ok_or("truncated circuit")?)
-            .ok_or("truncated circuit")?;
-        let mut left = n;
-        while left > 0 {
-            let bytes = self.available()?;
-            if bytes.is_empty() {
-                return Err("truncated circuit".into());
-            }
-            let whole = (bytes.len() / 4).min(left);
+        if n > self.remaining / 4 {
+            return Err("truncated circuit".into());
+        }
+        while n > 0 {
+            let (words, _) = self.available()?.as_chunks::<4>();
+            let whole = words.len().min(n);
             if whole == 0 {
                 // A value split between two pieces.
-                let mut b = [0; 4];
-                self.remaining += 4;
-                self.read(&mut b)?;
-                emit(u32::from_le_bytes(b));
-                left -= 1;
-                continue;
+                dest.extend([self.u32()?]);
+                n -= 1;
+            } else {
+                dest.extend(words[..whole].iter().copied().map(u32::from_le_bytes));
+                self.pos += 4 * whole;
+                self.remaining -= 4 * whole;
+                n -= whole;
             }
-            for b in bytes[..4 * whole].as_chunks::<4>().0 {
-                emit(u32::from_le_bytes(*b));
-            }
-            self.pos += 4 * whole;
-            left -= whole;
         }
         Ok(())
     }
     fn u32_vec(&mut self) -> Result<Vec<u32>, String> {
         let n = self.vector_len()?;
         let mut out = Vec::with_capacity(n);
-        self.visit_u32s(n, |v| out.push(v))?;
+        self.extend_u32s(n, &mut out)?;
         Ok(out)
     }
 
@@ -423,7 +414,7 @@ impl<'a> Reader<'a> {
             if n > self.remaining / 4 {
                 return Err("truncated bus pins".into());
             }
-            self.visit_u32s(n, |pin| pins.push(pin))?;
+            self.extend_u32s(n, &mut pins)?;
             ends.push(u32::try_from(pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
         }
         Ok((ends, pins))
@@ -457,7 +448,7 @@ impl<'a> Reader<'a> {
     fn short_form(&mut self) -> Result<smallvec::SmallVec<[u32; 4]>, String> {
         let n = self.vector_len()?;
         let mut pins = smallvec::SmallVec::with_capacity(n);
-        self.visit_u32s(n, |v| pins.push(v))?;
+        self.extend_u32s(n, &mut pins)?;
         Ok(pins)
     }
 
@@ -1613,13 +1604,13 @@ mod tests {
             r.skip(6).unwrap();
             r.begin_capture();
             let mut got = Vec::new();
-            r.visit_u32s(400, |v| got.push(v)).unwrap();
+            r.extend_u32s(400, &mut got).unwrap();
             let mut captured = Reader::from_pieces(r.end_capture());
             let mut again = Vec::new();
-            captured.visit_u32s(400, |v| again.push(v)).unwrap();
+            captured.extend_u32s(400, &mut again).unwrap();
             assert!(captured.at_end().unwrap());
             let mut rest = Vec::new();
-            r.visit_u32s(597, |v| rest.push(v)).unwrap();
+            r.extend_u32s(597, &mut rest).unwrap();
             r.skip(2).unwrap();
             assert!(r.at_end().unwrap());
             assert_eq!(got, tail[..400]);
@@ -1636,7 +1627,7 @@ mod tests {
             .collect();
         let mut r = Reader::new(&bytes);
         let mut values = Vec::new();
-        r.visit_u32s(3, |v| values.push(v)).unwrap();
+        r.extend_u32s(3, &mut values).unwrap();
         assert_eq!(values, [0x12345678, 42, 91]);
         assert!(r.at_end().unwrap());
         assert!(r.u8().is_err());
@@ -1652,10 +1643,11 @@ mod tests {
         assert!(word(&[0; 3]).is_err());
         assert!(word(&[0; 5]).is_err());
         assert!(word(&[0; 4]).is_ok());
-        assert!(Reader::new(&[0; 7]).visit_u32s(2, |_| ()).is_err());
+        let mut values = Vec::new();
+        assert!(Reader::new(&[0; 7]).extend_u32s(2, &mut values).is_err());
         assert!(
             Reader::new(&[0; 8])
-                .visit_u32s(usize::MAX / 2, |_| ())
+                .extend_u32s(usize::MAX / 2, &mut values)
                 .is_err()
         );
     }

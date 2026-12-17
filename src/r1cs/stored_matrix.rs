@@ -180,13 +180,13 @@ impl SideJobs<'_, '_> {
             return Err("matrix offset count mismatch".into());
         }
         let mut offsets = Vec::with_capacity(n);
-        r.visit_u32s(n, |v| offsets.push(v))?;
+        r.extend_u32s(n, &mut offsets)?;
         let num_pins = r.vector_len()?;
         if offsets[0] != 0 || !offsets.is_sorted() || offsets[num_rows] as usize != num_pins {
             return Err("matrix offsets do not span its rows and pins".into());
         }
         let mut pins = Vec::with_capacity(num_pins);
-        r.visit_u32s(num_pins, |p| pins.push(p))?;
+        r.extend_u32s(num_pins, &mut pins)?;
         let side = SharedSide::default();
         let dest = Arc::clone(&side);
         let bytes = 4 * (n + num_pins);
