@@ -36,7 +36,7 @@ private theorem expand (x : BitVec 64) :
   refine Finset.sum_congr rfl fun i _ => ?_
   split <;> simp [monbijouX64]
 
-private theorem pack_pair (lo hi : BitVec 64) :
+theorem pack_pair (lo hi : BitVec 64) :
     LaneCodec.bits.symm (hi ++ lo) =
       ∑ j : Fin 128, gf128TraceBasis.basis j * R1CS.bit ((hi ++ lo).getLsbD j.val) := by
   rw [Verifier.Arithmetic.pack]

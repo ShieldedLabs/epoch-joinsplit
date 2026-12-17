@@ -127,6 +127,28 @@ coefficients, the 2,696 weights, the 16-bit nonce and the work and
 nonzero tests on the mask coefficient. It proves the target equation
 and tracks all four draws in the same history.
 
+The switch needs the inverse Frobenius at powers 64, 32, 16, 8, 4,
+2 and 1. [WordBasis.lean](../../verification/Rust/WordBasis.lean)
+checks the native bit order and coordinate-wise squaring.
+[Galois.lean](../../verification/Rust/Galois.lean) proves that one pass
+builds the forward and inverse images needed by the switch.
+[SwitchBasis.lean](../../verification/Rust/SwitchBasis.lean) relates all
+seven passes over those images to the challenges in the expansion.
+Each pass tabulates the inverse map once for all 128 inputs.
+
+[Dual.lean](../../verification/Ironwood/Inner/Dual.lean) derives the trace
+dual for the same tower from the two power bases. [TraceDual.lean](../../verification/Rust/TraceDual.lean)
+checks the translated synthetic division and `GaloisTables::build`,
+including the inversion and the low and high halves of the result.
+[ByteTable.lean](../../verification/Rust/ByteTable.lean) proves that the
+table entries are subset sums for any initial scratch contents.
+[ByteLookup.lean](../../verification/Rust/ByteLookup.lean) and
+[ByteMap.lean](../../verification/Rust/ByteMap.lean) identify Rust's
+little-endian lookup with evaluation of a binary-linear map on the
+same basis. The table builder proof concerns the returned value.
+The global cache and use of the tables by the complete contraction
+still need to be connected.
+
 [Masks.lean](../../verification/Rust/Masks.lean) proves that the translated
 `MaskSchedule::build` supplies the count and ordered addresses.
 [MaskRuns.lean](../../verification/Rust/MaskRuns.lean) checks the endpoints
@@ -387,8 +409,8 @@ function so the translation exposes its arithmetic and slice updates.
   the production Frobenius contraction. This is a deterministic identity
   on the packed statement, switched coefficients and folded values.
   It has no oracle or verifier acceptance hypothesis. The copy traversal,
-  frame operand programs, switch arithmetic and parallel reductions in
-  the circuit path remain outside the translation.
+  frame operand programs, transposed polynomial products and parallel
+  reductions still have to be related to the certified circuit.
 * Connect the loaded circuit, private addresses and dimensions to the
   certified circuit. Show that compilation uses `MaskSchedule::build`
   and the returned `CompositionLayout::extras` for that circuit. The

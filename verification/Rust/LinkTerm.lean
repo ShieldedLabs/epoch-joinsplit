@@ -11,8 +11,6 @@ open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Inner Ironwood.Verifier.Arithmetic DriftLab.Binary
 set_option maxHeartbeats 1200000
 
-def lookup (xs : List F128) (i : ℕ) := xs[i]?.getD 0
-
 def linkTerm (n : ℕ) (rs : List F128) (a : Cube 7 F128) (l : Link) :=
   let r (i : Fin n) := lookup (rs.drop l.depth.val) i.val
   let x (pos : Usize) (j : ℕ) := algebraMap GF64 GF128 (Subspace.value j (evalWord pos.val))

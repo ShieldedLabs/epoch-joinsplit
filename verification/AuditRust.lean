@@ -1,5 +1,6 @@
 import Checks
 import Rust.Prepared
+import Rust.TraceDual
 import Rust.MaskTerminal
 import Rust.StageLink
 import Rust.StageLast
@@ -16,6 +17,14 @@ import Rust.FriendlyPoint
 import Rust.FoldedSum
 
 open Ironwood.Verifier.Rust
+#check Native.ByteTable.filled
+#check Native.ByteTable.read64
+#check Native.ByteTable.read128
+#check Native.ByteTable.represents
+#check Native.SwitchBasis.prepared
+#check Native.SwitchBasis.common
+#print Native.SwitchBasis.Tables
+#check Native.SwitchBasis.built
 #check Native.xor_eq
 #check Native.compare_eq
 #check Native.mul_ok
@@ -177,6 +186,13 @@ open Ironwood.Verifier.Rust
 #check knowledge_checked
 
 run_cmd auditAxioms [
+  ``Native.ByteTable.filled,
+  ``Native.ByteTable.read64,
+  ``Native.ByteTable.read128,
+  ``Native.ByteTable.represents,
+  ``Native.SwitchBasis.prepared,
+  ``Native.SwitchBasis.common,
+  ``Native.SwitchBasis.built,
   ``Native.xor_eq, ``Native.compare_eq, ``Native.mul_ok, ``Native.inv_eq, ``Native.sq_ok,
   ``Native.skip_domain_eq, ``Native.skip_filter_eq, ``Native.full_packet_initial,
   ``EntryCodec.statement, ``EntryCodec.parse_frame, ``EntryCodec.begin_with_oracle,

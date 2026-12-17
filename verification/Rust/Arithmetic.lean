@@ -11,6 +11,8 @@ open Ironwood.Inner Ironwood.Commitment Ironwood.Verifier.Arithmetic
 open scoped Classical
 set_option maxHeartbeats 2000000
 
+def lookup (xs : List F128) (i : ℕ) := xs[i]?.getD 0
+
 theorem new_eq (lo hi : U64) : F128.new lo hi = ok (LaneCodec.bits.symm (hi.bv ++ lo.bv)) := by
   simp [F128.new,core.intrinsics.transmute,Aeneas.Std.Array.make]
   rfl

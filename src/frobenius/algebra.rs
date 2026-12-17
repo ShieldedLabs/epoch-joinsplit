@@ -1,11 +1,12 @@
 //! R1CS-agnostic 7-round Frobenius switching algebra, Karatsuba `K[U, V]` polynomial
 //! convolution (`tower_poly_mul`, `tower_poly_mul_adj`), and 6-bit M4R subset sums.
 
-use crate::field::{F128, GaloisTables, UnredAcc};
+use crate::field::{F128, GaloisTables, UnredAcc, apply_byte_table, fill_byte_table};
 
 pub type FrobTables = GaloisTables;
 
 /// Apply the 7-round public Frobenius switching map `L_rho(x)` (`m = 64, 32, 16, 8, 4, 2, 1`).
+#[cfg(test)]
 pub fn apply_switch_map(ft: &GaloisTables, rho: &[F128; 7], mut s: F128) -> F128 {
     for (idx, &m) in [64usize, 32, 16, 8, 4, 2, 1].iter().enumerate() {
         let conj = ft.frob_inv(s, m);
@@ -16,7 +17,24 @@ pub fn apply_switch_map(ft: &GaloisTables, rho: &[F128; 7], mut s: F128) -> F128
 
 /// Images of the word basis under the seven-round switch.
 pub fn switch_basis(ft: &GaloisTables, rho: &[F128; 7]) -> [F128; 128] {
-    std::array::from_fn(|b| apply_switch_map(ft, rho, F128::basis(b)))
+    // All 128 inputs use the same inverse Frobenius at each round.
+    // Build its byte table once and reuse the scratch for the next round.
+    let mut image = ft.frob_e[0];
+    let mut table = Box::new([[F128::ZERO; 256]; 16]);
+    let mut round = 0;
+    while round < 7 {
+        let width = 1usize << (6 - round);
+        fill_byte_table(&ft.frob_inv_e[width], &mut table);
+        let r = rho[round];
+        let mut j = 0;
+        while j < 128 {
+            let x = image[j];
+            image[j] = x.xor(r.mul(apply_byte_table(&table, x)));
+            j += 1;
+        }
+        round += 1;
+    }
+    image
 }
 
 #[inline(always)]

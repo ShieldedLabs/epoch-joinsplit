@@ -21,6 +21,30 @@ roots=(
     --start-from 'crate::composition::layout::_::extras'
     --start-from 'crate::composition::recovery::_::verify_with_oracle'
     --opaque crate::field
+    --start-from 'crate::field::linear::_::build'
+    --include 'crate::field::linear::_::build'
+    --include 'crate::field::linear::_::trace_dual'
+    --include 'crate::field::linear::_::from_dual'
+    --include 'crate::field::linear::_::word_basis'
+    --include 'crate::field::linear::_::square_basis'
+    --include 'crate::field::gf128::_::basis'
+    --include crate::field::linear::GaloisTables
+    --start-from crate::frobenius::algebra::switch_basis
+    --include crate::field::linear::apply_limb
+    --include crate::field::linear::fill
+    --include crate::field::linear::fill_byte
+    --start-from crate::field::linear::apply_byte_table
+    --include crate::field::linear::apply_byte_table
+    --start-from crate::field::linear::build_byte_table
+    --include crate::field::linear::build_byte_table
+    --start-from crate::field::linear::fill_byte_table
+    --include crate::field::linear::fill_byte_table
+    --start-from crate::field::linear::apply_u64_byte_table
+    --include crate::field::linear::apply_u64_byte_table
+    --start-from crate::field::linear::build_u64_byte_table
+    --include crate::field::linear::build_u64_byte_table
+    --start-from crate::field::linear::fill_u64_byte_table
+    --include crate::field::linear::fill_u64_byte_table
     --include 'crate::field::gf128::_::new'
     --include 'crate::field::gf128::_::lo'
     --include 'crate::field::gf128::_::hi'
@@ -88,7 +112,7 @@ extract_kernel() {
 }
 extract_kernel crate::recovery::public_words public
 cd verification
-lake --wfail build Checks Boundary.Compression.Implementation Ironwood.Verifier.Subspace
+lake --wfail build Checks Boundary.Compression.Implementation Ironwood.Verifier.Subspace Ironwood.Inner.Profiles Ironwood.Inner.Dual
 export LEAN_PATH="$build:$backend/.lake/build/lib/lean:$(lake env printenv LEAN_PATH)"
 for part in TypesExternal Types FunsExternal Funs; do
     case "$part" in
@@ -110,7 +134,8 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Accumulator Eliminate Clear Pivot Search Echelon Back InnerAlgebraic BridgeDraw Crossing MaskDot MaskTerminal Offset FoldEntry LinkBatch Stages Transition \
     Residual System Solve Disclosure Pipeline ProbeTerms LinkTerm Buffers Deferred \
     Adjoint ProbeDot ChainDot LinkDot HistoryDot FinalEquation Consumption \
-    PublicPairs PadSum PadArrays PadEval PadClaim Addresses FreeSlots Extras Verification Application Knowledge Prepared; do
+    PublicPairs ByteTable ByteLookup ByteMap WordBasis SwitchBasis Galois TraceDual \
+    PadSum PadArrays PadEval PadClaim Addresses FreeSlots Extras Verification Application Knowledge Prepared; do
     lean -DwarningAsError=true -o "$build/Rust/$part.olean" "Rust/$part.lean"
 done
 lean -DwarningAsError=true AuditRust.lean
