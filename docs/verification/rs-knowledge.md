@@ -15,12 +15,11 @@ verifier accepts and the extractor fails to return a transfer opening
 those exact bytes** is at most `q / 2^128 + 4 q (q + 1) / 2^256`.
 
 This is a joint probability. It gives no lower bound on honest acceptance.
-The theorem takes *q* directly from `maxCalls`, the longest path in the
+The theorem takes *q* directly from [`maxCalls`](../../verification/Boundary/Ideal.lean), the longest path in the
 combined query tree. This counts repeated keys, speculative trials and
 verification. The maximum also ranges over branches with inconsistent
 answers to repeated queries, which can make the bound conservative.
-Each new key gets an independent
-uniform answer. One trial can return many field elements. For example,
+Each new key gets an independent uniform answer. One trial can return many field elements. For example,
 a position trial returns a work tag and an ordered sample of distinct
 positions. Each Merkle compression costs one call.
 
@@ -36,9 +35,11 @@ positions. Each Merkle compression costs one call.
    The inner proof carries masked messages and 31 trial identifiers.
    Each [inner query](../../verification/Boundary/InnerTrial.lean) includes
    the function mapping each possible pad to its clear request. One draw
-   serves all pads. Lean derives the common replay from success, even in
-   the presence of unrelated trials. The reviewer need not establish that
-   replay separately.
+   serves all pads. Within an inner branch, Lean proves that two verifier
+   queries reuse an answer exactly when their labels and requests agree
+   for every pad. The type conversions and price proofs cannot distinguish
+   queries. Lean also derives the common replay from verifier success,
+   even in the presence of unrelated trials.
 3. **The target.** Read `failure` and compare [the opening rules](../../lean/Spec/RecoveryJoinSplit.lean)
    with the transaction you intend to authorize. Check that the supplied
    circuit and placement are the intended ones.
@@ -46,10 +47,11 @@ positions. Each Merkle compression costs one call.
    Lean proves the counted algorithm returns the same result. Review
    the cost of implementing each operation below.
 
-The [simultaneous transcript theorem](../../verification/Boundary/Typed.lean)
-is an internal proof step. Its statement rule reads the bytes from the
-first stamp in this application. The adversary can choose a branch after
-seeing answers, but changing the statement changes the structured keys.
+The [composition proof](../../verification/Ironwood/Composition/Knowledge.lean)
+uses the first stamp to select the instance for each branch. The adversary
+can choose a branch after seeing answers, but changing the statement
+changes the structured keys. The composition proof accounts for collisions
+and late guesses when relating earlier tree snapshots to the final log.
 
 This is a mathematical verifier. Relating Rust to it requires checking
 the byte parser, how the streaming hash binds the statement and trial
@@ -87,7 +89,7 @@ returns to those coordinates after polynomial recovery.
 ## What is counted?
 
 [`Reference.extraction_cost`](../../verification/Boundary/Reference.lean)
-counts [`Typed.inspect`](../../verification/Boundary/Typed.lean) after
+counts `Reference.inspect` after
 verification finishes the terminal solve. For *h* Merkle
 log entries the bounds are 1,152 *h* index edges, 7,733,245 reverse
 probes and 342 witness reads.

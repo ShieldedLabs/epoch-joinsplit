@@ -1,91 +1,49 @@
-import Boundary.Circuit
-import Boundary.Setup
-import Ironwood.Online.Backward
+import Ironwood.Composition.Budget
 
-/-! Intermediate result. One log, any number of public statements, and the
-actual application relation. No efficiency or Fiat–Shamir premise is hidden
-in this statement. The raw oracle simulation is a separate obligation. -/
+/-! Count all adversary and verifier calls. The composition theorem
+charges the distinct entries in the log, including speculative queries. -/
 noncomputable section
-namespace Ironwood.Boundary
-open Ironwood.Composition Online
+namespace Ironwood.Boundary.RSM2.Reference
+open DriftLab Ironwood.Composition Ironwood.Online
 open scoped Classical
+variable {X : Type}
 
-abbrev Choose := Online.Log → Stamp → EntryPin → Security.Public × Layout
+/-- Longest path in the query tree, including repeated keys. -/
+def maxCalls : Algo Online.Oracle X → ℕ
+  | .done _ => 0
+  | .query _ next => 1 + Finset.univ.sup (fun a => maxCalls (next a))
 
-variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate C)
-
-/-- Only successful backwards extractions on protected histories need
-to be reproduced. The guard is paid by the ideal account, and is never
-evaluated by the raw decoder. -/
-def extract (s : Setup) (x : Security.Public) (L : Layout) (h : Online.Log)
-    (t : Composition.Transcript) :=
-  if Commitment.Safe Commitment.LaneCodec.iv (raw h) ∧ hits h < 1 then
-    (t.extract s (binary d x) L h).bind (decode d cert x)
-  else none
-
-def policy (f : Choose) : Adaptive.Policy := fun h a p =>
-  let z := f h a p
-  (binary d z.1,z.2)
-
-def chosen (f : Choose) (h : Online.Log) (t : Composition.Transcript) :=
-  f (Adaptive.prior h t.outer.a t.pin) t.outer.a t.pin
-
-def Failure (s : Setup) (f : Choose) (h : Online.Log) : Prop :=
-  ∃ t : Composition.Transcript,
-    let z := chosen f h t
-    t.Accepts s (binary d z.1) z.2 h ∧
-    ¬∃ w, extract d cert s z.1 z.2 h t = some w ∧ Security.Opens z.1 w
-
-set_option maxHeartbeats 900000 in
-theorem covered {s f} (h : Online.Log) (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h))
-    (early : hits h < 1) (bad : Failure d cert s f h) : Adaptive.Failure (policy d f) s h := by
-  obtain ⟨t,pass,miss⟩ := bad
-  let z := chosen f h t
-  refine ⟨t,?_⟩
-  simp only [Adaptive.selectAt,policy]
-  refine ⟨publicPrefix d z.1,pass,?_⟩
-  rintro ⟨w,found,sol⟩
-  obtain ⟨result,decoded,valid⟩ := opens d cert z.1 w sol
-  apply miss
-  refine ⟨result,?_,valid⟩
-  change t.extract s (binary d z.1) z.2 h = some w at found
-  unfold extract
-  rw [ite_eq_left (And.intro safe early),found,Option.bind_some]
-  exact decoded
-
-theorem extraction_bound {s : Setup} (ok : Valid s) (f : Choose) {X : Type}
-    (p : DriftLab.Algo Online.Oracle X) :
-    p.prob (fun l _ => Failure d cert s f l) ≤ p.expect [] (fun l _ => Composition.bound l) :=
-  Adaptive.control (policy d f) ok (covered d cert) p
-
--- Call depth bounds fresh entries, even if a program retries known keys.
-def Calls {X : Type} : DriftLab.Algo Online.Oracle X → ℕ → Prop
-  | .done _, _ => True
-  | .query .., 0 => False
-  | .query _ next, n+1 => ∀ x, Calls (next x) n
-
-theorem spend {X : Type} (p : DriftLab.Algo Online.Oracle X) (h : Online.Log)
-    {n : ℕ} (cap : Calls p n) :
-    p.expect h (fun l _ => ceiling l.length) ≤ ceiling (h.length + n) := by
-  induction p generalizing h n with
-  | done => exact ceiling_mono (Nat.le_add_right _ _)
+private theorem spend (run : Algo Online.Oracle X) (h : Online.Log) :
+    run.expect h (fun l _ => ceiling l.length) ≤ ceiling (h.length + maxCalls run) := by
+  induction run generalizing h with
+  | done => simp [Algo.expect,maxCalls]
   | query i next ih =>
-    cases n with
-    | zero => exact False.elim cap
-    | succ n =>
-      rw [DriftLab.Algo.expect]
-      split
-      · exact (ih _ _ (cap _)).trans (ceiling_mono (by omega))
-      · apply Finset.expect_le Finset.univ_nonempty
-        intro x _
-        exact (ih x _ (cap x)).trans (ceiling_mono (by simp; omega))
+    have cap (a : Online.Oracle i) : maxCalls (next a) + 1 ≤ maxCalls (.query i next) := by
+      rw [maxCalls,Nat.add_comm 1]
+      exact Nat.add_le_add_right (Finset.le_sup (f := fun x => maxCalls (next x))
+        (Finset.mem_univ a)) 1
+    rw [Algo.expect]
+    split
+    · rename_i a _
+      exact (ih a h).trans (ceiling_mono (by have := cap a; omega))
+    · apply Finset.expect_le Finset.univ_nonempty
+      intro a _
+      exact (ih a _).trans (ceiling_mono (by simp; have := cap a; omega))
 
-theorem ideal {s : Setup} (good : Valid s) (f : Choose) {X : Type}
-    (p : DriftLab.Algo Online.Oracle X) {n : ℕ} (cap : Calls p n) :
-    p.prob (fun l _ => Failure d cert s f l) ≤ ceiling n := by
-  have le := extraction_bound d cert good f p
-  have bound := spend p [] cap
-  rw [List.length_nil,zero_add] at bound
-  exact le.trans ((p.expect_mono _ _ _ (fun l _ => bound_le l)).trans bound)
+/-- It suffices to turn failure on a safe log into failure of the
+composition theorem. The latter already charges unsafe logs. -/
+theorem control (f : Adaptive.Policy) (run : Algo Online.Oracle X)
+    (bad : Online.Log → X → Prop)
+    (cover : ∀ h out, run.replay h = some out → bad h out →
+      Commitment.Safe Commitment.LaneCodec.iv (raw h) → hits h < 1 →
+      Adaptive.Failure f Setup.standard h) :
+    run.prob bad ≤ ceiling (maxCalls run) := by
+  let event := fun h => ∃ out, run.replay h = some out ∧ bad h out
+  have paid := Adaptive.control f (Setup.valid Setup.standard) (bad := event)
+    (fun h safe early ⟨out,seen,miss⟩ => cover h out seen miss safe early) run
+  have budget := spend run []
+  rw [List.length_nil,zero_add] at budget
+  refine le_trans ?_ (paid.trans ((run.expect_mono _ _ _ (fun l _ => bound_le l)).trans budget))
+  exact run.prob_le_of_replay fun _ out seen miss => ⟨out,seen,miss⟩
 
-end Ironwood.Boundary
+end Ironwood.Boundary.RSM2.Reference

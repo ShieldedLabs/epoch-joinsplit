@@ -57,24 +57,25 @@ def leaf (i : Fin j) : Option F :=
 def validOpen :=
   y.prior.1.ok ∧ Wire.linear y.prior.1 ∧ y.sample.1 = 0 ∧ ∀ i, (L.leaf y i).isSome
 
-def pull (f : Table F a.m 0 →ₗ[F] F) (r : F) : Equation F b.m b.depth :=
-  ⟨f.comp L.layout.symm.toLinearMap,r⟩
-
-def evaluation (e : Evaluation F a.m 0) := L.pull (Equation.dot (weight e.point)) e.value
-
-/-- The third summand applies the old encoder at precisely the sampled position.
-The resulting claim represents the pullback through the entire encoder. -/
-def batchAt (x : State F a 0) (positions : Fin j ↪ I) (values : Fin j → F) : Batch F b.m b.depth (Index x j) where
-  running := L.pull (Equation.dot x.ordinary.linear) x.ordinary.target
-  extra
-    | .inl i => L.evaluation (x.anchors i)
-    | .inr (.inl i) => L.evaluation (x.fresh i)
-    | .inr (.inr i) =>
-        L.pull ((LinearMap.proj (positions i)).comp
-          (L.old.encode.comp (LinearMap.proj Fin.elim0))) (values i)
+/-- Carry the running equation across the reshape. Add one equation
+per anchor, fresh evaluation and authenticated old position. The only
+code data required are the public encoder and layout. -/
+def batchAt (encode : Cube a.m F →ₗ[F] (I → F))
+    (layout : Table F a.m 0 ≃ₗ[F] Table F b.m b.depth)
+    (x : State F a 0) (positions : Fin j ↪ I) (values : Fin j → F) :
+    Batch F b.m b.depth (Index x j) :=
+  let pull (f : Table F a.m 0 →ₗ[F] F) (r : F) : Equation F b.m b.depth :=
+    ⟨f.comp layout.symm.toLinearMap,r⟩
+  let evaluation (e : Evaluation F a.m 0) := pull (Equation.dot (weight e.point)) e.value
+  { running := pull (Equation.dot x.ordinary.linear) x.ordinary.target
+    extra := fun
+      | .inl i => evaluation (x.anchors i)
+      | .inr (.inl i) => evaluation (x.fresh i)
+      | .inr (.inr i) => pull ((LinearMap.proj (positions i)).comp
+          (encode.comp (LinearMap.proj Fin.elim0))) (values i) }
 
 def batchWith (values : Fin j → F) :=
-  L.batchAt y.prior.1 y.sample.2 values
+  batchAt (b := b) L.old.encode L.layout y.prior.1 y.sample.2 values
 
 def batch := L.batchWith y (fun i => (L.leaf y i).getD 0)
 

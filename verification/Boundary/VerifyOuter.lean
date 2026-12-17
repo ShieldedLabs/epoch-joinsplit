@@ -29,22 +29,6 @@ variable {s : Schedule} {b : Shape} {K : Type} [Fintype K]
 abbrev Channel (s : Schedule) (b : Shape) :=
   Link.Oracle Closed GF128 s.Position s.shape b s.queries
 
-/-- Carry the running equation across the reshape. Add one equation
-per anchor, fresh evaluation and authenticated old position. -/
-def equations (encode : s.Encoder GF128)
-    (layout : Table GF128 s.shape.m 0 ≃ₗ[GF128] Table GF128 b.m b.depth)
-    (x : State GF128 s.shape 0) (positions : Fin s.queries ↪ s.Position)
-    (values : Fin s.queries → GF128) : Batch GF128 b.m b.depth (Link.Index x s.queries) :=
-  let pull (f : Table GF128 s.shape.m 0 →ₗ[GF128] GF128) (r : GF128) :
-      Equation GF128 b.m b.depth := ⟨f.comp layout.symm.toLinearMap,r⟩
-  let evaluation (e : Evaluation GF128 s.shape.m 0) := pull (Equation.dot (weight e.point)) e.value
-  { running := pull (Equation.dot x.ordinary.linear) x.ordinary.target
-    extra := fun
-      | .inl i => evaluation (x.anchors i)
-      | .inr (.inl i) => evaluation (x.fresh i)
-      | .inr (.inr i) => pull ((LinearMap.proj (positions i)).comp
-          (encode.comp (LinearMap.proj Fin.elim0))) (values i) }
-
 /-- Authenticate the old leaves before drawing the mixing weights.
 The caller identifies the stage's own query space. -/
 def link (port : ∀ {A : Type}, Check (Channel s b) A → Game A)
@@ -53,28 +37,30 @@ def link (port : ∀ {A : Type}, Check (Channel s b) A → Game A)
     (fmt : Layout (Cube s.shape.depth GF128)) (a : Stamp)
     (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s) :
     Game (State GF128 b 0) := do
+  let ((values,positionId,weightId,_),rounds) := m
   let points ← port (ask (O := Channel s b) .entry)
-  let pin : Link.Context GF128 s.shape b := (x,⟨points,m.1.1⟩)
-  let sample ← port (ask (O := Channel s b) (.outside (.positions pin m.1.2.1)))
-  let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,m.1.2.1.1,sample⟩
+  let pin : Link.Context GF128 s.shape b := (x,⟨points,values⟩)
+  let sample ← port (ask (O := Channel s b) (.outside (.positions pin positionId)))
+  let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,positionId.1,sample⟩
   require (x.ok ∧ Wire.linear x ∧ sample.1 = 0)
   let valid ← atKey .raw (useAlgo (o.opening.check fmt a.root x.path sample.2 o.values))
-  require (valid = True)
-  let coins ← port (ask (O := Channel s b) (.outside (.weights z m.1.2.2.1)))
+  require valid
+  let coins ← port (ask (O := Channel s b) (.outside (.weights z weightId)))
   require (coins.1 = 0)
-  let claim := ((equations (s := s) (b := b) encode layout x sample.2 o.values).mix coins.2).claim
+  let claim := ((Link.batchAt (b := b) encode layout x sample.2 o.values).mix coins.2).claim
   port (useAlgo (foldVerifier (Link.Result (I := s.Position) (a := s.shape) (b := b)
     (j := s.queries) Closed) b b.depth
-    (Folding.start claim points m.1.1) m.2))
+    (Folding.start claim points values) rounds))
 
 def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
     (o : Opening GF128 Third.schedule) : Game (Terminal.Column GF128) := do
-  let col ← need (Terminal.reconstruct z m.1)
-  let draw ← atKey (.terminal a b c) (useAlgo (Terminal.ask Closed z m.1 m.2))
+  let (coordinates,nonce) := m
+  let col ← need (Terminal.reconstruct z coordinates)
+  let draw ← atKey (.terminal a b c) (useAlgo (Terminal.ask Closed z coordinates nonce))
   require (draw.1 = 0 ∧ z.exact col)
   let values := fun j => RS.exitCode.encode (col Fin.elim0) (draw.2 j)
   let valid ← atKey .raw (useAlgo (o.check LaneCodec.third c.root z.path draw.2 values))
-  require (valid = True)
+  require valid
   pure col
 
 def verifyStages (a b c : Stamp) (points : Pins GF128 First.shape)
@@ -102,15 +88,9 @@ theorem link_ok (port : ∀ {A : Type}, Check (Channel s b) A → Game A)
     (ok : Pass l (link port L.old.encode L.layout fmt a x m o) y) :
     Linked L fmt a (raw l) log x m o y := by
   simp only [link,pass_bind,sound,pass_use,pass_key,pass_require,pass_ask] at ok
-  obtain ⟨u,hu,z,hz,_,⟨ready,linear,tag⟩,_,auth,_,rfl,c,hc,_,mix,folds⟩ := ok
+  obtain ⟨u,hu,z,hz,_,⟨ready,linear,tag⟩,_,auth,_,checked,c,hc,_,mix,folds⟩ := ok
+  rw [eq_true checked] at auth
   let pin : Link.Context GF128 s.shape b := (x,⟨u,m.1.1⟩)
-  have same : equations (s := s) (b := b) L.old.encode L.layout x z.2 o.values =
-      L.batchWith ⟨pin,m.1.2.1.1,z⟩ o.values := by
-    dsimp only [equations,Link.batchWith,Link.batchAt,pin]
-    congr 1
-    funext i
-    rcases i with i | i | i <;> rfl
-  rw [same] at folds
   refine ⟨pin,⟨pin,m.1.2.1.1,z⟩,c,?_,?_,ready,linear,tag,auth,hc,mix,folds⟩
   · simp only [Link.pinNext,EntryPoint.pin,Algo.replay,hu,Option.bind_some,pin]
     rfl
@@ -122,7 +102,8 @@ theorem close_ok (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message
     (ok : Pass l (close a b c z m o) col) :
     Terminal.reconstruct z m.1 = some col ∧ ClosedOut l a b c z m o := by
   simp only [close,pass_bind,pass_key,pass_need,pass_require,pass_use,pass_pure] at ok
-  obtain ⟨v,h,d,hd,_,⟨tag,exact⟩,_,auth,_,rfl,rfl⟩ := ok
+  obtain ⟨v,h,d,hd,_,⟨tag,exact⟩,_,auth,_,checked,rfl⟩ := ok
+  rw [eq_true checked] at auth
   exact ⟨h,v,d,h,hd,tag,exact,auth⟩
 
 def Stages.transcript (m : Stages) (a b c : Stamp) (claim : Claim)

@@ -25,12 +25,15 @@ private def zeros (A : Type) [Zero A] : (n : ℕ) → Messages A n
 the answer type for a single draw shared by all interpretations. -/
 def zeroPads : Pads := ⟨0,zeros (GF128 × GF128) 21,0,0,zeros GF128 7⟩
 
+/-- One public answer type A must work for every pad. All four
+conditions are checked by reduction except the sumcheck point, whose
+independence is proved at each step. -/
 structure Ticket (A : Type) where
   key : Pads → Question
-  uniform : ∀ w, A = Clear (key w)
-  bits : ∀ w, tags.bits (key w) = tags.bits (key zeroPads)
-  excluded : ∀ w, tags.excluded (key w) = tags.excluded (key zeroPads)
-  fee : ∀ w, cost work (key w) = cost work (key zeroPads)
+  uniform : ∀ w, A = Clear (key w) := by intro; rfl
+  bits : ∀ w, tags.bits (key w) = tags.bits (key zeroPads) := by intro; rfl
+  excluded : ∀ w, tags.excluded (key w) = tags.excluded (key zeroPads) := by intro; rfl
+  fee : ∀ w, cost work (key w) = cost work (key zeroPads) := by intro; rfl
 
 namespace Ticket
 variable {A X : Type} (q : Ticket A) (name : Label)
@@ -39,20 +42,37 @@ abbrev visible := q.key zeroPads
 
 theorem answer : A = Clear q.visible := q.uniform zeroPads
 
-def convert (w : Pads) : Trial (q.visible,name) ≃ Trial (q.key w,name) :=
-  Equiv.cast (by
-    change Attempts.Trial (Clear q.visible) (tags.bits q.visible) (tags.excluded q.visible) =
-      Attempts.Trial (Clear (q.key w)) (tags.bits (q.key w)) (tags.excluded (q.key w))
-    rw [q.bits w,q.excluded w,← q.answer,← q.uniform w])
+theorem aligned (w : Pads) : Trial (q.visible,name) = Trial (q.key w,name) := by
+  change Attempts.Trial (Clear q.visible) (tags.bits q.visible) (tags.excluded q.visible) =
+    Attempts.Trial (Clear (q.key w)) (tags.bits (q.key w)) (tags.excluded (q.key w))
+  rw [q.bits w,q.excluded w,← q.answer,← q.uniform w]
 
 def masked : Masked where
   publicKey := (q.visible,name)
   clear w := (q.key w,name)
-  read w := q.convert name w
+  read w := Equiv.cast (q.aligned name w)
   same w := by
     unfold Composition.fee
     rw [price_eq,price_eq]
     exact q.fee w
+
+/-- Oracle reuse depends only on the label and the requests. The
+answer type, conversions and cost proofs add no hidden key material. -/
+theorem masked_eq_iff {B : Type} (r : Ticket B) (other : Label) :
+    q.masked name = r.masked other ↔ name = other ∧ ∀ w, q.key w = r.key w := by
+  constructor
+  · intro h
+    exact ⟨congrArg (fun m => m.publicKey.2) h,
+      fun w => congrArg (fun m => (m.clear w).1) h⟩
+  · rintro ⟨rfl,same⟩
+    have eq : A = B := (q.answer.trans (congrArg Clear (same zeroPads))).trans r.answer.symm
+    subst B
+    have : q = r := by
+      cases q
+      cases r
+      cases funext same
+      rfl
+    rw [this]
 
 def draw : Check Draw A := do
   require (Attempts.legal tags q.visible name = true)
@@ -81,7 +101,7 @@ theorem follows {l : History} {a : A} (ok : Pass l (q.draw name) a) (t : InnerTa
     simpa only [Attempts.legal,q.bits] using legal
   · intro w
     have eq := decode_cast (q.answer.symm.trans (q.uniform w)) (q.bits w).symm
-      (q.excluded w).symm (by rw [q.bits w,q.excluded w,← q.answer,← q.uniform w]) r
+      (q.excluded w).symm (q.aligned name w) r
     rw [dec,Option.map_some] at eq
     exact eq.trans (congrArg some (by simpa only [cast_cast] using same w))
 
@@ -89,38 +109,19 @@ end Ticket
 
 def packet : Ticket (High GF128 10 4) where
   key _ := .prior (.later (.inr (.inl ())))
-  uniform _ := rfl
-  bits _ := rfl
-  excluded _ := rfl
-  fee _ := rfl
 
 def skip (h : High GF128 10 4) (c : Pads) : Ticket Skip where
   key w := .prior (.skip (((),full gf128FriendlyPrefix h),(c.unmask w).skip))
-  uniform _ := rfl
-  bits _ := rfl
-  excluded _ := rfl
-  fee _ := rfl
 
 def step {n : ℕ} (x : Pads → State (n+1)) (m : Pads → Msg (n+1))
     (same : ∀ w, (x w).y = (x zeroPads).y) : Ticket (Step ((x zeroPads).y 0)) where
   key w := .step n (x w,(m w).1)
   uniform w := congrArg (fun f => Step (f 0)) (same w).symm
-  bits _ := rfl
-  excluded _ := rfl
-  fee _ := rfl
 
 def mix (x : Pads → State 0) (c : Pads) : Ticket (R1CS.Mix GF128) where
   key w := .prior (.mix (x w) ((c.unmask w).a,(c.unmask w).b))
-  uniform _ := rfl
-  bits _ := rfl
-  excluded _ := rfl
-  fee _ := rfl
 
 def frob {n : ℕ} (x : Pads → FState (n+1)) (m : Pads → Messages GF128 (n+1)) : Ticket GF128 where
   key w := .prior (.later (.inl ⟨n,x w,(m w).1⟩))
-  uniform _ := rfl
-  bits _ := rfl
-  excluded _ := rfl
-  fee _ := rfl
 
 end Ironwood.Boundary.RSM2.InnerCheck

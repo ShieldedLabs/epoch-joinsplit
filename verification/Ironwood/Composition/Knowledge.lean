@@ -55,7 +55,7 @@ variable {s}
 may select the branch after seeing every answer. -/
 theorem recoverAt (f : Adaptive.Policy) (ok : Valid s)
     (small : (Adaptive.account f ok).value l < 1) :
-    let z := Adaptive.selectAt f l t.outer.a t.pin
+    let z := f t.outer.a
     Layout.Public z.1 → t.Accepts s z.1 z.2 l → t.Recovered s z.1 z.2 l := by
   intro z publicInput pass
   have outer : t.outer.recovered s l := by
@@ -70,7 +70,7 @@ theorem recoverAt (f : Adaptive.Policy) (ok : Valid s)
   have hb := localBound t.bridgeKey
   -- Both local proofs now refer to exactly the recovered table.
   have same := t.same_table s z.1 z.2 l pass found
-  simp only [Book.balance,book,localAt,innerKey,bridgeKey,Adaptive.selectAt,same] at hi hb
+  simp only [Book.balance,book,localAt,innerKey,bridgeKey,same] at hi hb
   -- Undo the mask, response batching and pad expansion, in that order.
   have holds : (z.2.claim z.1 t.batch t.alpha).holds u := pass.claim ▸ valid.1
   have final := (z.2.claim_iff z.1 t.batch t.alpha u).mp holds
@@ -80,7 +80,7 @@ theorem recoverAt (f : Adaptive.Policy) (ok : Valid s)
 
 theorem recover (ok : Valid s) (publicInput : Layout.Public I) (pass : t.Accepts s I L l)
     (small : (account I L ok).value l < 1) : t.Recovered s I L l := by
-  exact t.recoverAt l (fun _ _ _ => (I,L)) ok small publicInput pass
+  exact t.recoverAt l (fun _ => (I,L)) ok small publicInput pass
 
 end Transcript
 
@@ -89,7 +89,7 @@ variable (f : Policy) {s}
 
 def Failure (s : Setup) (h : Online.Log) :=
   ∃ t : Transcript,
-    let z := selectAt f h t.outer.a t.pin
+    let z := f t.outer.a
     Layout.Public z.1 ∧ t.Accepts s z.1 z.2 h ∧ ¬t.Recovered s z.1 z.2 h
 
 /-- A reduction may use commitment safety on the same event as extraction.
@@ -124,7 +124,7 @@ variable {s}
 proof after seeing every answer. -/
 theorem knowledge (ok : Valid s) (pub : Layout.Public I) {X : Type} (p : Algo Online.Oracle X) :
     p.prob (fun h _ => Failure s I L h) ≤ p.expect [] (fun h _ => bound h) := by
-  refine le_trans (p.prob_le_of_replay ?_) (Adaptive.knowledge (fun _ _ _ => (I,L)) ok p)
+  refine le_trans (p.prob_le_of_replay ?_) (Adaptive.knowledge (fun _ => (I,L)) ok p)
   rintro h _ _ ⟨t,pass,miss⟩
   exact ⟨t,pub,pass,miss⟩
 
