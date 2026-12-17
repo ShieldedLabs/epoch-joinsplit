@@ -1,5 +1,13 @@
 # Epoch and Hinoki on Recovery JoinSplit
 
+[View Epoch vs. Hinoki](current/Epoch-vs-Hinoki.pdf) · [Current data and methods](current/README.md)
+
+The current comparison uses the merged Epoch implementation and Suyash’s
+Halo 2 fork on an iPhone 16 and a MacBook Air M4. Both systems use the
+same worker count throughout preparation, proving and verification.
+
+## Earlier measurements
+
 [View the 12-slide PDF](Epoch-benchmarks.pdf) · [Profile summaries](summary.csv) · [Worker medians](measurements.csv) · [Individual launches](runs.csv)
 
 On 16 December 2026 we measured one Recovery JoinSplit per fresh process
@@ -8,7 +16,7 @@ Compact with Hinoki, with the two devices together for each profile.
 The runner and CSVs retain the measured RSM1 parameters as `default`.
 Reproducing `default`, `fast` and `compact` requires [the measured source](https://github.com/ShieldedLabs/epoch-joinsplit/tree/621562a2937939814017682dd7b204318a342828)
 in local Git history. Use `rsm2` for the current checkout. The historical
-measurements and the RSM2 proof apply to different schedules.
+measurements and the current proof use different schedules.
 The [original six slides and data](https://github.com/ShieldedLabs/epoch-joinsplit/tree/375905678ce97d85a99dc23654cddcb9237e38b7/benchmarks/comparison)
 cover proving and verification after preparation.
 
@@ -54,7 +62,7 @@ shortened key construction while preserving the key digest. On a MacBook Pro
 M4 Pro at eight workers, preparation took about 6.9 s with the Zcash pin
 and 1.6 s with that earlier fork revision.
 
-The slides and CSVs used the Zcash pin on the MacBook Air and iPhone. Add
+The earlier slides used the Zcash pin on the MacBook Air and iPhone. Add
 `--halo2 upstream` to a `hinoki` command to reproduce them. The MacBook Pro
 and Galaxy S23 rows use the fork.
 
@@ -68,24 +76,22 @@ to generate the circuit. From the repository root, try Hinoki alone first.
 python3 benchmarks/comparison/reproduce.py mac hinoki --workers 8 --repeats 1
 ```
 
-To run all profiles, prepare Epoch once, then run the four commands sequentially.
+To run the current comparison, prepare Epoch once, then run both systems sequentially.
 The script writes CSV to standard output and build messages to standard error.
 
 ```sh
 ./check prepare
 mkdir -p target/results
-for profile in fast hinoki compact default; do
-  python3 benchmarks/comparison/reproduce.py mac "$profile" > "target/results/$profile.csv"
+for profile in rsm2 hinoki; do
+  python3 benchmarks/comparison/reproduce.py mac "$profile" --repeats 5 > "target/results/$profile.csv"
 done
 ```
 
-The Mac sweep runs five launches per worker count for Epoch and three
-for Hinoki at 1, 4, 6, 8 and 10 workers. For a quicker check, add
+Without `--repeats`, the Mac sweep runs five launches per worker count
+for Epoch and three for Hinoki at 1, 4, 6, 8 and 10 workers. For a quicker check, add
 `--workers 1 8 --repeats 1`. The release build uses the native CPU, thin
 LTO and one code generation unit. The commands above group launches by
-profile. The recorded Epoch sweep interleaved the three profiles and
-varied the worker order. Background activity affected Mac results.
-For example, Fast verification at eight workers ranged from 9.6 to 21.1 ms.
+profile. The current measurements alternated systems and varied worker order.
 Run on an otherwise idle machine when comparing small changes.
 
 ## Run on an iPhone
@@ -97,14 +103,14 @@ previous benchmark app with that identifier.
 
 ```sh
 rustup target add aarch64-apple-ios
-for profile in fast hinoki compact default; do
-  python3 benchmarks/comparison/reproduce.py iphone "$profile" \
+for profile in rsm2 hinoki; do
+  python3 benchmarks/comparison/reproduce.py iphone "$profile" --repeats 5 \
     --device "$DEVICE" --bundle "$BUNDLE" --team "$TEAM"
 done
 ```
 
 The runner prints a directory under `target/` for each profile. Use the
-verified records in `results/<number>/*.json`. The standard sweep runs three
+verified records in `results/<number>/*.json`. Without `--repeats`, the sweep runs three
 launches per count plus two more at six workers. Epoch runs one additional
 launch after installation in `results/warmup/`. Exclude it from the medians.
 An explicit `--repeats` uses the requested number of launches per count
@@ -142,7 +148,7 @@ Galaxy S23. Change `ANDROID_CPU` in the runner for another phone. Afterwards,
 
 ## Timing boundaries
 
-The current `rsm2` runner uses one pool for the entire session. The decoder
+The current Epoch runner uses one pool for the entire session. The decoder
 reads the circuit on a pool worker. The archived Epoch profiles (`default`,
 `fast`, `compact`) retain their measured loader and wrappers. Their worker
 counts describe the Rayon pool. A separate reader thread also hashed the
@@ -168,7 +174,7 @@ preparation times with the current implementation.
   the same with the peak resident set size, which also counts file-backed
   pages and is not a physical footprint. One MB is 1,000,000 bytes.
 
-## Phase timings and loader experiments
+## Earlier phase timings and loader experiments
 
 The runner above measures whole calls. The [phase means](phases.csv) and
 [individual phase trials](phase-trials.csv) come from instrumented builds.
