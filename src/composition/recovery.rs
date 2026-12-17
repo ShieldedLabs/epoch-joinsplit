@@ -187,7 +187,7 @@ impl<'c> RecoveryKey<'c> {
             self.domain,
             self.circuit.public_words,
             public,
-            &mut crate::transcript::compress_cv,
+            &mut crate::compression::Blake3Compression,
         )
         .ok_or_else(|| "invalid public statement".into())
     }

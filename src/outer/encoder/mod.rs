@@ -11,6 +11,7 @@ use crate::{
     commitment::{Blake3Merkle as H, MerkleHasher, merkle::Digest},
     eq::{accumulate_monomial_gf64_batch, monomial_weights_gf64},
     field::{Gf64Reducer, PrecompGf64},
+    phase_buffer::PhaseBuffer,
 };
 use cap::Cap;
 use domain::Domain;
@@ -101,7 +102,7 @@ impl Encoder {
     ) -> bool {
         let width = self.shape.width();
         let block = self.block_leaves();
-        let mut buf = vec![F128::ZERO; block * width];
+        let mut buf = PhaseBuffer::zeroed_field(block * width);
         for pos in (0..self.shape.n()).step_by(block) {
             self.encode_block(msg, pos, &mut buf);
             for (i, leaf) in buf.chunks_exact(width).enumerate() {
@@ -124,7 +125,8 @@ impl Encoder {
             .par_chunks_exact_mut(block / 64)
             .enumerate()
             .for_each_init(
-                || vec![F128::ZERO; block * width],
+                // Release the encoding workspace before the next proving phase.
+                || PhaseBuffer::zeroed_field(block * width),
                 |buf, (i, out)| {
                     let pos = i * block;
                     self.encode_block(msg, pos, buf);

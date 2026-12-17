@@ -1,5 +1,36 @@
 use super::*;
 
+/// A single raw compression callback supplies both output lengths.
+pub(super) struct TestOracle<F>(pub(super) F);
+
+impl<F: FnMut([u32; 8], [u32; 16], u64, u32, u32) -> [u32; 16]> CompressionOracle
+    for TestOracle<F>
+{
+    fn compress_cv(
+        &mut self,
+        cv: &[u32; 8],
+        block: &[u32; 16],
+        i: u64,
+        len: u32,
+        flags: u32,
+    ) -> [u32; 8] {
+        self.compress_xof(cv, block, i, len, flags)[..8]
+            .try_into()
+            .unwrap()
+    }
+
+    fn compress_xof(
+        &mut self,
+        cv: &[u32; 8],
+        block: &[u32; 16],
+        i: u64,
+        len: u32,
+        flags: u32,
+    ) -> [u32; 16] {
+        (self.0)(*cv, *block, i, len, flags)
+    }
+}
+
 #[test]
 fn entry_and_initial_share_raw_answers() {
     let mut channel = ChainedChannel::new([9; 32]);
@@ -9,8 +40,8 @@ fn entry_and_initial_share_raw_answers() {
         ch.observe_bytes(&[tail; 16]);
         ch.observe_digest(&[14; 32]);
     }
-    let (cv, block) = channel.prepare(0, &mut compress_cv);
-    let (same_cv, different) = other.prepare(0, &mut compress_cv);
+    let (cv, block) = channel.prepare(0, &mut Blake3Compression);
+    let (same_cv, different) = other.prepare(0, &mut Blake3Compression);
     assert_eq!(cv, same_cv);
     assert_eq!(block[4..], different[4..]);
     assert_ne!(block, different);
@@ -34,10 +65,8 @@ fn entry_and_initial_share_raw_answers() {
     let mut child = channel;
     child.commit_squeeze(zero[..8].try_into().unwrap());
     let answers = [0x39; 224];
-    child.absorb(&answers, &mut |v, w, i, len, flags| {
-        ask(*v, *w, i, len, flags)[..8].try_into().unwrap()
-    });
-    let (v, w) = child.prepare(5, &mut compress_cv);
+    child.absorb(&answers, &mut TestOracle(&mut ask));
+    let (v, w) = child.prepare(5, &mut Blake3Compression);
     let passes = |n| {
         let a = compress_xof(&v, &channel::with_nonce(w, n), 0, 64, FLAGS_FS_SQUEEZE);
         check_pow_words(a[14], a[15], 5)
@@ -47,22 +76,16 @@ fn entry_and_initial_share_raw_answers() {
     let tagged = channel::with_nonce(w, n);
     // Reach a child continuation before most parent counters or its own tag.
     let early = ask(v, tagged, 1, 64, FLAGS_FS_SQUEEZE);
-    let input = cursor::Input { cv, block };
-    let mut read = |cv: &[u32; 8], w: &[u32; 16], i, len, flags| ask(*cv, *w, i, len, flags);
-    let (next, mut cur) = cursor::Cursor::start(0, &input, &mut read).unwrap();
-    let points = cur.read_fields(280, &input, &mut read, F128::new);
+    let mut oracle = TestOracle(&mut ask);
+    let mut cur = XofCursor::start(cv, block, 0, &mut oracle).unwrap();
+    let points = cur.fields(280, &mut oracle);
     assert_eq!(channel.sample_vec_with_pow(0, 280).1, points);
-    assert_eq!(channel.cv, next);
+    assert_eq!(channel.cv, cur.next_cv);
     assert_ne!(other.sample_vec_with_pow(0, 280).1, points);
     channel.observe_bytes(&answers);
     assert_eq!(channel, child);
-    let input = cursor::Input {
-        cv: v,
-        block: tagged,
-    };
-    let mut read = |cv: &[u32; 8], w: &[u32; 16], i, len, flags| ask(*cv, *w, i, len, flags);
-    let (next, mut cur) = cursor::Cursor::start(5, &input, &mut read).unwrap();
-    let high = cur.read_fields(14, &input, &mut read, F128::new);
+    let mut cur = XofCursor::start(v, tagged, 5, &mut oracle).unwrap();
+    let high = cur.fields(14, &mut oracle);
     assert_eq!(
         high[1].hi(),
         u64::from(early[0]) | (u64::from(early[1]) << 32)
@@ -78,7 +101,7 @@ fn entry_and_initial_share_raw_answers() {
     );
     assert_eq!(channel, child);
     assert_eq!(channel.verify_and_sample_vec(n, 5, 14).unwrap(), high);
-    assert_eq!(channel.cv, next);
+    assert_eq!(channel.cv, cur.next_cv);
     assert_eq!(calls, 3 + 3 + 1 + 71 + 5);
     assert_eq!(log.len(), 71 + 3 + 5);
     assert_eq!(log[0].0.2, 70);
@@ -138,13 +161,13 @@ fn tagged_opening_positions_match_lean_vector() {
     let candidates: Vec<_> = vector.collect();
     assert_eq!(candidates.len(), 64);
 
-    let (cv, mut block) = ch.prepare(20, &mut compress_cv);
+    let (cv, mut block) = ch.prepare(20, &mut Blake3Compression);
     block[14] = nonce as u32;
     block[15] = (nonce >> 32) as u32;
-    let mut cursor = XofCursor::start(cv, block, 20).unwrap();
+    let mut cursor = XofCursor::start(cv, block, 20, &mut Blake3Compression).unwrap();
     for &expected in &candidates {
         assert_eq!(
-            cursor.cursor.read(&cursor.input, &mut compress_xof) & ((1 << 18) - 1),
+            cursor.read(&mut Blake3Compression) & ((1 << 18) - 1),
             expected
         );
     }
@@ -159,10 +182,12 @@ fn tagged_opening_positions_match_lean_vector() {
             }
         }
         assert_eq!(expected.len(), count);
-        let queries = ch
-            .clone()
-            .verify_from_nonce(nonce, work, 1 << 32, |xof| xof.read_positions(log_n, count))
-            .unwrap();
+        let queries = OracleChannel {
+            channel: ch,
+            oracle: Blake3Compression,
+        }
+        .verify_positions(nonce, work, 1 << 32, log_n, count)
+        .unwrap();
         assert_eq!(queries, expected.into_iter().collect::<Vec<_>>());
     }
 }
@@ -210,15 +235,15 @@ fn test_chained_channel_replay_pow_and_neon_determinism() {
         assert!(w[0] < w[1], "queries must be strictly sorted and distinct");
     }
 
-    let mut v2 = snapshot;
-    let vq = v2.verify_from_nonce(n_1t, 15, 1 << 24, sample).unwrap();
-    assert_eq!(vq, q_1t);
-    assert!(
-        snapshot
-            .clone()
-            .verify_from_nonce(n_1t.wrapping_add(1), 15, 1 << 24, sample)
-            .is_err()
-    );
+    let verify = |nonce| {
+        OracleChannel {
+            channel: snapshot,
+            oracle: Blake3Compression,
+        }
+        .verify_positions(nonce, 15, 1 << 24, 14, 37)
+    };
+    assert_eq!(verify(n_1t).unwrap(), q_1t);
+    assert!(verify(n_1t.wrapping_add(1)).is_err());
 }
 
 #[test]
@@ -243,4 +268,42 @@ fn untagged_field_trial_and_filters() {
         assert_eq!(new.sample_vec_with_pow(0, count), (0, expected));
         assert_eq!(new, old);
     }
+}
+
+#[test]
+fn rejected_draws_check_bounds_before_compression_and_never_commit_a_squeeze() {
+    let mut start = ChainedChannel::new([3; 32]);
+    start.observe_bytes(&[7; 64]);
+    let mut ch = OracleChannel {
+        channel: start,
+        oracle: TestOracle(|_, _, _, _, _| panic!("compressed before checking the nonce")),
+    };
+    assert_eq!(
+        ch.verify_positions(1, 0, 1, 4, 2),
+        Err(ChannelError::NonZeroNonceWithoutPow)
+    );
+    assert_eq!(
+        ch.verify_and_sample_filtered_vec(32, 5, 32, 14, |_| true),
+        Err(ChannelError::NonceOutOfBounds)
+    );
+    assert_eq!(ch.channel, start);
+
+    let mut ch = OracleChannel::new(
+        [3; 32],
+        TestOracle(|_, _, counter, _, _| {
+            assert_eq!(counter, 0, "refilled before checking the tag");
+            [u32::MAX; 16]
+        }),
+    );
+    let pending = ch.channel;
+    assert_eq!(
+        ch.verify_positions(0, 5, 32, 8, 15),
+        Err(ChannelError::InvalidPowNonce)
+    );
+    assert_eq!(ch.channel, pending);
+    assert_eq!(
+        ch.verify_and_sample_filtered_vec(0, 0, 1, 1, |_| false),
+        Err(ChannelError::ChallengeRejected)
+    );
+    assert_eq!(ch.channel, pending);
 }

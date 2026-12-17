@@ -3,8 +3,9 @@
 use super::{
     exchange::Exchange,
     probes::{Evaluation, dot},
+    rank::echelon,
 };
-use crate::{F128, eq::eq_table_boolean, field::PrecompR};
+use crate::{F128, eq::eq_table_boolean};
 
 pub(super) fn exchange(
     io: &mut Exchange,
@@ -19,120 +20,55 @@ pub(super) fn exchange(
     Ok(())
 }
 
-fn build_augmented_matrix(eqs: &[Evaluation], tail: &[F128]) -> Vec<F128> {
+pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>, &'static str> {
     let n = eqs.len();
-    let stride = n + 1;
-    let mut a = Vec::with_capacity(n * stride);
-    let mut r = 0usize;
-    while r < n {
-        let weights = eq_table_boolean(&eqs[r].point);
-        let rhs = eqs[r].value.xor(dot(&weights[n..], tail));
-        let mut c = 0usize;
-        while c < n {
-            a.push(weights[c]);
-            c += 1;
-        }
-        a.push(rhs);
-        r += 1;
+    // Move the disclosed coordinates to the right-hand side. Reuse each
+    // equality table for the unknown coefficients and the adjusted answer.
+    let mut system: Vec<_> = eqs
+        .iter()
+        .map(|eq| {
+            let mut weights = eq_table_boolean(&eq.point);
+            let rhs = eq.value.xor(dot(&weights[n..], tail));
+            weights.truncate(n);
+            weights.push(rhs);
+            weights
+        })
+        .collect();
+    if !echelon(&mut system, n) {
+        return Err("singular terminal OOD system");
     }
-    a
-}
 
-fn find_pivot_row(a: &[F128], n: usize, stride: usize, j: usize) -> Option<usize> {
-    let mut pivot_row = j;
-    while pivot_row < n {
-        if a[pivot_row * stride + j] != F128::ZERO {
-            return Some(pivot_row);
-        }
-        pivot_row += 1;
+    // Full rank in a square system gives a unit diagonal.
+    let mut word = Vec::with_capacity(n + tail.len());
+    word.resize(n, F128::ZERO);
+    for (i, line) in system.iter().enumerate().rev() {
+        word[i] = line[n].xor(dot(&line[i + 1..n], &word[i + 1..]));
     }
-    None
-}
-
-fn swap_rows_from(a: &mut [F128], stride: usize, row_a: usize, row_b: usize, start_col: usize) {
-    if row_a == row_b {
-        return;
-    }
-    let mut c = start_col;
-    while c < stride {
-        let tmp = a[row_a * stride + c];
-        a[row_a * stride + c] = a[row_b * stride + c];
-        a[row_b * stride + c] = tmp;
-        c += 1;
-    }
-}
-
-fn scale_row_from(a: &mut [F128], stride: usize, row: usize, start_col: usize, inv: &PrecompR) {
-    let mut c = start_col;
-    while c < stride {
-        a[row * stride + c] = inv.mul(a[row * stride + c]);
-        c += 1;
-    }
-}
-
-fn eliminate_row_from(
-    a: &mut [F128],
-    stride: usize,
-    pivot_row: usize,
-    target_row: usize,
-    start_col: usize,
-    pre: &PrecompR,
-) {
-    let mut c = start_col;
-    while c < stride {
-        let pv = a[pivot_row * stride + c];
-        a[target_row * stride + c] = a[target_row * stride + c].xor(pre.mul(pv));
-        c += 1;
-    }
-}
-
-fn eliminate_column(a: &mut [F128], n: usize, stride: usize, j: usize) {
-    let mut i = 0usize;
-    while i < n {
-        if i != j {
-            let factor = a[i * stride + j];
-            if factor != F128::ZERO {
-                let pre = PrecompR::new(factor);
-                eliminate_row_from(a, stride, j, i, j, &pre);
-            }
-        }
-        i += 1;
-    }
-}
-
-pub(crate) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>, &'static str> {
-    let n = eqs.len();
-    let stride = n + 1;
-    let mut a = build_augmented_matrix(eqs, tail);
-    // Public pivoting, with no attacker-selected indices or retry bits.
-    let mut j = 0usize;
-    while j < n {
-        let Some(pivot_row) = find_pivot_row(&a, n, stride, j) else {
-            return Err("singular terminal OOD system");
-        };
-        swap_rows_from(&mut a, stride, j, pivot_row, j);
-        let inv = PrecompR::new(a[j * stride + j].inv().unwrap());
-        scale_row_from(&mut a, stride, j, j, &inv);
-        eliminate_column(&mut a, n, stride, j);
-        j += 1;
-    }
-    let mut h = Vec::with_capacity(n + tail.len());
-    let mut i = 0usize;
-    while i < n {
-        h.push(a[i * stride + n]);
-        i += 1;
-    }
-    let mut t = 0usize;
-    while t < tail.len() {
-        h.push(tail[t]);
-        t += 1;
-    }
-    Ok(h)
+    word.extend_from_slice(tail);
+    Ok(word)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reconstructs_mixed_equations_with_a_nonzero_tail() {
+        let word: Vec<_> = (1..=8).map(|i| F128::new(i, i * i)).collect();
+        let eqs: Vec<_> = (0..4)
+            .map(|i| {
+                let point = vec![
+                    F128::from_gf64(2 + (i & 1)),
+                    F128::from_gf64(4 + (i >> 1)),
+                    F128::new(5, 1),
+                ];
+                let value = dot(&word, &eq_table_boolean(&point));
+                Evaluation { point, value }
+            })
+            .collect();
+        assert_eq!(reconstruct(&eqs, &word[4..]).unwrap(), word);
+    }
+
     #[test]
     fn pivot_recovery_and_singular_rejection() {
         let word: Vec<_> = (0..128).map(|j| F128::new(j, 7 * j)).collect();
@@ -147,6 +83,9 @@ mod tests {
             .collect();
         assert_eq!(reconstruct(&eqs, &word[32..]).unwrap(), word);
         eqs[1].point = eqs[0].point.clone();
+        assert!(reconstruct(&eqs, &word[32..]).is_err());
+        // An inconsistent right-hand side cannot supply a missing pivot.
+        eqs[1].value = eqs[1].value.xor(F128::ONE);
         assert!(reconstruct(&eqs, &word[32..]).is_err());
     }
 }

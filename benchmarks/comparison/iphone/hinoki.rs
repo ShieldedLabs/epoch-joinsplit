@@ -27,12 +27,13 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
         .num_threads(workers)
         .build()
         .unwrap();
-    let verifier = rayon::ThreadPoolBuilder::new()
-        .num_threads(workers)
-        .build()
-        .unwrap();
+    pool.install(|| measure(count, start))
+}
+
+fn measure(count: usize, start: Instant) -> Result<(f64, f64, usize), String> {
+    let workers = rayon::current_num_threads();
     let setup = Instant::now();
-    let fixture = pool.install(RecoveryBenchmarkFixture::build);
+    let fixture = RecoveryBenchmarkFixture::build();
     let setup_ms = setup.elapsed().as_secs_f64() * 1000.;
     let prep_ms = start.elapsed().as_secs_f64() * 1000.;
     let setup_peak = benchmark_peak();
@@ -45,7 +46,7 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
             benchmark_sampling_start();
         }
         let t = Instant::now();
-        let proof = pool.install(|| fixture.prove().map(|p| p.to_bytes()))?;
+        let proof = fixture.prove()?.to_bytes();
         let prove = t.elapsed().as_secs_f64();
         if i == 0 {
             proof_peak = Some(benchmark_sampling_end());
@@ -53,7 +54,7 @@ fn run(_assets: &Path, name: &str, workers: usize) -> Result<(f64, f64, usize), 
         benchmark_proof_generated();
         let peak = benchmark_peak();
         let t = Instant::now();
-        if !verifier.install(|| fixture.decode_and_verify(&proof)) {
+        if !fixture.decode_and_verify(&proof) {
             return Err("Verification failed".into());
         }
         let verify = t.elapsed().as_secs_f64();
