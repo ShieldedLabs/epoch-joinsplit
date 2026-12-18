@@ -3,6 +3,51 @@ use crate::r1cs::circuit::Form;
 use crate::test_rng::prng_u64;
 
 #[test]
+fn bus_preserves_empty_forms_and_repeated_pins() {
+    let bytes: Vec<_> = [3u32, 0, 6, 1, 2, 0, 2, 4, 5, 1, 9]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    let bus = Reader::new(&bytes).bus().unwrap();
+    assert_eq!(bus.len(), 3);
+    assert!(bus.form(0).is_empty());
+    assert_eq!(&*bus.form(1), &[1, 2, 0, 2, 4, 5]);
+    assert_eq!(&*bus.form(2), &[9]);
+    for end in 0..bytes.len() {
+        assert!(Reader::new(&bytes[..end]).bus().is_err());
+    }
+}
+
+#[test]
+fn late_sections_must_be_balanced_and_cannot_nest() {
+    let empty = [1u32, 0, 0]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    let matrix = Matrix::read(&mut Reader::new(&empty), 0).unwrap();
+    let decode = |tags: &[u8]| {
+        // Empty output bus and call list, then the counted steps.
+        let mut bytes = vec![0; 8];
+        bytes.extend((tags.len() as u32).to_le_bytes());
+        bytes.extend(tags);
+        Reader::new(&bytes).program(&matrix, 0, 0, 0)
+    };
+    let program = decode(&[18, 19, 18, 19]).unwrap();
+    assert!(matches!(
+        program.steps.as_slice(),
+        [
+            Step::LateBegin,
+            Step::LateEnd,
+            Step::LateBegin,
+            Step::LateEnd
+        ]
+    ));
+    for tags in [&[18][..], &[19], &[19, 18], &[18, 18, 19, 19]] {
+        assert_eq!(decode(tags).unwrap_err(), "unbalanced late steps");
+    }
+}
+
+#[test]
 fn call_arguments_group_forms_only_between_span_boundaries() {
     let mut bytes = 8u32.to_le_bytes().to_vec();
     for (tag, fields) in [
@@ -76,9 +121,21 @@ fn mux_decode_keeps_carry_order_and_checks_both_widths() {
     }
     let read = |bytes: &[u8]| Reader::new(bytes).steps(3);
     let steps = read(&bytes).unwrap();
-    assert!(matches!(&steps[..],
-        [Step::MuxBits {out_pin:12,bits:a}, Step::MuxBits {out_pin:19,bits:b}]
-            if a.count == 2 && b.count == 1));
+    let [
+        Step::MuxBits {
+            out_pin: 12,
+            bits: a,
+        },
+        Step::MuxBits {
+            out_pin: 19,
+            bits: b,
+        },
+    ] = steps.as_slice()
+    else {
+        panic!("unexpected mux groups {steps:?}");
+    };
+    assert_eq!(a.count, 2);
+    assert_eq!(b.count, 1);
     let end = bytes.len();
     bytes[end - 12..end - 8].copy_from_slice(&0u32.to_le_bytes());
     assert!(read(&bytes).is_err());
@@ -105,12 +162,27 @@ fn product_groups_end_before_a_read_or_another_instruction() {
             .flat_map(u32::to_le_bytes),
     );
     let products = Reader::new(&bytes).steps(68).unwrap();
-    assert!(matches!(&products[..], [
-        Step::Products {out_pin:100,a,b},
-        Step::Products {out_pin:165,a:next,..},
-        Step::Affine {out_pin:166,..},
-        Step::Products {out_pin:167,a:last,..}
-    ] if a.len()==65 && b.len()==65 && *next.form(0)==[100] && *last.form(0)==[166]));
+    let [
+        Step::Products { out_pin: 100, a, b },
+        Step::Products {
+            out_pin: 165,
+            a: next,
+            ..
+        },
+        Step::Affine { out_pin: 166, .. },
+        Step::Products {
+            out_pin: 167,
+            a: last,
+            ..
+        },
+    ] = products.as_slice()
+    else {
+        panic!("unexpected product groups {products:?}");
+    };
+    assert_eq!(a.len(), 65);
+    assert_eq!(b.len(), 65);
+    assert_eq!(&*next.form(0), &[100]);
+    assert_eq!(&*last.form(0), &[166]);
 }
 
 /// Joining products must not change what a frame computes. The programs here mix long
@@ -121,7 +193,7 @@ fn joined_products_compute_what_the_single_products_did() {
     let mut state = 0x5EED_0FA7_E57A_11CEu64;
     let mut next = |n: usize| (prng_u64(&mut state) >> 11) as usize % n;
     // Runs the program on `frame`, pin by pin: bit `p` is pin `p`, and pin zero is one.
-    let run = |steps: &[Step], frame: &mut Vec<bool>, together: bool| {
+    let run = |steps: &[Step], frame: &mut [bool], together: bool| {
         let form =
             |frame: &[bool], form: &[u32]| form.iter().fold(false, |x, &p| x ^ frame[p as usize]);
         for step in steps {
@@ -156,10 +228,10 @@ fn joined_products_compute_what_the_single_products_did() {
             let mut operand = |own: u32| -> Form {
                 (0..next(4))
                     .map(|_| match next(40) {
-                        0 => own,                                                // its own output
-                        1 => own + 1 + next(5) as u32, // a pin not yet written
-                        2..=5 => own - 1 - next(3.min(own as usize - 1)) as u32, // a recent one
-                        _ => next(inputs + 1) as u32,  // an input, or the unit
+                        0 => own,
+                        1 => own + 1 + next(5) as u32,
+                        2..=5 => own - 1 - next(3) as u32,
+                        _ => next(inputs + 1) as u32,
                     })
                     .collect()
             };
@@ -182,7 +254,7 @@ fn joined_products_compute_what_the_single_products_did() {
         assert!(reader.at_end().unwrap());
         joined_steps += joined
             .iter()
-            .filter(|step| matches!(step,Step::Products{a,..} if a.len()>=4))
+            .filter(|step| matches!(step, Step::Products { a, .. } if a.len() >= 4))
             .count();
         let outputs = |steps: &[Step]| -> usize {
             steps

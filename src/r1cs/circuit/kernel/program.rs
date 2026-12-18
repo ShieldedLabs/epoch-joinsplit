@@ -18,6 +18,16 @@ struct Forms {
 impl Forms {
     fn push(&mut self, form: &[u32]) -> Result<(), String> {
         self.pins.extend_from_slice(form);
+        self.finish_form()
+    }
+
+    fn read(&mut self, reader: &mut Reader<'_>) -> Result<(), String> {
+        let n = reader.vector_len()?;
+        reader.extend_u32s(n, &mut self.pins)?;
+        self.finish_form()
+    }
+
+    fn finish_form(&mut self) -> Result<(), String> {
         self.ends
             .push(u32::try_from(self.pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
         Ok(())
@@ -58,17 +68,29 @@ impl Reader<'_> {
                 expected,
             });
         }
-        let mut steps = self.def_steps()?;
+        let count = self.u32()? as usize;
+        let mut steps = self.steps(count)?;
+        let mut late = false;
         for step in &mut steps {
-            if let Step::Affine { out_pin, vals } = step
-                && let Some(first) = b.lookup(*out_pin, vals)
-            {
-                *step = Step::AffineLookup {
-                    out_pin: *out_pin,
-                    first,
-                    bits: vals.len(),
-                };
+            match step {
+                Step::LateBegin if !late => late = true,
+                Step::LateEnd if late => late = false,
+                Step::LateBegin | Step::LateEnd => return Err("unbalanced late steps".into()),
+                Step::MuxBits { bits, .. } => bits.data.shrink_to_fit(),
+                Step::Affine { out_pin, vals } => {
+                    if let Some(first) = b.lookup(*out_pin, vals) {
+                        *step = Step::AffineLookup {
+                            out_pin: *out_pin,
+                            first,
+                            bits: vals.len(),
+                        };
+                    }
+                }
+                _ => {}
             }
+        }
+        if late {
+            return Err("unbalanced late steps".into());
         }
         Ok(FrameProgram {
             steps,
@@ -100,7 +122,7 @@ impl Reader<'_> {
         let mut forms = Forms::default();
         forms.ends.reserve(len);
         for _ in 0..len {
-            forms.push(&self.short_form()?)?;
+            forms.read(self)?;
         }
         Ok(forms.take())
     }
@@ -118,7 +140,7 @@ impl Reader<'_> {
         for _ in 0..self.u32()? {
             let tag = self.u8()?;
             if tag == 5 {
-                forms.push(&self.short_form()?)?;
+                forms.read(self)?;
                 continue;
             }
             flush(&mut forms, &mut spans);
@@ -241,31 +263,10 @@ impl Reader<'_> {
             }
         }
         flush(&mut steps, first, &mut products);
-        for step in &mut steps {
-            if let Step::MuxBits { bits, .. } = step {
-                bits.data.shrink_to_fit();
-            }
-        }
         steps.shrink_to_fit();
         Ok(steps)
     }
-    /// A definition's counted steps, with its late sections balanced.
-    fn def_steps(&mut self) -> Result<Vec<Step>, String> {
-        let num_steps = self.u32()? as usize;
-        let steps = self.steps(num_steps)?;
-        let mut open = false;
-        for step in &steps {
-            let begin = matches!(step, Step::LateBegin);
-            if (begin && open) || (matches!(step, Step::LateEnd) && !open) {
-                return Err("unbalanced late steps".into());
-            }
-            open = (open || begin) && !matches!(step, Step::LateEnd);
-        }
-        if open {
-            return Err("unbalanced late steps".into());
-        }
-        Ok(steps)
-    }
+
     fn step(&mut self, tag: u8) -> Result<Step, String> {
         match tag {
             0 => {
