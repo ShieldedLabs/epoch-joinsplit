@@ -308,6 +308,16 @@ impl Bus {
                 .word(word, w, base, unit),
         }
     }
+    /// Low word first, with zeros above the final bit.
+    pub(super) fn words<'a>(
+        &'a self,
+        witness: &'a [u64],
+        base: usize,
+        unit: u64,
+    ) -> impl ExactSizeIterator<Item = u64> + 'a {
+        (0..self.len().div_ceil(64)).map(move |i| self.word(i, witness, base, unit))
+    }
+
     /// The least and greatest pins the bus reads, the unit aside.
     pub(super) fn pins(&self) -> Option<(u32, u32)> {
         match self {

@@ -11,12 +11,8 @@ use smallvec::SmallVec;
 pub(super) type Digits = SmallVec<[u64; 8]>;
 type Quotients = SmallVec<[(Digits, Digits); 1]>;
 
-fn big(x: &[u64]) -> BigUint {
-    BigUint::new(
-        x.iter()
-            .flat_map(|&w| [w as u32, (w >> 32) as u32])
-            .collect(),
-    )
+pub(super) fn from_words(words: impl Iterator<Item = u64>) -> BigUint {
+    BigUint::new(words.flat_map(|w| [w as u32, (w >> 32) as u32]).collect())
 }
 
 fn padded<const N: usize>(x: &[u64]) -> Option<[u64; N]> {
@@ -40,6 +36,7 @@ impl Division {
         lanes: usize,
         read: impl Fn(&Bus) -> T,
     ) -> Result<Quotients, String> {
+        let big = |x: &Digits| from_words(x.iter().copied());
         let mut results = Quotients::with_capacity(lanes);
         let modulus = &self.modulus;
         let divide = |n: BigUint| -> Result<_, String> {

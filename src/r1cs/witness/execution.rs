@@ -2,7 +2,7 @@
 //! the callee output, and finally transfers that output to the caller.
 
 use super::{
-    Destination, Frame, FrameWriter, Gate, apart, eval_form, get_pin,
+    Destination, Frame, FrameWriter, Gate, eval_form, get_pin,
     hints::{eisenstein_split, point_mul},
     read_integer, read_limbs, set_pin, write_chunk, write_integer, write_limbs,
 };
@@ -110,11 +110,7 @@ impl<'a> FrameWriter<'a> {
                     Gate::Sum(x, y, mask).write(witness, unit, w_base, *out_pin);
                 }
                 Step::DivRem(d) => {
-                    let result = d.evaluate(1, |x| {
-                        [(0..x.len().div_ceil(64))
-                            .map(|i| x.word(i, witness, w_base, unit))
-                            .collect()]
-                    })?;
+                    let result = d.evaluate(1, |x| [x.words(witness, w_base, unit).collect()])?;
                     let (q, r) = &result[0];
                     write_limbs(witness, w_base, d.quot_pin, d.width, q);
                     if d.rem_pin != 0 {
@@ -230,23 +226,8 @@ impl<'a> FrameWriter<'a> {
                     guard,
                     vals,
                 } => {
-                    let write = eval_form(unit, witness, w_base, guard);
-                    if write && apart(vals, *dst_pin, vals.len()) {
-                        Destination::new(witness, w_base, *dst_pin).bus(
-                            w_base,
-                            unit,
-                            vals,
-                            0,
-                            vals.len(),
-                        );
-                    } else if write {
-                        let evaluated: Vec<bool> = vals
-                            .iter()
-                            .map(|f| eval_form(unit, witness, w_base, &f))
-                            .collect();
-                        for (i, v) in evaluated.into_iter().enumerate() {
-                            set_pin(witness, w_base, *dst_pin + i as u32, v);
-                        }
+                    if eval_form(unit, witness, w_base, guard) {
+                        Destination::new(witness, w_base, *dst_pin).assign(unit, vals);
                     }
                 }
                 Step::Call { site_idx } => {

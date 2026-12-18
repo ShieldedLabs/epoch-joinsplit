@@ -249,6 +249,17 @@ impl<'w> Destination<'w> {
         }
     }
 
+    /// A conditional assignment reads every source pin before changing any
+    /// destination pin. Snapshot only when the two ranges might overlap.
+    fn assign(&mut self, unit: u64, bus: &Bus) {
+        if apart(bus, self.pin, bus.len()) {
+            self.bus(self.base, unit, bus, 0, bus.len());
+        } else {
+            let words: super::limbs::Digits = bus.words(self.words, self.base, unit).collect();
+            self.digits(bus.len() as u32, words.into_iter());
+        }
+    }
+
     fn output(&mut self, frame: Frame<'_>, unit: u64, start: u32, len: u32) {
         if let Some(pin) = frame.chip.output_span(start as usize, len as usize) {
             self.pins(frame.base, pin, len);
@@ -347,13 +358,7 @@ fn write_chunk(w: &mut [u64], base: usize, pin: u32, bits: u32, v: u64) {
 }
 
 fn read_integer(unit: u64, witness: &[u64], base: usize, bus: &Bus) -> num_bigint::BigUint {
-    let limbs = (0..bus.len().div_ceil(64))
-        .flat_map(|i| {
-            let word = bus.word(i, witness, base, unit);
-            [word as u32, (word >> 32) as u32]
-        })
-        .collect();
-    num_bigint::BigUint::new(limbs)
+    super::limbs::from_words(bus.words(witness, base, unit))
 }
 
 fn write_integer(witness: &mut [u64], base: usize, pin: u32, width: u32, x: &num_bigint::BigUint) {
@@ -446,9 +451,10 @@ fn read_limbs<const N: usize>(
     bus: &Bus,
 ) -> Option<[u64; N]> {
     let mut limbs = [0; N];
-    let used = limbs.get_mut(..bus.len().div_ceil(64))?;
-    for (i, limb) in used.iter_mut().enumerate() {
-        *limb = bus.word(i, witness, base, unit);
+    let words = bus.words(witness, base, unit);
+    let used = limbs.get_mut(..words.len())?;
+    for (limb, word) in used.iter_mut().zip(words) {
+        *limb = word;
     }
     Some(limbs)
 }
