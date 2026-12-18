@@ -104,7 +104,7 @@ open Ironwood.Recovery
 private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
     (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
-    (nf : Nullifiers C m.groups ix.find) :
+    (place : Tuned.Placement C) (children : ChildPlan m ix.find) :
     IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies))) := do
   let g := m.groups
   let ports := ix.find
@@ -125,21 +125,14 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     let some move := TransferInputs.openingMotion? m paths prf note nd kd cm (keyLayout g) ports
       ok.1 root.copies root.flows root.published ports ok.2.1
       | throw (IO.userError "cannot preserve the opening across child placements")
-    let some rounds := nf.rounds.ontoOpening? m (note := note) move.down
-      | throw (IO.userError "Poseidon rounds overlap the opening")
-    let some permutations := nf.parents.ontoOpening? m (note := note) move.down
-      | throw (IO.userError "Poseidon parents overlap the opening")
-    let some children := nf.arithmetic.extendOpening? m (note := note) move.down
-      | throw (IO.userError "Poseidon arithmetic overlaps the opening")
-    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,nf⟩
+    let some apart := (if ok : children.Apart (TransferInputs.openingGroups paths prf note.group)
+        then some (PLift.up ok) else none)
+      | throw (IO.userError "overlapping transaction, curve or permutation invocations")
+    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
     return ⟨⟨⟨plan,ok.2.2,by
       intro s t valid
-      obtain ⟨start,original⟩ := TransferInputs.withNoteCalls parents.down ports ok.2.1 valid
-      obtain ⟨_,op,rs,_⟩ := rounds.down valid original
-      obtain ⟨_,op,rs,ps⟩ := permutations.down valid op rs
-      obtain ⟨W,op,rs,ps,cs,_⟩ := children.down valid op rs ps
-      have links := nf.links.copies op.1.rest.publicBytes.2.2.1 rs ps
-      exact ⟨W,op,rs,ps,cs,links.1,links.2,ps.boundary op.2.1 op.2.2.1 nf.model nf.boundary⟩⟩⟩⟩
+      obtain ⟨_,original⟩ := TransferInputs.withNoteCalls parents.down ports ok.2.1 valid
+      exact children.install (note := note) move.down place.words apart.down valid original⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
 set_option maxHeartbeats 3000000 in
@@ -398,17 +391,18 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | true => sw
     | false => mw
   let fieldIndices : Bool → RecoveryBlake2.PortIndex := fun _ => ports
-  let some _ := FixedLookup.fieldPlacement? fixedWindows windowFields fieldIndices tuned (calls++chordCalls)
+  let some products := FixedLookup.fieldPlacement? fixedWindows windowFields fieldIndices tuned (calls++chordCalls)
     | throw (IO.userError "incorrect fixed-window field operand or physical return")
   let network : PointFrame.AdditionNetwork C := ⟨groups,addresses,_,placement.down⟩
-  let some _ := FixedLookup.PrivateChildren.load? topMembers windowFields ports privateUses place.down
+  let some points := FixedLookup.PrivateChildren.load? topMembers windowFields ports privateUses place.down
     | throw (IO.userError "missing private curve-check products or square ports")
   let some sums := VariableBase.GLV.sums? glv network
     | throw (IO.userError "incorrect placement or returns for the GLV additions")
-  unless sums.checkArgs do throw (IO.userError "incorrect GLV addition operands")
-  let some _ := VariableBase.GLV.loops? glv mw place.down
+  let some args := (if h : sums.checkArgs then some (PLift.up h) else none)
+    | throw (IO.userError "incorrect GLV addition operands")
+  let some loops := VariableBase.GLV.loops? glv mw place.down
     | throw (IO.userError "incorrect double-add schedules, embedded squares or physical GLV loop wiring")
-  let some _ := VariableBase.GLV.Products.load? glv windowFields place.down
+  let some factors := VariableBase.GLV.Products.load? glv windowFields place.down
     | throw (IO.userError "incorrect field invocations in the GLV table or correction")
   IO.println "Certified all four fixed-base parent frame programs for every 255-bit scalar."
   IO.println s!"Certified {fixedCount} fixed-base scalar multiplications across all four Orchard bases ({4*FixedLookup.count width} windows)."
@@ -523,6 +517,9 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "missing note commitment coordinates")
   let prf : TransferPrf.Groups C :=
     ⟨comp.group,baseRed.group,scalarRed.group,comp.defn,baseRed.defn,scalarRed.defn⟩
-  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix nullifiers
-  IO.println "Certified the transaction, key, note, balance, path, expansion and Poseidon frames on one packed witness."
+  let fixed : FixedBases C ports := ⟨params,paramCert,fixedBatch,windowChildren,fixedWindows,windowFields,products⟩
+  let children : ChildPlan topMembers ports :=
+    ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,nullifiers⟩
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children
+  IO.println "Certified the transaction, key, note, balance, path, expansion, curve and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩

@@ -89,8 +89,8 @@ theorem transferHashesComplete {C} (c : Certificate C) {s t} (valid : RecoveryJo
 
 /-- A single packed assignment contains the original transfer, its public
 prefix, the root and note calls, both paths, all key and note expansions
-and both nullifier permutations.
-The remaining arithmetic and curve children still need to be installed. -/
+and the permutation and scalar multiplication batches. This does not yet
+cover every frame invocation and copy lane. -/
 theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit.opens parameters s t) :
     ∃ (W : Witness C.numWords) (p : OpeningPlan C c.root.groups),
       C.toInstance.PublicHolds (Public.packFor c.publicSize s.encode) W ∧
@@ -98,13 +98,13 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
       Tuned.Root c.root.groups c.root.root.copies 1024 s t W ∧
       p.Installed c.root.root.copies s t W ∧
       Path.Wired c.root.groups.path p.hash p.ports p.constants W ∧
-      p.Hashes c.family s t W ∧ p.nullifiers.Installed t W := by
+      p.Hashes c.family s t W ∧ p.children.Installed valid.1 W := by
   obtain ⟨a⟩ := c.opening
-  obtain ⟨W,installed,permutations⟩ := a.build valid.1
+  obtain ⟨W,installed,children⟩ := a.build valid.1
   have root := Tuned.rootOfOpening a.extra installed
   have frames := installed.1.rest
   exact ⟨W,a.plan,frames.publicBytes,root.decoded,root,installed,
     a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
-    transferHashesComplete c valid installed,permutations⟩
+    transferHashesComplete c valid installed,children⟩
 
 end Ironwood.Recovery

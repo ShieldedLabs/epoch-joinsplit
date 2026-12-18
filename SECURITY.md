@@ -18,7 +18,9 @@ The packer and its correspondence to the certified export are trusted.
 
 Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
 for the transaction, keys, notes, expansions, balance, paths and both
-Poseidon permutations with their arithmetic children. The five
+Poseidon permutations with their arithmetic children. It also places
+the fixed-base, variable-base and private point batches on that assignment.
+Some caller connections and the final blinding additions remain open. The five
 Sinsemilla chains share its caller inputs and result pins. Their internal
 witnesses still require physical placement.
 Constructing a single satisfying packed witness for every valid opening

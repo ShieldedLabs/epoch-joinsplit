@@ -108,23 +108,4 @@ theorem ScalarBatch.install {C params width ix pos} (b : ScalarBatch C params wi
   exact ⟨W,pubOK,fun j => (b.use j).place (localProgram j).choose_spec
     (unchanged _ (b.use j).parent.member _ (b.use j).parentActive (b.apart · j)) (read j),keep⟩
 
-def ScalarBatch.ontoOpening? {C params width scalarIndex pos} (b : ScalarBatch C params width scalarIndex)
-    (parameters : ParameterCheck.check params width pos) (hw : width=4 ∨ width=8)
-    (m : Members C) {hash ports constants} {path : Path.CertifiedPaths C m.groups hash ports constants}
-    {prf} {note : GroupMember C} {nd kd cm l ix slots idx}
-    (motion : OpeningMotion path prf note.group nd kd cm l ix slots idx) :
-    Option (PLift (∀ {s t old}, RecoveryJoinSplit.transferRules RecoveryJoinSplit.Orchard.parameters s t →
-      OpeningWitness path prf note.group nd kd cm l ix slots idx s t old →
-      ∃ W, OpeningWitness path prf note.group nd kd cm l ix slots idx s t W ∧ (∀ j, (b.use j).Placed W) ∧
-      ∀ g∈C.groups.toList, ∀ i<g.invocations, (∀ j, (b.use j).frame.member.group.wordBase≠g.wordBase) →
-        ∀ k≤64*g.body.usedWords, g.pinVal W i k=g.pinVal old i k)) := do
-  if h : checkWords C.numWords C.publicWords C.groups.toList ∧
-      (∀ j, ∀ g∈openingGroups path prf note.group, (b.use j).frame.member.group.wordBase≠g.wordBase) then
-    return ⟨by
-      intro s t old valid prior
-      obtain ⟨W,pub,ready,keep⟩ := b.install parameters hw old prior.1.rest.publicBytes h.1
-      have now := motion valid prior pub (fun g hg i hi => keep g (openingMember m path prf note hg) i hi (fun j e => h.2 j g hg (congrArg Prod.fst e)))
-      exact ⟨W,now,ready,fun g gm i hi miss => keep g gm i hi (fun j e => miss j (congrArg Prod.fst e))⟩⟩
-  else none
-
 end Ironwood.R1CS.Circuit.JoinSplit.FixedLookup
