@@ -215,14 +215,16 @@ mod tests {
             .collect();
         let x: Vec<_> = (0..14).map(|i| F128::new(i + 3, 11 * i)).collect();
         let lanes = std::array::from_fn(|i| F128::basis(i));
-        let mut columns = std::array::from_fn(|_| PhaseBuffer::zeroed_field(n / 2));
-        for (j, col) in columns.iter_mut().enumerate() {
-            for (i, word) in F128::words_mut(col)[..live].iter_mut().enumerate() {
-                *word = (3 * i as u64 + j as u64).wrapping_mul(0x9e3779b97f4a7c15);
+        let packets = || {
+            let mut columns = std::array::from_fn(|_| PhaseBuffer::zeroed_field(n / 2));
+            for (j, col) in columns.iter_mut().enumerate() {
+                for (i, word) in F128::words_mut(col)[..live].iter_mut().enumerate() {
+                    *word = (3 * i as u64 + j as u64).wrapping_mul(0x9e3779b97f4a7c15);
+                }
             }
-        }
-        let packets = PacketColumns { columns, live };
-        let [mut a, mut b, mut c] = packets
+            PacketColumns { columns, live }
+        };
+        let [mut a, mut b, mut c] = packets()
             .words()
             .map(|words| words.iter().map(|&w| F128::new(w, 0)).collect::<Vec<_>>());
         let initial = eq_table(&y)
@@ -267,10 +269,7 @@ mod tests {
             });
         assert_eq!(replay, expected);
         for workers in [1, 4] {
-            let input = PacketColumns {
-                columns: packets.columns.clone(),
-                live,
-            };
+            let input = packets();
             let pool = rayon::ThreadPoolBuilder::new()
                 .num_threads(workers)
                 .build()

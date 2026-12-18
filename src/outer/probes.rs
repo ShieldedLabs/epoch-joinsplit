@@ -3,7 +3,7 @@ use super::{Stage, exchange::Exchange};
 pub(super) use crate::field::dot;
 use crate::{
     F128,
-    eq::{boolean_to_0inf_coords, eq_table, eval_even_odd_monomial},
+    eq::{eq_table, eval_even_odd},
     field::UnredAcc,
     sumcheck::fold_layer_in_place,
 };
@@ -135,18 +135,8 @@ pub(super) fn endpoints(word: &[F128], points: &[Vec<F128>]) -> Vec<F128> {
     points
         .par_iter()
         .map(|p| {
-            if let Some((scale, coords)) = boolean_to_0inf_coords(p) {
-                let (u, v) = eval_even_odd_monomial(word, &coords, true);
-                [u.mul(scale), v.mul(scale)]
-            } else {
-                // Boolean coordinates are valid draws, including 1.
-                let mut a = [UnredAcc::default(); 2];
-                for (v, w) in word.chunks_exact(2).zip(eq_table(p)) {
-                    a[0].mac(v[0], w);
-                    a[1].mac(v[1], w);
-                }
-                a.map(UnredAcc::reduce)
-            }
+            let (even, odd) = eval_even_odd(word, p, true, eq_table);
+            [even, odd]
         })
         .collect::<Vec<_>>()
         .into_flattened()

@@ -10,16 +10,15 @@ set_option maxHeartbeats 1100000
 set_option maxRecDepth 5400
 
 def Checked (allowed : Range) (uses : ColumnUses) :=
-  ∀ slot ∈ uses.slots.val, ∃ p ids,
-    uses.walk.programs.val[slot.program.val]? = some p ∧
-    uses.index.by_program.val[slot.program.val]? = some ids ∧
-    Checks allowed slot p.whole.val uses.unit uses.walk.batches.val ids.val
+  ∀ slot ∈ uses.slots.val, ∃ ids,
+    uses.by_program.val[slot.program.val]? = some ids ∧
+    Checks allowed slot uses.unit uses.batches.val ids.val
 
 def slotSum (uses : ColumnUses) (g : Weight) (slot : ColumnSlot) :=
-  match uses.walk.programs.val[slot.program.val]?, uses.index.by_program.val[slot.program.val]? with
-  | some p, some ids =>
-    (ids.val.map (costs g slot p.whole.val uses.unit uses.walk.batches.val)).sum
-  | _,_ => 0
+  match uses.by_program.val[slot.program.val]? with
+  | some ids =>
+    (ids.val.map (costs g slot uses.unit uses.batches.val)).sum
+  | none => 0
 
 def total (uses : ColumnUses) (g : Weight) :=
   (uses.slots.val.map (slotSum uses g)).sum
@@ -40,24 +39,21 @@ theorem fold (act : Action f step R allowed g) {uses : ColumnUses} (checked : Ch
     split
     · step as ⟨slot,hslot⟩
       have lt : i.val < uses.slots.val.length := by scalar_tac
-      obtain ⟨p,ids,hp,hids,all⟩ := checked slot (hslot ▸ List.getElem_mem lt)
-      obtain ⟨sp,eq⟩ := List.getElem?_eq_some_iff.mp hp
+      obtain ⟨ids,hids,all⟩ := checked slot (hslot ▸ List.getElem_mem lt)
       obtain ⟨si,ei⟩ := List.getElem?_eq_some_iff.mp hids
       have ix := extend slot.program
       simp only [lift,bind_ok]
-      step as ⟨prog,hprog⟩
       step as ⟨batchIds,hbatch⟩
-      have same : prog = p := by simpa only [hprog,ix] using eq
       have list : batchIds = ids := by simpa only [hbatch,ix] using ei
-      rw [same,list]
-      apply spec_bind (batches act slot p.whole uses.unit _ ids all data)
+      rw [list]
+      apply spec_bind (batches act slot uses.unit _ ids all data)
       intro u hu
       step as ⟨j,hj⟩
       refine ⟨by scalar_tac,?_,by scalar_tac⟩
       rw [hj,List.take_add_one,List.getElem?_eq_getElem lt,← hslot]
       simp only [Option.toList_some,List.map_append,List.map_cons,List.map_nil,List.sum_append,
         List.sum_singleton]
-      simpa only [slotSum,hp,hids] using hu
+      simpa only [slotSum,hids] using hu
     · rw [spec_ok]
       rw [show i.val = uses.slots.val.length by scalar_tac,List.take_length] at data
       exact data

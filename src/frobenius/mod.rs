@@ -64,16 +64,21 @@ thread_local! {
         std::cell::RefCell::new(Box::new([[F128::ZERO; 256]; 16]));
 }
 
-const NUM_SHARED_CHANNELS: usize = 42;
+// Four channels also receive whole and low-half terms from the frame matrices.
+// Rare copy shapes share the 128 coordinate vectors of the packed word.
+const BIT_BASE: usize = 4;
+const SHAPE_BASE: usize = BIT_BASE + 128;
 
-// Each width enumerates source groups first, then destination groups.
-// There are 2 × 1 whole-word shapes, 4 × 2 half words and 8 × 4 quarters.
 fn channel_profile(circuit: &CircuitLayout, weights: &[F128; 64], channel: usize) -> [F128; 128] {
     let [src, dst, len] = match channel {
         0..=1 => [64 * channel, 0, 64],
-        2..=9 => [32 * ((channel - 2) / 2), 32 * ((channel - 2) % 2), 32],
-        10..=41 => [16 * ((channel - 10) / 4), 16 * ((channel - 10) % 4), 16],
-        _ => circuit.extra_copy_shapes[channel - NUM_SHARED_CHANNELS].map(usize::from),
+        2..=3 => [64 * (channel - 2), 0, 32],
+        BIT_BASE..SHAPE_BASE => {
+            let mut unit = [F128::ZERO; 128];
+            unit[channel - BIT_BASE] = F128::ONE;
+            return unit;
+        }
+        _ => circuit.extra_copy_shapes[channel - SHAPE_BASE].map(usize::from),
     };
     let mut profile = [F128::ZERO; 128];
     profile[src..src + len].copy_from_slice(&weights[dst..dst + len]);
@@ -83,44 +88,20 @@ fn channel_profile(circuit: &CircuitLayout, weights: &[F128; 64], channel: usize
 type Tile = (usize, [F128; 128]);
 const EMPTY_TILE: Tile = (0, [F128::ZERO; 128]);
 
-struct CopyDecomposition {
-    pub channels: Vec<ChannelAccum>,
-    pub d_pin0: F128,
-    pub sparse_tiles: Vec<PhaseBuffer<Tile>>,
-}
-
 fn decompose_copy_ports(
     circuit: &CircuitLayout,
     func: &PublicFunctional,
     ctx: &LaneContext,
-) -> CopyDecomposition {
+) -> (Vec<ChannelAccum>, F128) {
     let weights = eq_table_scaled(&func.port_point, func.delta);
     let mut channels = Vec::new();
     channels.resize_with(
-        NUM_SHARED_CHANNELS + circuit.extra_copy_shapes.len(),
+        SHAPE_BASE + circuit.extra_copy_shapes.len(),
         ChannelAccum::default,
     );
     for ch in &mut channels[..2] {
         ch.entries.reserve_exact(circuit.whole_ports * 2 + 1024);
     }
-    // The zero index denotes an unseen word. Tile zero holds the public unit.
-    const BLOCK: usize = 256;
-    let mut index = PhaseBuffer::filled(circuit.num_words() / 2, 0u32);
-    let mut sparse_tiles = vec![PhaseBuffer::filled(BLOCK, EMPTY_TILE)];
-    let mut used = 1;
-    let mut add_bit = |m: usize, src: usize, value| {
-        if index[m] == 0 {
-            if used % BLOCK == 0 {
-                sparse_tiles.push(PhaseBuffer::filled(BLOCK, EMPTY_TILE));
-            }
-            index[m] = used as u32;
-            sparse_tiles[used / BLOCK][used % BLOCK].0 = m;
-            used += 1;
-        }
-        let i = index[m] as usize;
-        let bit = &mut sparse_tiles[i / BLOCK][i % BLOCK].1[src];
-        *bit = bit.xor(value);
-    };
     let mut unit = UnredAcc::default();
     for (port, weight) in circuit.ports.iter().zip(weights) {
         if port.const_mask != 0 {
@@ -134,41 +115,18 @@ fn decompose_copy_ports(
             let w = run.word as usize;
             let m = w / 2;
             if let Some(id) = run.shared_shape {
-                channels[NUM_SHARED_CHANNELS + usize::from(id.get()) - 1].add(m, weight);
+                channels[SHAPE_BASE + usize::from(id.get()) - 1].add(m, weight);
                 continue;
             }
-            let mut src = 64 * (w % 2) + run.src_bit as usize;
-            let mut dst = run.dst_lane as usize;
-            let end = dst + run.len as usize;
-            while dst < end {
-                // Use the widest aligned channel. A 48-bit run can use 32 and 16.
-                let len = if end - dst == 64 {
-                    channels[w % 2].add(m, weight);
-                    64
-                } else if end - dst >= 32 && (src | dst) % 32 == 0 {
-                    channels[2 + 2 * (src / 32) + dst / 32].add(m, weight);
-                    32
-                } else if end - dst >= 16 && (src | dst) % 16 == 0 {
-                    channels[10 + 4 * (src / 16) + dst / 16].add(m, weight);
-                    16
-                } else {
-                    add_bit(m, src, weight.mul(func.lane_weights[dst]));
-                    1
-                };
-                src += len;
-                dst += len;
+            // A single-bit channel already includes the destination lane weight.
+            let src = 64 * (w % 2) + run.src_bit as usize;
+            let dst = run.dst_lane as usize;
+            for i in 0..usize::from(run.len) {
+                channels[BIT_BASE + src + i].add(m, weight.mul(func.lane_weights[dst + i]));
             }
         }
     }
-    sparse_tiles
-        .last_mut()
-        .unwrap()
-        .truncate((used - 1) % BLOCK + 1);
-    CopyDecomposition {
-        channels,
-        d_pin0: unit.reduce(),
-        sparse_tiles,
-    }
+    (channels, unit.reduce())
 }
 
 struct FactoredGroupPrep {
@@ -207,16 +165,11 @@ pub(crate) fn prepare_frobenius(
     func: &PublicFunctional,
 ) -> ([F128; 128], PreparedFrobenius) {
     let lane_ctx = LaneContext::new(func);
-    let copy = decompose_copy_ports(circuit, func, &lane_ctx);
+    let (mut ch_accums, mut d_pin0) = decompose_copy_ports(circuit, func, &lane_ctx);
     let ft = FrobTables::global();
     let n128 = circuit.num_words() / 2;
     assert_eq!(func.pkt_point.len(), circuit.packet_log as usize);
     assert_eq!(func.port_point.len(), circuit.port_log as usize);
-    let CopyDecomposition {
-        channels: mut ch_accums,
-        mut d_pin0,
-        mut sparse_tiles,
-    } = copy;
 
     let mut h_global = [F128::ZERO; 128];
     let mut factored_groups = Vec::new();
@@ -283,7 +236,7 @@ pub(crate) fn prepare_frobenius(
             }
             for &(word, scale) in &prof.lo32_words {
                 let w = offset + word;
-                ch_accums[2 + 4 * (w & 1)].add(w >> 1, af.mul(scale));
+                ch_accums[2 + (w & 1)].add(w >> 1, af.mul(scale));
             }
         }
         if tiles.is_empty() {
@@ -302,7 +255,7 @@ pub(crate) fn prepare_frobenius(
         }
     }
 
-    sparse_tiles[0][0].1[0] = d_pin0;
+    ch_accums[BIT_BASE].add(0, d_pin0);
 
     let prepared: Vec<_> = ch_accums
         .into_par_iter()
@@ -338,28 +291,6 @@ pub(crate) fn prepare_frobenius(
         })
         .collect();
 
-    // Convert each copy tile in place, then move it into the retained part.
-    let transpose = |tiles: &mut [(usize, [F128; 128])]| {
-        let mut acc = [UnredAcc::default(); 128];
-        for (m, tile) in tiles {
-            *tile = ft.dual_bit_columns(tile);
-            let word = witness.pair(*m);
-            if word != F128::ZERO {
-                for (sum, &h) in acc.iter_mut().zip(tile.iter()) {
-                    sum.mac(word, h);
-                }
-            }
-        }
-        acc.map(|a| a.reduce())
-    };
-    let sparse = sparse_tiles
-        .par_iter_mut()
-        .map(|block| transpose(block))
-        .reduce_with(xor_columns);
-    if let Some(sums) = sparse {
-        h_global = xor_columns(h_global, sums);
-    }
-    h_tiles.extend(sparse_tiles);
     (
         trace_coordinates(&h_global),
         PreparedFrobenius {

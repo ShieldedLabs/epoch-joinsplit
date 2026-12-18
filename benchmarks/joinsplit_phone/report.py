@@ -39,6 +39,7 @@ def read(path):
 def summaries(directory):
     ids = set()
     reference = None
+    kernel = None
     for workers in WORKERS:
         samples = []
         for block in BLOCKS:
@@ -51,13 +52,15 @@ def summaries(directory):
             device = tuple(data[k] for k in ("os", "model", "logical_cpus"))
             if reference is None:
                 reference = device
+                kernel = series["kernel"]
             if not (
                 device == reference
                 and series["workers"] == data["workers"] == workers
                 and data["run_id"] not in ids
                 and data["case"] == "epoch@1"
                 and series["case"] == "epoch"
-                and series["kernel"] == "recovery.iwk"
+                and series["kernel"] == kernel
+                and kernel in ("recovery.iwk", "recovery.bin")
                 and series["blowups"] == [16, 64, 1024]
                 and sample["sample"] == 1
                 and 0

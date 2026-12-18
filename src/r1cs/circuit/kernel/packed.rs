@@ -1,0 +1,286 @@
+//! Deployment image of the pinned Recovery circuit. The source identity
+//! stays in the transcript. Authenticate the image before interpreting it.
+use super::*;
+use crate::r1cs::stored_matrix::Side;
+use bincode::Options;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+const SOURCE: &str = include_str!("../../../../fixtures/recovery/kernel.blake3");
+const PIN: &str = include_str!("../../../../fixtures/recovery/packed.blake3");
+
+#[derive(Serialize, Deserialize)]
+struct Image<T> {
+    source: [u8; 32],
+    public_words: usize,
+    word_log: u32,
+    packet_log: u32,
+    port_log: u32,
+    whole_ports: usize,
+    run_ports: usize,
+    scalar_copy_eq: usize,
+    group_of_chip: Vec<Option<usize>>,
+    groups: Vec<ChipGroup>,
+    nodes: Invocations,
+    wiring: T,
+    templates: Vec<T>,
+    chips: Vec<(String, usize, T)>,
+}
+
+fn codec() -> impl Options {
+    bincode::DefaultOptions::new().with_fixint_encoding()
+}
+
+fn encode<T: Serialize>(value: T) -> Vec<u8> {
+    lz4_flex::compress_prepend_size(&codec().serialize(&value).unwrap())
+}
+
+fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    let (len, data) = lz4_flex::block::uncompressed_size(bytes).map_err(|e| e.to_string())?;
+    if len > 32 << 20 {
+        return Err("oversized circuit block".into());
+    }
+    // Release large temporary blocks promptly instead of retaining their pages in worker heaps.
+    let mut raw = crate::phase_buffer::PhaseBuffer::filled(len, 0u8);
+    let n = lz4_flex::decompress_into(data, &mut raw).map_err(|e| e.to_string())?;
+    if n != len {
+        return Err("wrong circuit block length".into());
+    }
+    codec().deserialize(&raw).map_err(|e| e.to_string())
+}
+
+impl KernelCircuit {
+    /// Offline only. The reference loader checked that resolving the
+    /// frame-relative programs reproduces every exported copy port.
+    pub fn pack_recovery(self) -> Result<Vec<u8>, String> {
+        let c = self.layout;
+        if blake3::Hash::from_bytes(self.digest).to_hex().as_str() != SOURCE.trim()
+            || c.ports.walk.is_none()
+        {
+            return Err("expected pinned Recovery circuit and relocatable copy wiring".into());
+        }
+        let blocks = c
+            .defs
+            .into_par_iter()
+            .map(|d| {
+                let template = encode((
+                    (d.used_words, d.word_stride_log, d.packet_log),
+                    d.local_a.compiled(),
+                    d.local_c.compiled(),
+                    d.program.as_ref(),
+                ));
+                (d.name, template, encode(d.local_b.compiled()))
+            })
+            .collect::<Vec<_>>();
+        let mut templates = Vec::new();
+        let mut chips = Vec::new();
+        for (name, template, b) in blocks {
+            let index = templates
+                .iter()
+                .position(|t| *t == template)
+                .unwrap_or_else(|| {
+                    templates.push(template);
+                    templates.len() - 1
+                });
+            chips.push((name, index, b));
+        }
+        let image = Image {
+            source: self.digest,
+            public_words: c.public_words,
+            word_log: c.word_log,
+            packet_log: c.packet_log,
+            port_log: c.port_log,
+            whole_ports: c.whole_ports,
+            run_ports: c.run_ports,
+            scalar_copy_eq: c.scalar_copy_eq,
+            group_of_chip: c.group_of_chip,
+            groups: c.groups,
+            nodes: c.nodes,
+            wiring: encode((c.ports.walk.unwrap(), c.ports.patterns, c.extra_copy_shapes)),
+            templates,
+            chips,
+        };
+        let bytes = codec().serialize(&image).map_err(|e| e.to_string())?;
+        authenticate(&bytes)?;
+        Ok(bytes)
+    }
+
+    /// Load only the reviewed deployment image. Its bytes must match the
+    /// compiled-in pin before decoding any lengths or indexing any tables.
+    pub fn load_recovery(path: impl AsRef<Path>) -> Result<Self, String> {
+        let file = fs::File::open(path).map_err(|e| e.to_string())?;
+        let len = file.metadata().map_err(|e| e.to_string())?.len();
+        if len > 64 << 20 {
+            return Err("oversized Recovery image".into());
+        }
+        let mut bytes = Vec::with_capacity(len as usize + 1);
+        file.take(len + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        Self::from_packed(&bytes)
+    }
+
+    fn from_packed(bytes: &[u8]) -> Result<Self, String> {
+        authenticate(bytes)?;
+        let image: Image<&[u8]> = codec().deserialize(bytes).map_err(|e| e.to_string())?;
+        if blake3::Hash::from_bytes(image.source).to_hex().as_str() != SOURCE.trim() {
+            return Err("stale Recovery image".into());
+        }
+        image.compile()
+    }
+}
+
+fn authenticate(bytes: &[u8]) -> Result<(), String> {
+    let hash = blake3::Hasher::new().update_rayon(bytes).finalize();
+    if hash.to_hex().as_str() != PIN.trim() {
+        return Err(format!("Recovery deployment digest mismatch ({hash})"));
+    }
+    Ok(())
+}
+
+type Wiring = (
+    crate::r1cs::copy_walk::CopyWalk,
+    Vec<Box<[super::super::RunShape]>>,
+    Vec<[u8; 3]>,
+);
+type Template = ((usize, u32, u32), Side, Side, FrameProgram);
+
+impl Image<&[u8]> {
+    fn compile(self) -> Result<KernelCircuit, String> {
+        // Build the column index while the worker pool expands the chip programs.
+        let wiring = || {
+            let (mut walk, patterns, extra): Wiring = decode(self.wiring)?;
+            walk.build_columns(&patterns);
+            Ok::<_, String>((PortTable::generated(walk, patterns), extra))
+        };
+        let templates = || {
+            self.templates
+                .par_iter()
+                .map(|block| {
+                    let (dimensions, a, c, program): Template = decode(block)?;
+                    Ok((
+                        dimensions,
+                        StoredCsr::from_side(a),
+                        StoredCsr::from_side(c),
+                        Arc::new(program),
+                    ))
+                })
+                .collect::<Result<Vec<_>, String>>()
+        };
+        let sides = || {
+            self.chips
+                .par_iter()
+                .map(|(_, _, block)| decode(block).map(StoredCsr::from_side))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let (ports, (templates, sides)) = rayon::join(wiring, || rayon::join(templates, sides));
+        let (ports, extra_copy_shapes) = ports?;
+        let templates = templates?;
+        let defs = self
+            .chips
+            .into_iter()
+            .zip(sides?)
+            .map(|((name, i, _), b)| {
+                let (dimensions, a, c, program) = templates[i].clone();
+                ChipDef::new(name, dimensions, [a, b, c], program)
+            })
+            .collect();
+        let layout = CircuitLayout {
+            public_words: self.public_words,
+            word_log: self.word_log,
+            packet_log: self.packet_log,
+            port_log: self.port_log,
+            whole_ports: self.whole_ports,
+            run_ports: self.run_ports,
+            scalar_copy_eq: self.scalar_copy_eq,
+            group_of_chip: self.group_of_chip,
+            groups: self.groups,
+            nodes: self.nodes,
+            defs,
+            ports,
+            extra_copy_shapes,
+        };
+        Ok(KernelCircuit {
+            digest: self.source,
+            layout,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::r1cs::WitnessGenerator;
+
+    #[test]
+    #[ignore = "run ./check prepare first"]
+    fn packed_matches_export() -> Result<(), String> {
+        let raw = KernelCircuit::load("circuits/recovery.iwk")?;
+        let packed = KernelCircuit::load_recovery("circuits/recovery.bin")?;
+        assert_eq!(packed.digest(), raw.digest());
+        let (a, b) = (raw.layout(), packed.layout());
+        assert_eq!(a.defs.len(), b.defs.len());
+        assert_eq!(
+            codec().serialize(&a.nodes).unwrap(),
+            codec().serialize(&b.nodes).unwrap()
+        );
+        assert_eq!(
+            codec().serialize(&a.groups).unwrap(),
+            codec().serialize(&b.groups).unwrap()
+        );
+        assert_eq!(a.group_of_chip, b.group_of_chip);
+        assert_eq!(a.extra_copy_shapes, b.extra_copy_shapes);
+        for (x, y) in a.defs.iter().zip(&b.defs) {
+            assert_eq!(x.name, y.name);
+            for (left, right) in [
+                (&x.local_a, &y.local_a),
+                (&x.local_b, &y.local_b),
+                (&x.local_c, &y.local_c),
+            ] {
+                assert!(
+                    left.decode() == right.decode(),
+                    "matrix mismatch in {}",
+                    x.name
+                );
+            }
+            assert!(
+                codec().serialize(&*x.program).unwrap() == codec().serialize(&*y.program).unwrap(),
+                "witness program mismatch in {}",
+                x.name
+            );
+        }
+        let run = |r: BitRun| (r.shared_shape, r.word, r.src_bit, r.dst_lane, r.len);
+        assert_eq!(a.ports.iter().len(), b.ports.iter().len());
+        for (x, y) in a.ports.iter().zip(b.ports.iter()) {
+            assert_eq!(x.const_mask, y.const_mask);
+            assert_eq!(x.words, y.words);
+            assert!(x.runs.iter().map(run).eq(y.runs.iter().map(run)));
+        }
+        let public = crate::recovery::parse_public_words(include_bytes!(
+            "../../../../fixtures/recovery/public.bin"
+        ))?;
+        let private = include_bytes!("../../../../fixtures/recovery/private.bin");
+        let mut reference = vec![0; a.num_words()];
+        let mut actual = vec![0; b.num_words()];
+        raw.fill(&public, private, &mut reference)?;
+        packed.fill(&public, private, &mut actual)?;
+        assert!(reference == actual);
+        let mut bytes = raw.pack_recovery()?;
+        assert!(bytes == fs::read("circuits/recovery.bin").unwrap());
+        assert!(KernelCircuit::from_packed(&bytes[..bytes.len() - 1]).is_err());
+        bytes[0] ^= 1;
+        assert!(KernelCircuit::from_packed(&bytes).is_err());
+        bytes[0] ^= 1;
+        bytes.push(0);
+        assert!(KernelCircuit::from_packed(&bytes).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn refuses_unpinned_circuits() {
+        let other = KernelCircuit::load("tests/fixtures/batch.iwk").unwrap();
+        assert!(other.pack_recovery().is_err());
+        assert!(KernelCircuit::from_packed(&[]).is_err());
+    }
+}

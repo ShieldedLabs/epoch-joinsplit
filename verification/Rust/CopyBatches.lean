@@ -13,15 +13,15 @@ abbrev Weight := ℕ → ℕ → F128
 abbrev Range := ℕ → ℕ → Prop
 abbrev Visit (T S : Type) := core.ops.function.Fn S (T × Usize × Usize) T
 
-def Checks (allowed : Range) (slot : ColumnSlot) (whole : ℕ) (unit : Bool)
+def Checks (allowed : Range) (slot : ColumnSlot) (unit : Bool)
     (batches : List Batch) (ids : List U32) : Prop :=
-  ∀ id ∈ ids, ∃ b, batches[id.val]? = some b ∧ Valid slot whole unit b ∧
-    allowed (port slot whole b) (word slot unit b)
+  ∀ id ∈ ids, ∃ b, batches[id.val]? = some b ∧ Valid slot unit b ∧
+    allowed (port slot b) (word slot unit b)
 
-def costs (g : Weight) (slot : ColumnSlot) (whole : ℕ) (unit : Bool)
+def costs (g : Weight) (slot : ColumnSlot) (unit : Bool)
     (batches : List Batch) (id : U32) :=
   match batches[id.val]? with
-  | some b => g (port slot whole b) (word slot unit b)
+  | some b => g (port slot b) (word slot unit b)
   | none => 0
 
 variable {T S : Type} {allowed : Range} {g : Weight} {R : T → F128 → Prop}
@@ -31,13 +31,13 @@ def Action (f : Visit T S) (step : S) (R : T → F128 → Prop) (allowed : Range
   ∀ (p m : Usize), allowed p.val m.val → ∀ t z, R t z →
     f.call step (t,p,m) ⦃ r => R r (z + g p.val m.val) ⦄
 
-theorem batches (act : Action f step R allowed g) (slot : ColumnSlot) (whole : Usize)
-    (unit : Bool) (v : alloc.vec.Vec Batch) (ids : alloc.vec.Vec U32)
-    (checked : Checks allowed slot whole.val unit v.val ids.val)
+theorem batches (act : Action f step R allowed g) (slot : ColumnSlot)
+    (unit : Bool) (v : Slice Batch) (ids : alloc.vec.Vec U32)
+    (checked : Checks allowed slot unit v.val ids.val)
     {init : T} {z : F128} (start : R init z) :
-    ColumnUses.fold_loop0_loop0 f v unit init step slot.program slot.op slot.address whole ids 0#usize
-      ⦃ t => R t (z + (ids.val.map (costs g slot whole.val unit v.val)).sum) ⦄ := by
-  let cost := costs g slot whole.val unit v.val
+    ColumnUses.fold_loop0_loop0 f v unit init step slot.program slot.op slot.address ids 0#usize
+      ⦃ t => R t (z + (ids.val.map (costs g slot unit v.val)).sum) ⦄ := by
+  let cost := costs g slot unit v.val
   unfold ColumnUses.fold_loop0_loop0
   apply loop.spec_decr_nat (fun s => ids.val.length - s.2.val)
     (fun s => s.2.val ≤ ids.val.length ∧
@@ -56,7 +56,7 @@ theorem batches (act : Action f step R allowed g) (slot : ColumnSlot) (whole : U
       have same : t = b := by simpa only [ht,ix] using eq
       clear ht
       subst t
-      apply spec_bind (location slot whole unit b valid)
+      apply spec_bind (location slot unit b valid)
       rintro ⟨p,m⟩ ⟨hp,hm⟩
       dsimp only at hp hm
       apply spec_bind (act p m (by rw [hp,hm]; exact bounds) a _ data)

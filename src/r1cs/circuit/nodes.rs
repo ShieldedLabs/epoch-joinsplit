@@ -2,7 +2,7 @@ use super::Reader;
 
 /// One copy of the exported frame call graph. Child addresses from all
 /// invocations share a single buffer, including the common empty callee list.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Invocations {
     headers: Box<[[u32; 3]]>,
     children: Box<[u32]>,

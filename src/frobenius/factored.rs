@@ -1,35 +1,50 @@
-//! Accumulate repeated frame instances in six-bit buckets and retain the
-//! transposed local profiles for the final word coefficients.
+//! Accumulate repeated frame instances in six-bit buckets. Each batch
+//! shares the same invocation weights across up to four local words.
 use super::Tile;
-use super::algebra::{FrobTables, subset_sum_6b_pairs, tower_poly_mul};
+use super::algebra::{FrobTables, slice_6bit, subset_sum_6b_pairs, tower_poly_mul};
 use crate::field::F128;
-#[cfg(target_arch = "aarch64")]
-use std::arch::aarch64::*;
 
-#[cfg(target_arch = "aarch64")]
-struct FactoredBucketsNeon {
-    b6: Box<[[[uint64x2_t; 4]; 64]; 21]>,
-    b2: [[uint64x2_t; 4]; 4],
-}
+type Batch = [F128; 4];
+const ZERO: Batch = [F128::ZERO; 4];
 
-#[cfg(target_arch = "aarch64")]
-impl FactoredBucketsNeon {
-    fn new() -> Self {
-        let zero = unsafe { vdupq_n_u64(0) };
-        Self {
-            b6: Box::new([[[zero; 4]; 64]; 21]),
-            b2: [[zero; 4]; 4],
-        }
+#[inline(always)]
+fn add(dst: &mut Batch, values: Batch) {
+    for i in 0..4 {
+        dst[i] = dst[i].xor(values[i]);
     }
 }
 
-#[cfg(target_arch = "aarch64")]
 thread_local! {
-    static TLS_FACTORED_BUCKETS: std::cell::RefCell<FactoredBucketsNeon> =
-        std::cell::RefCell::new(FactoredBucketsNeon::new());
+    static BUCKETS: std::cell::RefCell<Box<[[Batch; 64]; 21]>> =
+        std::cell::RefCell::new(Box::new([[ZERO; 64]; 21]));
 }
 
-/// Prepare shared profiles for repeated frame instances.
+// Sum the upper half for each bit, then combine both halves for the next bit.
+// Clear the large buckets as we read them so the next batch can reuse them.
+fn reduce(buckets: &mut [Batch; 64]) -> [Batch; 6] {
+    let mut sums = [ZERO; 6];
+    let mut low = [ZERO; 32];
+    for i in 0..32 {
+        let hi = std::mem::replace(&mut buckets[i + 32], ZERO);
+        low[i] = std::mem::replace(&mut buckets[i], ZERO);
+        add(&mut sums[5], hi);
+        add(&mut low[i], hi);
+    }
+    for bit in (2..5).rev() {
+        let half = 1 << bit;
+        for i in 0..half {
+            let hi = low[i + half];
+            add(&mut sums[bit], hi);
+            add(&mut low[i], hi);
+        }
+    }
+    sums[0] = low[1];
+    sums[1] = low[2];
+    add(&mut sums[0], low[3]);
+    add(&mut sums[1], low[3]);
+    sums
+}
+
 pub(super) fn prepare_factored_slice(
     ft: &FrobTables,
     pair: impl Fn(usize, usize) -> F128,
@@ -37,149 +52,73 @@ pub(super) fn prepare_factored_slice(
     chunk: &mut [Tile],
 ) -> [F128; 128] {
     let mut h_part = [F128::ZERO; 128];
-    // Only the transposed columns are needed after this point. Keep them
-    // in the original tile until the switching challenges are available.
     let mut accumulate = |tile: &mut Tile, sums: &[F128; 128]| {
         tile.1 = ft.dual_bit_columns(&tile.1);
         h_part = super::xor_columns(h_part, tower_poly_mul(sums, &tile.1));
     };
-
-    #[cfg(target_arch = "aarch64")]
-    if alpha.len() >= 24 {
-        let len = chunk.len();
-        let alpha_6b: Vec<_> = alpha
-            .iter()
-            .copied()
-            .map(super::algebra::slice_6bit)
-            .collect();
-        TLS_FACTORED_BUCKETS.with(|cell| {
-            let mut fb = cell.borrow_mut();
-            let zero = unsafe { vdupq_n_u64(0) };
-            let mut idx = 0usize;
-            while idx < len {
-                let cnt = (len - idx).min(4);
-                unsafe {
-                    let FactoredBucketsNeon { b6, b2 } = &mut *fb;
-                    match cnt {
-                        4 => {
-                            let p0 = chunk[idx].0;
-                            let p1 = chunk[idx + 1].0;
-                            let p2 = chunk[idx + 2].0;
-                            let p3 = chunk[idx + 3].0;
-                            for (f, sl) in alpha_6b.iter().enumerate() {
-                                let w0 = pair(f, p0).0;
-                                let w1 = pair(f, p1).0;
-                                let w2 = pair(f, p2).0;
-                                let w3 = pair(f, p3).0;
-                                for c in 0..21 {
-                                    let e =
-                                        b6.get_unchecked_mut(c).get_unchecked_mut(sl[c] as usize);
-                                    e[0] = veorq_u64(e[0], w0);
-                                    e[1] = veorq_u64(e[1], w1);
-                                    e[2] = veorq_u64(e[2], w2);
-                                    e[3] = veorq_u64(e[3], w3);
-                                }
-                                let e21 = b2.get_unchecked_mut((sl[21] & 3) as usize);
-                                e21[0] = veorq_u64(e21[0], w0);
-                                e21[1] = veorq_u64(e21[1], w1);
-                                e21[2] = veorq_u64(e21[2], w2);
-                                e21[3] = veorq_u64(e21[3], w3);
-                            }
-                        }
-                        _ => {
-                            for (f, sl) in alpha_6b.iter().enumerate() {
-                                for sub in 0..cnt {
-                                    let w = pair(f, chunk[idx + sub].0).0;
-                                    for c in 0..21 {
-                                        let e = b6
-                                            .get_unchecked_mut(c)
-                                            .get_unchecked_mut(sl[c] as usize);
-                                        e[sub] = veorq_u64(e[sub], w);
-                                    }
-                                    let e21 = b2.get_unchecked_mut((sl[21] & 3) as usize);
-                                    e21[sub] = veorq_u64(e21[sub], w);
-                                }
-                            }
-                        }
-                    }
-
-                    // Fused single-pass read+clear into L1/register `low32` buffer + SOS butterfly:
-                    let mut s_all = [[F128::ZERO; 128]; 4];
-                    let mut low32 = [[zero; 4]; 32];
-                    for (c, sl_b) in b6.iter_mut().enumerate() {
-                        let mut s5 = [zero; 4];
-                        for v in 0..32 {
-                            let lo = sl_b[v];
-                            let hi = sl_b[32 + v];
-                            sl_b[v] = [zero; 4];
-                            sl_b[32 + v] = [zero; 4];
-                            for u in 0..4 {
-                                s5[u] = veorq_u64(s5[u], hi[u]);
-                                low32[v][u] = veorq_u64(lo[u], hi[u]);
-                            }
-                        }
-                        let mut s4 = [zero; 4];
-                        for v in 0..16 {
-                            let hi = low32[16 + v];
-                            for u in 0..4 {
-                                s4[u] = veorq_u64(s4[u], hi[u]);
-                                low32[v][u] = veorq_u64(low32[v][u], hi[u]);
-                            }
-                        }
-                        let mut s3 = [zero; 4];
-                        for v in 0..8 {
-                            let hi = low32[8 + v];
-                            for u in 0..4 {
-                                s3[u] = veorq_u64(s3[u], hi[u]);
-                                low32[v][u] = veorq_u64(low32[v][u], hi[u]);
-                            }
-                        }
-                        let mut s2 = [zero; 4];
-                        for v in 0..4 {
-                            let hi = low32[4 + v];
-                            for u in 0..4 {
-                                s2[u] = veorq_u64(s2[u], hi[u]);
-                                low32[v][u] = veorq_u64(low32[v][u], hi[u]);
-                            }
-                        }
-                        let v1 = low32[1];
-                        let v2 = low32[2];
-                        let v3 = low32[3];
-
-                        let base_bit = 6 * c;
-                        for u in 0..cnt {
-                            s_all[u][base_bit] = F128(veorq_u64(v1[u], v3[u]));
-                            s_all[u][base_bit + 1] = F128(veorq_u64(v2[u], v3[u]));
-                            s_all[u][base_bit + 2] = F128(s2[u]);
-                            s_all[u][base_bit + 3] = F128(s3[u]);
-                            s_all[u][base_bit + 4] = F128(s4[u]);
-                            s_all[u][base_bit + 5] = F128(s5[u]);
-                        }
-                    }
-
-                    let t1 = b2[1];
-                    let t2 = b2[2];
-                    let t3 = b2[3];
-                    *b2 = [[zero; 4]; 4];
-                    for u in 0..cnt {
-                        s_all[u][126] = F128(veorq_u64(t1[u], t3[u]));
-                        s_all[u][127] = F128(veorq_u64(t2[u], t3[u]));
-                    }
-
-                    for sub in 0..cnt {
-                        accumulate(&mut chunk[idx + sub], &s_all[sub]);
-                    }
-                }
-                idx += cnt;
-            }
-        });
+    if alpha.len() < 24 {
+        for tile in chunk {
+            let sums =
+                subset_sum_6b_pairs(alpha.iter().enumerate().map(|(f, &a)| (a, pair(f, tile.0))));
+            accumulate(tile, &sums);
+        }
         return h_part;
     }
 
-    for tile in chunk {
-        let p = tile.0;
-        let sums = subset_sum_6b_pairs(alpha.iter().enumerate().map(|(f, &a)| (a, pair(f, p))));
-        accumulate(tile, &sums);
-    }
+    let slices: Vec<_> = alpha.iter().copied().map(slice_6bit).collect();
+    BUCKETS.with_borrow_mut(|buckets| {
+        for batch in chunk.chunks_mut(4) {
+            let mut top = [ZERO; 4];
+            for (f, digits) in slices.iter().enumerate() {
+                let words =
+                    std::array::from_fn(|i| batch.get(i).map_or(F128::ZERO, |t| pair(f, t.0)));
+                for (window, &d) in buckets.iter_mut().zip(digits) {
+                    add(&mut window[d as usize], words);
+                }
+                add(&mut top[digits[21] as usize], words);
+            }
+            let mut sums = [[F128::ZERO; 128]; 4];
+            for (c, window) in buckets.iter_mut().enumerate() {
+                for (b, values) in reduce(window).into_iter().enumerate() {
+                    for j in 0..4 {
+                        sums[j][6 * c + b] = values[j];
+                    }
+                }
+            }
+            for (j, tile) in batch.iter_mut().enumerate() {
+                sums[j][126] = top[1][j].xor(top[3][j]);
+                sums[j][127] = top[2][j].xor(top[3][j]);
+                accumulate(tile, &sums[j]);
+            }
+        }
+    });
     h_part
+}
+
+#[test]
+fn batches_and_partial_batches_match_individual_subset_sums() {
+    let ft = FrobTables::global();
+    let value = |x: usize| F128::new((x as u64).wrapping_mul(0x9e3779b97f4a7c15), !(x as u64));
+    let pair = |f, p| value(17 * f + p);
+    for n in [23, 24, 127] {
+        let alpha: Vec<_> = (0..n).map(value).collect();
+        for width in 4..8 {
+            let mut tiles: Vec<_> = (0..width)
+                .map(|p| (p, std::array::from_fn(|i| value(128 * p + i))))
+                .collect();
+            let mut reference = tiles.clone();
+            let mut expected = [F128::ZERO; 128];
+            for (p, columns) in &mut reference {
+                let sums =
+                    subset_sum_6b_pairs(alpha.iter().enumerate().map(|(f, &a)| (a, pair(f, *p))));
+                *columns = ft.dual_bit_columns(columns);
+                expected = super::xor_columns(expected, tower_poly_mul(&sums, columns));
+            }
+            assert_eq!(
+                prepare_factored_slice(ft, pair, &alpha, &mut tiles),
+                expected
+            );
+            assert_eq!(tiles, reference);
+        }
+    }
 }

@@ -10,7 +10,11 @@ public statement and what counts as a valid opening. Given a certificate and
 a satisfying assignment, [the theorem](lean/Proofs/Recovery/Soundness.lean)
 extracts such an opening. The [checker](lean/Proofs/Recovery/Check.lean)
 certifies a concrete layout and compares its encoding with the local circuit
-file. The Rust code checks the [pinned digest](fixtures/recovery/kernel.blake3).
+file. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
+the transcript. The Rust deployment loader checks a [second digest](fixtures/recovery/packed.blake3)
+before decoding the precompiled image and checks the source identity inside it.
+The packer and its correspondence to the certified export are trusted.
+`./check review` reproduces the image and compares the two decoded circuits.
 
 The five local Sinsemilla computations have [completeness proofs](lean/Proofs/Recovery/Completeness.lean).
 Constructing a single satisfying packed witness for every valid opening

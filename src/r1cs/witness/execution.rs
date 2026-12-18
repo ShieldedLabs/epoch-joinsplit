@@ -2,68 +2,30 @@
 //! the callee output, and finally transfers that output to the caller.
 
 use super::{
-    FrameWriter, apart, can_batch4_blake3, copy_bit_span, copy_bus, copy_output, copy_priv_span,
-    deferred::defer_call,
-    eval_fast_affine, eval_form, fill_blake3_compress_4x, fill_blake3_compress_words,
-    fill_blake3_compress_xof_words, get_pin,
+    Destination, Frame, FrameWriter, Gate, apart, eval_form, get_pin,
     hints::{eisenstein_split, point_mul},
-    read_integer, read_limbs, set_pin, write_bus, write_chunk, write_difference, write_integer,
-    write_limbs, write_products, write_sum,
+    read_integer, read_limbs, set_pin, write_chunk, write_integer, write_limbs,
 };
 use crate::r1cs::{bus::read_chunk, circuit::Step, limbs};
 
-impl FrameWriter<'_> {
+impl<'a> FrameWriter<'a> {
     pub(super) fn exec_node(
         &mut self,
-        node_idx: usize,
+        frame: Frame<'a>,
         witness: &mut [u64],
-        w_base: usize,
     ) -> Result<(), String> {
-        let circuit = self.circuit;
-        let node = circuit.nodes.frame(node_idx);
-        let chip = &circuit.defs[node.chip_idx];
+        let Frame {
+            chip,
+            node,
+            base: w_base,
+        } = frame;
         let unit = self.unit;
 
-        if chip.is_blake3 {
-            fill_blake3_compress_words(&mut witness[w_base..w_base + 186]);
-            return Ok(());
-        }
-        if chip.name == "blake3Merkle" && chip.input_bits == 897 && chip.used_words == 191 {
-            super::blake3::fill_merkle(&mut witness[w_base..w_base + 191]);
-            return Ok(());
-        }
-        if chip.is_blake3_xof {
-            fill_blake3_compress_xof_words(&mut witness[w_base..w_base + 190]);
-            return Ok(());
-        }
-        if let Some(blake2) = chip.blake2 {
-            blake2.fill(&mut witness[w_base..w_base + blake2.words()], unit != 0);
-            return Ok(());
-        }
-
-        let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.priv_slots];
+        let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.program.priv_slots];
         let mut st_idx = 0usize;
 
-        let steps = &chip.steps;
-        while st_idx < steps.len() {
-            if let Some(sites) = can_batch4_blake3(chip, &circuit.defs, st_idx) {
-                let bases = sites.map(|site| self.frame(node.child_nodes[site] as usize));
-                for k in 0..4 {
-                    self.bind_inputs(
-                        node_idx,
-                        w_base,
-                        sites[k],
-                        witness,
-                        &mut priv_slots,
-                        bases[k],
-                    )?;
-                }
-                fill_blake3_compress_4x(witness, bases);
-                st_idx += 4;
-                continue;
-            }
-
-            match &chip.steps[st_idx] {
+        while st_idx < chip.program.steps.len() {
+            match &chip.program.steps[st_idx] {
                 Step::LateBegin => {
                     if let Some(end) = self.deferred.late_end(node.chip_idx, w_base, st_idx + 1) {
                         st_idx = end;
@@ -76,12 +38,7 @@ impl FrameWriter<'_> {
                     if bits % 8 != 0 && (bytes[bits / 8] >> (bits % 8)) != 0 {
                         return Err("nonzero padding in private bit string".into());
                     }
-                    copy_priv_span(witness, bytes, 0, w_base, (*out_pin - 1) as usize, bits);
-                }
-                Step::Product { out_pin, a, b } => {
-                    let val =
-                        eval_form(unit, witness, w_base, a) && eval_form(unit, witness, w_base, b);
-                    set_pin(witness, w_base, *out_pin, val);
+                    Destination::new(witness, w_base, *out_pin).private(bytes, 0, bits);
                 }
                 Step::MuxBits { out_pin, bits } => {
                     bits.run(
@@ -94,56 +51,42 @@ impl FrameWriter<'_> {
                     let d = eval_form(unit, witness, w_base, dir);
                     let chosen = if d { y } else { x };
                     if let Some(p0) = chosen.contiguous() {
-                        copy_bit_span(
-                            witness,
+                        Destination::new(witness, w_base, *out_pin).pins(
                             w_base,
-                            (p0 - 1) as usize,
-                            w_base,
-                            (*out_pin - 1) as usize,
-                            chosen.len(),
+                            p0,
+                            chosen.len() as u32,
                         );
                     } else {
-                        write_bus(witness, unit, w_base, *out_pin, chosen, true);
+                        Gate::Copy(chosen).write(witness, unit, w_base, *out_pin);
                     }
                 }
-                Step::AffineLookup(tables) => {
-                    for table in tables {
-                        eval_fast_affine(unit, witness, w_base, table);
+                Step::AffineLookup {
+                    out_pin,
+                    first,
+                    bits,
+                } => {
+                    let mut at = *first;
+                    let end = first + bits;
+                    while at < end {
+                        let pin = out_pin + (at - first) as u32;
+                        let n = (end - at).min(64 - at % 64);
+                        let packet =
+                            chip.local_b
+                                .forward()
+                                .lookup_packet(at / 64, &witness[w_base..], unit);
+                        // B encodes form XOR output. Cancel the current output,
+                        // even if this frame already contains witness values.
+                        let value =
+                            (packet >> (at % 64)) ^ read_chunk(witness, w_base, pin, n as u32);
+                        write_chunk(witness, w_base, pin, n as u32, value);
+                        at += n;
                     }
                 }
                 Step::Affine { out_pin, vals } => {
-                    write_bus(witness, unit, w_base, *out_pin, vals, true);
+                    Gate::Copy(vals).write(witness, unit, w_base, *out_pin);
                 }
                 Step::Products { out_pin, a, b } => {
-                    write_products(witness, unit, w_base, *out_pin, a, b, true);
-                }
-                Step::ProductRun {
-                    out_pin,
-                    x_pin,
-                    bit_pin,
-                    bits,
-                } => {
-                    let value = if get_pin(unit, witness, w_base, *bit_pin) {
-                        read_chunk(witness, w_base, *x_pin, *bits)
-                    } else {
-                        0
-                    };
-                    write_chunk(witness, w_base, *out_pin, *bits, value);
-                }
-                Step::WordAdd {
-                    out_pin,
-                    bits,
-                    x,
-                    y,
-                } => {
-                    let load = |src: &crate::r1cs::circuit::AddWord| {
-                        let [a, b] = src.parts;
-                        let low = read_chunk(witness, w_base, a.pin, u32::from(a.bits)) << a.shift;
-                        let high = read_chunk(witness, w_base, b.pin, u32::from(b.bits)) << b.shift;
-                        (low | high) ^ (src.unit & 0u64.wrapping_sub(unit))
-                    };
-                    let sum = load(x).wrapping_add(load(y));
-                    write_chunk(witness, w_base, *out_pin, *bits, sum);
+                    Gate::Product(a, b).write(witness, unit, w_base, *out_pin);
                 }
                 Step::PackedAdd { out_pin, chunks } => {
                     let unit = 0u64.wrapping_sub(unit);
@@ -164,85 +107,19 @@ impl FrameWriter<'_> {
                     y,
                     mask,
                 } => {
-                    write_sum(witness, unit, w_base, *out_pin, x, y, mask, true);
+                    Gate::Sum(x, y, mask).write(witness, unit, w_base, *out_pin);
                 }
-                Step::DivRemConst {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    x,
-                } => {
-                    if let Some(n) = read_limbs::<8>(unit, witness, w_base, x)
-                        && let Some(d) = limbs::limbs::<4>(modulus)
-                    {
-                        let (q, r) = limbs::div_rem(&n, &d);
-                        write_limbs(witness, w_base, *quot_pin, *width, &q);
-                        if *rem_pin != 0 {
-                            write_limbs(witness, w_base, *rem_pin, *width, &r);
-                        }
-                    } else {
-                        let n = read_integer(unit, witness, w_base, x);
-                        let q = &n / modulus;
-                        write_integer(witness, w_base, *quot_pin, *width, &q);
-                        if *rem_pin != 0 {
-                            let r = n - &q * modulus;
-                            write_integer(witness, w_base, *rem_pin, *width, &r);
-                        }
+                Step::DivRem(d) => {
+                    let result = d.evaluate(1, |x| {
+                        [(0..x.len().div_ceil(64))
+                            .map(|i| x.word(i, witness, w_base, unit))
+                            .collect()]
+                    })?;
+                    let (q, r) = &result[0];
+                    write_limbs(witness, w_base, d.quot_pin, d.width, q);
+                    if d.rem_pin != 0 {
+                        write_limbs(witness, w_base, d.rem_pin, d.remainder_bits(), r);
                     }
-                }
-                Step::ProductDivRem {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    x,
-                    y,
-                } => {
-                    if let Some(a) = read_limbs::<4>(unit, witness, w_base, x)
-                        && let Some(b) = read_limbs::<4>(unit, witness, w_base, y)
-                        && let Some(d) = limbs::limbs::<4>(modulus)
-                    {
-                        let (q, r) = limbs::div_rem(&limbs::mul(&a, &b), &d);
-                        write_limbs(witness, w_base, *quot_pin, *width, &q);
-                        write_limbs(witness, w_base, *rem_pin, *width, &r);
-                    } else {
-                        let product = read_integer(unit, witness, w_base, x)
-                            * read_integer(unit, witness, w_base, y);
-                        let q = &product / modulus;
-                        let r = product - &q * modulus;
-                        write_integer(witness, w_base, *quot_pin, *width, &q);
-                        write_integer(witness, w_base, *rem_pin, *width, &r);
-                    }
-                }
-                Step::LinearDivRem {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    coeffs,
-                    xs,
-                    product,
-                } => {
-                    let mut sum: num_bigint::BigUint = coeffs
-                        .iter()
-                        .zip(xs)
-                        .map(|(c, x)| c * read_integer(unit, witness, w_base, x))
-                        .sum();
-                    if let Some((a, b)) = product {
-                        sum += read_integer(unit, witness, w_base, a)
-                            * read_integer(unit, witness, w_base, b);
-                    }
-                    let q = &sum / modulus;
-                    let r = sum - &q * modulus;
-                    if q.bits() > u64::from(*width) {
-                        return Err(format!(
-                            "linear quotient out of range in chip {}",
-                            chip.name
-                        ));
-                    }
-                    write_integer(witness, w_base, *quot_pin, *width, &q);
-                    write_integer(witness, w_base, *rem_pin, modulus.bits() as u32, &r);
                 }
                 Step::MersenneFold {
                     out_pin,
@@ -250,12 +127,7 @@ impl FrameWriter<'_> {
                     in_bits,
                     k,
                 } => {
-                    let mask = (1u64 << k) - 1;
-                    let mut sum = 0;
-                    for i in (0..*in_bits).step_by(*k as usize) {
-                        sum += read_chunk(witness, w_base, in_pin + i, (*k).min(in_bits - i));
-                        sum = (sum & mask) + (sum >> k);
-                    }
+                    let sum = limbs::mersenne(witness, w_base, *in_pin, *in_bits, *k);
                     write_chunk(witness, w_base, *out_pin, *k, sum);
                 }
                 Step::FieldQuotient {
@@ -350,7 +222,7 @@ impl FrameWriter<'_> {
                     write_integer(witness, w_base, *out_pin + *width, *width, &y);
                 }
                 Step::SubExact { out_pin, x, y } => {
-                    let borrow = write_difference(witness, unit, w_base, *out_pin, x, y, true);
+                    let borrow = Gate::Difference(x, y).write(witness, unit, w_base, *out_pin);
                     debug_assert!(!borrow, "SubExact underflow in chip {}", chip.name);
                 }
                 Step::WriteIf {
@@ -360,8 +232,13 @@ impl FrameWriter<'_> {
                 } => {
                     let write = eval_form(unit, witness, w_base, guard);
                     if write && apart(vals, *dst_pin, vals.len()) {
-                        let (len, dst) = (vals.len(), (*dst_pin - 1) as usize);
-                        copy_bus(witness, unit, vals, w_base, 0, len, w_base, dst);
+                        Destination::new(witness, w_base, *dst_pin).bus(
+                            w_base,
+                            unit,
+                            vals,
+                            0,
+                            vals.len(),
+                        );
                     } else if write {
                         let evaluated: Vec<bool> = vals
                             .iter()
@@ -373,47 +250,7 @@ impl FrameWriter<'_> {
                     }
                 }
                 Step::Call { site_idx } => {
-                    let s_idx = *site_idx as usize;
-                    let site = &chip.calls[s_idx];
-                    let child_node_idx = node.child_nodes[s_idx] as usize;
-                    let callee_base = self.frame(child_node_idx);
-                    self.bind_inputs(
-                        node_idx,
-                        w_base,
-                        s_idx,
-                        witness,
-                        &mut priv_slots,
-                        callee_base,
-                    )?;
-                    let ahead = defer_call(
-                        circuit,
-                        chip,
-                        s_idx,
-                        w_base,
-                        callee_base,
-                        witness,
-                        &mut self.deferred,
-                    );
-                    if !ahead {
-                        self.exec_node(child_node_idx, witness, callee_base)?;
-                    }
-                    let callee = &circuit.defs[site.callee_idx as usize];
-                    // A deferred callee without contiguous output pins had its output written
-                    // straight to the return pins.
-                    let returned = ahead && callee.output_start_pin.is_none();
-
-                    if site.ret_pin > 0 && site.ret_bits > 0 && !returned {
-                        copy_output(
-                            witness,
-                            unit,
-                            callee,
-                            callee_base,
-                            0,
-                            site.ret_bits as usize,
-                            w_base,
-                            (site.ret_pin - 1) as usize,
-                        );
-                    }
+                    self.call(frame, *site_idx as usize, witness, &mut priv_slots)?;
                 }
             }
             st_idx += 1;

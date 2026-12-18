@@ -1,22 +1,88 @@
 use super::hints::{eisenstein_split, point_mul};
 use super::*;
+
+/// Execute the deployed chip on isolated inputs and read its whole output bus,
+/// including digest bits the circuit returns as XOR forms.
+fn hash_frame(name: &str, input: &[u64]) -> Vec<u8> {
+    let kernel = crate::r1cs::KernelCircuit::load_recovery("circuits/recovery.bin").unwrap();
+    let circuit = kernel.layout();
+    let idx = circuit
+        .nodes
+        .frames()
+        .position(|n| circuit.defs[n.chip_idx].name == name)
+        .unwrap();
+    let chip = &circuit.defs[circuit.nodes.frame(idx).chip_idx];
+    let mut writer = FrameWriter {
+        circuit,
+        private: &[],
+        unit: 1,
+        deferred: Deferral::new(circuit),
+    };
+    let mut frame = vec![0; chip.used_words];
+    frame[..input.len()].copy_from_slice(input);
+    writer
+        .exec_node(
+            Frame {
+                base: 0,
+                ..writer.frame(idx)
+            },
+            &mut frame,
+        )
+        .unwrap();
+    let output = &chip.program.output;
+    (0..output.len() / 64)
+        .flat_map(|i| output.word(i, &frame, 0, 1).to_le_bytes())
+        .collect()
+}
+
 #[test]
-fn test_blake3_4x_neon_matches_scalar() {
-    let mut buf_scalar = vec![0u64; 4 * 256];
-    let mut buf_neon = vec![0u64; 4 * 256];
-    let mut rng = 0x1357_9BDF_2468_ACE0u64;
-    for k in 0..4 {
-        for j in 0..14 {
-            rng ^= rng << 13;
-            rng ^= rng >> 7;
-            rng ^= rng << 17;
-            buf_scalar[k * 256 + j] = rng;
-            buf_neon[k * 256 + j] = rng;
-        }
-        fill_blake3_compress_words(&mut buf_scalar[k * 256..k * 256 + 186]);
-    }
-    fill_blake3_compress_4x(&mut buf_neon, [0, 256, 512, 768]);
-    assert_eq!(buf_scalar, buf_neon);
+#[ignore = "requires the packed Recovery circuit"]
+fn blake2b_frame_hashes_abc() {
+    let mut input = [0u64; 26];
+    input[..8].copy_from_slice(&[
+        0x6a09_e667_f3bc_c908,
+        0xbb67_ae85_84ca_a73b,
+        0x3c6e_f372_fe94_f82b,
+        0xa54f_f53a_5f1d_36f1,
+        0x510e_527f_ade6_82d1,
+        0x9b05_688c_2b3e_6c1f,
+        0x1f83_d9ab_fb41_bd6b,
+        0x5be0_cd19_137e_2179,
+    ]);
+    input[0] ^= 0x0101_0040;
+    input[8] = 0x636261;
+    input[24] = 3;
+    input[25] = u64::MAX;
+    let digest = hash_frame("blake2bCompress", &input);
+    assert_eq!(
+        digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
+    );
+}
+
+#[test]
+#[ignore = "requires the packed Recovery circuit"]
+fn blake3_frame_matches_compression() {
+    let input: [u64; 14] =
+        std::array::from_fn(|i| 0x1357_9BDF_2468_ACE0u64.wrapping_mul(1 + i as u64));
+    let words: [u32; 28] = std::array::from_fn(|i| (input[i / 2] >> (32 * (i % 2))) as u32);
+    let expected = crate::compression::compress_cv(
+        words[..8].try_into().unwrap(),
+        words[8..24].try_into().unwrap(),
+        input[12],
+        words[26],
+        words[27],
+    );
+    assert_eq!(
+        hash_frame("blake3Compress", &input),
+        expected
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>()
+    );
 }
 
 /// The word paths of the operand steps against their pin-by-pin paths, on operands in
@@ -48,23 +114,38 @@ fn word_steps_match_pin_steps() {
                 bus(&mut stream, longer, reach)
             }
         };
-        let run = |kind: usize, words: bool| {
-            let mut w = frame.clone();
-            let mut borrow = false;
-            match kind {
-                0 => write_bus(&mut w, unit, 0, out, &x, words),
-                1 => write_products(&mut w, unit, 0, out, &x, &y, words),
-                2 => write_sum(&mut w, unit, 0, out, &x, &y, &mask, words),
-                _ => borrow = write_difference(&mut w, unit, 0, out, &x, &y, words),
+        for gate in [
+            Gate::Copy(&x),
+            Gate::Product(&x, &y),
+            Gate::Sum(&x, &y, &mask),
+            Gate::Difference(&x, &y),
+        ] {
+            let mut actual = frame.clone();
+            let borrow = gate.write(&mut actual, unit, 0, out);
+            // Independent ripple-carry reference, including reads of the bits just written.
+            let mut expected = frame.clone();
+            let mut carry = false;
+            for i in 0..len {
+                let read = |bus: &Bus| eval_form(unit, &expected, 0, &bus.form(i));
+                let (a, b) = (read(&x), read(&y));
+                let bit = match gate {
+                    Gate::Copy(_) => a,
+                    Gate::Product(..) => a && b,
+                    Gate::Sum(..) => {
+                        let bit = a ^ b ^ carry;
+                        carry = (a && b) || ((a ^ b) && carry);
+                        bit ^ (!mask.is_empty() && read(&mask))
+                    }
+                    Gate::Difference(..) => {
+                        let bit = a ^ b ^ carry;
+                        carry = (!a && (b || carry)) || (a && b && carry);
+                        bit
+                    }
+                };
+                set_pin(&mut expected, 0, out + i as u32, bit);
             }
-            (w, borrow)
-        };
-        for kind in 0..4 {
-            assert_eq!(
-                run(kind, true),
-                run(kind, false),
-                "kind {kind}, round {round}"
-            );
+            assert_eq!(actual, expected, "round {round}");
+            assert_eq!(borrow, matches!(gate, Gate::Difference(..)) && carry);
         }
         by_word += usize::from([&x, &y, &mask].iter().all(|bus| apart(bus, out, len)));
     }
@@ -132,4 +213,25 @@ fn point_mul_matches_the_group_law_on_pallas() {
         point_mul(&p, &(&a * &b % &q), &x, &y)
     );
     assert_eq!(point_mul(&p, &(&q + &a), &x, &y), ap);
+}
+
+#[test]
+fn private_spans_preserve_bits_outside_the_destination() {
+    let bytes: Vec<_> = (0..32u8).map(|x| x.wrapping_mul(149)).collect();
+    for start in 0..16 {
+        for dst in 0..64 {
+            for len in [0, 1, 7, 8, 63, 64, 65, 129, 191] {
+                let mut actual = [0xaa55_aa55_aa55_aa55u64; 6];
+                let mut expected = actual;
+                Destination::new(&mut actual, 1, dst as u32 + 1).private(&bytes, start, len);
+                for i in 0..len {
+                    let pos = dst + i;
+                    let bit = (bytes[(start + i) / 8] >> ((start + i) % 8)) & 1;
+                    let word = &mut expected[1 + pos / 64];
+                    *word = (*word & !(1 << (pos % 64))) | ((bit as u64) << (pos % 64));
+                }
+                assert_eq!(actual, expected);
+            }
+        }
+    }
 }

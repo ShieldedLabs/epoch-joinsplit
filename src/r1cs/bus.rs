@@ -3,7 +3,7 @@
 //!
 //! A bus is also read 64 bits at a time ([`Bus::word`]). Compile the runs of pins
 //! for each word on first use. Bit-sliced frames only need the original forms.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Bus {
     Span {
         first: u32,
@@ -16,6 +16,7 @@ pub enum Bus {
     Forms {
         ends: Box<[u32]>,
         pins: Box<[u32]>,
+        #[serde(skip)]
         words: std::sync::OnceLock<Box<Words>>,
     },
 }
@@ -84,80 +85,55 @@ fn doubled_bits(mut x: u64) -> u64 {
     x | (x << 1)
 }
 
-/// A run of consecutive pins at consecutive bits of a word, while it may still grow: the
-/// pin and the bit it starts at. Pin zero stands for a place of a form that reads the unit.
-#[derive(Clone, Copy)]
-struct Growing {
-    pin: u32,
-    shift: u8,
-}
-
 impl Words {
-    /// The fewest bits of a run that is a part as it stands. A shorter one is looked at
-    /// again with the rest of the word, which may read its pins a better way.
-    const LONG: u8 = 8;
-
     fn new(ends: &[u32], pins: &[u32]) -> Self {
-        let len = ends.len();
-        let mut word_ends = Vec::with_capacity(len.div_ceil(64));
+        let mut word_ends = Vec::with_capacity(ends.len().div_ceil(64));
         let mut parts = Vec::new();
-        // The pins one word reads outside its long runs, each with the bits that read it.
-        let mut taps: Vec<(u32, u64)> = Vec::new();
-        // The runs through the form before, one for each of its places.
-        let (mut runs, mut next) = (Vec::<Growing>::new(), Vec::<Growing>::new());
-        // Whether a pin goes on from the pin at the same place of the form before.
-        let grows = |(&pin, &last): (&u32, &u32)| match last {
-            0 => pin == 0,
-            _ => pin.checked_sub(1) == Some(last),
-        };
+        let mut taps = Vec::new();
+        // One open run per nonconstant operand of the preceding XOR form.
+        // Each run records its first pin and the bit where it started.
+        let mut runs = Vec::<(u32, u8)>::new();
         let mut start = 0;
-        for word in 0..len.div_ceil(64) {
+        for word in ends.chunks(64) {
             taps.clear();
             let mut unit = 0;
-            // Ends a run before bit `end` of the word.
-            let mut close = |run: Growing, end: u8| {
-                let Growing { pin, shift } = run;
+            let mut close = |(pin, shift): (u32, u8), end: u8| {
                 let bits = end - shift;
-                if pin == 0 {
-                    // The unit, gathered below.
-                } else if bits >= Self::LONG {
+                // Keep long runs intact. Reconsider short ones together so they
+                // can become a broadcast, a doubled run or alternating pins.
+                if bits >= 8 {
                     parts.push(Part::Run { pin, shift, bits });
                 } else {
-                    taps.extend((shift..end).map(|bit| (pin + u32::from(bit - shift), 1 << bit)));
+                    taps.extend(
+                        (shift..end).map(|bit| (pin + u32::from(bit - shift), 1u64 << bit)),
+                    );
                 }
             };
-            let mut last: &[u32] = &[];
-            let bits = 64 * word..len.min(64 * word + 64);
-            for bit in bits.clone() {
-                let end = ends[bit] as usize;
-                let form = &pins[start..end];
-                let shift = (bit % 64) as u8;
-                let units = form.iter().filter(|&&pin| pin == 0).count();
-                unit ^= (units as u64 & 1) << shift;
-                // Mostly a form is the form before, one pin on at every place.
-                if form.len() != last.len() || !form.iter().zip(last).all(grows) {
-                    for (place, &pin) in form.iter().enumerate() {
-                        match (runs.get(place), last.get(place)) {
-                            (Some(&run), Some(last)) if grows((&pin, last)) => next.push(run),
-                            (run, _) => {
-                                if let Some(&run) = run {
-                                    close(run, shift);
-                                }
-                                next.push(Growing { pin, shift });
-                            }
+            for (shift, &end) in word.iter().enumerate() {
+                let shift = shift as u8;
+                let mut place = 0;
+                for &pin in &pins[start..end as usize] {
+                    if pin == 0 {
+                        unit ^= 1 << shift;
+                        continue;
+                    }
+                    if let Some(run) = runs.get_mut(place) {
+                        if pin.checked_sub(run.0) != Some(u32::from(shift - run.1)) {
+                            close(*run, shift);
+                            *run = (pin, shift);
                         }
+                    } else {
+                        runs.push((pin, shift));
                     }
-                    for &run in runs.iter().skip(form.len()) {
-                        close(run, shift);
-                    }
-                    std::mem::swap(&mut runs, &mut next);
-                    next.clear();
+                    place += 1;
                 }
-                last = form;
-                start = end;
+                for run in runs.drain(place..) {
+                    close(run, shift);
+                }
+                start = end as usize;
             }
             for run in runs.drain(..) {
-                close(run, bits.len() as u8);
+                close(run, word.len() as u8);
             }
             if unit != 0 {
                 parts.push(Part::Fan { pin: 0, mask: unit });
@@ -192,75 +168,51 @@ impl Words {
             if mask == 0 {
                 continue; // cancelled, or taken by an earlier run
             }
-            let shift = mask.trailing_zeros();
-            // Takes the taps of the pins `stride` apart after `pin` while each reads `bits`,
-            // `step` further up the word than the one before. Returns how many pins that is,
-            // `pin` included.
-            let mut run = |stride: u32, bits: u64, step: u32| -> u32 {
-                let width = 64 - bits.leading_zeros();
-                let mut count = 1;
-                let mut next = at;
-                loop {
-                    let to = shift + step * count;
-                    let Some(wanted) = pin.checked_add(stride * count) else {
-                        break;
-                    };
-                    if to + width > 64 {
-                        break;
+            let shift = mask.trailing_zeros() as u8;
+            // Grow a run only while each pin has exactly the original mask
+            // shifted by the output step. The input span must fit one read.
+            let mut run = |stride: u32, step: u32| {
+                let mut bits = 1u32;
+                for (next, pattern) in &mut taps[at + 1..] {
+                    let distance = *next - pin;
+                    if distance < bits * stride {
+                        continue;
                     }
-                    while next < taps.len() && taps[next].0 < wanted {
-                        next += 1;
-                    }
-                    if next == taps.len() || taps[next] != (wanted, bits << to) {
+                    if distance != bits * stride
+                        || distance >= 64
+                        || bits * step > mask.leading_zeros()
+                        || *pattern != mask << (bits * step)
+                    {
                         break;
                     }
-                    taps[next].1 = 0;
-                    count += 1;
+                    *pattern = 0;
+                    bits += 1;
                 }
-                count
+                bits as u8
             };
-            if mask.count_ones() == 1 {
-                let bits = run(1, 1, 1);
-                if bits > 1 {
-                    parts.push(Part::Run {
-                        pin,
-                        shift: shift as u8,
-                        bits: bits as u8,
-                    });
-                    continue;
-                }
-                // Reading `bits` alternate pins takes `2 * bits - 1` consecutive ones.
-                let bits = run(2, 1, 1);
-                for from in (0..bits).step_by(32) {
-                    let part = (bits - from).min(32) as u8;
-                    parts.push(if part == 1 {
-                        Part::Run {
-                            pin: pin + 2 * from,
-                            shift: (shift + from) as u8,
-                            bits: 1,
+            let part = match mask >> shift {
+                1 => {
+                    let bits = run(1, 1);
+                    if bits == 1
+                        && let alternate @ 2.. = run(2, 1)
+                    {
+                        Part::Alternate {
+                            pin,
+                            shift,
+                            bits: alternate,
                         }
                     } else {
-                        Part::Alternate {
-                            pin: pin + 2 * from,
-                            shift: (shift + from) as u8,
-                            bits: part,
-                        }
-                    });
+                        Part::Run { pin, shift, bits }
+                    }
                 }
-                continue;
-            }
-            if mask >> shift == 3 {
-                let bits = run(1, 3, 2);
-                if bits > 1 {
-                    parts.push(Part::Doubled {
-                        pin,
-                        shift: shift as u8,
-                        bits: bits as u8,
-                    });
-                    continue;
-                }
-            }
-            parts.push(Part::Fan { pin, mask });
+                3 => Part::Doubled {
+                    pin,
+                    shift,
+                    bits: run(1, 2),
+                },
+                _ => Part::Fan { pin, mask },
+            };
+            parts.push(part);
         }
     }
 
@@ -400,25 +352,14 @@ impl Bus {
         }
         if pins.len() == len
             && ends.iter().enumerate().all(|(i, &e)| e as usize == i + 1)
-            && pins
-                .iter()
-                .enumerate()
-                .all(|(i, &p)| p.checked_sub(pins[0]) == Some(i as u32))
+            && pins.windows(2).all(|p| p[0].checked_add(1) == Some(p[1]))
         {
             return Self::Span {
                 first: pins[0],
                 len: len as u32,
             };
         }
-        if pins.iter().all(|&p| p == 0)
-            && ends
-                .iter()
-                .scan(0, |prev, &e| {
-                    let delta = e - *prev;
-                    *prev = e;
-                    Some(delta)
-                })
-                .all(|d| d <= 1)
+        if pins.iter().all(|&p| p == 0) && ends[0] <= 1 && ends.windows(2).all(|e| e[1] - e[0] <= 1)
         {
             let mut bits = vec![0; len.div_ceil(64)];
             let mut prev = 0;

@@ -8,7 +8,7 @@ fn run(preparing: Instant, workers: usize) {
     // The platform driver configured the global pool before entering this case.
     rayon::scope(|_| {
         assert_eq!(rayon::current_num_threads(), workers);
-        let kernel = KernelCircuit::load("circuits/recovery.iwk").unwrap();
+        let kernel = KernelCircuit::load_recovery("circuits/recovery.bin").unwrap();
         assert_eq!(
             blake3::Hash::from_bytes(*kernel.digest()).to_hex().as_str(),
             include_str!("../fixtures/recovery/kernel.blake3").trim()

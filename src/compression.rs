@@ -18,12 +18,8 @@ pub(crate) const IV: [u32; 8] = [
 const MSG_PERMUTATION: [usize; 16] = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 
 pub(crate) const MSG_SCHEDULE: [[usize; 16]; 7] = {
-    let mut sched = [[0usize; 16]; 7];
-    let mut i = 0;
-    while i < 16 {
-        sched[0][i] = i;
-        i += 1;
-    }
+    let mut sched = [[0; 16]; 7];
+    sched[0] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     let mut r = 1;
     while r < 7 {
         let mut j = 0;
@@ -36,55 +32,65 @@ pub(crate) const MSG_SCHEDULE: [[usize; 16]; 7] = {
     sched
 };
 
+// BLAKE3 applies G to four independent columns, then four diagonals.
+const COLUMNS: [[usize; 4]; 4] = [[0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15]];
+const DIAGONALS: [[usize; 4]; 4] = [[0, 5, 10, 15], [1, 6, 11, 12], [2, 7, 8, 13], [3, 4, 9, 14]];
+
+// Static indices keep the compression state in registers on both paths.
 #[inline(always)]
-fn g_scalar(s: &mut [u32; 16], a: usize, b: usize, c: usize, d: usize, mx: u32, my: u32) {
-    s[a] = s[a].wrapping_add(s[b]).wrapping_add(mx);
-    s[d] = (s[d] ^ s[a]).rotate_right(16);
-    s[c] = s[c].wrapping_add(s[d]);
-    s[b] = (s[b] ^ s[c]).rotate_right(12);
-    s[a] = s[a].wrapping_add(s[b]).wrapping_add(my);
-    s[d] = (s[d] ^ s[a]).rotate_right(8);
-    s[c] = s[c].wrapping_add(s[d]);
-    s[b] = (s[b] ^ s[c]).rotate_right(7);
+fn groups(lanes: [[usize; 4]; 4], mut step: impl FnMut([usize; 4])) {
+    step(lanes[0]);
+    step(lanes[1]);
+    step(lanes[2]);
+    step(lanes[3]);
 }
 
 #[inline(always)]
 fn round_scalar(s: &mut [u32; 16], m: &[u32; 16], sch: &[usize; 16]) {
-    g_scalar(s, 0, 4, 8, 12, m[sch[0]], m[sch[1]]);
-    g_scalar(s, 1, 5, 9, 13, m[sch[2]], m[sch[3]]);
-    g_scalar(s, 2, 6, 10, 14, m[sch[4]], m[sch[5]]);
-    g_scalar(s, 3, 7, 11, 15, m[sch[6]], m[sch[7]]);
-    g_scalar(s, 0, 5, 10, 15, m[sch[8]], m[sch[9]]);
-    g_scalar(s, 1, 6, 11, 12, m[sch[10]], m[sch[11]]);
-    g_scalar(s, 2, 7, 8, 13, m[sch[12]], m[sch[13]]);
-    g_scalar(s, 3, 4, 9, 14, m[sch[14]], m[sch[15]]);
+    let mut half = |lanes, base: usize| {
+        groups(
+            lanes,
+            #[inline(always)]
+            |[a, b, c, d]| {
+                let i = base + 2 * a;
+                let [x, y] = [sch[i], sch[i + 1]];
+                s[a] = s[a].wrapping_add(s[b]).wrapping_add(m[x]);
+                s[d] = (s[d] ^ s[a]).rotate_right(16);
+                s[c] = s[c].wrapping_add(s[d]);
+                s[b] = (s[b] ^ s[c]).rotate_right(12);
+                s[a] = s[a].wrapping_add(s[b]).wrapping_add(m[y]);
+                s[d] = (s[d] ^ s[a]).rotate_right(8);
+                s[c] = s[c].wrapping_add(s[d]);
+                s[b] = (s[b] ^ s[c]).rotate_right(7);
+            },
+        )
+    };
+    half(COLUMNS, 0);
+    half(DIAGONALS, 8);
+}
+
+// Constant message indices let the compiler fold every permutation.
+#[inline(always)]
+fn schedule(mut apply: impl FnMut(&[usize; 16])) {
+    apply(&MSG_SCHEDULE[0]);
+    apply(&MSG_SCHEDULE[1]);
+    apply(&MSG_SCHEDULE[2]);
+    apply(&MSG_SCHEDULE[3]);
+    apply(&MSG_SCHEDULE[4]);
+    apply(&MSG_SCHEDULE[5]);
+    apply(&MSG_SCHEDULE[6]);
 }
 
 #[inline(always)]
 fn rounds(cv: &[u32; 8], m: &[u32; 16], counter: u64, block_len: u32, flags: u32) -> [u32; 16] {
-    let mut s = [
-        cv[0],
-        cv[1],
-        cv[2],
-        cv[3],
-        cv[4],
-        cv[5],
-        cv[6],
-        cv[7],
-        IV[0],
-        IV[1],
-        IV[2],
-        IV[3],
-        counter as u32,
-        (counter >> 32) as u32,
-        block_len,
-        flags,
-    ];
-    let mut r = 0;
-    while r < 7 {
-        round_scalar(&mut s, m, &MSG_SCHEDULE[r]);
-        r += 1;
-    }
+    let mut s = [0; 16];
+    s[..8].copy_from_slice(cv);
+    s[8..12].copy_from_slice(&IV[..4]);
+    s[12..].copy_from_slice(&[counter as u32, (counter >> 32) as u32, block_len, flags]);
+    schedule(
+        #[inline(always)]
+        |p| round_scalar(&mut s, m, p),
+    );
     s
 }
 
@@ -98,13 +104,7 @@ pub fn compress_cv(
     flags: u32,
 ) -> [u32; 8] {
     let s = rounds(cv, m, counter, block_len, flags);
-    let mut out = [0u32; 8];
-    let mut i = 0;
-    while i < 8 {
-        out[i] = s[i] ^ s[i + 8];
-        i += 1;
-    }
-    out
+    std::array::from_fn(|i| s[i] ^ s[i + 8])
 }
 
 /// All sixteen output words for the transcript's counter-mode XOF.
@@ -117,11 +117,9 @@ pub fn compress_xof(
     flags: u32,
 ) -> [u32; 16] {
     let mut s = rounds(cv, m, counter, block_len, flags);
-    let mut i = 0;
-    while i < 8 {
+    for i in 0..8 {
         s[i] ^= s[i + 8];
         s[i + 8] ^= cv[i];
-        i += 1;
     }
     s
 }

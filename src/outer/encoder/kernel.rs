@@ -1,23 +1,6 @@
 //! Fused subfield butterflies for Reed–Solomon.
 use crate::field::{F128, Gf64Reducer, PrecompGf64};
 
-/// Fast slice XOR `dst[i] ^= src[i]`.
-#[inline]
-pub fn xor_slice_into(dst: &mut [F128], src: &[F128]) {
-    assert_eq!(dst.len(), src.len());
-    let (d_chunks, d_rem) = dst.as_chunks_mut::<4>();
-    let (s_chunks, s_rem) = src.as_chunks::<4>();
-    for (dc, sc) in d_chunks.iter_mut().zip(s_chunks) {
-        dc[0] = dc[0].xor(sc[0]);
-        dc[1] = dc[1].xor(sc[1]);
-        dc[2] = dc[2].xor(sc[2]);
-        dc[3] = dc[3].xor(sc[3]);
-    }
-    for (d, &s) in d_rem.iter_mut().zip(s_rem) {
-        *d = d.xor(s);
-    }
-}
-
 /// Single-layer butterfly: `top[i] ^= twiddle * bottom[i]; bottom[i] ^= top[i];` (`twiddle in GF(2^64)`).
 #[inline]
 pub fn butterfly(top: &mut [F128], bottom: &mut [F128], twiddle: u64) {

@@ -1,8 +1,9 @@
 # Measuring one Recovery JoinSplit
 
 Run `./check prepare` once to generate the public parameter tables and circuit
-file. The file is part of the deployed input. Every fresh prover process
-still pays for loading it, checking its digest and compiling the operands.
+files. Each fresh prover process reads `circuits/recovery.bin`, checks its
+digest, decodes the operand programs and derives the copy wiring. The offline
+conversion from the Lean export is excluded.
 
 ## Recorded results
 
@@ -23,7 +24,7 @@ target/release/examples/recovery 8 1
 ```
 
 Arguments are workers and proofs per process. One Rayon pool runs the entire
-session, including file reads, hashing, operand compilation, setup, proving
+session, including file reads, hashing, decoding, setup, proving
 and verification. The worker count bounds parallelism. Sequential operations
 can leave some workers idle. To measure one transaction
 per session, launch the binary again for each sample. Keep the second argument
@@ -32,7 +33,7 @@ at 1. A larger value measures additional proofs with the same prepared circuit.
 | Output | Measurement |
 | --- | --- |
 | `prep_ms` | Pool creation through the prepared Recovery key, before witness generation. |
-| `load_including_operands_ms` | Pool creation plus reading, hashing, decoding and compiling the circuit. |
+| `load_including_operands_ms` | Pool creation plus reading, authenticating and preparing the circuit operands. |
 | `load_to_first_proof_ms` | Start of loading through the first serialized proof, excluding verification. |
 | `prove_ms` | One proof after preparation, including fresh randomness. |
 | `witness_ms`, `inner_bridge_ms`, `outer_ms` | Proving phases measured inside the worker pool. |

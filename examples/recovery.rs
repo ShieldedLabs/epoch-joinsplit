@@ -57,7 +57,7 @@ fn main() -> Result<(), String> {
 }
 
 fn run(launch: Instant, runs: usize) -> Result<(), String> {
-    let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
+    let kernel = KernelCircuit::load_recovery("circuits/recovery.bin")?;
     let load_ms = launch.elapsed().as_secs_f64() * 1000.;
     println!(
         "wire={} protocol={PROTOCOL_DOMAIN} kernel_blake3={} setup=none os={} arch={} debug_assertions={}",

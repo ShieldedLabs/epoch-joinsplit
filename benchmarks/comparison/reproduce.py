@@ -194,10 +194,10 @@ def android(work, profile, workers, repeats, fork):
         str(target / "aarch64-linux-android/release" / name),
         f"{PHONE_DIR}/{profile}",
     )
-    circuit = ROOT / "circuits/recovery.iwk"
-    size = f"stat -c %s {PHONE_DIR}/circuits/recovery.iwk 2>/dev/null || true"
+    circuit = ROOT / "circuits/recovery.bin"
+    size = f"stat -c %s {PHONE_DIR}/circuits/recovery.bin 2>/dev/null || true"
     if profile != "hinoki" and adb("shell", size) != str(circuit.stat().st_size):
-        adb("push", str(circuit), f"{PHONE_DIR}/circuits/recovery.iwk")
+        adb("push", str(circuit), f"{PHONE_DIR}/circuits/recovery.bin")
     print(COLUMNS + ",thermal_before,thermal_after")
     for run in range(1, repeats + 1):
         for w in workers:

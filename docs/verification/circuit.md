@@ -44,7 +44,8 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 
 | Quantity | Checked or measured value |
 |---|---:|
-| Encoded kernel | 388,153,110 bytes |
+| Certified IWK1 export | 388,153,110 bytes |
+| Rust deployment image | 20,600,845 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -150,6 +151,61 @@ The separate addition of commitment randomness uses complete addition.
   them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
   also supplies the corresponding caller input and result spans. Their
   joint placement in the full packed witness is the outstanding step.
+
+## Deployment image
+
+The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the copy
+ports directly from the pinned IWK1 export. For each referenced word it
+finds the owning frame and the word's offset in that frame. A new batch
+starts when the first word of a port belongs to a frame the current batch
+has not yet used. Numbering the frames in order of first use lets batches
+share a program even when their frame addresses differ.
+
+The 70,578 ports use 3,931 batches and 567 distinct programs containing
+16,105 instructions. Before discarding the original ports, the packer
+resolves every instruction and compares its constant mask, ordered words
+and bit ranges with the export. The Lean checker establishes the export's
+link to the call graph. Rust checks the encoding of that export.
+
+The deployment image stores the programs and each batch's frame bases.
+The loader builds the column index directly from them. Both the index and
+the cache of resolved whole words stay out of the image.
+
+LZ4 blocks allow parallel decoding of the wiring and chip data.
+A chip template contains the frame metadata, A and C programs and witness
+instructions. Each chip names a template and supplies its B program. The
+139 definitions use 27 templates. For example, the 109 Sinsemilla table
+positions share a 6,529-byte template. Their B programs take 7,626,978 bytes
+in total. The loader shares the entire immutable frame program as well as
+the A and C programs across chips that use one template.
+
+The forward evaluator and the Frobenius transpose read the same matrix
+instructions. A sparse term normally fits in one 32-bit word. The low 18
+bits encode the input word and the rotation, source bit or output lane.
+The remaining 14 bits select a mask from a dictionary shared across packets.
+A new dictionary can start between packets. If either operand is too large,
+an all-ones escape word precedes the two full-width operands. Dense blocks
+store all 64 column masks directly.
+
+The IWK1 reader checks each affine instruction against consecutive gates
+in B. Every gate must contain the original inputs in order followed by the
+corresponding output pin. Inputs must precede the entire output range. A
+match lets the instruction store just the first gate, output pin and bit count.
+Otherwise the writer keeps the original forms and evaluates them in order.
+
+All 241 affine instructions in Recovery match. For each, the witness writer
+evaluates the relevant packets of B and XORs out the current output bits.
+It uses the same coefficients as the prover. Matrix sides with noncanonical
+pin order retain a lossless representation for the reference evaluator.
+
+The [image pin](../../fixtures/recovery/packed.blake3) authenticates the exact
+Rust encoding before decoding. The image embeds the IWK1 digest, which remains
+the transcript identity. A digest identifies bytes. Correspondence between
+those bytes and the Lean export relies on the packer and loader. The
+`packed_matches_export` test regenerates the file, compares all matrix
+entries, witness programs, copy ports and fixture witness values, and checks
+rejection of altered files. The deterministic proof test loads the image.
+Changes to the encoding require review of the image pin.
 
 ## Reproduction
 

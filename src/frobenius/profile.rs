@@ -99,10 +99,9 @@ impl LaneContext {
                 }
                 let packet = PrecompR::new(scaled);
                 let weight = |i: usize| packet.mul(self.lane_weights[i]);
-                for t in rotate {
-                    let word = (t.address / 64) as usize;
-                    let shift = t.address % 64;
-                    let mut bits = program.mask(t);
+                for (address, mut bits) in rotate {
+                    let word = (address / 64) as usize;
+                    let shift = address % 64;
                     if shift == 0 && (bits == u64::MAX || bits == u32::MAX as u64) {
                         let weights = if bits == u64::MAX {
                             &mut whole64
@@ -120,10 +119,10 @@ impl LaneContext {
                         }
                     }
                 }
-                for t in broadcast {
-                    let q = t.address as usize;
+                for (address, mask) in broadcast {
+                    let q = address as usize;
                     let slot = &mut tiles.tile_mut(q / 128)[q % 128];
-                    *slot = slot.xor(packet.mul(self.lane_sum(program.mask(t))));
+                    *slot = slot.xor(packet.mul(self.lane_sum(mask)));
                 }
                 for map in maps {
                     let word = map.word as usize;
@@ -133,11 +132,10 @@ impl LaneContext {
                         *slot = slot.xor(packet.mul(self.lane_sum(mask)));
                     }
                 }
-                for t in parity {
-                    let w = weight((t.address % 64) as usize);
-                    let word = (t.address / 64) as usize;
+                for (address, mut bits) in parity {
+                    let w = weight((address % 64) as usize);
+                    let word = (address / 64) as usize;
                     let tile = tiles.tile_mut(word / 2);
-                    let mut bits = program.mask(t);
                     while bits != 0 {
                         let bit = bits.trailing_zeros() as usize;
                         bits &= bits - 1;

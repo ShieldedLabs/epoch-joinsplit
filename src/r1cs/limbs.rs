@@ -1,11 +1,101 @@
-//! Fixed-width integers for the hints the witness writer computes: products, quotients and
-//! remainders by a constant, and field quotients.
+//! Integer hints for scalar and bit-sliced witness generation.
 //!
-//! An integer is little-endian 64-bit limbs in an array, so a hint costs no allocation. The
-//! field frames call for these a few thousand times per Recovery JoinSplit witness. Operands
-//! wider than the arrays here keep the arbitrary-precision path.
+//! Field products and ordinary divisions use stack-sized limb arrays. Wider
+//! operands and linear combinations use arbitrary-precision arithmetic.
 
+use super::circuit::{Bus, Division, Numerator};
 use num_bigint::BigUint;
+use smallvec::SmallVec;
+
+/// One integer per invocation, usually no wider than a field product.
+pub(super) type Digits = SmallVec<[u64; 8]>;
+type Quotients = SmallVec<[(Digits, Digits); 1]>;
+
+fn big(x: &[u64]) -> BigUint {
+    BigUint::new(
+        x.iter()
+            .flat_map(|&w| [w as u32, (w >> 32) as u32])
+            .collect(),
+    )
+}
+
+fn padded<const N: usize>(x: &[u64]) -> Option<[u64; N]> {
+    let mut out = [0; N];
+    out.get_mut(..x.len())?.copy_from_slice(x);
+    Some(out)
+}
+
+impl Division {
+    pub(super) fn remainder_bits(&self) -> u32 {
+        match self.numerator {
+            Numerator::Linear { .. } => self.modulus.bits() as u32,
+            _ => self.width,
+        }
+    }
+
+    /// Read each operand once for the entire batch. Scalar evaluation supplies a
+    /// single invocation. In a bit-sliced batch, each operand is transposed once.
+    pub(super) fn evaluate<T: AsRef<[Digits]>>(
+        &self,
+        lanes: usize,
+        read: impl Fn(&Bus) -> T,
+    ) -> Result<Quotients, String> {
+        let mut results = Quotients::with_capacity(lanes);
+        let modulus = &self.modulus;
+        let divide = |n: BigUint| -> Result<_, String> {
+            let q = &n / modulus;
+            if matches!(self.numerator, Numerator::Linear { .. })
+                && q.bits() > u64::from(self.width)
+            {
+                return Err("linear quotient out of range".into());
+            }
+            let r = n - &q * modulus;
+            Ok((q.iter_u64_digits().collect(), r.iter_u64_digits().collect()))
+        };
+        let (xs, ys) = match &self.numerator {
+            Numerator::Value(x) => (read(x), None),
+            Numerator::Product(x, y) => (read(x), Some(read(y))),
+            Numerator::Linear { terms, product } => {
+                let inputs: Vec<_> = terms.iter().map(|(c, x)| (c, read(x))).collect();
+                let factors = product.as_ref().map(|(x, y)| (read(x), read(y)));
+                for i in 0..lanes {
+                    let mut n: BigUint = inputs.iter().map(|(c, x)| *c * big(&x.as_ref()[i])).sum();
+                    if let Some((a, b)) = &factors {
+                        n += big(&a.as_ref()[i]) * big(&b.as_ref()[i]);
+                    }
+                    results.push(divide(n)?);
+                }
+                return Ok(results);
+            }
+        };
+        let d = limbs::<4>(modulus);
+        for (i, x) in xs.as_ref().iter().enumerate() {
+            let y = ys.as_ref().map(|ys| &ys.as_ref()[i]);
+            let wide = match y {
+                None => padded(x),
+                Some(y) => padded(x).zip(padded(y)).map(|(x, y)| mul(&x, &y)),
+            };
+            if let Some((n, d)) = wide.zip(d) {
+                let (q, r) = div_rem(&n, &d);
+                results.push((Digits::from_buf(q), Digits::from_slice(&r)));
+            } else {
+                let n = y.map_or_else(|| big(x), |y| big(x) * big(y));
+                results.push(divide(n)?);
+            }
+        }
+        Ok(results)
+    }
+}
+
+pub(super) fn mersenne(w: &[u64], base: usize, pin: u32, bits: u32, k: u32) -> u64 {
+    let mask = (1u64 << k) - 1;
+    let mut sum = 0;
+    for i in (0..bits).step_by(k as usize) {
+        sum += super::bus::read_chunk(w, base, pin + i, k.min(bits - i));
+        sum = (sum & mask) + (sum >> k);
+    }
+    sum & mask
+}
 
 /// An operand of up to 256 bits.
 pub(super) type Narrow = [u64; 4];
@@ -96,25 +186,17 @@ pub(super) fn div_rem(x: &Wide, d: &Narrow) -> (Wide, Narrow) {
         for i in 0..n {
             let t = u128::from(digit) * u128::from(v[i]) + carry;
             carry = t >> 64;
-            let (diff, b1) = u[j + i].overflowing_sub(t as u64);
-            let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-            u[j + i] = diff;
-            borrow = b1 | b2;
+            (u[j + i], borrow) = u[j + i].borrowing_sub(t as u64, borrow);
         }
-        let (diff, b1) = u[j + n].overflowing_sub(carry as u64);
-        let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-        u[j + n] = diff;
-        let mut negative = b1 | b2;
+        let mut negative;
+        (u[j + n], negative) = u[j + n].borrowing_sub(carry as u64, borrow);
         while negative {
             #[cfg(test)]
             tests::CORRECTIONS.with(|count| count.set(count.get() + 1));
             digit -= 1;
             let mut carry = false;
             for i in 0..n {
-                let (sum, c1) = u[j + i].overflowing_add(v[i]);
-                let (sum, c2) = sum.overflowing_add(u64::from(carry));
-                u[j + i] = sum;
-                carry = c1 | c2;
+                (u[j + i], carry) = u[j + i].carrying_add(v[i], carry);
             }
             let (sum, back) = u[j + n].overflowing_add(u64::from(carry));
             u[j + n] = sum;
@@ -134,29 +216,12 @@ pub(super) fn div_rem(x: &Wide, d: &Narrow) -> (Wide, Narrow) {
     (q, r)
 }
 
-fn is_zero(x: &Narrow) -> bool {
-    x.iter().all(|&limb| limb == 0)
-}
-
-/// Whether `x < y`.
-fn less(x: &Narrow, y: &Narrow) -> bool {
-    for i in (0..4).rev() {
-        if x[i] != y[i] {
-            return x[i] < y[i];
-        }
-    }
-    false
-}
-
 /// `x - y` modulo `2^256`, and whether it borrowed.
 fn sub(x: &Narrow, y: &Narrow) -> (Narrow, bool) {
     let mut out = [0u64; 4];
     let mut borrow = false;
     for i in 0..4 {
-        let (diff, b1) = x[i].overflowing_sub(y[i]);
-        let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-        out[i] = diff;
-        borrow = b1 | b2;
+        (out[i], borrow) = x[i].borrowing_sub(y[i], borrow);
     }
     (out, borrow)
 }
@@ -173,10 +238,7 @@ fn sub_mod(x: &Narrow, y: &Narrow, m: &Narrow) -> Narrow {
     if borrow {
         let mut carry = false;
         for i in 0..4 {
-            let (sum, c1) = out[i].overflowing_add(m[i]);
-            let (sum, c2) = sum.overflowing_add(u64::from(carry));
-            out[i] = sum;
-            carry = c1 | c2;
+            (out[i], carry) = out[i].carrying_add(m[i], carry);
         }
     }
     out
@@ -241,13 +303,13 @@ pub(super) fn quotient(x: &Narrow, y: &Narrow, m: &Narrow) -> Narrow {
     };
     let (mut a, mut u) = (reduce(y), reduce(x));
     let (mut b, mut v) = (*m, [0u64; 4]);
-    if is_zero(&a) {
+    if a == [0; 4] {
         return [0; 4];
     }
     odd(&mut a, &mut u);
     // Both remainders are odd here, so their difference is even.
     while a != b {
-        if less(&a, &b) {
+        if a.iter().rev().lt(b.iter().rev()) {
             b = sub(&b, &a).0;
             v = sub_mod(&v, &u, m);
             odd(&mut b, &mut v);
@@ -321,7 +383,7 @@ mod tests {
         for round in 0..400_000 {
             let x: Wide = limbs.integer(1 + round % 8);
             let d: Narrow = limbs.integer(1 + (round / 8) % 4);
-            if is_zero(&d) {
+            if d == [0; 4] {
                 continue;
             }
             let (q, r) = div_rem(&x, &d);

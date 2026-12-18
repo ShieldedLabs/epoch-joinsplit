@@ -292,7 +292,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
         };
         key.execute(&mut io, word, |_, _| {
             Ok(LinearClaim {
-                q: q.clone(),
+                q: q.to_vec().into(),
                 target: Z,
             })
         })
@@ -318,7 +318,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
             word[addr] = a;
         }
         if i == 0 {
-            let mut damaged = word.clone();
+            let mut damaged = Word::from(word.to_vec());
             let slot = key.masks.marked_addresses().next().unwrap();
             damaged[slot] = damaged[slot].xor(O);
             assert_ne!(
@@ -327,7 +327,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
                 "changed mask escaped replay"
             );
         } else {
-            check_leaves(key, &samples, word.clone(), i - 1, &target.folds);
+            check_leaves(key, &samples, word.to_vec().into(), i - 1, &target.folds);
         }
         let actual = run(word, None);
         assert_eq!(actual.folds, target.folds);

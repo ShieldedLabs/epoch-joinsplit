@@ -48,8 +48,8 @@ fn measure(
     start: Instant,
 ) -> Result<(f64, f64, usize), String> {
     let workers = rayon::current_num_threads();
-    let file = "recovery.iwk";
-    let kernel = KernelCircuit::load(assets.join(file))?;
+    let file = "recovery.bin";
+    let kernel = KernelCircuit::load_recovery(assets.join(file))?;
     let load_ms = start.elapsed().as_secs_f64() * 1000.;
     let setup = Instant::now();
     let setup_bytes = generate_setup()?;
