@@ -145,9 +145,9 @@ def review_paths():
               "Constructors count with their type. The walk follows generated helpers "
               "without counting them as reading steps. Ties show one longest path."]
     for root, name, limit in [("games", "System.Secure", 16),
-                              ("recovery-system", "loadSystem", 20),
-                              ("system-verifier", "loadVerifier", 24),
-                              ("recovery-session", "loadSession", 30)]:
+                              ("recovery-system", "loadSystem", 19),
+                              ("system-verifier", "loadVerifier", 23),
+                              ("recovery-session", "loadSession", 29)]:
         path = longest_path(root)
         if not path or len(path) > limit:
             raise ValueError(f"Review depth for {name} is {len(path)}. Inspect {[d['name'] for d in path]}")

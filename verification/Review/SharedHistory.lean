@@ -32,7 +32,7 @@ theorem structured (ok : SplitLog h l r) (c : Online.Context) (ne : c ≠ .raw)
   | append_singleton t e ih =>
     rcases e with ⟨i,a⟩
     simp only [liftLog,List.map_append,List.map_singleton,← List.append_assoc]
-    refine ⟨(Family.other _ a ne).trans ih.raw,?_⟩
+    refine ⟨(Family.other (O := Online.Reply) (i := i) _ a ne).trans ih.raw,?_⟩
     intro b diff
     have kept := ih.other b diff
     simp only [slice,List.filterMap_append,liftLog] at kept ⊢
