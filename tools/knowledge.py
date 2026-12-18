@@ -4,10 +4,12 @@ from collections import defaultdict
 from graphlib import TopologicalSorter
 from pathlib import Path
 import json
+import os
 import re
 
 ROOT = Path(__file__).resolve().parent.parent
 TARGET = ROOT / "target"
+READERS = ROOT / "docs/readers"
 DRIFT = ROOT / "verification/.lake/packages/drift"
 
 # Every source module belongs to one chapter. Within a chapter, follow
@@ -415,9 +417,13 @@ def appendices(shared):
 
 
 def reader_links(text):
+    # Source links start in docs/readers, while generated guides share target/.
+    def rebase(match):
+        return "](" + os.path.relpath(READERS / match[1], TARGET) + ")"
+
+    text = re.sub(r"\]\((\.\./[^)]+)\)", rebase, text)
     for title in ("Knowledge", "Outer", "Guarded", "Recovery", "System"):
-        for prefix in ("", "../review/"):
-            text = text.replace(f"]({prefix}{title}.md)", f"]({title.lower()}.md)")
+        text = text.replace(f"]({title}.md)", f"]({title.lower()}.md)")
     return (text.replace("`target/system-verifier.md`", "[`system-verifier.md`](system-verifier.md)")
             .replace("`target/system-paths.md`", "[`system-paths.md`](system-paths.md)"))
 
@@ -429,7 +435,7 @@ def write_reader(reader, roots, summary):
     if total != count(set().union(*(spans(root) for root in roots))):
         raise ValueError(f"{reader} reader does not match the theorem statements")
     size = total - sizes.get("Parameters", 0)
-    intro = (ROOT / f"review/{reader.title()}.md").read_text()
+    intro = (READERS / f"{reader.title()}.md").read_text()
     for root in roots:
         statement = (TARGET / f"{root}-statement.txt").read_text()
         marker = f"<!-- {root} -->"
@@ -508,7 +514,7 @@ bounds include the mask multiplier."""
 def render():
     rsm4_reader()
     blocks, sizes = sections("knowledge", ["security"])
-    guide = reader_links((ROOT / "review/Knowledge.md").read_text())
+    guide = reader_links((READERS / "Knowledge.md").read_text())
     knowledge = spans("review")
     extraction = spans("outer-knowledge")
     privacy = spans("outer-privacy")

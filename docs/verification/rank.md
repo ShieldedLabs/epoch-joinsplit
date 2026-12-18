@@ -139,7 +139,7 @@ readings. The [offline calculation](../../benchmarks/offline-privacy/README.md)
 checks the dimensions independently.
 
 RSM3 also skipped nonces with low-bit pairs in the first two samples.
-The [typed outer experiment](../../review/Guarded.md) instead draws
+The [typed outer experiment](../readers/Guarded.md) instead draws
 uniform distinct positions. Its 9.216% bound on honest refusal or rejection
 with an empty prior log is an upper bound for that guarded model.
 It gives no measured Rust failure rate.

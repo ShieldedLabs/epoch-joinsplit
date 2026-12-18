@@ -5,16 +5,7 @@ files. Each fresh prover process reads `circuits/recovery.bin`, checks its
 digest, decodes the operand programs and derives the copy wiring. The offline
 conversion from the Lean export is excluded.
 
-## Recorded results
-
-The [results index](results/README.md) compares four proof pairings on
-iPhone 16 and MacBook Air M4. It links to the raw launches, phase timings,
-six-worker follow-up and earlier experiments.
-
-## Epoch and Hinoki
-
-The [comparison runner](comparison/README.md) measures Epoch and Hinoki
-on the same public input. Use `epoch` for the code in this checkout.
+For a short, untimed API example, see [one transfer](../examples/transfer.rs).
 
 ## Desktop
 
@@ -23,9 +14,9 @@ cargo build --release --locked --example recovery
 target/release/examples/recovery 8 1
 ```
 
-Arguments are workers and proofs per process. One Rayon pool runs the entire
-session, including file reads, hashing, decoding, setup, proving
-and verification. The worker count bounds parallelism. Sequential operations
+The [timing harness](recovery.rs) takes a worker count and proofs per process.
+One Rayon pool runs the entire session, including file reads, hashing,
+decoding, setup, proving and verification. The worker count bounds parallelism. Sequential operations
 can leave some workers idle. To measure one transaction
 per session, launch the binary again for each sample. Keep the second argument
 at 1. A larger value measures additional proofs with the same prepared circuit.
@@ -42,6 +33,14 @@ at 1. A larger value measures additional proofs with the same prepared circuit.
 Memory figures on macOS are process-wide physical footprint in bytes.
 Keep the kernel digest, wire tag, build, CPU and worker counts with each
 measurement.
+
+To time [loading alone](load_bench.rs), run each command in a fresh process.
+The optional last argument repeats the load in the same worker pool.
+
+```sh
+cargo run --release --locked --example load_bench -- circuits/recovery.iwk 8
+cargo run --release --locked --example load_bench -- circuits/recovery.bin 8
+```
 
 ## iPhone
 
@@ -68,7 +67,12 @@ and the calculated wire costs. The model predicts 80,863 bytes on average
 with an upper bound of 83,580 bytes. The [deterministic test proof](../fixtures/recovery/proof.txt)
 is 80,156 bytes. Shared authentication paths make the length vary by proof.
 
-## Other experiments
+## Comparisons and experiments
+
+The [comparison runner](comparison/README.md) measures Epoch and Hinoki on
+the same public input. Use `epoch` to measure this checkout. The
+[recorded results](results/README.md) cover historical builds on iPhone 16
+and MacBook Air M4, including the raw launches and phase timings.
 
 The [Merkle layout experiment](merkle/README.md) compares the placement of
 the conditional swaps in the circuit.
