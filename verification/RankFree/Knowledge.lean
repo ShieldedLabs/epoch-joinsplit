@@ -32,6 +32,18 @@ structure Observation where
 def inputs : Bank Observation :=
   insert (wire Observation.scalar) (exitInputs Observation.exits)
 
+theorem primary_eq (a : Stamp) :
+    primary basis a = (setup (basis a)).first.encode := by
+  funext t i
+  simp only [primary,setup,encode]
+  exact encode_eq (s := First.schedule) (by decide) (by decide) _ i
+
+theorem secondary_eq (a : Stamp) :
+    secondary basis a = (setup (basis a)).second.encode := by
+  funext t i
+  simp only [secondary,setup,encode]
+  exact encode_eq (s := Second.schedule) (by decide) (by decide) _ i
+
 theorem knowledge :
     ∃ extract : Observation → Composition.Word,
       Cost Observation.history inputs extract (2^54) ∧
@@ -43,14 +55,7 @@ theorem knowledge :
       simp only [inputs,exitInputs,Set.mem_insert_iff,Set.mem_singleton_iff] <;> tauto
   refine ⟨_,cost.pad ((Nat.le_add_right _ _).trans Decoder.small),?_⟩
   refine OuterProof.recovers (codes := fun a => setup (basis a))
-    (enc₁ := primary basis) (enc₂ := secondary basis) (fun a => valid (basis a)) ?_ ?_
-  · intro a
-    funext t i
-    simp only [primary,setup,encode]
-    exact encode_eq (s := First.schedule) (by decide) (by decide) _ i
-  · intro a
-    funext t i
-    simp only [secondary,setup,encode]
-    exact encode_eq (s := Second.schedule) (by decide) (by decide) _ i
+    (enc₁ := primary basis) (enc₂ := secondary basis) (fun a => valid (basis a))
+    (primary_eq basis) (secondary_eq basis)
 
 end Review.LinkShear
