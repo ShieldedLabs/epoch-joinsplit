@@ -6,7 +6,7 @@ sees the endpoint pairs and the bounded nonce, and recovers its
 parent by its probe label. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Lane
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner
+open Drift Folding Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Outer
 open scoped Classical
 set_option maxHeartbeats 1000000
@@ -44,7 +44,7 @@ def probeBlock (f : Channel.Table) (cv : Digest) (h : Wire.Header GF128 s) :=
 theorem probe_run {h : Wire.Header GF128 s} {next : Block → Wire.Header GF128 s → Points GF128 s n → Flow}
     {go : Digest → Points GF128 s n → Game (Option X)}
     (pos : Live g cv (r.probes lt x next)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (Squeeze.game (Split.probes s n) 0 go cv
+    (run : Drift.Table.play g.table (Raw.program (Squeeze.game (Split.probes s n) 0 go cv
       ((Format.header s).bytes h) (some 0))) m = (g.raw,some z)) :
     let b := probeBlock g.table cv h
     let p := (Split.probes s n).read g.table b
@@ -52,7 +52,7 @@ theorem probe_run {h : Wire.Header GF128 s} {next : Block → Wire.Header GF128 
     Trail g (Bridge.resume g.table b) (next b h p)
       (fun f => Bridge.resume f b = Bridge.resume g.table b) ∧
     ∃ l, Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (go (Bridge.resume g.table b) p)) l = (g.raw,some z) := by
+      Drift.Table.play g.table (Raw.program (go (Bridge.resume g.table b) p)) l = (g.raw,some z) := by
   intro b p
   unfold probes at pos
   obtain ⟨l,atBlock,pass⟩ := (Format.header s).arrive (Split.probes s n)
@@ -83,7 +83,7 @@ theorem finish_run {e : Reply GF128 s n} {i : Nonce s} {next : Reply GF128 s n �
     (pos : Trail g (Bridge.resume g.table b) (r.finish lt x b h p next)
       (fun f => Bridge.resume f b = Bridge.resume g.table b))
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (Squeeze.game r.mix s.workBits go
+    (run : Drift.Table.play g.table (Raw.program (Squeeze.game r.mix s.workBits go
       (Bridge.resume g.table b) ((Format.pairs s n r.positive).bytes e)
       (some (BitVec.ofNat 64 i.val)))) m = (g.raw,some z)) :
     let d := closing e i g.table b
@@ -91,7 +91,7 @@ theorem finish_run {e : Reply GF128 s n} {i : Nonce s} {next : Reply GF128 s n �
     (r.localLog g.ideal).lookup (.close x h.packet (label b) p e i) = some c ∧
     c.1.val = 0 ∧ Live g (Bridge.resume g.table d) (next e c) ∧
     ∃ l, Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (go (Bridge.resume g.table d) c)) l = (g.raw,some z) := by
+      Drift.Table.play g.table (Raw.program (go (Bridge.resume g.table d) c)) l = (g.raw,some z) := by
   intro d c
   unfold finish at pos
   obtain ⟨l,atBlock,pass⟩ := (Format.pairs s n r.positive).arrive r.mix

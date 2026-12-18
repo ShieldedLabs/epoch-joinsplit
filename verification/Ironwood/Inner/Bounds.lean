@@ -6,7 +6,7 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Binary R1CS
+open Drift Binary BinaryR1CS
 open scoped Classical
 
 variable {H D : Type} {N s t : ℕ} (pow : Work) (later : D → Type)
@@ -35,7 +35,7 @@ theorem price_eq (k : Query H GF128 D N s t × Attempts.Label) :
     price pow later k = cost pow k.1 := by
   obtain ⟨q,l⟩ := k
   let r := reply H GF128 N s t later
-  let o := DriftLab.Inner.oracle (H := H) (N := N) (b := 7+s+t)
+  let o := BinaryR1CS.ToPacked.oracle (H := H) (N := N) (b := 7+s+t)
     gf128Grid.nodes (extra (H := H) GF128 s t later)
   have fee (j : Query H GF128 D N s t) (h : ¬ ∃ a, o.key a = j) :
       Frobenius.rate o 7 j = 0 := by simp [Frobenius.rate,Function.extend,h]

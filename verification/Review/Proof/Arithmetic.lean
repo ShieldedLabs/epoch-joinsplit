@@ -4,7 +4,7 @@ import Review.Proof.Rules
 change, degree check, evaluation and folding are ordinary circuits. -/
 noncomputable section
 namespace Review.Cost
-open Ironwood Polynomial DriftLab.Binary
+open Ironwood Polynomial Drift.Binary
 open scoped Classical
 variable {X I J : Type} {l : X → Commitment.History} {g : Bank X} {n m d : ℕ}
 

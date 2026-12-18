@@ -1,15 +1,15 @@
 module
-public import Ironwood.Commitment.Projection
-public import Ironwood.Commitment.Address
+public import Drift.Folding.Proofs.Projection
+public import Drift.Binary.Proofs.Address
 public import Mathlib.Algebra.CharP.Defs
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
 /-! Executable RSM3 leaf projection over field operations. The flat list order
-is the same `Coding.index` used by the commitment hash. -/
+is the same `Drift.Coding.index` used by the commitment hash. -/
 @[expose] public section
 namespace Ironwood.Verifier.Leaf
-open DriftLab.Binary Ironwood.Commitment Ironwood.Commitment.Projection
+open Drift Binary Projection
 variable {F : Type} [Field F] {b n : ℕ}
 
 def pairs (xs : List F) (r : F) : List F :=
@@ -41,7 +41,7 @@ theorem get_pairs (xs : List F) (r : F) (k : ℕ) (h : k < (pairs xs r).length)
 
 noncomputable section
 
-def lanes (x : Cube b F) : List F := List.ofFn fun j => x ((Coding.index b).symm j)
+def lanes (x : Cube b F) : List F := List.ofFn fun j => x ((Drift.Coding.index b).symm j)
 
 def draws : {n : ℕ} → Path F b n → List F
   | _, .start => []
@@ -58,7 +58,7 @@ theorem length_draws (p : Path F b n) : (draws p).length + n = b := by
 
 omit [Field F] in
 private theorem lane_at (x : Cube b F) (i : Bits b) (k : ℕ)
-    (e : (Coding.index b i).val = k) (h : k < (lanes x).length) :
+    (e : (Drift.Coding.index b i).val = k) (h : k < (lanes x).length) :
     (lanes x)[k] = x i := by
   subst k
   simp [lanes]
@@ -71,8 +71,8 @@ theorem pairs_lanes (x : Cube (n+1) F) (r : F) :
   apply List.ext_getElem
   · simp [pow_succ]
   intro k hk hk'
-  let i := (Coding.index n).symm ⟨k, by simpa using hk'⟩
-  have pos (d : Bool) : (Coding.index _ (Fin.cons d i)).val =
+  let i := (Drift.Coding.index n).symm ⟨k, by simpa using hk'⟩
+  have pos (d : Bool) : (Drift.Coding.index _ (Fin.cons d i)).val =
       2*k + (if d then 1 else 0) := by simp [Address.cons_index,i]
   have bound : 2*k+1 < (lanes x).length := by rw [length_pairs] at hk; omega
   rw [get_pairs _ _ _ hk bound, lane_at x (Fin.cons false i) (2*k) (pos false),
@@ -96,15 +96,15 @@ theorem weight_eq (p : Path F b n) : weight (draws p) = coefficient p := by
 theorem project_eq (p : Path F b 0) (x : Cube b F) :
     projectList (draws p) (lanes x) = p.apply x Fin.elim0 := by
   rw [projectList,reduce_lanes,lanes]
-  simp [List.ofFn_succ,Subsingleton.elim ((Coding.index 0).symm 0) Fin.elim0]
+  simp [List.ofFn_succ,Subsingleton.elim ((Drift.Coding.index 0).symm 0) Fin.elim0]
 
 end
 
 /-- Interpret the transmitted lanes in the order used by LaneCodec.layout. -/
 def decode (b : ℕ) (sent : List F) : Sent F b :=
-  fun i => ((0 :: sent)[(Coding.index b i.val).val]?).getD 0
+  fun i => ((0 :: sent)[(Drift.Coding.index b i.val).val]?).getD 0
 
-private theorem index_zero : (Coding.index b (zero b)).val = 0 := by
+private theorem index_zero : (Drift.Coding.index b (zero b)).val = 0 := by
   change (∑ j : Fin b, (finTwoEquiv.symm false).val * 2 ^ j.val) = 0
   simp [show (finTwoEquiv.symm false).val = 0 by rfl]
 
@@ -114,13 +114,13 @@ theorem fill_lanes (sent : List F) (h : sent.length + 1 = 2^b) (u : F) :
   · simp [h]
   intro k hk hk'
   let j : Fin (2^b) := ⟨k,by simpa using hk⟩
-  let i := (Coding.index b).symm j
-  have pos : (Coding.index b i).val = k := by simp [i,j]
+  let i := (Drift.Coding.index b).symm j
+  have pos : (Drift.Coding.index b i).val = k := by simp [i,j]
   rw [lane_at _ i k pos]
   by_cases z : i = zero b
-  · have e := pos.symm.trans (z ▸ index_zero (b := b) : (Coding.index b i).val = 0)
+  · have e := pos.symm.trans (z ▸ index_zero (b := b) : (Drift.Coding.index b i).val = 0)
     simp [fill,z,e]
-  · have nz : k ≠ 0 := fun e => z ((Coding.index b).injective (Fin.ext
+  · have nz : k ≠ 0 := fun e => z ((Drift.Coding.index b).injective (Fin.ext
       (pos.trans (e.trans index_zero.symm))))
     simp only [fill,z,↓reduceDIte,decode,pos]
     cases k with

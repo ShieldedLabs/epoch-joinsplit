@@ -12,7 +12,7 @@ of the prover's attempts eventually succeeded.
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 
 def Seen (l : History) (d : Digest) := ∃ e ∈ l, e.input.2.1.1 = d
 

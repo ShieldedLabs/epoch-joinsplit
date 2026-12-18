@@ -6,7 +6,7 @@ each additive RS monomial. No transpose matrix is needed. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab Folding Binary Ironwood.Outer
+open Drift Folding Binary Ironwood.Outer
 open Native (foldedValue atPosition)
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 5800

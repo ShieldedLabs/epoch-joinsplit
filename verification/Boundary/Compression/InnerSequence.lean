@@ -4,7 +4,7 @@ import Boundary.Compression.InnerRounds
 Each stage uses the verifier's state obtained from the preceding stages. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
 open scoped Classical
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 6500
@@ -46,12 +46,12 @@ structure Played (b : Blocks) : Prop where
     (fun w => Frobenius.start gf128TraceBasis (t.functional I (cipher.unmask w)))
     (fun w => (cipher.unmask w).frob)
 
-abbrev part := R1CS.skip I InnerTape.fixed gf128Grid.nodes
+abbrev part := Ironwood.BinaryR1CS.skip I InnerTape.fixed gf128Grid.nodes
   (reply Unit GF128 N 10 4 closed)
-abbrev mixPart := R1CS.batch I InnerTape.fixed gf128Grid.nodes
+abbrev mixPart := Ironwood.BinaryR1CS.batch I InnerTape.fixed gf128Grid.nodes
   (reply Unit GF128 N 10 4 closed)
 abbrev sumPart := (Sumcheck.plain (src I) InnerTape.replies).compose (mixPart I)
-abbrev lastPart := Frobenius.protocol gf128TraceBasis InnerTape.fixed (R1CS.publicHolds I)
+abbrev lastPart := Frobenius.protocol gf128TraceBasis InnerTape.fixed (Ironwood.BinaryR1CS.publicHolds I)
   InnerTape.switchOracle
 
 variable {t h s p I cipher} {b : Blocks}
@@ -61,11 +61,11 @@ theorem Played.play (r : Played t h s p I cipher b) :
       (cipher.unmask w).wire) b.labels := by
   have high : Follows t h s p _ _ := r.high
   have skip := r.skip.follows (fun w z =>
-    R1CS.advance (p := 17) (t := 4) gf128Grid.nodes
+    Ironwood.BinaryR1CS.advance (p := 17) (t := 4) gf128Grid.nodes
       (((),full gf128FriendlyPrefix t.high),(cipher.unmask w).skip) z.val)
   have introPart := high.bind (fun w x => (part I).reduce x (cipher.unmask w).skip) skip
   have steps := steps_follow I _ _ _ r.sum
-  have mix := r.mix.follows (fun w y => R1CS.transpose I gf128Grid.nodes
+  have mix := r.mix.follows (fun w y => Ironwood.BinaryR1CS.transpose I gf128Grid.nodes
     (t.terminal I (cipher.unmask w)) ((cipher.unmask w).a,(cipher.unmask w).b) y)
   have sum := steps.bind (fun w x =>
     (mixPart I).reduce x ((cipher.unmask w).a,(cipher.unmask w).b)) mix

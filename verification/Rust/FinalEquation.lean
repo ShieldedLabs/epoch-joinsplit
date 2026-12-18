@@ -8,7 +8,7 @@ namespace Ironwood.Verifier.Rust.Fold
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator.Flow Ironwood.Composition
-open DriftLab Binary
+open Drift Binary
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 7800
 set_option synthInstance.maxSize 7000
@@ -35,7 +35,7 @@ theorem terminal_iff {circ : Security.Public → Circuit} {layout : Security.Pub
     {key : outer.Key} (config : Stage.Configured key) (prepared : MaskRuns.Prepared key.masks)
     {port t vc} (cross : BridgeProof.Represents port t key.masks vc b alpha)
     {v : Slice F128} {h : Outer.Terminal.Column F128}
-    (word : v.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm))
+    (word : v.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm))
     {tbl y} (weights : epoch_joinsplit.eq.eq_table_boolean d.folds.deref = ok tbl)
     (run : d.terminal key.encoders vc.mask_weights vc.alpha v tbl.deref = ok y) :
     z.ordinary.holds h ↔ linearValue (layout q) (circ q) b v.val d.folds.val + y = d.target := by

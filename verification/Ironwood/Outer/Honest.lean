@@ -6,7 +6,7 @@ The original table remains pinned. Only the close changes the private table. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 variable {F I D : Type} [Field F] {s : Shape} {n : ℕ} (O : D → Type)
@@ -48,7 +48,7 @@ theorem reply_honest (n : ℕ) :
 
 omit [Fintype F] in
 /-- Once the messages agree, every possible draw preserves the invariant.
-The exact equations require a passing tag, just as in DriftLab. -/
+The exact equations require a passing tag, just as in Drift. -/
 theorem advance_valid (y : Answered F s n) (t : Table F s.m (n+1))
     (h : y.valid v original t) (c : Coins F s n) :
     Wire.valid v original (y.next c) (fold c.2.1 t) := by

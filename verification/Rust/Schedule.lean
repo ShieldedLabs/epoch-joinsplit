@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Stage
 open Aeneas Aeneas.Std WP
 open epoch_joinsplit epoch_joinsplit.outer.encoder.domain
-open DriftLab Binary Ironwood.Outer
+open Drift Binary Ironwood.Outer
 open Ironwood.Boundary Simulator.Flow
 set_option maxHeartbeats 650000
 

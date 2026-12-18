@@ -27,9 +27,9 @@ private theorem vector (k : Usize) {v : Values}
     Framing.Stored (Channel.empty (f (key b 0)).1 after.oracle) after.channel ∧
     ∀ {X : Type} (next : Digest → (Fin k.val → F128) → Game (Option X)) l,
       Sampling.Consistent f l →
-      Table.play f (Raw.program (Squeeze.prepare (Split.plain k.val) 0 next s 0))
+      Drift.Table.play f (Raw.program (Squeeze.prepare (Split.plain k.val) 0 next s 0))
         (Channel.log f l s.calls) =
-      Table.play f (Raw.program (next (f (key b 0)).1 ((Split.plain k.val).read f b)))
+      Drift.Table.play f (Raw.program (next (f (key b 0)).1 ((Split.plain k.val).read f b)))
         (Channel.log f l after.oracle) := by
   intro b
   simp [unfiltered,
@@ -76,11 +76,11 @@ theorem sample (count dim : Usize) (m n : ℕ) (width : dim.val = n+m)
     (run : outer.exchange.sample_points (methods f) c count dim = ok (.Ok ps,after)) :
     ∃ d p, ps.val.map alloc.vec.Vec.val = List.ofFn (fun i => coordinates (p i)) ∧
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
-      ∀ {X : Type} (next : Digest → (Fin count.val → DriftLab.Binary.Point F128 m n) →
+      ∀ {X : Type} (next : Digest → (Fin count.val → Drift.Binary.Point F128 m n) →
           Game (Option X)) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Squeeze.prepare (Split.points m n count.val) 0 next s 0))
+        Drift.Table.play f (Raw.program (Squeeze.prepare (Split.points m n count.val) 0 next s 0))
           (Channel.log f l s.calls) =
-        Table.play f (Raw.program (next d p)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (next d p)) (Channel.log f l after.oracle) := by
   unfold outer.exchange.sample_points at run
   obtain ⟨k,mul,run⟩ := bind_eq_ok run
   have size : k.val = count.val * dim.val := by

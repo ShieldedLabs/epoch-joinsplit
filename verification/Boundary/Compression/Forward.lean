@@ -5,7 +5,7 @@ An accepting prefix also specifies where every alternative continuation
 starts, with the same log and the same output. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Forward
-open DriftLab Security FieldStream Speculation Ironwood.Inner
+open Drift Security FieldStream Speculation Ironwood.Inner
 open scoped Classical
 set_option maxHeartbeats 670000
 set_option maxRecDepth 5200
@@ -15,7 +15,7 @@ abbrev Part (A : Type) := Send A → Game Bool
 abbrev Result (A : Type) := Option (Digest × A)
 variable {A B : Type} {f : Channel.Table} {g : Part A} {out : Result A}
 
-def run (f : Channel.Table) (g : Game Bool) (m : RawLog) := Table.play f (Raw.program g) m
+def run (f : Channel.Table) (g : Game Bool) (m : RawLog) := Drift.Table.play f (Raw.program g) m
 
 def Reads (f : Channel.Table) (g : Part A) (out : Result A) :=
   ∀ {k m l}, Sampling.Consistent f m → run f (g k) m = (l,true) →

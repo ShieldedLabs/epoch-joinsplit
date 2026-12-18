@@ -6,7 +6,7 @@ logs and a squeeze family, never the pending answer or counter number.
 A ticket fixes one ideal name and one local replacement. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical BigOperators
 set_option maxHeartbeats 900000
 set_option maxRecDepth 5000

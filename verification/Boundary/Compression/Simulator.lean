@@ -6,7 +6,7 @@ verifier and the adversary in the same run. Only an actual acceptance
 needs a protocol-specific replay proof. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 open scoped Classical
 set_option maxHeartbeats 850000
 
@@ -109,7 +109,7 @@ theorem execution {g : Algo Raw.O X} {l m : RawLog} {h u : Online.Log} {c : Code
           Executes (.query k next) l m x ∧ (∃ j ≤ m.length, Tally u m.length j) ∧ ∃ d, Walk rule m u d := by
         obtain ⟨a,rest⟩ := run.fresh (tr k old)
         have bill := count.compression le k a
-        have eq : (l ++ [(⟨k,d k a⟩ : DriftLab.Entry Raw.O)]).length = l.length+1 := by simp
+        have eq : (l ++ [(⟨k,d k a⟩ : Drift.Entry Raw.O)]).length = l.length+1 := by simp
         obtain ⟨step,bound⟩ := ih _ (tr.emit k a (d k a)) (eq.symm ▸ bill) (eq.symm ▸ le) (step a) rest
         exact ⟨.miss old step,bound⟩
       cases selected : rule l h c k with

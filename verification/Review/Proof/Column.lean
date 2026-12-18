@@ -4,7 +4,7 @@ import Ironwood.Outer.ReedSolomon
 
 noncomputable section
 namespace Review.Solver
-open Ironwood Ironwood.Coding.Decode Polynomial Finset DriftLab.Binary
+open Ironwood Drift.Coding.Decode Polynomial Finset Drift.Binary
 open scoped Classical
 variable {U : Type} {l : U → Commitment.History} {g : Bank U}
 set_option maxHeartbeats 600000
@@ -51,8 +51,8 @@ theorem read {s : Outer.Schedule} (c : Outer.RS.Code s F)
   let r := fun x => t.solve (keep x) (y x) (a x) (w x)
   have ha : Small s.positions a := by
     intro x
-    simp [a,Ironwood.Coding.Decode.Matrix.Bounded,Ironwood.Coding.Decode.Matrix.unit,
-      Ironwood.Coding.Decode.Matrix.Fits]
+    simp [a,Drift.Coding.Decode.Matrix.Bounded,Drift.Coding.Decode.Matrix.unit,
+      Drift.Coding.Decode.Matrix.Fits]
   have hw : Short w s.positions := fun _ => by
     change 0+(2^s.shape.m-1)+s.positions < 2^32
     exact lt_of_le_of_lt (by rw [zero_add]; exact Nat.add_le_add_right (Nat.sub_le _ _) _) bound

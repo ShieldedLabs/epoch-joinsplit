@@ -140,7 +140,7 @@ theorem dot_mismatch (x y : Slice F128) (h : x.val.length ≠ y.val.length) :
     exact congrArg (fun i : Usize => i.val) e
   simp [dot,ne]
 
-open DriftLab.Binary
+open Drift.Binary
 
 /-- Any common enumeration of the coefficients gives the same finite sum. -/
 theorem dot_sum {ι : Type} [Fintype ι] {n : ℕ} (e : Fin n ≃ ι)

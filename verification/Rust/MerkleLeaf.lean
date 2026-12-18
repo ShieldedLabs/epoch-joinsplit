@@ -7,7 +7,7 @@ namespace Ironwood.Verifier.Rust.OuterMerkle
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.compression epoch_joinsplit.field.gf128
 open epoch_joinsplit.commitment.merkle.blake3
-open DriftLab Binary Folding
+open Drift Binary Folding
 open Ironwood.Security (Key)
 open Ironwood.Boundary Simulator Simulator.Flow
 open Ironwood.Inner (GF128)
@@ -175,14 +175,14 @@ private theorem pack_block_eq {b n : ℕ} (stage_id : BitVec 16) (width : 2 ^ b 
   funext j
   have hlane : (Verifier.Leaf.lanes cube)[4 * k.val + j.val]'(by
       rw [Verifier.Leaf.length_lanes, width]; omega) =
-    cube ((Coding.index b).symm ⟨4 * k.val + j.val, by rw [width]; omega⟩) := by
+    cube ((Drift.Coding.index b).symm ⟨4 * k.val + j.val, by rw [width]; omega⟩) := by
     simp [Verifier.Leaf.lanes]
   rw [hlane, Equiv.curry_apply, Function.curry, Equiv.arrowCongr_apply]
   dsimp only [Function.comp_apply]
   rw [Equiv.symm_trans_apply, Equiv.symm_trans_apply, Equiv.symm_symm]
   congr 1
   apply congrArg cube
-  apply congrArg (Coding.index b).symm
+  apply congrArg (Drift.Coding.index b).symm
   ext
   simp [finProdFinEquiv, Nat.mul_comm 4 k.val, Nat.add_comm j.val]
 
@@ -194,7 +194,7 @@ theorem hash_leaf_with_eq (f : Channel.Table) (stage_id : U16) (leaf_pos : U64)
     let fmt := Commitment.LaneCodec.layout stage_id.bv b n width
     hash_leaf_with (keyOracle f) prior stage_id leaf_pos leaf ⦃ out =>
       (Channel.log f l out.2, toDigest out.1) =
-          Ironwood.Table.play f
+          Drift.Table.play f
             (Raw.program (Tree.blocks fmt.iv (fmt.counter leaf_pos.val) fmt.blocks true (fmt.pack cube)))
             (Channel.log f l prior) ⦄ := by
   intro fmt
@@ -234,7 +234,7 @@ theorem hash_leaf_with_eq (f : Channel.Table) (stage_id : U16) (leaf_pos : U64)
   let v_nat : ℕ → FiatShamir.Blake3.Block := fun k =>
     if hk : k < fmt.blocks then v ⟨k, hk⟩ else v ⟨0, by omega⟩
   have hloop : hash_leaf_with_loop (keyOracle f) prior leaf counter num_blocks compression.IV 0#usize ⦃ q =>
-        Ironwood.Table.play f
+        Drift.Table.play f
           (Raw.program (Tree.blocks fmt.iv (fmt.counter leaf_pos.val) fmt.blocks true v))
           l₀ = (Channel.log f l q.1, CompressionWords.digest q.2) ⦄ := by
     unfold hash_leaf_with_loop
@@ -242,7 +242,7 @@ theorem hash_leaf_with_eq (f : Channel.Table) (stage_id : U16) (leaf_pos : U64)
       (fun ((_, _, b_p) : List Key × CV × Usize) => n - b_p.val)
       (fun (l_p, cv_p, b_p) =>
         b_p.val ≤ n ∧
-          Ironwood.Table.play f
+          Drift.Table.play f
             (Raw.program (Tree.blocks fmt.iv (fmt.counter leaf_pos.val) b_p.val
               (decide (b_p.val = n)) (fun i : Fin b_p.val => v_nat i.val)))
             l₀ = (Channel.log f l l_p, CompressionWords.digest cv_p))

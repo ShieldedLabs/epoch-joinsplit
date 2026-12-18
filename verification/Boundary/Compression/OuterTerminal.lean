@@ -5,7 +5,7 @@ import Boundary.Compression.OuterSorted
 the 96 transmitted coordinates, then reject before any position draw. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Last
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
 open scoped Classical
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6600
@@ -72,7 +72,7 @@ attribute [local instance] possible
 
 theorem replay (valid : x.ok) (live : Live g cv (selector a b c x query))
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game query x c.root finish cv w)) m = (g.raw,some out)) :
+    (run : Drift.Table.play g.table (Raw.program (game query x c.root finish cv w)) m = (g.raw,some out)) :
     ∃ (t : Terminal.Message GF128) (o : Commitment.Opening GF128 Third.schedule) (v : WireIn),
       Online.ClosedOut g.ideal a b c x t o ∧
       ∀ h, Terminal.reconstruct x t.1 = some h → out = finish v h := by

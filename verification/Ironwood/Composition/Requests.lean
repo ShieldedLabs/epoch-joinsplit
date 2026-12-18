@@ -7,13 +7,13 @@ on which pad the extractor will use. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner
+open Drift Ironwood.Inner
 open scoped Classical
 
 -- IWK1 has word, packet and port logarithms 21, 21 and 17.
 abbrev Word := Binary.Table GF128 16 4
 abbrev N := 2^20
-abbrev Circuit := R1CS.Instance Unit (N*128) (7+10) 4
+abbrev Circuit := BinaryR1CS.Instance Unit (N*128) (7+10) 4
 abbrev Packed := Frobenius.Words GF128 N
 abbrev Pads := Scalars GF128 21
 abbrev Coins := Challenges GF128 21
@@ -28,9 +28,9 @@ speculative queries have exactly the answer spaces of the reductions. -/
 inductive Question where
   | packet
   | skip (point : Fin 21 → GF128) (message : LaneSkip.Message GF128)
-  | step (n : ℕ) (x : Sumcheck.State (R1CS.Input Unit GF128 21 × GF128) GF128 21 (n+1))
+  | step (n : ℕ) (x : Sumcheck.State (BinaryR1CS.Input Unit GF128 21 × GF128) GF128 21 (n+1))
       (message : GF128 × GF128)
-  | mix (x : R1CS.Terminal Unit GF128 21) (message : GF128 × GF128)
+  | mix (x : BinaryR1CS.Terminal Unit GF128 21) (message : GF128 × GF128)
   | frob (n : ℕ) (x : Frobenius.State Unit GF128 N (n+1)) (message : GF128)
   | unused
 
@@ -44,7 +44,7 @@ def Question.shape : Question → Type × ℕ × ℕ
   -- The 64 excluded values are the original lane points.
   | .skip .. => (Skip, 8, 64)
   | .step _ x _ => (Step (x.y 0), 6, 1)
-  | .mix .. => (R1CS.Mix GF128, 4, 0)
+  | .mix .. => (BinaryR1CS.Mix GF128, 4, 0)
   | .frob .. => (GF128, 4, 0)
   | .unused => (Fin 21 → GF128, 0, 0)
 

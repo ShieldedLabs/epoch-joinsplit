@@ -10,7 +10,7 @@ open Ironwood.Boundary Simulator Simulator.Flow
 open Ironwood.Composition Ironwood.Inner
 open Ironwood.Verifier.Recovery (familyStamp)
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 open scoped Classical
 set_option maxHeartbeats 2200000
 set_option maxRecDepth 8100
@@ -33,7 +33,7 @@ def History (setup : Online.Setup) (off : F128)
       (Pipe.right setup) off y b d₂ third (by decide) ∧
     Chain off out z Outer.Third.shape.depth third d₂
 
-attribute [local irreducible] Lane.game Linkage.game Last.game Table.play Raw.program
+attribute [local irreducible] Lane.game Linkage.game Last.game Drift.Table.play Raw.program
 
 theorem pipeline (setup : Online.Setup) (circ : Security.Public → Circuit)
     (layout : Security.Public → Layout) (q : Security.Public)
@@ -51,9 +51,9 @@ theorem pipeline (setup : Online.Setup) (circ : Security.Public → Circuit)
     ∃ (z : Pipe.C) (h : Last.Column), ∃ used,
       History setup off (Pipe.initial circ layout q pin batch alpha) out z ∧
       out.target = z.ordinary.target + correction off out ∧
-      word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm) ∧
+      word.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm) ∧
       Wire.Aligned a.tailBytes last ⟨a.tailBytes,used⟩ ∧
-      ∃ exits, Table.play f (Raw.program (Pipe.run setup circ layout
+      ∃ exits, Drift.Table.play f (Raw.program (Pipe.run setup circ layout
         ⟨q,a.root,pin,cv,batch,alpha,a.tailBytes⟩)) (Channel.log f l c.oracle) =
         (Channel.log f l after.oracle,if z.ordinary.holds h then some (used,exits) else none) := by
   intro off pin

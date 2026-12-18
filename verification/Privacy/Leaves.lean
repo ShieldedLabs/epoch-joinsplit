@@ -1,12 +1,12 @@
-import Drift.Core.LeafTree
-import library.Binary
+import Privacy.Ideal.Tree
+import Drift.Binary.Prover
 
 /-! The commitment interface uses one leaf oracle shared by all three
 stages, with the stage and position in the key. Values are whole tuples.
 Internal nodes use a public function. -/
 noncomputable section
 namespace Ironwood.Privacy.Trees
-open Drift.Core Drift.Core.Merkle DriftLab.Binary Finset
+open Drift.Probability Drift.Data IdealLeaf IdealLeaf.Merkle Drift.Binary Finset
 open scoped Classical
 
 abbrev Digest := Fin (2^256)

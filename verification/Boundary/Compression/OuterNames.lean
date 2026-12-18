@@ -6,7 +6,7 @@ canonical endpoint bytes and bounded nonce. Links and terminal trials
 are priced individually and carry their own family name. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Folding Security FieldStream Ironwood.Inner
+open Drift Folding Security FieldStream Ironwood.Inner
 open scoped Classical
 set_option maxHeartbeats 540000
 set_option maxRecDepth 5000

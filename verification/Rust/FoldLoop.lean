@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 open Draw (bind_eq_ok post)
 set_option maxHeartbeats 930000
 set_option maxRecDepth 5800

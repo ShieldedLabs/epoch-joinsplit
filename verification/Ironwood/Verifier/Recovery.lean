@@ -1,7 +1,8 @@
 module
 public import Ironwood.Composition.Knowledge
+public import Drift.Data.Bytes
 public import Ironwood.Privacy.Algebra.Folded
-import library.Theorems
+import Drift.Core.Proofs.Theorems
 
 /-! The executable boundary for a prepared RSM3 key. Wire order and
 challenge order differ. In particular the two responses are physically
@@ -13,11 +14,10 @@ namespace Ironwood.Verifier.Recovery
 
 abbrev Word := BitVec 128
 
-def little (bytes : ByteArray) (offset width : Nat) (fits : offset + width ≤ bytes.size) : Nat :=
-  (List.finRange width).foldr (fun i high => bytes[offset+i.val].toNat + 256 * high) 0
+open Drift.Data (readLE)
 
 def fieldAt (bytes : ByteArray) (offset : Nat) (fits : offset + 16 ≤ bytes.size) : Word :=
-  BitVec.ofNat 128 (little bytes offset 16 fits)
+  BitVec.ofNat 128 (readLE bytes offset 16 fits)
 
 def prefixSize := 4 + 114*16 + 31*2 + 2*16
 def tailStart := prefixSize + 32 + 2*16 + 16 + 2
@@ -44,14 +44,14 @@ def parse (statement : List UInt64) (bytes : ByteArray) : Option Frame := do
     let muStart := prefixSize + 32 + 2*16
     return {
       ciphertext := fun i => fieldAt bytes (4 + 16*i.val) (by omega)
-      nonces := fun i => UInt16.ofNat (little bytes (4 + 114*16 + 2*i.val) 2 (by omega))
+      nonces := fun i => UInt16.ofNat (readLE bytes (4 + 114*16 + 2*i.val) 2 (by omega))
       x := fieldAt bytes (prefixSize - 32) (by unfold prefixSize; omega)
       y := fieldAt bytes (prefixSize - 16) (by unfold prefixSize; omega)
       root := (fieldAt bytes prefixSize (by unfold prefixSize; omega),
         fieldAt bytes (prefixSize + 16) (by unfold prefixSize; omega))
       answers := fun i => fieldAt bytes (prefixSize + 32 + i.val*16) (by unfold prefixSize; omega)
       mu := fieldAt bytes muStart (by unfold muStart prefixSize; omega)
-      nonce := UInt32.ofNat (little bytes (muStart + 16) 2 h)
+      nonce := UInt32.ofNat (readLE bytes (muStart + 16) 2 h)
       tailBytes := bytes.extract tailStart bytes.size
     }
   else none
@@ -110,7 +110,7 @@ theorem checked {e : Engine S} {statement bytes} {t : Trace S}
   exact ⟨hf,nz,active,_,_,hm,by rw [← consumed]; exact he⟩
 
 noncomputable section
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Online Ironwood.Outer.Family
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Online Ironwood.Outer.Family
 open scoped Classical
 
 theorem word_zero : Commitment.LaneCodec.bits 0 = 0 := by

@@ -117,7 +117,7 @@ case "${1:-}" in
         lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
         lake --wfail build
-        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditCompression AuditPrivacy; do
+        for name in AuditCircuit AuditContract AuditInner AuditRS AuditTyped AuditCompression AuditPrivacy AuditDependencies; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
         cd ..

@@ -16,7 +16,7 @@ open Ironwood.Inner Ironwood.Composition Ironwood.Privacy
 open Ironwood.Commitment Ironwood.Verifier.Arithmetic
 open Ironwood.Boundary Ironwood.Boundary.Simulator Ironwood.Boundary.Simulator.Flow
 open Ironwood.Verifier.Rust.Native Ironwood.Verifier.Rust.Driver
-open DriftLab Finset
+open Drift Finset
 open scoped Classical
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 6500

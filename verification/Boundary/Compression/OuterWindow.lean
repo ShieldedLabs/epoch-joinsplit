@@ -1,15 +1,15 @@
 import Boundary.Compression.OuterStage
 import Boundary.Compression.OuterQuery
 import Ironwood.Verifier.Leaf
-import Ironwood.Verifier.Frontier
+import Drift.Merkle.Proofs.Frontier
 
 /-! A position set fixes the sibling count, independently of the leaf
 values and digests. A short window still exposes its complete siblings
 to the frontier. The byte cursor advances only on successful validation. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security Binary Ironwood.Inner
-open Verifier.Frontier (shape siblingCount)
+open Drift Security Binary Ironwood.Inner
+open Drift.Frontier (shape siblingCount)
 open scoped Classical
 set_option maxHeartbeats 720000
 set_option maxRecDepth 5500
@@ -80,8 +80,8 @@ def sent (fronts : Fronts s) (j : Fin s.queries) :=
 theorem restore (fronts : Fronts s) (j : Fin s.queries) (path : Binary.Path GF128 s.shape.depth 0)
     (y : GF128) (fits : 2^s.shape.depth ≤ 32) :
     Verifier.Leaf.check (Verifier.Leaf.draws path) y (lanes fronts j) =
-      if Commitment.Projection.coefficient path = 0 then none else some
-        (Verifier.Leaf.lanes (Commitment.Projection.restore path y (sent fronts j))) := by
+      if Drift.Projection.coefficient path = 0 then none else some
+        (Verifier.Leaf.lanes (Drift.Projection.restore path y (sent fronts j))) := by
   apply Verifier.Leaf.check_eq _ _ _ _ fits
   simp only [lanes,List.length_ofFn,stride]
   have := Nat.two_pow_pos s.shape.depth

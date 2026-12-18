@@ -8,7 +8,7 @@ addresses in increasing flat order. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Privacy.Mask.Weights
-open Ironwood.Commitment.Address
+open Drift.Address
 open scoped Classical
 
 def linear : Privacy.Mask.Addresses 16 4 13 ≃ Positions 13 :=
@@ -30,7 +30,7 @@ theorem increasing (i j : Privacy.Mask.Addresses 16 4 13) :
   change (Privacy.Mask.address 16 4 i.val).val < (Privacy.Mask.address 16 4 j.val).val ↔ _
   rw [address_val,address_val]
 
-open DriftLab.Binary
+open Drift.Binary
 
 theorem inside (i : Bits 4) (j : Bits 16) : flat i j < 128 * 2^13 := by
   rw [← address_val]

@@ -8,7 +8,7 @@ always counts folds remaining *after* the draw. Zero denotes the final fold.
 All numerical checks are over naturals. Only the transfer lemmas use reals. -/
 @[expose] public section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Coding
+open Drift Binary Folding Coding
 
 structure Schedule where
   shape : Shape

@@ -5,7 +5,7 @@ the folded weight word to the coefficients obtained without that word.
 The OOD and link mixes belong to the weight-independent part. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Concrete Ironwood.Commitment.Address
+open Concrete Drift.Address
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 

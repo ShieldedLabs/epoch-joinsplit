@@ -7,7 +7,7 @@ import Boundary.Equations
 reconstructed column are computed here. No word or extractor is an input. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Outer Outer.Family Inner Commitment Binary Folding Online Check
+open Drift Outer Outer.Family Inner Commitment Binary Folding Online Check
 open Routes (Closed)
 open scoped Classical
 set_option maxRecDepth 5000
@@ -88,7 +88,7 @@ section Proofs
 variable {l : Online.Log}
 
 theorem link_ok (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracle A)
-    (log : DriftLab.Log (transition s b))
+    (log : Drift.Log (transition s b))
     (sound : ∀ {A} (v : Check (transition s b) A) r, Pass l (port v) r ↔ Pass log v r)
     (L : Link GF128 s.Position K s.shape b s.queries)
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4) (a : Stamp)

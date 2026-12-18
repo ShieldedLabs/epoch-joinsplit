@@ -4,7 +4,7 @@ import Boundary.Compression.Live
 sumcheck exclusions are functions of the public packet point alone. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 180000
 set_option maxRecDepth 5500
@@ -38,7 +38,7 @@ theorem Accepted.skip (ok : Accepted g b .skip (fun _ => t.skip.val))
 
 theorem Accepted.step {y : GF128}
     (ok : Accepted g b (.step n) (fun _ => (t.step n y).val))
-    (u : Pads → Sumcheck.Request (R1CS.Input Unit GF128 21 × GF128) GF128 21 n)
+    (u : Pads → Sumcheck.Request (Ironwood.BinaryR1CS.Input Unit GF128 21 × GF128) GF128 21 n)
     (same : ∀ w, (u w).1.y 0 = y) :
     Pass t g.table b (fun w => .step n (u w)) := by
   refine ⟨ok.legal,fun w => ?_⟩
@@ -52,7 +52,7 @@ theorem Accepted.step {y : GF128}
   exact ite_eq_left ⟨ok.zero,(SC.filter ..).mp (t.step n y).property⟩
 
 theorem Accepted.mix (ok : Accepted g b .mix t.mix)
-    (x : Pads → R1CS.Terminal Unit GF128 21) (m : Pads → GF128 × GF128) :
+    (x : Pads → Ironwood.BinaryR1CS.Terminal Unit GF128 21) (m : Pads → GF128 × GF128) :
     Pass t g.table b (fun w => .mix (x w) (m w)) := by
   refine ⟨ok.legal,fun _ => ?_⟩
   let c := Stage.coins .mix g.table b

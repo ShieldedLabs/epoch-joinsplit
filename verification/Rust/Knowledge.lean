@@ -29,16 +29,16 @@ private theorem space (f : Channel.Table) (s : Channel.State) (a : Recovery.Fram
   simp [First.drawn,Channel.empty,Entry.fields_eq]
 
 attribute [local irreducible] Front.begin Entry.firstGame Channel.receive Channel.absorb
-  Raw.program Table.play Front.chain Pipe.finish
+  Raw.program Drift.Table.play Front.chain Pipe.finish
 
 private theorem publicStep (u : Security.Setup) (f : Channel.Table)
     (x : Security.Public) (π : Security.Proof) (a : Recovery.Frame)
-    (m : DriftLab.Log Raw.O) {t : DriftLab.Log Raw.O}
+    (m : Drift.Log Raw.O) {t : Drift.Log Raw.O}
     (consistent : Sampling.Consistent f m)
     (parsed : Recovery.parse (Entry.words x) π = some a)
-    (run : Table.play f (Raw.program (resume kernel layout u x a f (initial f d x) a.tailBytes.size))
+    (run : Drift.Table.play f (Raw.program (resume kernel layout u x a f (initial f d x) a.tailBytes.size))
       (Channel.log f m (First.state f (initial f d x) a).calls) = (t,true)) :
-    Table.play f (Raw.program (verifier kernel layout (Channel.seed (bytes d.val)) u x π)) m =
+    Drift.Table.play f (Raw.program (verifier kernel layout (Channel.seed (bytes d.val)) u x π)) m =
       (t,true) := by
   let seed := Channel.seed (bytes d.val)
   let k := Entry.firstGame (Entry.nonce a) (Entry.fields (Entry.answers a.answers))
@@ -53,7 +53,7 @@ private theorem publicStep (u : Security.Setup) (f : Channel.Table)
   unfold Front.game Front.entry Entry.game
   unfold resume at run
   rw [Front.chain_play] at run ⊢
-  exact (congrArg (fun z : DriftLab.Log Raw.O × Entry.Result => Table.play f (Raw.program
+  exact (congrArg (fun z : Drift.Log Raw.O × Entry.Result => Drift.Table.play f (Raw.program
     (Front.begin a (binary kernel.dimensions x)
       (Tail.invoke (Pipe.finish (binary kernel.dimensions) (fun _ => layout)) u x a) z.2)) z.1)
     same).trans run

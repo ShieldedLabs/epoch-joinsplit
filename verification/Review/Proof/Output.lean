@@ -1,8 +1,10 @@
+import Drift.Data.Proofs.Bytes
 import Review.Payload
 import Review.Proof.Backward
 
 noncomputable section
 namespace Review.Output
+open Drift.Data (Bits)
 open Payload Ironwood R1CS Circuit JoinSplit NoteInput PositionalPorts
 open RecoveryJoinSplit
 set_option maxRecDepth 6000
@@ -25,13 +27,12 @@ def read {n} (g : RootGroups) (W : Witness n) : Data :=
    fun j => created (g.output.pinVal W j.val))
 
 theorem le_seq (w : Pins) (p n : ℕ) :
-    Payload.le (seq w p n) = PackedAdder.decode w (PackedAdder.consecutive p) n := by
+    Drift.Data.pack (seq w p n) = PackedAdder.decode w (PackedAdder.consecutive p) n := by
   apply BitVec.eq_of_getLsbD_eq
   intro i hi
   rw [PackedAdder.decode_bit _ _ hi]
-  simp only [Payload.le,BitVec.getLsbD_cast,BitVec.getLsbD_ofBoolListLE,
-    List.getD_eq_getElem?_getD,List.getElem?_ofFn,dite_eq_left hi,Option.getD_some,
-    seq,PackedAdder.consecutive,PackedAdder.parity]
+  rw [BitVec.getLsbD_eq_getElem (h := hi),Drift.Data.get_pack _ ⟨i,hi⟩]
+  simp only [seq,PackedAdder.consecutive,PackedAdder.parity]
   cases w (p+i) <;> rfl
 
 theorem decode_point (w : Pins) (s : PrivatePoint.Site) :

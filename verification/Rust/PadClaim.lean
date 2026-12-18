@@ -4,7 +4,7 @@ import Rust.PadEval
 opening. Public and private circuit terms are kept separate here. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.PadSum
-open epoch_joinsplit.field.gf128 Ironwood.Composition Ironwood.Inner DriftLab
+open epoch_joinsplit.field.gf128 Ironwood.Composition Ironwood.Inner Drift
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 500
 

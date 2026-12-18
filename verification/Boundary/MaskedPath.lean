@@ -7,7 +7,7 @@ the calls made by this execution, in their original log order. Failed
 and speculative trials cannot shadow them after unmasking. -/
 noncomputable section
 namespace Ironwood.Boundary.InnerCheck
-open DriftLab Ironwood.Inner Ironwood.Composition
+open Drift Ironwood.Inner Ironwood.Composition
 open scoped Classical
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 5000
@@ -61,7 +61,7 @@ theorem Plays.support (path : Plays l g a out) :
     simp only [Option.bind_some,passed]
     exact replay w h fun e he => hits e (List.mem_cons_of_mem _ he)
 
-private theorem find {es : History} (w : Pads) (e : DriftLab.Entry Draw)
+private theorem find {es : History} (w : Pads) (e : Drift.Entry Draw)
     (mem : e ∈ es) (unique : ∀ j ∈ es, (j.input.clear w).2 = (e.input.clear w).2 → j = e) :
     Log.lookup (es.map (read w)) (read w e).input = some (read w e).output := by
   induction es with

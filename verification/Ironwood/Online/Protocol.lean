@@ -8,7 +8,7 @@ checks each transition. The extractor follows the same path backwards. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Commitment Inner Binary Folding
+open Drift Outer Outer.Family Commitment Inner Binary Folding
 open Routes (Closed)
 open scoped Classical
 

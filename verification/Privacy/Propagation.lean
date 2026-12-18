@@ -4,7 +4,7 @@ import Privacy.Local
 Only the address changes at a stage boundary. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Fold
-open Concrete DriftLab.Binary Ironwood.Commitment.Address
+open Concrete Drift.Binary Drift.Address
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -39,7 +39,7 @@ theorem down {d : ℕ} {t : Layer m (n+1)} (h : Matches p w d t) :
     Matches p w (d+1) (Mask.folded (challenge p d) t) := by
   intro i j
   simp [Mask.folded,fold,side,state]
-  rw [h,h,Ironwood.Commitment.Address.pair,Ironwood.Commitment.Address.pair]
+  rw [h,h,Drift.Address.pair,Drift.Address.pair]
   simp
 
 private theorem through (r : Fin b → F) (k : ℕ) (hk : n+k ≤ b)
@@ -62,7 +62,7 @@ theorem middle : Matches p w 4 p.middle := by
   intro i j
   have e := through p w (n := 0) p.first.r 4 le_rfl (start p w)
     (by intro l hl; simp [challenge,show l < 13 by omega,round,hl]; rfl)
-  rw [← Ironwood.Commitment.Address.append]
+  rw [← Drift.Address.append]
   exact e Fin.elim0 (Fin.append i j)
 
 theorem last : Matches p w 8 p.last := by
@@ -70,7 +70,7 @@ theorem last : Matches p w 8 p.last := by
   have e := through p w (n := 0) p.second.r 4 le_rfl (middle p w) (by
     intro l hl
     simp [challenge,show 4+l < 13 by omega,round,show 4+l < 8 by omega,← Nat.sub_sub]; rfl)
-  rw [← Ironwood.Commitment.Address.append]
+  rw [← Drift.Address.append]
   exact e Fin.elim0 (Fin.append i j)
 
 theorem finalWord : Matches p w 13 p.terminal := by
@@ -199,7 +199,7 @@ theorem vanishes (eq : Offline.Equations p c) {k : ℕ} (hk : i.val < k) (a : �
       simp
   | succ k _ ih => simp [state,ih]
 
-open Ironwood.Coding
+open Drift.Coding
 
 def terminalMap (p : Plan) : Masks →ₗ[F] (Fin 128 → F) :=
   LinearMap.pi fun a => (LinearMap.proj ((index 7).symm a)).comp

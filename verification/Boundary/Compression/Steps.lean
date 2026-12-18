@@ -5,7 +5,7 @@ inputs. The recursion also reconstructs the message and coin vectors
 needed by the following request, in forward order. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open Sequence (State Msg FState)
 open scoped Classical
 set_option maxHeartbeats 1200000

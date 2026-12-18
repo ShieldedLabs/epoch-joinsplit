@@ -5,7 +5,7 @@ value to both the folded equation and the deferred probe sum. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab Folding Binary
+open Drift Folding Binary
 set_option maxHeartbeats 900000
 variable {s : Shape} {m n k t : ℕ}
 

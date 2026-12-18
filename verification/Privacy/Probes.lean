@@ -5,7 +5,7 @@ probe. Under this indexing and the scalar checks, the actual field
 transcript determines all the local OOD observations. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Block
-open Concrete Fold Ironwood.Coding
+open Concrete Fold Drift.Coding
 open scoped Classical
 
 variable {n : ℕ} {i : Fin 13} {p : Plan} {z : Draws n}
@@ -19,7 +19,7 @@ theorem probe_zero {claim : Claim} (src : b.Sources p z) (eq : Offline.Equations
     b.probe z v = 0 := by
   funext j
   refine Eq.trans ?_ ((src j).zero eq view layer)
-  unfold probe Crossing.reading Evaluation.value DriftLab.Coding.mle
+  unfold probe Crossing.reading Evaluation.value Drift.Coding.mle
   apply Finset.sum_congr rfl
   intro u _
   rw [mul_comm]

@@ -65,7 +65,7 @@ private theorem LocalZero.detect (s : LocalZero blocks p)
   constructor
   · funext a
     exact congrFun (congrFun (congrArg (fun y : View => y.2.2.2.2) view)
-      Fin.elim0) ((Ironwood.Coding.index 7).symm a)
+      Fin.elim0) ((Drift.Coding.index 7).symm a)
   intro i v layer
   have direct := s m view (congrArg Prod.snd h) i v layer
   have points := (blocks i).probe_zero (sources i) eq view layer

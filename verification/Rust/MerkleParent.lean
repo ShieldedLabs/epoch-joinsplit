@@ -8,7 +8,7 @@ namespace Ironwood.Verifier.Rust.OuterMerkle
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.compression epoch_joinsplit.codec
 open epoch_joinsplit.commitment.merkle epoch_joinsplit.commitment.merkle.blake3
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Game Key Digest)
 open Ironwood.Boundary Simulator Simulator.Flow
 open CompressionWords (CV Buffer cvLimb)

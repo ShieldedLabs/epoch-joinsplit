@@ -8,7 +8,7 @@ words are restored from the instance. Unused private words read as zero. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Binary R1CS Ironwood.Inner
+open Drift Binary BinaryR1CS Ironwood.Inner
 open scoped Classical
 
 abbrev Slot := Bits 4 × Bits 16
@@ -65,7 +65,7 @@ structure Public (I : Circuit) : Prop where
   affine : I.publicBits () ⟨0,by decide⟩ = true
 
 theorem publicHolds (h : Public I) :
-    R1CS.publicHolds I () (bits (L.opening I t).words) := by
+    BinaryR1CS.publicHolds I () (bits (L.opening I t).words) := by
   constructor
   · exact (L.prefixBit I t ⟨0,by decide⟩ (by decide)).trans h.affine
   · intro j hj

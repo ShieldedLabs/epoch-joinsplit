@@ -4,7 +4,7 @@ import Boundary.Compression.Steps
 The response family is only supplied when it is about to be queried. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open Sequence (State Msg FState)
 open scoped Classical
 set_option maxHeartbeats 1050000
@@ -16,7 +16,7 @@ abbrev Skip := LaneSkip.Message GF128
 abbrev Terminal := Pads → State 0
 
 def draft (skip : Skip) (z : GF128) (msg sc : Msg 21) (ab : GF128 × GF128)
-    (mix : R1CS.Mix GF128) (d : R1CS.Functional Unit GF128 (N*128))
+    (mix : Ironwood.BinaryR1CS.Mix GF128) (d : Drift.Binary.Functional Unit GF128 (N*128))
     (m rho : Messages GF128 7) : Draft :=
   fun origin =>
     ⟨Switch.coeff gf128TraceBasis d 7 rho,⟨z,sc,mix,rho⟩,
@@ -31,7 +31,7 @@ def finish (s : Online.Stamp) (p : Online.EntryPin) (I : Circuit) (k : Draft →
     (skip : Skip) (z : GF128) (x : Terminal) (msg sc : Msg 21) : Flow :=
   trial (stage := .mix) s p (by simp)
     (fun b w => .mix (x w) (message (pair b) w)) fun b mix =>
-    let d := fun w => R1CS.transpose I gf128Grid.nodes (x w) (message (pair b) w) mix
+    let d := fun w => Ironwood.BinaryR1CS.transpose I gf128Grid.nodes (x w) (message (pair b) w) mix
     switch s p 7 (fun w => Frobenius.start gf128TraceBasis (d w)) Scalars.frob
       fun m rho => k (draft skip z msg sc (pair b) mix (d zeroPads) m rho)
 

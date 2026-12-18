@@ -5,7 +5,7 @@ A proposed bridge ticket has to reconstruct its family for every table
 consistent with the prefix. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 900000
 set_option maxRecDepth 5000
@@ -49,7 +49,7 @@ theorem Trail.live (pos : Trail g cv z P) : Live g cv z := by
   obtain ⟨ks,here,root,_⟩ := pos
   exact ⟨ks,here,root⟩
 
-private theorem exists_answer {k : Key} {m : RawLog} (mem : k ∈ m.map DriftLab.Entry.input) :
+private theorem exists_answer {k : Key} {m : RawLog} (mem : k ∈ m.map Drift.Entry.input) :
     ∃ y, m.lookup k = some y := by
   induction m with
   | nil => contradiction

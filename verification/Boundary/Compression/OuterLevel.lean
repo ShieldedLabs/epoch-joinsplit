@@ -6,7 +6,7 @@ marks a failure after that prefix. The next level starts only when the
 current one is complete. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tree
-open DriftLab Security Speculation Verifier.Frontier
+open Drift Security Speculation Drift.Frontier
 open Commitment (Layout)
 open scoped Classical
 set_option maxHeartbeats 830000
@@ -76,8 +76,8 @@ def hash (f : Channel.Table) (x y : Digest) := (f (fmt.iv,(x,y),0,64,4)).1
 theorem parent_cost (p : Pair Digest) : (parent fmt p).within 1 := fun _ => trivial
 
 theorem parent_replay (p : Pair Digest) :
-    Certifies g (parent fmt p) (Verifier.Frontier.merge (hash fmt g.table) p)
-      (Recorded fmt (Online.raw g.ideal) (hash fmt g.table) p) := by
+    Certifies g (parent fmt p) (Drift.Frontier.merge (hash fmt g.table) p)
+      (Verifier.Authentication.Recorded fmt (Online.raw g.ideal) (hash fmt g.table) p) := by
   apply (asked (fmt.iv,p.2,0,64,4) (g := g) (by change (4 : BitVec 32).toNat ≤ 4; decide)).chain
   intro hit
   exact pure _ hit
@@ -128,10 +128,10 @@ theorem levels_cost (n : ℕ) (xs : List (Node Digest)) (ss : List Digest) :
 
 theorem levels_run {n : ℕ} {xs : List (Node Digest)} {ss : List Digest} {d : Digest} {m l : RawLog}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (levels fmt n xs ss)) m = (l,some d))
+    (run : Drift.Table.play g.table (Raw.program (levels fmt n xs ss)) m = (l,some d))
     (cut : l <+: g.raw) :
     root (hash fmt g.table) n xs ss = some d ∧
-      Verifier.Frontier.Logged fmt (Online.raw g.ideal) (hash fmt g.table) n xs ss := by
+      Verifier.Authentication.Logged fmt (Online.raw g.ideal) (hash fmt g.table) n xs ss := by
   induction n generalizing m xs ss with
   | zero =>
     rw [levels.eq_def] at run
@@ -143,7 +143,7 @@ theorem levels_run {n : ℕ} {xs : List (Node Digest)} {ss : List Digest} {d : D
     dsimp only [levels] at run
     rw [Front.chain_play] at run
     let ps := (plan xs ss).1
-    obtain ⟨u,ys,e⟩ : ∃ u ys, Table.play g.table (Raw.program (each (parent fmt) ps)) m = (u,ys) :=
+    obtain ⟨u,ys,e⟩ : ∃ u ys, Drift.Table.play g.table (Raw.program (each (parent fmt) ps)) m = (u,ys) :=
       ⟨_,_,rfl⟩
     unfold ps at e
     rw [e] at run
@@ -158,7 +158,7 @@ theorem levels_run {n : ℕ} {xs : List (Node Digest)} {ss : List Digest} {d : D
     have exactLayer : layer xs ss = some (ps,tail) := by rw [← plan_eq,complete,pass]; rfl
     constructor
     · rw [root.eq_def]; dsimp only; rw [exactLayer]; exact rest
-    · rw [Verifier.Frontier.Logged]
+    · rw [Verifier.Authentication.Logged]
       intro pairs rem hit
       obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj (hit.symm.trans exactLayer))
       exact ⟨logged,more⟩

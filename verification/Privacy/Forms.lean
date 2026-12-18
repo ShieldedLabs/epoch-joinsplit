@@ -4,7 +4,7 @@ import Privacy.Isolation
 Each gets its own input coordinates. -/
 noncomputable section
 namespace Ironwood.Privacy.RS
-open Offline DriftLab.Binary
+open Offline Drift.Binary
 open scoped Classical
 
 variable {n b d : ℕ}

@@ -6,7 +6,7 @@ public import Ironwood.Composition.Claim
 @[expose] public section
 noncomputable section
 namespace Ironwood.Privacy.Bridge
-open DriftLab Ironwood.Inner Ironwood.Composition
+open Drift Ironwood.Inner Ironwood.Composition
 open scoped Classical
 variable {L : Layout} (I : Circuit) (a d : GF128)
 

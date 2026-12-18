@@ -1,5 +1,5 @@
 import Rust.Precomp
-import Ironwood.Coding.Index
+import Drift.Binary.Index
 import Mathlib.Algebra.CharP.Two
 
 /-! The equality table doubles at each fold. Rust overwrites the
@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native.Equality
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit.eq epoch_joinsplit.field.gf128
-open DriftLab.Binary Ironwood.Inner
+open Drift.Binary Ironwood.Inner
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5000
 
@@ -17,18 +17,18 @@ def weight (r : ℕ → GF128) : ℕ → ℕ → GF128
   | d+1, i => if i < 2^d then (1 + r d) * weight r d i else r d * weight r d (i-2^d)
 
 theorem basis_eq (r : ℕ → GF128) {n} (x : Bits n) :
-    weight r n (Coding.index _ x).val = basis (fun j => r j.val) x := by
+    weight r n (Drift.Coding.index _ x).val = basis (fun j => r j.val) x := by
   induction n with
   | zero => simp [weight,basis]
   | succ n ih =>
     let y : Bits n := fun j => x j.castSucc
-    have idx : (Coding.index _ x).val =
-        (Coding.index _ y).val + (if x (Fin.last n) then 2^n else 0) := by
+    have idx : (Drift.Coding.index _ x).val =
+        (Drift.Coding.index _ y).val + (if x (Fin.last n) then 2^n else 0) := by
       change (∑ j : Fin (n+1), (finTwoEquiv.symm (x j)).val * 2^j.val) =
         (∑ j : Fin n, (finTwoEquiv.symm (x j.castSucc)).val * 2^j.val) + _
       rw [Fin.sum_univ_castSucc,Fin.val_last]
       cases x (Fin.last n) <;> simp <;> rfl
-    have small := (Coding.index _ y).isLt
+    have small := (Drift.Coding.index _ y).isLt
     specialize ih y
     unfold basis at ih ⊢
     rw [idx,weight,Fin.prod_univ_castSucc]

@@ -4,7 +4,7 @@ import Ironwood.Privacy.Algebra.Order
 /-! The bridge observes only slots outside the RS mask support. -/
 noncomputable section
 namespace Ironwood.Privacy.Bridge
-open Ironwood.Composition Ironwood.Commitment.Address
+open Ironwood.Composition Drift.Address
 
 def Available (j : Slot) := ¬Mask.marked 13 (flat j.1 j.2)
 

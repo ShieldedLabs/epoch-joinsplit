@@ -4,7 +4,7 @@ import Boundary.Compression.Burst
 absorbed while more input remains. The final three fields stay pending. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Ironwood.Commitment Verifier.Query
+open Drift Security FieldStream Ironwood.Inner Ironwood.Commitment Verifier.Query
 open scoped Classical
 set_option maxHeartbeats 600000
 set_option maxRecDepth 5200

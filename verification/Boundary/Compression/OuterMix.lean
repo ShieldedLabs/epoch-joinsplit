@@ -8,7 +8,7 @@ the scalars in wire order and applies one permutation to the final
 weight segment. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 6500
@@ -114,7 +114,7 @@ theorem tag_zero {k : Block} (valid : Squeeze.valid 13 (g.table (key k 0))) :
 theorem mixed {A : Type} (fmt : Format A 13) (extract : A → Readout s) {x : A}
     {i : Link.Attempt} (small : price s z.prior.1.count < 2^64)
     (pos : Live g cv (r.collectMix a z fmt extract go)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (Squeeze.game (rawSplit s z.prior.1) 13 next cv
+    (run : Drift.Table.play g.table (Raw.program (Squeeze.game (rawSplit s z.prior.1) 13 next cv
       (fmt.bytes x) (some (BitVec.ofNat 64 i.val)))) m = (g.raw,some out)) :
     ∃ (id : Link.Trial) (c : Link.Mix z) (d : Digest) (l : RawLog),
       id.1 = i ∧
@@ -124,7 +124,7 @@ theorem mixed {A : Type} (fmt : Format A 13) (extract : A → Readout s) {x : A}
       Live g d (go (extract x ∘ slot z.sample.2)
         (c.1,c.2 ∘ LinkWeights.order z.prior.1 z.sample.2)) ∧
       Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (next d c)) l = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (next d c)) l = (g.raw,some out) := by
   rw [collectMix,dite_eq_left small] at pos
   obtain ⟨l,atBlock,pass⟩ := fmt.arrive (rawSplit s z.prior.1)
     (start := fun _ => cv) pos.trail (fun _ _ => rfl) ok run

@@ -118,7 +118,7 @@ multiplier then determines the announcement.
 [PositionRank](../../verification/Privacy/PositionRank.lean) forms the
 56 × 60 and 38 × 39 position matrices. Each column varies one unreserved
 lane by a multiple of the polynomial vanishing at the new positions.
-A nonsingular maximal minor is [equivalent](../../verification/Review/RankCriterion.lean)
+A nonsingular maximal minor is [equivalent](../../verification/Review/Rank/Criterion.lean)
 to being able to prescribe all old readings by low corrections in the
 unreserved lanes without affecting any new openings. This is the condition
 in the Lean sender. Rust tests independence by elimination.

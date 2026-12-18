@@ -4,7 +4,7 @@ import Rust.Adjoint
 its linear functional on the word pulled back through the remaining folds. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
-open epoch_joinsplit epoch_joinsplit.field.gf128 DriftLab Binary Native
+open epoch_joinsplit epoch_joinsplit.field.gf128 Drift Binary Native
 set_option maxHeartbeats 800000
 variable {k m n t : ℕ}
 

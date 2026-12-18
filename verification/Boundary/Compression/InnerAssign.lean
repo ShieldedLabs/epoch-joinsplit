@@ -5,7 +5,7 @@ answer gives the same trial under every pad, including a failed filter.
 The full group can span many interleaved first answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition FieldStream
+open Drift Ironwood.Inner Ironwood.Composition FieldStream
 open scoped Classical
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 5000

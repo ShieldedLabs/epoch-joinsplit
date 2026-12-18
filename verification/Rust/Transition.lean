@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 7200
 
@@ -83,10 +83,10 @@ theorem transition {code next : outer.encoder.Encoder} {j k fmt fmt'}
           (route : Security.Digest → Linkage s b.shape)
           (go : State F128 s.shape 0 → Linkage.After b.shape X),
         let root := OuterMerkle.toDigest entry.root
-        Table.play f (Raw.program (lane.game (fun v w a =>
+        Drift.Table.play f (Raw.program (lane.game (fun v w a =>
           Linkage.game fmt (OuterMerkle.toDigest e.root) L (route v) a (go a) v w)
           s.shape.depth cv w x)) (Channel.log f l c.oracle) =
-        Table.play f (Raw.program (((route seed).lane (Recovery.familyStamp seed root)).game
+        Drift.Table.play f (Raw.program (((route seed).lane (Recovery.familyStamp seed root)).game
           (go z root) b.shape.depth digest u y)) (Channel.log f l after.oracle) := by
   obtain ⟨m,reader,live,pending,root,r₁,ys,r₂,bound,folds,ids,values,mid,ch,count,weights,
     fold,read,take,bind,slice,opened,size,draw,mixed⟩ := Stage.transition run

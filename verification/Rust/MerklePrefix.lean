@@ -7,47 +7,47 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.OuterMerkle
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.commitment.merkle.frontier
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key Digest)
 open Ironwood.Boundary Simulator Simulator.Flow
-open Ironwood.Verifier.Frontier
+open Drift.Frontier
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000
 
 private theorem each_parent_fst {A : Type} (fmt : Commitment.Layout A) (f : Channel.Table)
     (ps : List (Pair Digest)) (l₀ : Speculation.RawLog) :
-    (Ironwood.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps)) l₀).2.map Prod.fst =
+    (Drift.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps)) l₀).2.map Prod.fst =
       ps.map Prod.fst := by
   induction ps generalizing l₀ with
   | nil => rfl
   | cons p ps ih =>
     simp only [Tree.each]
     rw [Front.chain_play]
-    obtain ⟨l₁, y, hy⟩ : ∃ l₁ y, Ironwood.Table.play f (Raw.program (Tree.parent fmt p)) l₀ = (l₁, y) :=
+    obtain ⟨l₁, y, hy⟩ : ∃ l₁ y, Drift.Table.play f (Raw.program (Tree.parent fmt p)) l₀ = (l₁, y) :=
       ⟨_, _, rfl⟩
     rw [hy]
     dsimp only
     rw [Front.chain_play]
     obtain ⟨l₂, ys, hys⟩ :
-        ∃ l₂ ys, Ironwood.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps)) l₁ = (l₂, ys) :=
+        ∃ l₂ ys, Drift.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps)) l₁ = (l₂, ys) :=
       ⟨_, _, rfl⟩
     rw [hys]
-    dsimp only [Table.play, Raw.program]
+    dsimp only [Drift.Table.play, Raw.program]
     have hy_fst : y.1 = p.1 := by
       unfold Tree.parent Tree.compression at hy
-      simp only [Front.chain, Raw.program, Table.play] at hy
+      simp only [Front.chain, Raw.program, Drift.Table.play] at hy
       split at hy <;> exact (congrArg (Prod.fst ∘ Prod.snd) hy).symm
     simp only [List.map_cons, hy_fst, ← ih l₁, hys]
 
 variable {A : Type} (fmt : Commitment.Layout A) (f : Channel.Table)
 
 private def play (n : ℕ) (xs : List (Node Digest)) (ss : List Digest)
-    (l : Speculation.RawLog) := Table.play f (Raw.program (Tree.levels fmt n xs ss)) l
+    (l : Speculation.RawLog) := Drift.Table.play f (Raw.program (Tree.levels fmt n xs ss)) l
 
 private theorem cut (n : ℕ) (xs ys : List (Node Digest)) (ss tail : List Digest)
     (l m : Speculation.RawLog)
     (pass : (Tree.plan xs ss).2 = some tail)
-    (hashed : Table.play f (Raw.program (Tree.each (Tree.parent fmt) (Tree.plan xs ss).1)) l =
+    (hashed : Drift.Table.play f (Raw.program (Tree.each (Tree.parent fmt) (Tree.plan xs ss).1)) l =
       (m,ys)) :
     ∃ part, ss = part ++ tail ∧
       siblingCount (n+1) (xs.map Prod.fst) = part.length + siblingCount n (ys.map Prod.fst) ∧
@@ -82,7 +82,7 @@ theorem prefix_with_oracle_eq (hiv : fmt.iv = Commitment.LaneCodec.iv)
       (ParentOArrayU832.Blanket (Framing.keyOracle f)) nodes levels siblings prior ⦃ out =>
       ∀ d u, out.1 = some (d,u) →
         u.val = k ∧ k ≤ siblings.val.length ∧
-        Table.play f (Raw.program (Tree.levels fmt levels.val xs
+        Drift.Table.play f (Raw.program (Tree.levels fmt levels.val xs
           ((siblings.val.take k).map toDigest))) (Channel.log f l prior) =
             (Channel.log f l out.2.2,some (toDigest d)) ⦄ := by
   intro xs k

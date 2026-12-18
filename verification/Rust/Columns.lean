@@ -6,7 +6,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native.Columns
 open Aeneas Aeneas.Std Result WP Finset
 open epoch_joinsplit.field.gf128 epoch_joinsplit.frobenius.evaluate
-open Ironwood.Inner Ironwood.Commitment DriftLab
+open Ironwood.Inner Ironwood.Commitment Drift
 open Convolution (get Coeff)
 open scoped Classical
 set_option maxHeartbeats 1100000
@@ -97,6 +97,6 @@ theorem subset (input : Pairs f n pair a w) :
   refine Eq.trans (Finset.sum_apply _ _ _) ?_
   refine sum_congr rfl fun i _ => ?_
   rw [ByteTable.coord]
-  simp [term,contribution,BitVec.testBit_toNat,R1CS.bit,mul_ite]
+  simp [term,contribution,BitVec.testBit_toNat,Drift.Binary.bit,mul_ite]
 
 end Ironwood.Verifier.Rust.Native.Columns

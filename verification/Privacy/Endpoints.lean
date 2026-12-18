@@ -4,7 +4,7 @@ import Privacy.RSView
 slopes force both endpoints to vanish. Fresh endpoints are sent directly. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open DriftLab.Binary Ironwood.Composition
+open Drift.Binary Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096

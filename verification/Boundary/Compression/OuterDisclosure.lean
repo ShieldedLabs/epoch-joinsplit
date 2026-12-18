@@ -5,7 +5,7 @@ Authenticate their leaf batches and transport the disclosures and
 the next running claim to ideal injection order in one step. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Linkage
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
 open scoped Classical
 set_option maxHeartbeats 1080000
 set_option maxRecDepth 6600
@@ -57,7 +57,7 @@ def combine (go : Binary.Sum GF128 b.m b.depth → Flow) : Flow :=
 
 theorem disclosed (small : price s z.prior.1.count < 2^64)
     (pos : Live g cv (combine L r a z go)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (disclose fmt root L z.prior.1 next cv w
+    (run : Drift.Table.play g.table (Raw.program (disclose fmt root L z.prior.1 next cv w
       (sorted z.sample.2))) m = (g.raw,some out)) :
     ∃ (o : Online.Disclosure s) (id : Link.Trial) (c : Link.Mix z)
       (d : Digest) (v : WireIn) (l : RawLog),
@@ -66,12 +66,12 @@ theorem disclosed (small : price s z.prior.1.count < 2^64)
         (Online.raw g.ideal) = some True ∧
       ((r.lane a).localLog g.ideal).lookup (.outside (.weights z id)) = some c ∧
       c.1 = 0 ∧ Live g d (go claim) ∧ Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (next v d claim)) l = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (next v d claim)) l = (g.raw,some out) := by
   dsimp only [disclose] at run
   split at run
   · cases (show (none : Option X) = some out from congrArg Prod.snd run)
   rename_i y v _
-  change Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
+  change Drift.Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
   rw [Channel.receive_eq _ _ _ _ ok] at run
   obtain ⟨f,ss,t,u,o,len,hit,cut,stable,last⟩ :=
     Opening.accepted fmt root z.prior.1.path (sorted z.sample.2) y ok run

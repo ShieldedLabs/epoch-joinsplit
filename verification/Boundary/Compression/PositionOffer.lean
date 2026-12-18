@@ -6,7 +6,7 @@ residual answers of the nine actual keys. A raw acceptance implies the
 ideal tag and exact image set. Exhaustion rejects without resampling. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 open scoped Classical BigOperators
 set_option maxHeartbeats 950000
 set_option maxRecDepth 4500

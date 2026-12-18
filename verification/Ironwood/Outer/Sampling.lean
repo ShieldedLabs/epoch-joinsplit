@@ -8,7 +8,7 @@ import Mathlib.Tactic.Positivity
 largest numerator and the largest remaining deficit, rounding outwards. -/
 @[expose] public section
 namespace Ironwood.Outer.Disclosure
-open DriftLab
+open Drift
 noncomputable section
 
 private def Covers (N k w j : ℕ) (a : ℕ) :=

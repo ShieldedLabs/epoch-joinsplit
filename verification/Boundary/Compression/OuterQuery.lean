@@ -7,7 +7,7 @@ Only the prefix of the family consumed by the sampler enters the log.
 The continuation sees the actual set of distinct positions. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation PositionSwap Verifier.Query Outer.Link Ironwood.Inner
+open Drift Security FieldStream Speculation PositionSwap Verifier.Query Outer.Link Ironwood.Inner
 open scoped Classical
 set_option maxHeartbeats 970000
 set_option maxRecDepth 5600
@@ -58,7 +58,7 @@ theorem within {q : ℕ} (cv : Digest) (x : A) (i : Option Attempt)
 variable {m : RawLog} {g : Context} {cv : Digest} {x : A} {i : Option Attempt} {z : X}
 
 theorem run (ok : Sampling.Consistent g.table m)
-    (play : Table.play g.table (Raw.program (game a h next k cv x i)) m = (g.raw,some z)) :
+    (play : Drift.Table.play g.table (Raw.program (game a h next k cv x i)) m = (g.raw,some z)) :
     ∃ n d pos l, i = some n ∧
       let b := a.block g.table cv x (BitVec.ofNat 64 n.val)
       let out := absorbPath g.table a.blocks cv (Frame.full (a.toFields x))
@@ -66,8 +66,8 @@ theorem run (ok : Sampling.Consistent g.table m)
       Channel.log g.table m (out.2 ++ Channel.positionKeys g.table h k b) <+: g.raw ∧
       Verifier.Query.draw h k ((Counters.group g.table).1 b) = some (d,pos) ∧
       Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (next d pos)) l = (g.raw,some z) := by
-  change Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at play
+      Drift.Table.play g.table (Raw.program (next d pos)) l = (g.raw,some z) := by
+  change Drift.Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at play
   rw [game,Channel.receive_eq _ _ _ _ ok] at play
   cases i with
   | none => cases (show (none : Option X) = some z from congrArg Prod.snd play)
@@ -81,7 +81,7 @@ theorem run (ok : Sampling.Consistent g.table m)
     let b := a.block g.table cv x (BitVec.ofNat 64 n.val)
     let t := Channel.prepare g.table (Channel.absorb g.table (Channel.empty cv) (a.bytes x)) 18
     let l := Channel.log g.table m (t.calls ++ Channel.positionKeys g.table h k b)
-    change Table.play g.table (Raw.program (proceed next
+    change Drift.Table.play g.table (Raw.program (proceed next
       (Verifier.Query.draw h k ((Counters.group g.table).1 b)))) l = _ at play
     cases passed : Verifier.Query.draw h k ((Counters.group g.table).1 b) with
     | none =>
@@ -112,7 +112,7 @@ def selector :=
 
 theorem replay (live : Live g cv (selector a h site after))
     (ok : Sampling.Consistent g.table m)
-    (play : Table.play g.table (Raw.program (game a h next k cv x i)) m = (g.raw,some z)) :
+    (play : Drift.Table.play g.table (Raw.program (game a h next k cv x i)) m = (g.raw,some z)) :
     ∃ n, i = some n ∧
       let b := a.block g.table cv x (BitVec.ofNat 64 n.val)
       ∃ y l,
@@ -120,7 +120,7 @@ theorem replay (live : Live g cv (selector a h site after))
         let d := Bridge.resume g.table b
         g.ideal.lookup ((site x).input b) = some y ∧ u.1 = 0 ∧ Live g d (after x b u) ∧
         Sampling.Consistent g.table l ∧
-        Table.play g.table (Raw.program (next d (Finset.univ.map u.2))) l = (g.raw,some z) := by
+        Drift.Table.play g.table (Raw.program (next d (Finset.univ.map u.2))) l = (g.raw,some z) := by
   obtain ⟨n,d,p,l,eq,cvEq,cut,pass,consistent,done⟩ := run a h next ok play
   let b := a.block g.table cv x (BitVec.ofNat 64 n.val)
   let ws := Frame.full (a.toFields x)

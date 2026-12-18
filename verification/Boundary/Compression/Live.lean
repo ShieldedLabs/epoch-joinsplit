@@ -5,7 +5,7 @@ successful verifier draw gives a shared masked receipt and moves the
 selector to the next CV, with no requirement on first-answer order. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation Ironwood.Composition Ironwood.Privacy
+open Drift Security FieldStream Speculation Ironwood.Composition Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5600

@@ -12,7 +12,7 @@ open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
 open Ironwood.Security (Key Digest Game)
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 6200
 
@@ -43,9 +43,9 @@ theorem foldDraw {r w} (aligned : Aligned origin r w) (f : Channel.Table)
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Security.Digest → Coins F128 s n → Game (Option X)) l,
         Sampling.Consistent f l →
-        Table.play f (Raw.program (Squeeze.game (Split.fold s (by omega) n) s.workBits
+        Drift.Table.play f (Raw.program (Squeeze.game (Split.fold s (by omega) n) s.workBits
           next cv xs (some (BitVec.ofNat 64 i.val)))) (Channel.log f l prior) =
-        Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
   have h := fold_coins aligned f (following_iff.mp tracked) bits width positive small k run
   rw [size] at h
   obtain ⟨i,u,d,z,nonce,move,fields,stored,play⟩ := h

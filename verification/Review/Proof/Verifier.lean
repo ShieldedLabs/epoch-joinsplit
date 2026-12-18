@@ -18,14 +18,14 @@ theorem coefficients {e : Word → F} (f : Form e) : affine e = f.claim := by
     simp only [affine,zero]
     rw [f.correct]
     simp [ite_and,mul_ite]
-  exact congrArg₂ (fun v x => DriftLab.Binary.Sum.mk 0 v x) same zero
+  exact congrArg₂ (fun v x => Drift.Binary.Sum.mk 0 v x) same zero
 
 variable {C : R1CS.ChipCircuit} (d : Dimensions C)
 
 def key : Key :=
   matrices (binary d (Vector.replicate 200 0))
 
-open Inner Online DriftLab
+open Inner Online Drift
 
 private theorem map_scope {A B C : Type} (c : Context) (p : Check (Reply c) A)
     (f : A → B) (k : B → Check Online.Oracle C) :

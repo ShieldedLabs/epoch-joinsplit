@@ -6,7 +6,7 @@ bridge helpers in one word. The public address checks are independent
 of both the witness and the challenges. -/
 noncomputable section
 namespace Ironwood.Privacy.Bridge
-open Ironwood.Inner Ironwood.Composition DriftLab
+open Ironwood.Inner Ironwood.Composition Drift
 open scoped Classical
 
 private def atIndex {A : Type} : (n : ℕ) → Messages A n → Fin n → A
@@ -106,7 +106,7 @@ def Supported (L : Layout) (w : Packed) :=
 
 variable {I : Circuit} {x : Binary.Bits (N*128)}
 
-private theorem public_word (pub : Layout.Public I) (h : R1CS.publicHolds I () x)
+private theorem public_word (pub : Layout.Public I) (h : Ironwood.BinaryR1CS.publicHolds I () x)
     (i : Fin N) (small : i.val < 13) :
     Frobenius.pack gf128TraceBasis (I.publicBits ()) i = Frobenius.pack gf128TraceBasis x i := by
   unfold Frobenius.pack
@@ -119,7 +119,7 @@ private theorem public_word (pub : Layout.Public I) (h : R1CS.publicHolds I () x
   rw [h.2 _ le]
 
 theorem Distinct.placed (ok : Distinct L) (pub : Layout.Public I)
-    (valid : R1CS.statement I (fun _ => x) () x)
+    (valid : Ironwood.BinaryR1CS.statement I (fun _ => x) () x)
     (supp : Supported L (Frobenius.pack gf128TraceBasis x)) (k : InnerTape) :
     Placed L I (k.proof I x).2 (place L (Frobenius.pack gf128TraceBasis x)) := by
   rw [k.packed I x valid]

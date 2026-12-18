@@ -1,6 +1,6 @@
 module
 public import Ironwood.Outer.Backward
-public import Ironwood.Coding.Decode.Reader
+public import Drift.Decoding.Proofs.Reader
 
 /-! Replace the reduction's proof-only candidate tests by three batches of
 scalar decodes. Replay collects the public paths once. Each batch computes
@@ -8,38 +8,38 @@ one support and shares its interpolation plan across all lanes. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 variable {F D : Type} [Field F] {a b : Schedule}
 
-abbrev Scalar (s : Schedule) (F : Type) := Coding.Decode.Reader F s.Position s.shape.m
+abbrev Scalar (s : Schedule) (F : Type) := Drift.Coding.Decode.Reader F s.Position s.shape.m
 
 /-- Successful ideal reads are preserved. Outside the correction radius the
 implementation can return any value. -/
 def Block.Implements (z : Block a F) (read : Scalar a F) :=
   ∀ x h t, recover (s := a.shape) z.view z.decode x h = some t →
-    Coding.Decode.batch (s := a.shape) z.view read (State.path (s := a.shape) x) h = t
+    Drift.Coding.Decode.batch (s := a.shape) z.view read (State.path (s := a.shape) x) h = t
 
 theorem Block.direct (z : Block a F) (read : Scalar a F)
-    (eq : z.decode = Coding.Decode.single read) : z.Implements read := by
+    (eq : z.decode = Drift.Coding.Decode.single read) : z.Implements read := by
   intro x h t hit
   unfold recover at hit
   obtain ⟨w,found,check⟩ := Option.bind_eq_some_iff.mp hit
   split at check
   · cases check
-    rw [eq,Coding.Decode.batch_eq (s := a.shape)] at found
+    rw [eq,Drift.Coding.Decode.batch_eq (s := a.shape)] at found
     exact Option.some.inj found
   · contradiction
 
 theorem Block.restricted (z : Block a F) (read : Scalar a F)
-    (ok : Coding.Decode.Correct z.encode read (a.cutoff + 1))
+    (ok : Drift.Coding.Decode.Correct z.encode read (a.cutoff + 1))
     {source} (eq : z.decode = Distance.restrict (s := a.shape) z.view (a.cutoff + 1) source) :
     z.Implements read := by
   intro x h t hit
   rw [eq] at hit
-  have found := Distance.columns z.view _ (Coding.Decode.disclosure (s := a.shape) z.view read ok) hit
-  rw [Coding.Decode.batch_eq (s := a.shape)] at found
+  have found := Distance.columns z.view _ (Drift.Coding.Decode.disclosure (s := a.shape) z.view read ok) hit
+  rw [Drift.Coding.Decode.batch_eq (s := a.shape)] at found
   exact Option.some.inj found
 
 namespace Chain
@@ -58,9 +58,9 @@ structure Implements : Prop where
 
 def backward (x : Path F a.shape.depth 0) (y : Path F b.shape.depth 0)
     (z : Path F Third.schedule.shape.depth 0) (column : Terminal.Column F) :=
-  let t₃ := Coding.Decode.batch (s := Third.schedule.shape) c.last.view r.third z column
-  let t₂ := Coding.Decode.batch (s := b.shape) c.middle.view r.second y (c.right.symm t₃)
-  Coding.Decode.batch (s := a.shape) c.start.view r.first x (c.left.symm t₂)
+  let t₃ := Drift.Coding.Decode.batch (s := Third.schedule.shape) c.last.view r.third z column
+  let t₂ := Drift.Coding.Decode.batch (s := b.shape) c.middle.view r.second y (c.right.symm t₃)
+  Drift.Coding.Decode.batch (s := a.shape) c.start.view r.first x (c.left.symm t₂)
 
 theorem backward_eq (ok : c.Implements r) {x y z col t₁ t₂ t₃}
     (first : recover (s := a.shape) c.start.view c.start.decode x (c.left.symm t₂) = some t₁)

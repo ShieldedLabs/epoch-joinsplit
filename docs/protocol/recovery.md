@@ -62,7 +62,7 @@ reproduce this vector. These tests cover execution and rejection cases.
 ## Why these agreement thresholds?
 
 The [fixed-word proof](../../verification/Ironwood/Outer/ReedSolomon.lean)
-reduces all three stages to the same [agreement-set bound](https://github.com/ShieldedLabs/drift/blob/8d8751d017a6933429ff3126f40306d7185a0b25/Drift/Coding/ListBounds.lean).
+reduces all three stages to the same [agreement-set bound](https://github.com/ShieldedLabs/drift/blob/48de97a207ba9d7ada3ec2e9745b6f1b57c28de5/Drift/Coding/ListBounds.lean).
 Two distinct candidates share fewer than the code dimension in agreeing
 positions. The first two stages use Johnson counting. At the exit, each
 candidate owns a disjoint family of 128-subsets of its 134 or more hits.

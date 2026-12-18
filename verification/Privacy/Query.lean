@@ -10,7 +10,7 @@ constructs the OOD and sumcheck rank matrices.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Drift.Core Concrete Offline Polynomial
+open Drift.Probability Drift.Data IdealLeaf Concrete Offline Polynomial
 open Ironwood.Composition (Word)
 open scoped Classical
 set_option synthInstance.maxSize 4096
@@ -95,7 +95,7 @@ private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.
           exact (stage.disclosed _ (fixed a) _ (opened q)).trans
             (stage.disclosed _ (fixed b) _ (opened q)).symm
       rw [enc] at e
-      exact congrFun e ((Ironwood.Coding.index _).symm (L j))
+      exact congrFun e ((Drift.Coding.index _).symm (L j))
     · simpa using Nat.lt_succ_of_le (max_le (deg a) (deg b))
   have head (x) : (f x).coeff s.queries = x j := by simpa [f] using coeff x ⟨0,hk⟩
   rw [← head a,← head b,zero]

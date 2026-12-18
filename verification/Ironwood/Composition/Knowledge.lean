@@ -8,7 +8,7 @@ is the first table, selected before the inner or bridge trial it explains. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner Outer Outer.Family Online Finset
+open Drift Ironwood.Inner Outer Outer.Family Online Finset
 open scoped Classical
 
 structure Transcript where

@@ -9,7 +9,7 @@ scalar supplies the right side of one equation on the next table. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 /-- Both links and terminal disclosure compare one scalar after the last fold. -/

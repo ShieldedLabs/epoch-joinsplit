@@ -6,7 +6,7 @@ even though soundness allows arbitrary partial words on both sides. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Link
-open DriftLab Binary Folding EntryPoint
+open Drift Binary Folding EntryPoint
 open scoped Classical
 
 theorem search_replay {Q A : Type} [DecidableEq Q] {R : Q → Type} {n : ℕ} [NeZero n]

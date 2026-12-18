@@ -6,7 +6,7 @@ The raw verifier may have made any consistent prior queries and may
 continue after either success or rejection. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Outer.Family Composition.Adaptive
+open Drift Security FieldStream Outer.Family Composition.Adaptive
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000
@@ -94,7 +94,7 @@ theorem from_program {rule : Rule} {verify : Security.Verify} {u : Security.Setu
   obtain ⟨run,good⟩ := real
   obtain ⟨u',⟨l,x,π,b⟩,path,done⟩ := run.bind
   cases done
-  obtain ⟨raw,_,walk⟩ := execution _ (by simp [Tracks,DriftLab.Log.lookup]) Tally.empty
+  obtain ⟨raw,_,walk⟩ := execution _ (by simp [Tracks,Drift.Log.lookup]) Tally.empty
     (Nat.zero_le _) .start path
   dsimp only [view] at good ⊢
   rw [Raw.entries_history] at good ⊢

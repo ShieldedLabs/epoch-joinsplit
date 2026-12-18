@@ -5,7 +5,7 @@ import Boundary.Compression.OuterGame
 The incoming log may already contain arbitrary counters of this request. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Replay
-open Aeneas Aeneas.Std Result DriftLab
+open Aeneas Aeneas.Std Result Drift
 open epoch_joinsplit.transcript epoch_joinsplit.field.gf128
 open Ironwood.Boundary FieldStream Simulator Simulator.Flow
 set_option maxHeartbeats 1000000
@@ -22,7 +22,7 @@ theorem positions (bits k : Usize) (small : bits.val < 32) (fit : k.val ≤ 2^bi
     nonce.val < 2^32 ∧ ∃ d p, Positions.wire small p = v.val ∧
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Channel.positionGame (by omega : bits.val ≤ 64)
+        Drift.Table.play f (Raw.program (Channel.positionGame (by omega : bits.val ≤ 64)
           k.val nonce.bv s)) (Channel.log f l s.calls) =
           (Channel.log f l after.oracle,some (d,p)) := by
   obtain ⟨valid,draw,kept,calls⟩ := Positions.verified_positions f stored nonce _ bits k small fit run
@@ -52,9 +52,9 @@ theorem fields {A Y : Type} (limit : U64) (bits : U32) (le : bits.val ≤ 64)
     Framing.Stored (Channel.empty (z 0).1 log) after ∧
     ∀ {X : Type} (next : Security.Digest → Y → Security.Game (Option X)) l,
       Sampling.Consistent f l →
-      Table.play f (Raw.program (Squeeze.prepare sp bits.val next s nonce.bv))
+      Drift.Table.play f (Raw.program (Squeeze.prepare sp bits.val next s nonce.bv))
         (Channel.log f l s.calls) =
-      Table.play f (Raw.program (next (z 0).1 (sp.read f b))) (Channel.log f l log) := by
+      Drift.Table.play f (Raw.program (next (z 0).1 (sp.read f b))) (Channel.log f l log) := by
   intro b z
   obtain ⟨valid,paid,items,accepted,kept,calls⟩ :=
     Draw.verified_fields f stored nonce limit bits le pred k a sp.more small fit run

@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result WP epoch_joinsplit.transcript epoch_joinsplit.fiel
 open Ironwood.Boundary Ironwood.Boundary.Channel
 open Ironwood.Boundary.Simulator Ironwood.Boundary.Simulator.Flow
 open Ironwood.Security (Game Digest)
-open DriftLab (Messages)
+open Drift (Messages)
 
 theorem get_nonce {n : ℕ} {v : List U64} {ns : Tagged.Nonces}
     (h : v.map UScalar.val = List.ofFn fun j : Fin n => (ns (n-1-j.val)).toNat)

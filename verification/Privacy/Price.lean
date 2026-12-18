@@ -5,7 +5,7 @@ import Ironwood.Inner.Tower
 simulator's own queries do not spend the observer's allowance. -/
 noncomputable section
 namespace Ironwood.Privacy.Trees
-open Drift.Core Drift.Core.Merkle Ironwood.Inner
+open Drift.Probability Drift.Data IdealLeaf IdealLeaf.Merkle Ironwood.Inner
 open scoped Classical
 
 def Limited (q : ℕ) (D : Observer GF128) :=

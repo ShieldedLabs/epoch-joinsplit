@@ -1,6 +1,6 @@
 import Lean
 import Review.System
-import Review.Fresh
+import Review.Outer.Fresh
 
 open Lean
 open scoped Classical
@@ -183,7 +183,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
         ``Ironwood.Boundary.Reference.Proof] do
       unless seen.contains n == (root != ``Review.System.Secure) do
         throwError "Unexpected dependence on the Recovery model at {root} for {n}"
-    for n in [``DriftLab.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.Knowledge, ``Review.FailureBound,
+    for n in [``Drift.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.Knowledge, ``Review.FailureBound,
         ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
         ``Review.System.failure, ``Review.System.real, ``Review.Prefix.Rank.Sampler.run,
         ``Review.Prefix.Rank.Preserves] do
