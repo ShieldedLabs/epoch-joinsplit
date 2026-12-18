@@ -1,9 +1,9 @@
 import Privacy.Carry
-import Privacy.Points
+import Privacy.Running
 
 /-! Recovery in the ideal challenge experiment. The field tape feeds the
-sender and the local fold matrices. Only the running claim coefficients
-and fold challenges are still parameters of the three stages. -/
+sender and the local fold matrices. Each stage starts from the preceding
+claim and the public draws determine every coefficient. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
 open Concrete Offline
@@ -11,28 +11,21 @@ open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
-variable {n : ℕ} {s : Ironwood.Outer.Schedule}
-
-/-- Public fold challenges and the running claim before adding mask weights. -/
-structure Rounds (s : Ironwood.Outer.Schedule) where
-  r : Fin s.shape.depth → F
-  coeff : ∀ i : Fin s.shape.depth, DriftLab.Binary.Table F s.shape.m (i.val + 1)
+variable {s : Ironwood.Outer.Schedule}
 
 abbrev Sample (s : Ironwood.Outer.Schedule) := Fin s.queries ↪ s.Position
 
-/-- The positions are fixed before averaging over the ordinary field draws.
-The running claim may depend on those draws and the public inner response.
-The subfield projection check can refuse on public data alone. -/
-structure Sender (n : ℕ) where
+/-- Fix the query positions, folds and mixing scalars. The independent
+draws left to average over are the OOD points, mask weights and multiplier. -/
+structure Sender where
   parent : Trees.Parent
   samples : Sample S₁ × Sample S₂ × Sample S₃
-  ood : Fin OOD.count ↪ Fin n
-  first : Crossing.Input n → Rounds S₁
-  second : Crossing.Input n → Rounds S₂
-  third : Crossing.Input n → Rounds S₃
+  first : Rounds S₁
+  second : Rounds S₂
+  third : Rounds S₃
 
 namespace Sender
-variable (o : Sender n)
+variable (o : Sender)
 
 /-- A band is complete when every address with the same highest bit
 is among the next openings. Zero forms its own band. -/
@@ -47,19 +40,25 @@ def incoming {u : Ironwood.Outer.Schedule} (old : Sample s) (next : Sample u) : 
 def pattern : Pattern :=
   ⟨incoming o.samples.1 o.samples.2.1, incoming o.samples.2.1 o.samples.2.2⟩
 
-def stage (x : Crossing.Input n) (start : ℕ) (code : Ironwood.Outer.RS.Code s F)
-    (sample : Sample s) (r : Rounds s) : Coins s :=
-  let t := OOD.stream o.ood x
-  ⟨code,sample,OOD.entryPoints s t start,r.r,OOD.freshPoints s t start,r.coeff⟩
+def stage (x : Crossing.Input OOD.count) (start : ℕ) (code : Ironwood.Outer.RS.Code s F)
+    (sample : Sample s) (r : Rounds s) (q : Running.Form s.shape.m s.shape.depth) : Coins s :=
+  let t := OOD.stream x
+  let fresh := OOD.freshPoints s t start
+  ⟨code,sample,OOD.entryPoints s t start,r.r,fresh,
+    fun i => Running.vector (Running.run r fresh q (i.val+1) i.isLt)⟩
 
-def base (x : Crossing.Input n) : Plan where
-  parent := o.parent
-  weights := 0
-  first := o.stage x 0 Ironwood.Outer.RS.primary o.samples.1 (o.first x)
-  second := o.stage x 4 Ironwood.Outer.RS.secondary o.samples.2.1 (o.second x)
-  third := o.stage x 8 Ironwood.Outer.RS.exitCode o.samples.2.2 (o.third x)
+open Ironwood.Outer (Link)
+variable (c : Claim)
 
-abbrev plan := prepare o.base
+def base (x : Crossing.Input OOD.count) : Plan :=
+  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.form
+  let middle := Running.transfer o.first c.form a (Link.splitColumn F 4 12)
+  let b := stage x 4 Ironwood.Outer.RS.secondary o.samples.2.1 o.second middle
+  let last := Running.transfer o.second middle b (Link.splitColumn F 5 7)
+  let d := stage x 8 Ironwood.Outer.RS.exitCode o.samples.2.2 o.third last
+  ⟨o.parent,0,a,b,d⟩
+
+abbrev plan := prepare (o.base c)
 
 /-- Nonvanishing of the old reading on the odd endpoint at fixed exit.
 Rust skips the comparison outside the small field. Round indices in
@@ -72,15 +71,15 @@ def projects {u : Ironwood.Outer.Schedule} (old : Coins s) (next : Coins u)
     let x := poly.eval (old.code.points (old.sample j))
     (1+x) * next.r i ≠ x
 
-structure Pass (z : Draws n) : Prop where
+structure Pass (z : Draws OOD.count) : Prop where
   closed : o.pattern.Closed
-  middle : projects (o.plan z).first (o.plan z).second (by decide) (by decide)
-  last : projects (o.plan z).second (o.plan z).third (by decide) (by decide)
+  middle : projects (o.plan c z).first (o.plan c z).second (by decide) (by decide)
+  last : projects (o.plan c z).second (o.plan c z).third (by decide) (by decide)
   alpha : Draws.alpha z ≠ 0
-  points : OOD.Regular o.ood z (o.plan z)
-  regular : Offline.Regular (o.plan z)
+  points : OOD.Regular z (o.plan c z)
+  regular : Offline.Regular (o.plan c z)
 
-def release (z : Draws n) := decide (o.Pass z)
+def release (z : Draws OOD.count) := decide (o.Pass c z)
 
 def sample (i : Fin 13) : Sample (Fold.stage i) := by
   unfold Fold.stage
@@ -117,18 +116,58 @@ def old (i : Fin 13) : Fold.Grid i →ₗ[F] (Fin (o.pattern.carried i) → F) :
 
 def PositionTest := ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,o.sample i⟩ (o.old i)
 
-def fold (ok : o.PositionTest) (i : Fin 13) : Block n i :=
-  OOD.block i o.ood ⟨o.sample i,o.pattern.carried i,o.old i,ok i⟩
+def fold (ok : o.PositionTest) (i : Fin 13) : Block OOD.count i :=
+  OOD.block i ⟨o.sample i,o.pattern.carried i,o.old i,ok i⟩
 
-theorem sources (ok : o.PositionTest) {z : Draws n} (pass : o.Pass z) (i : Fin 13) :
-    (o.fold ok i).Sources (o.plan z) z := by
-  apply OOD.sources _ _ _ pass.points
+theorem sources (ok : o.PositionTest) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
+    (o.fold ok i).Sources (o.plan c z) z := by
+  apply OOD.sources _ _ pass.points
   intro s d c t a
   cases a <;> exact ⟨rfl,rfl⟩
 
-theorem ordered (z : Draws n) : Bases (o.plan z) :=
+theorem ordered (z : Draws OOD.count) : Bases (o.plan c z) :=
   ⟨additive_ordered _ _,additive_ordered _ _,additive_ordered _ _⟩
 
-end Sender
+/-- The flat weight propagation is exactly the folded public mask word. -/
+private theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
+    (a : AtStage p d coins t) (α : F) (w : Masks) (last : ℕ) (i : Fin s.shape.depth)
+    (order : last-i.val = Fold.depth (s := s) d i) :
+    (Fold.attach p α w last coins).coeff i =
+      coins.coeff i + α • atDepth t coins.r (i.val+1) i.isLt (scatter w) := by
+  funext x y
+  simp only [Fold.attach,Pi.add_apply,Pi.smul_apply,smul_eq_mul,order,Fold.current a w i x y]
 
+/-- Recover the announcement from the public claim and the three
+disclosures, starting at the terminal word and working backwards. -/
+theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan c z) c := by
+  refine ⟨pass.regular,?_⟩
+  intro v valid first second third terminal
+  let x := Draws.ordinary z
+  let p := o.plan c z
+  let b := o.base c x
+  let w := Draws.weights z
+  let α := Draws.alpha z
+  let middle := Running.transfer o.first c.form p.first (Link.splitColumn F 4 12)
+  let last := Running.transfer o.second middle p.second (Link.splitColumn F 5 7)
+  suffices start : Running.score c.form α (scatter w) v = 0 by
+    rw [Running.score,valid,zero_add] at start
+    exact (mul_eq_zero.mp start).resolve_left pass.alpha
+  apply Running.reverse (p := p) (w := w) o.first c.form .first rfl
+    (fun i => installed (p := b) .first α w 3 i (by fin_cases i <;> rfl))
+    (fun i => (pass.regular.first i).1) first
+  apply Running.boundary (p := p) (w := w) o.first c.form .first rfl first
+    (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
+  apply Running.reverse (p := p) (w := w) o.second middle .second rfl
+    (fun i => installed (p := b) .second α w 7 i (by fin_cases i <;> rfl))
+    (fun i => (pass.regular.second i).1) second
+  apply Running.boundary (p := p) (w := w) o.second middle .second rfl second
+    (Link.splitColumn F 5 7) (Running.split_dot (n := 5) (m := 7))
+  apply Running.reverse (p := p) (w := w) o.third last .third rfl
+    (fun i => installed (p := b) .third α w 12 i (by fin_cases i <;> rfl))
+    (fun i => (pass.regular.third i).1) third
+  change Running.score _ _ _ (p.terminal v) = 0
+  simp only [Running.score,show p.terminal v = 0 from terminal,map_zero,mul_zero,add_zero]
+  exact map_zero (Running.run o.third p.third.fresh last 0 (Nat.zero_le _))
+
+end Sender
 end Ironwood.Privacy.RS.Query

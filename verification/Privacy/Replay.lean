@@ -72,7 +72,7 @@ private theorem done (f : Cube m F →ₗ[F] F) (r : Fin 0 → F) (t : Table F m
   simp only [basis,Finset.univ_eq_empty,Finset.prod_empty,one_mul]
   exact congrArg (fun i => f (t i)) (Subsingleton.elim _ _)
 
-private theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queries) :
+theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queries) :
     linkLane c 0 ((disclose c t v).1 j) = combine
       ((LinearMap.proj (c.sample j)).comp c.code.encode) (c.r ∘ Fin.rev) (t v) := by
   simp only [linkLane,Fin.val_zero,ite_true,LinearMap.sum_apply,
@@ -83,7 +83,7 @@ private theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queri
   rw [(addr s.logN).apply_symm_apply (c.sample j)]
   rfl
 
-private theorem combineFour (f : Cube m F →ₗ[F] F) (r : Fin 4 → F) (t : Layer m 4) (v : Word) :
+theorem combineFour (f : Cube m F →ₗ[F] F) (r : Fin 4 → F) (t : Layer m 4) (v : Word) :
     combine f (r ∘ Fin.rev) (t v) = f (reduce r 0 4 le_rfl t v Fin.elim0) := by
   rw [peel,peel,peel,peel,done]
   rfl
@@ -140,23 +140,7 @@ private theorem lastOpen (p : Plan) (v : Word) (reg : ∀ i, p.third.r i ≠ 1)
     · rcases w with ⟨k,b⟩
       exact h (.inr (.inr ⟨j,.inr (.inr (k,b))⟩))
 
-/-- Before and after one fold, in reverse order. The after form excludes
-the next mix. Both are pulled back to the same input coordinates. -/
-def pairings (c : Coins s) (t : Input s) : List (Scalar × Scalar) :=
-  List.ofFn fun i : Fin s.shape.depth =>
-    let u := atDepth t c.r (i.val+1) i.isLt
-    ((Equation.dot (c.coeff i)).comp u,
-     (Equation.dot (fold (c.r i) (c.coeff i))).comp (Mask.folded (c.r i) u))
-
-/-- Every gap between consecutive pairings is a public combination
-of transmitted fields (fresh endpoints, projected anchors and links). -/
-def Batches (wire : Word →ₗ[F] Wire) : List (Scalar × Scalar) → Scalar → Scalar → Prop
-  | [], finish, initial => finish = initial
-  | (before,after) :: rest, finish, initial =>
-    (∃ mix : Wire →ₗ[F] F, finish = after + mix.comp wire) ∧
-    Batches wire rest before initial
-
-private theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
+theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
     (a : Equation.dot (side false q) (side false t) = 0)
     (b : Equation.dot (side true q - side false q) (side true t - side false t) = 0)
     (exit : Equation.dot (fold r q) (fold r t) = 0) : Equation.dot q t = 0 := by
@@ -174,24 +158,6 @@ private theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
   change 0 = (z.message t).atPoint (Equation.dot q t) r at step
   simpa [Sum.Cubic.atPoint,low,high,top,nz,eq_comm] using step
 
-private theorem backwards {c : Coins s} {t : Input s} {v : Word}
-    (nz : ∀ i, c.r i ≠ 0) (sent : (disclose c t v).2 = 0)
-    (w : Scalar × Scalar) (hw : w ∈ pairings c t) : w.2 v = 0 → w.1 v = 0 := by
-  obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hw
-  have h := congrArg Prod.fst (congrFun (congrArg Prod.snd sent) i)
-  exact cancelPair (c.coeff i) (atDepth t c.r (i.val+1) i.isLt v)
-    (c.r i) (nz i) (congrArg Prod.fst h) (congrArg Prod.snd h)
-
-private theorem traceBack {v : Word} {wire : Word →ₗ[F] Wire} (hw : wire v = 0)
-    {l : List (Scalar × Scalar)} {y x : Scalar} (b : Batches wire l y x)
-    (step : ∀ w ∈ l, w.2 v = 0 → w.1 v = 0) (hy : y v = 0) : x v = 0 := by
-  induction l generalizing y with
-  | nil => exact (congrArg (fun f : Scalar => f v) b).symm.trans hy
-  | cons w l ih =>
-    obtain ⟨⟨mix,rfl⟩,rest⟩ := b
-    rw [LinearMap.add_apply,LinearMap.comp_apply,hw,map_zero,add_zero] at hy
-    exact ih rest (fun a h => step a (List.mem_cons_of_mem _ h)) (step w List.mem_cons_self hy)
-
 /-- The public checks on the fold challenges and the terminal system. -/
 structure Regular (p : Plan) : Prop where
   head : Head p.third
@@ -199,15 +165,12 @@ structure Regular (p : Plan) : Prop where
   second : ∀ i, p.second.r i ≠ 0 ∧ p.second.r i ≠ 1
   third : ∀ i, p.third.r i ≠ 0 ∧ p.third.r i ≠ 1
 
-/-- The first pairing adds the mask equation. The final pairing evaluates
-the terminal word. Intermediate mixes may use arbitrary public weights. -/
-def Updates (p : Plan) (c : Claim) (α : F) :=
-  ∃ final : Table F 7 0 →ₗ[F] F, Batches p.wire
-    (pairings p.third p.last ++ pairings p.second p.middle ++ pairings p.first Plan.start)
-    (final.comp p.terminal) (c.form + α • Equation.dot (scatter p.weights))
-
+/-- The mask announcement is determined by the bridge, disclosures
+and terminal word. The sender proves this by reversing the folds. -/
 structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
-  updates : ∃ α, α ≠ 0 ∧ Updates p c α
+  announcement : ∀ v, c.form v = 0 →
+    disclose p.first Plan.start v = 0 → disclose p.second p.middle v = 0 →
+    disclose p.third p.last v = 0 → p.terminal v = 0 → Equation.dot (scatter p.weights) v = 0
 
 /-- A position-only RS identity. The old evaluation factors through the
 new sampled evaluations after splitting the coefficients into lanes.
@@ -270,23 +233,6 @@ theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
       (openingZero p.second p.middle v (congrArg Prod.fst b))
   have a : disclose p.first Plan.start v = 0 :=
     openLink p.first (fun i => (e.first i).2) _ first
-  have hw : p.wire v = 0 := by
-    funext i
-    rcases i with i|i|i
-    · exact first i
-    · exact middle i
-    · exact last i
-  obtain ⟨α,nz,final,updates⟩ := e.updates
-  have firstZero := traceBack (v := v) hw updates (by
-    intro w h
-    rcases List.mem_append.mp h with h|h
-    · rcases List.mem_append.mp h with h|h
-      · exact backwards (fun i => (e.third i).1) (congrArg Prod.snd d) w h
-      · exact backwards (fun i => (e.second i).1) (congrArg Prod.snd b) w h
-    · exact backwards (fun i => (e.first i).1) (congrArg Prod.snd a) w h)
-    (by rw [LinearMap.comp_apply,t,map_zero])
-  rw [LinearMap.add_apply,eq,zero_add,LinearMap.smul_apply,smul_eq_mul] at firstZero
-  exact Prod.ext ((mul_eq_zero.mp firstZero).resolve_left nz)
-    (Prod.ext a (Prod.ext b (Prod.ext d t)))
+  exact Prod.ext (e.announcement v eq a b d t) (Prod.ext a (Prod.ext b (Prod.ext d t)))
 
 end Ironwood.Privacy.RS.Offline

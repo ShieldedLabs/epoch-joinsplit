@@ -21,9 +21,10 @@ With a prior and b subsequent adaptive leaf queries the bound is
     (a + b) / 2^384 + 13 · 2^19 / 2^256.
 
 It is below 2⁻²³³ for a + b ≤ 2^128. The first term pays for hidden
-leaf guesses. The second averages over uniform field draws at fixed
-query positions. A bad draw may go undetected. This is a bound per
-attempt, including refusals.
+leaf guesses. Fix the positions, fold challenges and mixing scalars.
+The second term averages over independent uniform OOD coordinates,
+mask weights and the mask multiplier. A bad draw may go undetected.
+The bound includes refusals.
 
 Challenges and indexed leaf hashing are ideal. The deterministic parent
 hash is arbitrary. Rust correspondence, seed expansion, Fiat–Shamir and
@@ -33,6 +34,7 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 
 #check Ironwood.Boundary.privacy
 #check Query.outerPrivacy
+#print Query.Sender.advantage
 #print Query.error
 #check Query.budget
 #print PublicTape.real
@@ -50,20 +52,17 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 
 Read Sender.base for the three RS encoders and the public samples.
 Sender.Pass specifies the scalar exclusions, terminal reconstruction
-and final carry check. Query.Certificate has four open obligations.
+and final carry check. Query.Certificate has three open obligations.
 
 1. covered. A complete band of new openings determines every old
    reading omitted by Sender.incoming.
-2. updates. The running coefficients must start with the masked claim
-   and change only by folding and mixing disclosed values.
-3. positions. The public position checker must let low coefficients
+2. positions. The public position checker must let low coefficients
    prescribe Sender.old while preserving the new openings.
-4. localZero. A mask change invisible in the view and reserved tails
+3. localZero. A mask change invisible in the view and reserved tails
    must have zero direct readings wherever it fixes the fold exit.
 
 The position checker decides which query patterns reach the sender.
-The third obligation remains explicit. Sender.Pass performs no rank test
-on the OOD or sumcheck messages.
+Sender.Pass performs no rank test on OOD or sumcheck messages.
 -/
 #print PublicTape.Audited
 #print Query.Certificate
@@ -72,7 +71,6 @@ on the OOD or sumcheck messages.
 #print Query.Sender.Pass
 #print Query.Sender.incoming
 #print Offline.Covered
-#print Offline.Updates
 #print Query.Sender.old
 #print Query.Fold.PositionTest
 #print Query.LocalZero
@@ -82,8 +80,12 @@ on the OOD or sumcheck messages.
 ## 3. What follows in Lean?
 
 Checked placement preserves the bridge equation for every mask and
-the inner permutation makes the response uniform. The sender and
-the proof use the same 1,041 OOD coordinates. A projected point
+the inner permutation makes the response uniform. The sender folds
+the bridge coefficients and adds fresh evaluations. At each boundary
+it also mixes projected anchors and authenticated openings. Lean
+reverses those steps to recover the mask announcement.
+
+The sender and the proof use the same 1,041 OOD coordinates. A projected point
 keeps its suffix. Lean checks that within a fold the selected
 coordinates are distinct, even across stage boundaries.
 
@@ -103,6 +105,7 @@ three scalars protect all three trees.
 #check PublicTape.joint
 #check Query.OOD.total
 #check Query.Sender.sources
+#check Query.Sender.equations
 #check Query.Fold.rankLoss
 #check Query.Block.failure
 #check Query.LocalZero.solve
@@ -132,7 +135,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
-  ``Query.OOD.total, ``Query.Sender.sources, ``Query.Sender.ordered,
+  ``Query.OOD.total, ``Query.Sender.sources, ``Query.Sender.ordered, ``Query.Sender.equations,
   ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,

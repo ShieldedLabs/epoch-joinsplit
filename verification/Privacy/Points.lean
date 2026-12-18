@@ -24,9 +24,9 @@ def cursor : ℕ → ℕ
   | 0 => 0
   | i+1 => cursor i + entry i * (20-i) + fresh i * (19-i)
 
-abbrev count := cursor 13
+abbrev count := 1041
 
-theorem total : count = 1041 := by decide +kernel
+theorem total : cursor 13 = count := by decide +kernel
 
 def anchorEnd (i j : ℕ) := cursor (start i) + (j+1) * (20-start i)
 def freshEnd (i j : ℕ) := cursor i + entry i * (20-i) + (j+1) * (19-i)
@@ -88,13 +88,10 @@ def labels : Fin ((recovery i).probes * (recovery i).bits) ↪ Fin count :=
     · omega
     · omega⟩
 
-def block {n : ℕ} (e : Fin count ↪ Fin n) (pos : Positions i) : Block n i :=
-  ⟨pos,(labels i).trans e⟩
+def block (pos : Positions i) : Block count i := ⟨pos,labels i⟩
 
-variable {n : ℕ}
-
-def stream (e : Fin count ↪ Fin n) (x : Crossing.Input n) (j : ℕ) : F :=
-  if h : j < count then x (e ⟨j,h⟩) else 0
+def stream (x : Crossing.Input count) (j : ℕ) : F :=
+  if h : j < count then x ⟨j,h⟩ else 0
 
 def suffix (x : ℕ → F) (stop len : ℕ) := fun k : Fin len => x (stop - (len-k.val))
 
@@ -161,24 +158,24 @@ private theorem observed (h : Assigned x p) (i : Fin 13) (b : Bool) (j : ℕ)
   · change 8+(5-(12-i.val+1)) = i.val; omega
   all_goals simp [anchors,fresh,h₁,h₂]
 
-variable (e : Fin count ↪ Fin n) (z : Draws n)
+variable (z : Draws count)
 
-def draws := stream e (Draws.ordinary z)
+def draws := stream (Draws.ordinary z)
 
 /-- Reject a coordinate of one or a carried head equal to the new fold. -/
 def Regular (p : Plan) :=
-  (∀ j : Fin count, Draws.ordinary z (e j) ≠ 1) ∧
+  (∀ j : Fin count, Draws.ordinary z j ≠ 1) ∧
   ∀ i (j : Probe i), (origin i.val j.val).fromFold + 1 = i.val →
-    draws e z (offset i j - 1) ≠ (round i p).1
+    draws z (offset i j - 1) ≠ (round i p).1
 
 private theorem atBit (i : Fin 13) (pos : Positions i) (j : Probe i) (k : Bit i) :
-    (block i e pos).point z j k = draws e z (offset i j + k.val) := by
+    (block i pos).point z j k = draws z (offset i j + k.val) := by
   have h : offset i j + k.val < count := (slot i (j,k)).isLt
   simp [draws,stream,h,Block.point,Block.labels,block,labels,Draws.ordinary]
   rfl
 
-theorem sources (h : Assigned (draws e z) p) (ok : Regular e z p)
-    (i : Fin 13) (pos : Positions i) : (block i e pos).Sources p z := by
+theorem sources (h : Assigned (draws z) p) (ok : Regular z p)
+    (i : Fin 13) (pos : Positions i) : (block i pos).Sources p z := by
   intro j
   let a := origin i.val j.val
   obtain ⟨size,check⟩ := valid i
@@ -186,15 +183,15 @@ theorem sources (h : Assigned (draws e z) p) (ok : Regular e z p)
   change a.fromFold = i.val ∨ a.fromFold+1 = i.val at when_
   change 19-a.fromFold ≤ a.stop at lo
   change a.stop ≤ count at hi
-  have read : Observed p (draws e z) a.fromFold a.stop :=
+  have read : Observed p (draws z) a.fromFold a.stop :=
     observed h ⟨a.fromFold,by omega⟩ a.anchor a.point lt
-  have match_ : Evaluation.Matches ((block i e pos).point z j)
-      (suffix (draws e z) a.stop (19-i.val)) := by
+  have match_ : Evaluation.Matches ((block i pos).point z j)
+      (suffix (draws z) a.stop (19-i.val)) := by
     refine ⟨size,?_,?_⟩
     · intro k
       rw [atBit]
       simp only [suffix,Fin.val_castLE,offset]
-      apply congrArg (draws e z)
+      apply congrArg (draws z)
       change _ = a.stop - (19-i.val) + k.val
       omega
     intro k _
@@ -208,11 +205,11 @@ theorem sources (h : Assigned (draws e z) p) (ok : Regular e z p)
     rw [show 19-a.fromFold = 19-i.val+1 by omega] at read
     refine .inr ⟨a.fromFold,_,_,prev.symm,read,?_,?_⟩
     · simpa [suffix,offset,a,Nat.sub_sub] using ok.2 i j prev
-    · have tail : Fin.tail (suffix (draws e z) a.stop (19-i.val+1)) =
-          suffix (draws e z) a.stop (19-i.val) := by
+    · have tail : Fin.tail (suffix (draws z) a.stop (19-i.val+1)) =
+          suffix (draws z) a.stop (19-i.val) := by
         funext k
         simp only [Fin.tail_def,suffix,Fin.val_succ]
-        apply congrArg (draws e z)
+        apply congrArg (draws z)
         omega
       rwa [tail]
 

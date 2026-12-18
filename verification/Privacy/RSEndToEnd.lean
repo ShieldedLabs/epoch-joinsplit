@@ -6,7 +6,7 @@ satisfying assignment establish the bridge equation for every seed and mask. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.PublicTape
 open Ironwood.Composition Bridge
-variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
+variable (e : PublicTape) (L : Layout) (I : Circuit)
   (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
@@ -32,13 +32,13 @@ This uses the ideal challenge tape and an ideal leaf oracle. -/
 theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
     (x : Security.Public) (w : R1CS.Witness C.numWords) (coverage : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
-    {Ω : Type} {n : ℕ} (coins : Draw Ω) (run : Ω → PublicTape n)
+    {Ω : Type} (coins : Draw Ω) (run : Ω → PublicTape)
     (audit : ∀ z, (run z).Audited p.layout (binary kernel.dimensions x))
     (l : Log (Trees.Oracle F))
-    (after : Ω → Seeds → Query.Draws n → Concrete.View → Trees.Observer F) (abort : ℝ)
+    (after : Ω → Seeds → Query.Draws Query.OOD.count → Concrete.View → Trees.Observer F) (abort : ℝ)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y r v, Trees.Limited b (after z y r v)) :
     let I := binary kernel.dimensions x
-    |coins.mean (fun z => (run z).real I l (after z) abort (p.rsBits w) (p.rsWord w)) -
+    |coins.mean (fun z => (run z).real p.layout I l (after z) abort (p.rsBits w) (p.rsWord w)) -
       coins.mean (fun z => (run z).simulate p.layout I l (after z) abort)| ≤
         Query.error a b :=
   Tape.average _ _ _ fun z =>

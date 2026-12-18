@@ -16,8 +16,9 @@ distinguishing advantage per attempt in the ideal experiment is at most
 
 [Query.budget](../../verification/Privacy/Query.lean) proves this is below
 2⁻²³³ for up to 2¹²⁸ total leaf queries. The observer sees the challenge tape
-and public refusal. The bound averages over fresh independent uniform
-field draws. It does not condition on publication. An exceptional draw
+and public refusal. For each choice of fold challenges and mixing
+scalars, the bound averages over independent uniform OOD coordinates,
+mask weights and the mask multiplier. It does not condition on publication. An exceptional draw
 can escape detection. The bound does not estimate actual leakage or
 honest refusal probability.
 
@@ -109,9 +110,15 @@ in send order. The end of a point stays fixed as folds remove leading
 coordinates. Lean verifies that the short points used together in a fold
 select disjoint coordinates and are obtained from the actual disclosures.
 
+[Running](../../verification/Privacy/Running.lean) derives the running
+coefficients from the bridge. On a difference of two matching disclosures,
+every extra term vanishes. Reversing the thirteen folds and both changes
+of coordinates recovers the initial masked equation. The nonzero mask
+multiplier then determines the announcement.
+
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still requires the complete-band interpolation identity, the running claim
-updates, the position checker's low-degree guarantee and the implication
+still requires the complete-band interpolation identity, the position
+checker's low-degree guarantee and the implication
 from invisible fixed-exit changes to zero direct readings. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.

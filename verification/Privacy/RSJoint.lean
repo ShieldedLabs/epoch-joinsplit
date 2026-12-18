@@ -13,16 +13,16 @@ set_option maxRecDepth 4096
 
 /-- The outer query pattern can depend on the public inner message.
 None means the position check failed. No proof is published on that branch. -/
-structure PublicTape (n : ℕ) where
+structure PublicTape where
   inner : InnerTape
   u : F
   a : F
   d : F
-  outer : Seeds → Option (Query.Sender n)
+  outer : Seeds → Option Query.Sender
 
 namespace PublicTape
-variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
-  (l : Log (Trees.Oracle F)) (D : Seeds → Query.Draws n → View → Trees.Observer F)
+variable (e : PublicTape) (L : Layout) (I : Circuit)
+  (l : Log (Trees.Oracle F)) (D : Seeds → Query.Draws Query.OOD.count → View → Trees.Observer F)
   (abort : ℝ) (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 def claim (y : Seeds) : Claim :=
@@ -33,26 +33,26 @@ def claim (y : Seeds) : Claim :=
 def Audited : Prop :=
   ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o (e.claim L I y))
 
-def publish (y : Seeds) (observe : Query.Draws n → Plan → ℝ) :=
+def publish (y : Seeds) (observe : Query.Draws Query.OOD.count → Plan → ℝ) :=
   match e.outer y with
   | none => abort
-  | some o => (Draw.uniform (Query.Draws n)).mean fun z =>
-      if o.release z then observe z (o.plan z) else abort
+  | some o => (Draw.uniform (Query.Draws Query.OOD.count)).mean fun z =>
+      if o.release (e.claim L I y) z then observe z (o.plan (e.claim L I y) z) else abort
 
 def real := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun p =>
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    e.publish abort y fun z v => v.tape.real l (D y z) (t p)
+    e.publish L I abort y fun z v => v.tape.real l (D y z) (t p)
 
 def simulate := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun y =>
-    e.publish abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
+    e.publish L I abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
 
 private theorem branch (audit : e.Audited L I) (y : Seeds) (x : Word)
     (valid : ∀ m, (e.claim L I y).form (x + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z v, Trees.Limited b (D y z v)) :
-    |e.publish abort y (fun z v => v.tape.real l (D y z) x) -
-     e.publish abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
+    |e.publish L I abort y (fun z v => v.tape.real l (D y z) x) -
+     e.publish L I abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
       Query.error a b := by
   unfold publish
   cases h : e.outer y with
@@ -65,7 +65,7 @@ theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
     ∀ m, (e.claim L I y).form (t p + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z v, Trees.Limited b (D y z v)) :
-    |e.real I l D abort w t - e.simulate L I l D abort| ≤
+    |e.real L I l D abort w t - e.simulate L I l D abort| ≤
       Query.error a b := by
   unfold real simulate
   split
@@ -74,7 +74,7 @@ theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
     positivity
   · rename_i nz
     let perm := exchange (e.inner.clear I w) (e.inner.plan I) nz
-    rw [Tape.permutation perm (fun y => e.publish abort y fun z v =>
+    rw [Tape.permutation perm (fun y => e.publish L I abort y fun z v =>
       v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)]
     apply Tape.average
     intro p

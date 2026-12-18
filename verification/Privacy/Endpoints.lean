@@ -23,7 +23,7 @@ theorem AtStage.invisible (a : AtStage p d c t) (view : p.view w = 0) :
   | second => exact congrArg (fun y : View => y.2.2.1) view
   | third => exact congrArg (fun y : View => y.2.2.2.1) view
 
-private theorem AtStage.next (a : AtStage p d c t) (k : Fin s.shape.depth) (w : Word) :
+theorem AtStage.next (a : AtStage p d c t) (k : Fin s.shape.depth) (w : Word) :
     atDepth t c.r k.val k.isLt.le w =
       fold (c.r k) (atDepth t c.r (k.val+1) k.isLt w) := by
   cases a <;> fin_cases k <;> rfl
