@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 20,601,965 bytes |
+| Rust deployment image | 20,600,845 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |

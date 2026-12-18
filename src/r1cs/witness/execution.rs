@@ -41,11 +41,6 @@ impl FrameWriter<'_> {
                     }
                     copy_priv_span(witness, bytes, 0, w_base, (*out_pin - 1) as usize, bits);
                 }
-                Step::Product { out_pin, a, b } => {
-                    let val =
-                        eval_form(unit, witness, w_base, a) && eval_form(unit, witness, w_base, b);
-                    set_pin(witness, w_base, *out_pin, val);
-                }
                 Step::MuxBits { out_pin, bits } => {
                     bits.run(
                         witness,
@@ -96,19 +91,6 @@ impl FrameWriter<'_> {
                 }
                 Step::Products { out_pin, a, b } => {
                     Gate::Product(a, b).write(witness, unit, w_base, *out_pin);
-                }
-                Step::ProductRun {
-                    out_pin,
-                    x_pin,
-                    bit_pin,
-                    bits,
-                } => {
-                    let value = if get_pin(unit, witness, w_base, *bit_pin) {
-                        read_chunk(witness, w_base, *x_pin, *bits)
-                    } else {
-                        0
-                    };
-                    write_chunk(witness, w_base, *out_pin, *bits, value);
                 }
                 Step::PackedAdd { out_pin, chunks } => {
                     let unit = 0u64.wrapping_sub(unit);

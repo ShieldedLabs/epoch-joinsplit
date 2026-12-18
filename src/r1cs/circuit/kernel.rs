@@ -4,7 +4,7 @@
 mod packed;
 
 use super::{
-    AddChunk, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout, Division, Form,
+    AddChunk, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout, Division,
     FrameProgram, Invocations, MuxBits, Numerator, PatternIds, PortTable, Step, index_copy_shapes,
 };
 use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
@@ -48,6 +48,28 @@ impl ChipDef {
             local_c,
             program,
         }
+    }
+}
+
+/// Build a bus in its final flat storage, including for adjacent product
+/// operands and call arguments whose widths are unknown until the next tag.
+#[derive(Default)]
+struct Forms {
+    ends: Vec<u32>,
+    pins: Vec<u32>,
+}
+
+impl Forms {
+    fn push(&mut self, form: &[u32]) -> Result<(), String> {
+        self.pins.extend_from_slice(form);
+        self.ends
+            .push(u32::try_from(self.pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
+        Ok(())
+    }
+
+    fn take(&mut self) -> Bus {
+        let Self { ends, pins } = std::mem::take(self);
+        Bus::from_parts(ends, pins)
     }
 }
 
@@ -146,49 +168,36 @@ impl<'a> Reader<'a> {
     }
 
     fn bus(&mut self) -> Result<Bus, String> {
-        let (ends, pins) = self.forms()?;
-        Ok(Bus::from_parts(ends, pins))
-    }
-
-    /// The forms of a bus as they are stored: where each ends in the pins, and the pins.
-    fn forms(&mut self) -> Result<(Vec<u32>, Vec<u32>), String> {
         let len = self.vector_len()?;
-        self.forms_of_len(len)
+        self.bus_of_len(len)
     }
 
-    fn forms_of_len(&mut self, len: usize) -> Result<(Vec<u32>, Vec<u32>), String> {
-        let mut ends = Vec::with_capacity(len);
-        let mut pins = Vec::new();
+    fn bus_of_len(&mut self, len: usize) -> Result<Bus, String> {
+        let mut forms = Forms::default();
+        forms.ends.reserve(len);
         for _ in 0..len {
-            self.append_form(&mut ends, &mut pins)?;
+            forms.push(&self.short_form()?)?;
         }
-        Ok((ends, pins))
-    }
-
-    fn append_form(&mut self, ends: &mut Vec<u32>, pins: &mut Vec<u32>) -> Result<(), String> {
-        let n = self.vector_len()?;
-        self.extend_u32s(n, pins)?;
-        ends.push(u32::try_from(pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
-        Ok(())
+        Ok(forms.take())
     }
 
     /// Gather adjacent XOR forms into one bus. All other spans stay whole,
     /// including long fills and spans of consecutive pins.
     fn arg_spans(&mut self, priv_slot_bits: &mut [usize]) -> Result<Vec<ArgSpan>, String> {
         let mut spans = Vec::new();
-        let (mut ends, mut pins) = (Vec::new(), Vec::new());
+        let mut forms = Forms::default();
+        let flush = |forms: &mut Forms, spans: &mut Vec<ArgSpan>| {
+            if !forms.ends.is_empty() {
+                spans.push(ArgSpan::Bus(Box::new(forms.take())));
+            }
+        };
         for _ in 0..self.u32()? {
             let tag = self.u8()?;
             if tag == 5 {
-                self.append_form(&mut ends, &mut pins)?;
+                forms.push(&self.short_form()?)?;
                 continue;
             }
-            if !ends.is_empty() {
-                spans.push(ArgSpan::Bus(Box::new(Bus::from_parts(
-                    std::mem::take(&mut ends),
-                    std::mem::take(&mut pins),
-                ))));
-            }
+            flush(&mut forms, &mut spans);
             spans.push(match tag {
                 0 | 1 => ArgSpan::Fill {
                     one: tag == 1,
@@ -218,14 +227,11 @@ impl<'a> Reader<'a> {
                 _ => return Err(format!("unknown ArgSpan tag {tag}")),
             });
         }
-        if !ends.is_empty() {
-            spans.push(ArgSpan::Bus(Box::new(Bus::from_parts(ends, pins))));
-        }
+        flush(&mut forms, &mut spans);
         Ok(spans)
     }
 
-    // Decode short carry operands inline. Most selects have one output bit
-    // and go straight into a run without constructing either input bus.
+    // Most XOR forms fit inline until appended to a bus or a select run.
     fn short_form(&mut self) -> Result<smallvec::SmallVec<[u32; 4]>, String> {
         let n = self.vector_len()?;
         let mut pins = smallvec::SmallVec::with_capacity(n);
@@ -285,8 +291,7 @@ impl<'a> Reader<'a> {
                 steps.push(Step::MuxBits { out_pin, bits });
             }
         } else {
-            let (ends, pins) = self.forms_of_len(width)?;
-            let x = Bus::from_parts(ends, pins);
+            let x = self.bus_of_len(width)?;
             let y = self.bus()?;
             if x.len() != y.len() {
                 return Err("mismatched mux widths".into());
@@ -302,22 +307,45 @@ impl<'a> Reader<'a> {
     }
 
     fn steps(&mut self, count: usize) -> Result<Vec<Step>, String> {
-        // Schoolbook multiplication expands into many one-bit products in the
-        // artifact. Fuse them as they arrive so the interpreter never allocates
-        // storage for that unbatched program.
         let mut steps = Vec::with_capacity(count.min(256));
+        let mut products: [Forms; 2] = Default::default();
+        let mut first = 0u32;
+        let flush = |steps: &mut Vec<Step>, out_pin, [a, b]: &mut [Forms; 2]| {
+            if !a.ends.is_empty() {
+                steps.push(Step::Products {
+                    out_pin,
+                    a: a.take(),
+                    b: b.take(),
+                });
+            }
+        };
         for _ in 0..count {
             let tag = self.u8()?;
-            if tag == 2 {
-                self.mux(&mut steps)?;
-                continue;
-            }
-            let step = self.step(tag)?;
-            if !extend_product_run(steps.last_mut(), &step) {
-                steps.push(step);
+            if tag == 1 {
+                let out = self.u32()?;
+                let (a, b) = (self.short_form()?, self.short_form()?);
+                // A gap or an input that could read an earlier output starts
+                // a new group. The first product can read any pin.
+                if first.checked_add(products[0].ends.len() as u32) != Some(out)
+                    || a.iter().chain(&b).any(|&pin| pin >= first)
+                {
+                    flush(&mut steps, first, &mut products);
+                }
+                if products[0].ends.is_empty() {
+                    first = out;
+                }
+                products[0].push(&a)?;
+                products[1].push(&b)?;
+            } else {
+                flush(&mut steps, first, &mut products);
+                if tag == 2 {
+                    self.mux(&mut steps)?;
+                } else {
+                    steps.push(self.step(tag)?);
+                }
             }
         }
-        let mut steps = join_products(steps);
+        flush(&mut steps, first, &mut products);
         for step in &mut steps {
             if let Step::MuxBits { bits, .. } = step {
                 bits.data.shrink_to_fit();
@@ -354,11 +382,6 @@ impl<'a> Reader<'a> {
                 }
                 Ok(Step::Priv { out_pin, bits })
             }
-            1 => Ok(Step::Product {
-                out_pin: self.u32()?,
-                a: self.u32_vec()?,
-                b: self.u32_vec()?,
-            }),
             3 => Ok(Step::Affine {
                 out_pin: self.u32()?,
                 vals: self.bus()?,
@@ -490,101 +513,6 @@ impl<'a> Reader<'a> {
             tag => Err(format!("unknown Step tag {tag}")),
         }
     }
-}
-
-/// Schoolbook leaves AND a contiguous operand slice with one multiplier bit.
-/// All source pins must precede the run, so one word operation preserves
-/// sequential step semantics even when another frame uses a different layout.
-fn extend_product_run(previous: Option<&mut Step>, next: &Step) -> bool {
-    fn pins(step: &Step) -> Option<(u32, u32, u32)> {
-        if let Step::Product { out_pin, a, b } = step
-            && let ([x], [bit]) = (a.as_slice(), b.as_slice())
-            && *x != 0
-            && *bit != 0
-        {
-            return Some((*out_pin, *x, *bit));
-        }
-        None
-    }
-    let (Some(last), Some((dst, x, bit))) = (previous, pins(next)) else {
-        return false;
-    };
-    let (out_pin, x_pin, bit_pin, bits) = match *last {
-        Step::ProductRun {
-            out_pin,
-            x_pin,
-            bit_pin,
-            bits,
-        } => (out_pin, x_pin, bit_pin, bits),
-        _ => {
-            let Some((d, a, b)) = pins(last) else {
-                return false;
-            };
-            (d, a, b, 1)
-        }
-    };
-    if bits == 64
-        || bit_pin != bit
-        || bit_pin >= out_pin
-        || x >= out_pin
-        || x_pin.checked_add(bits) != Some(x)
-        || out_pin.checked_add(bits) != Some(dst)
-    {
-        return false;
-    }
-    *last = Step::ProductRun {
-        out_pin,
-        x_pin,
-        bit_pin,
-        bits: bits + 1,
-    };
-    true
-}
-
-/// The fewest consecutive products worth joining into one [`Step::Products`].
-const MIN_PRODUCTS: usize = 4;
-
-/// Joins each run of consecutive products with consecutive output pins, none of which reads
-/// a pin from the run's first output on, into one [`Step::Products`]. No product of such a
-/// run sees another's output, so they may be evaluated together.
-fn join_products(steps: Vec<Step>) -> Vec<Step> {
-    fn flush(run: &mut Vec<(Form, Form)>, first: u32, out: &mut Vec<Step>) {
-        if run.len() < MIN_PRODUCTS {
-            let products = run.drain(..).zip(first..);
-            out.extend(products.map(|((a, b), out_pin)| Step::Product { out_pin, a, b }));
-        } else {
-            let (a, b): (Vec<Form>, Vec<Form>) = run.drain(..).unzip();
-            out.push(Step::Products {
-                out_pin: first,
-                a: a.into(),
-                b: b.into(),
-            });
-        }
-    }
-    let mut out = Vec::with_capacity(steps.len());
-    let mut run: Vec<(Form, Form)> = Vec::new();
-    let mut first = 0;
-    for step in steps {
-        let Step::Product { out_pin, a, b } = step else {
-            flush(&mut run, first, &mut out);
-            out.push(step);
-            continue;
-        };
-        let next = first.checked_add(run.len() as u32);
-        let before = |pin: u32| a.iter().chain(&b).all(|&p| p < pin);
-        if run.is_empty() || next != Some(out_pin) || !before(first) {
-            flush(&mut run, first, &mut out);
-            first = out_pin;
-        }
-        if before(first) {
-            run.push((a, b));
-        } else {
-            // It reads its own output pin or a later one: leave it as it is.
-            out.push(Step::Product { out_pin, a, b });
-        }
-    }
-    flush(&mut run, first, &mut out);
-    out
 }
 
 /// Verifier-selected standalone program with its artifact-bound transcript identity.
@@ -809,6 +737,7 @@ impl CircuitLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::r1cs::circuit::Form;
 
     fn sample_bytes(len: usize) -> Vec<u8> {
         let mut x = 0x9e37_79b9_7f4a_7c15u64;
@@ -1109,6 +1038,35 @@ mod tests {
         assert!(read(&bytes).is_err());
     }
 
+    #[test]
+    fn product_groups_end_before_a_read_or_another_instruction() {
+        let mut bytes = Vec::new();
+        let mut push = |out: u32, input: u32| {
+            bytes.push(1);
+            bytes.extend([out, 1, input, 1, 1].into_iter().flat_map(u32::to_le_bytes));
+        };
+        // Cross a word boundary, then read the first result in the next group.
+        for i in 0..65 {
+            push(100 + i, 2 + i);
+        }
+        push(165, 100);
+        bytes.push(3); // An affine step between product groups.
+        bytes.extend([166u32, 1, 1, 165].into_iter().flat_map(u32::to_le_bytes));
+        bytes.push(1);
+        bytes.extend(
+            [167u32, 1, 166, 1, 2]
+                .into_iter()
+                .flat_map(u32::to_le_bytes),
+        );
+        let products = Reader::new(&bytes).steps(68).unwrap();
+        assert!(matches!(&products[..], [
+            Step::Products {out_pin:100,a,b},
+            Step::Products {out_pin:165,a:next,..},
+            Step::Affine {out_pin:166,..},
+            Step::Products {out_pin:167,a:last,..}
+        ] if a.len()==65 && b.len()==65 && *next.form(0)==[100] && *last.form(0)==[166]));
+    }
+
     /// Joining products must not change what a frame computes. The programs here mix long
     /// independent runs with products that read the one before, their own output or a later
     /// pin, and with gaps in the output pins.
@@ -1128,9 +1086,6 @@ mod tests {
             };
             for step in steps {
                 match step {
-                    Step::Product { out_pin, a, b } => {
-                        frame[*out_pin as usize] = form(frame, a) & form(frame, b);
-                    }
                     Step::Products { out_pin, a, b } if together => {
                         // All of a batch at once, as the witness writer reads them by words.
                         let values: Vec<bool> = (0..a.len())
@@ -1169,14 +1124,25 @@ mod tests {
                         .collect()
                 };
                 let (a, b) = (operand(out), operand(out));
-                steps.push(Step::Product { out_pin: out, a, b });
+                steps.push((out, a, b));
                 out += 1;
             }
             let pins = out as usize + 8;
-            let joined = join_products(steps.clone());
+            let mut bytes = Vec::new();
+            for (out, a, b) in &steps {
+                bytes.push(1);
+                bytes.extend(out.to_le_bytes());
+                for pins in [a, b] {
+                    bytes.extend((pins.len() as u32).to_le_bytes());
+                    bytes.extend(pins.iter().flat_map(|x| x.to_le_bytes()));
+                }
+            }
+            let mut reader = Reader::new(&bytes);
+            let joined = reader.steps(steps.len()).unwrap();
+            assert!(reader.at_end().unwrap());
             joined_steps += joined
                 .iter()
-                .filter(|step| matches!(step, Step::Products { .. }))
+                .filter(|step| matches!(step,Step::Products{a,..} if a.len()>=4))
                 .count();
             let outputs = |steps: &[Step]| -> usize {
                 steps
@@ -1193,7 +1159,11 @@ mod tests {
                 frame[0] = true;
                 let (mut single, mut in_order, mut together) =
                     (frame.clone(), frame.clone(), frame);
-                run(&steps, &mut single, false);
+                for (pin, a, b) in &steps {
+                    let read =
+                        |pins: &[u32]| pins.iter().fold(false, |x, &p| x ^ single[p as usize]);
+                    single[*pin as usize] = read(a) & read(b);
+                }
                 run(&joined, &mut in_order, false);
                 run(&joined, &mut together, true);
                 assert_eq!(single, in_order);

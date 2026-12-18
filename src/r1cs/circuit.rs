@@ -207,11 +207,6 @@ pub enum Step {
         out_pin: u32,
         bits: u32,
     },
-    Product {
-        out_pin: u32,
-        a: Form,
-        b: Form,
-    },
     MuxBits {
         out_pin: u32,
         bits: MuxBits,
@@ -232,14 +227,8 @@ pub enum Step {
         first: usize,
         bits: usize,
     },
-    ProductRun {
-        out_pin: u32,
-        x_pin: u32,
-        bit_pin: u32,
-        bits: u32,
-    },
-    /// Consecutive products whose operands all precede the first of them: output `i` is
-    /// `a[i] * b[i]`. A level of a product tree or of a decoder is one of these.
+    /// Consecutive outputs `a[i] * b[i]`. No product in this group reads an
+    /// earlier output of the group, so the inputs can be read together.
     Products {
         out_pin: u32,
         a: Bus,

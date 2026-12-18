@@ -38,9 +38,7 @@ fn transpose(a: &mut [u64; 64]) {
 fn runs(step: &Step) -> bool {
     matches!(
         step,
-        Step::Product { .. }
-            | Step::MuxBits { .. }
-            | Step::ProductRun { .. }
+        Step::MuxBits { .. }
             | Step::Products { .. }
             | Step::PackedAdd { .. }
             | Step::AddMasked { .. }
@@ -189,9 +187,6 @@ pub fn fill(
 fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
     for step in steps {
         match step {
-            Step::Product { out_pin, a, b } => {
-                vals[*out_pin as usize] = form(vals, a) & form(vals, b);
-            }
             Step::MuxBits { out_pin, bits } => {
                 bits.run(
                     vals,
@@ -208,25 +203,9 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
                     vals[*out_pin as usize + i] = value;
                 }
             }
-            Step::ProductRun {
-                out_pin,
-                x_pin,
-                bit_pin,
-                bits,
-            } => {
-                let bit = vals[*bit_pin as usize];
-                for i in 0..*bits as usize {
-                    let x = if *x_pin == 0 {
-                        0
-                    } else {
-                        vals[*x_pin as usize + i]
-                    };
-                    vals[*out_pin as usize + i] = x & bit;
-                }
-            }
             Step::Products { out_pin, a, b } => {
                 for i in 0..a.len() {
-                    vals[*out_pin as usize + i] = form(&vals, &a.form(i)) & form(&vals, &b.form(i));
+                    vals[*out_pin as usize + i] = form(vals, &a.form(i)) & form(vals, &b.form(i));
                 }
             }
             Step::PackedAdd { out_pin, chunks } => {
