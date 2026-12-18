@@ -61,18 +61,25 @@ Every satisfying assignment gives a valid transfer for the same statement.
 Every valid opening yields a satisfying assignment that decodes to the
 original transfer.
 
-Run `./check security` to generate the review in `target/`.
+## What to read
 
-| Read | What it adds |
-| --- | --- |
-| `system.md` | The five clauses of `System.Secure`, followed by the binary equations, cost model, opening relation and exact Recovery oracle and proof type. |
-| `system-verifier.md` | The equality to the high-level verifier and the extra definitions it uses. |
-| `system-paths.md` | Longest paths with source links, both in full and after accounting for shared definitions. |
+Run `./check security` with `markdown-it-py` and `Pygments` installed.
+Open **`target/review/index.html`**. You can copy this one file anywhere.
+It includes the Lean statement, the specification, Drift definitions,
+verifier, signatures and parameter tables. Every link stays on the page.
 
-The optional `system.html` combines the security statement and verifier
-in one page. Follow the links from each experiment through the shared oracle
-and from the verifier through the inner rounds, outer folds and openings.
-See [the verification boundary](SECURITY.md) for assumptions and open questions.
+Start at `loadVerifier` and read the five fields of `System.Secure`.
+The **Specification** chapter contains the transfer rules and their
+cryptographic primitives. The **Equations** chapter defines the two byte
+types shared with the spec. Read through **Verifier** to check the full
+algorithm. **Parameters** contains the separately counted Orchard data.
+Run `./check parameters` after preparation to compare it to the fixture.
+
+Lean traces declarations from the result type across module boundaries.
+The generator checks that each source line belongs to exactly one chapter.
+The proof terms, circuit builder and other implementation details are
+outside this reading list. See [the verification boundary](SECURITY.md)
+for assumptions and open questions.
 
 <details>
 <summary>Other theorems and implementation guides</summary>
@@ -90,6 +97,10 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | [Standalone outer prover](verification/Review/Prove.lean) | Every released proof for a true linear claim replays on the public verifier. For a uniform public trial identifier, replacing all structured draws with independent ones costs at most the prior query count divided by 2²⁵⁶. |
 | [Certified outer attempt](verification/Review/Load.lean) | For a satisfying witness and covering placement, Lean bounds refusal or rejection by the typed outer verifier. With the [public rank check](review/Guarded.md), the simulation bound is below 2⁻¹¹⁵ for up to 2⁶³ adaptive observer calls before and after commitment. Sender inputs, inner tape and bridge scalars are fixed with a nonzero response challenge. With uniform mask weights and multiplier and an empty prior log, honest acceptance is at least 90.784%. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
+
+For source links and the dependency audit, see `target/system.md`,
+`target/system-verifier.md` and `target/system-paths.md`. These Markdown
+files are generated even without the HTML packages.
 
 For the concrete sender and simulator, read [the algorithm guide](review/Recovery.md)
 and `target/recovery.md`. The [outer experiment](review/Guarded.md) and

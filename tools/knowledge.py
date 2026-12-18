@@ -255,6 +255,14 @@ def excerpt(module, numbers, types, reader=None):
     return count, f"[{module}]({link}){info} · {count}\n\n````lean\n" + "\n".join(block) + "\n````"
 
 
+def from_drift(module):
+    return source(module).is_relative_to(DRIFT)
+
+
+def drift_lines(lines):
+    return count({(m, i) for m, i in lines if from_drift(m)})
+
+
 def system_chapters():
     """Partition the elaborated type of loadVerifier, down to source lines."""
     spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
@@ -408,8 +416,9 @@ def write_reader(reader, roots, summary):
     if reader == "system":
         if sizes["Equations"] > 17 or sizes["Games"] + sizes["Equations"] > 210 or size - sizes["Recovery"] > 619:
             raise ValueError("Security game review budget exceeded. See target/system.md.")
-        summary += (f"\nStart with the **{sizes['Games']}** lines of game rules. "
-                    "The other chapters give their dependencies, counted once.\n")
+        drift = drift_lines(spans("recovery-system"))
+        summary += (f"\nThe total includes **{drift} lines from Drift**. "
+                    "Shared definitions appear once, in the first chapter that needs them.\n")
     intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
     intro = reader_links(intro)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
