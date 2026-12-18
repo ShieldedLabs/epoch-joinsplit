@@ -5,8 +5,10 @@ import Security.Opening
 For the same 200 public bytes, do satisfying bit assignments decode to
 exactly the transfers allowed by the specification?
 
-This file imports only the specification and its parameters through
-`Security.Opening`. Section 4 states what must hold for the reader's output.
+Here “specification” means our Lean model of the proposed IronwoodJoinSplit
+with a spending key. Lean proves the circuit faithful to this model.
+Reviewers must compare it with the sources in Section 2. The only import
+is `Security.Opening`.
 
 | All four sections | Definition lines | Parameter lines |
 | --- | ---: | ---: |
@@ -60,7 +62,15 @@ In `lean/Spec/RecoveryJoinSplit.lean`, `transferRules` checks keys, balance,
 membership, nullifiers and commitments. `Sequential.defined` requires all
 five Sinsemilla hashes to be defined.
 
-[IronwoodJoinSplit statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/ironwood-joinsplit.html#the-statement) -/
+The model draws on several sources.
+
+* [PQZcash](https://github.com/zcash/pqzcash/blob/a838768cff970964b0154b5191ad771b3d198c82/ragu-pcs/statement-ironwood-joinsplit.md)
+  describes the proposed transfer in a [cost model](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/ironwood-joinsplit.html#the-statement).
+  The page states, “It is not a specification.”
+* [ZIP 2005](https://zips.z.cash/zip-2005) supplies the key and note derivations.
+* [Orchard recovery](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery.rs#L39-L66)
+  uses BLAKE3 for the rehashed tree and specifies when Sinsemilla is defined
+  with its [Halo 2 gadget](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_gadgets/src/ecc/chip/complete_curve.rs#L233-L395). -/
 
 abbrev IronwoodJoinSplit.AuxiliaryInput := Transfer
 
