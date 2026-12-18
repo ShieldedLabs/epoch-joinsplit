@@ -12,6 +12,18 @@ example {C : ChipCircuit} (cert : Certificate C) (s : Statement) (W : Witness C.
     RecoveryJoinSplit.opens Orchard.parameters s (TransferProof.transfer cert.root.groups W) :=
   transferOfWitness_opens cert s W sat
 
+-- Construction must use the same packed witness for decoding, the hash
+-- gates and every copy lane in each of the five chains.
+example {C : ChipCircuit} (cert : Certificate C) {s t}
+    (ok : RecoveryJoinSplit.opens Orchard.parameters s t) :
+    ∃ (W : Witness C.numWords) (p : OpeningPlan C cert.root.groups),
+      extract cert s.encode W = some (s,t) ∧
+      (∀ u, let a := cert.hashes.loc u
+            a.group.body.LocalHolds (a.group.pinVal W a.index)) ∧
+      ∀ q, cert.hashes.Wires cert.root.groups.keys p.note.group q W := by
+  obtain ⟨W,p,_,read,_,_,_,hashes,_⟩ := openingComplete cert ok
+  exact ⟨W,p,read,hashes.2⟩
+
 run_cmd do
   for name in [``checkedRecovery, ``Ironwood.Recovery.sound, ``transferOfWitness_opens,
       ``valid_of_satisfies, ``packedSound, ``Batched.holds_iff, ``Batched.sound,

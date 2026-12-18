@@ -49,9 +49,9 @@ assignment and agree with all 510 result bits per caller. The
 [hash batch](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
 places five starts, 964 position lookups, 482 additions and 964 products.
 The checker verifies that the 2,415 invocation addresses are active,
-distinct and disjoint from the other writes. Lean proves their local gates
-on the packed assignment. The physical copy equations for these connections
-still need a proof in the construction direction.
+distinct and disjoint from the other writes. On that assignment Lean proves
+the local gates and all 1,487,160 bit connections specified by the five
+chains. This counts obligations, since copies can share physical lanes.
 
 **Full packed completeness remains open.**
 All remaining child invocations and physical copy lanes must hold on that
@@ -171,9 +171,11 @@ The separate addition of commitment randomness uses complete addition.
   domains. [`opening_iff`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Transfer.lean)
   applies the equivalence to all five preimages.
 * [Table certificates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Tables.lean) cover
-  109 position tables and both starts. [`run`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Chain.lean)
-  checks the input digits, padding, direct child-to-child copies and result
-  spans for one 51-digit key hash and four 109-digit note hashes. All 482
+  109 position tables and both starts. [One wiring description](../../lean/Proofs/Hash/Sinsemilla/Sequential/Wiring.lean)
+  specifies the digits, padding, accumulator inputs, product calls and result
+  spans of one 51-digit key hash and four 109-digit note hashes.
+  [Extraction](../../lean/Proofs/Hash/Sinsemilla/Sequential/Soundness.lean)
+  reads these connections from a satisfying assignment. All 482
   post-start additions use [`frameSound`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Frame.lean)
   with two multiplications and one inline square each.
 * [`frameComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Witness.lean) constructs
@@ -183,6 +185,8 @@ The separate addition of commitment randomness uses complete addition.
   ties every chain to the key and note frames of the decoded transfer.
   [Batch.gates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
   transfers the local constraints to their packed invocation addresses.
+  [Batch.place](../../lean/Proofs/Hash/Sinsemilla/Sequential/Wiring.lean) proves
+  that the same connections have zero parity on this witness.
 
 ## Deployment image
 

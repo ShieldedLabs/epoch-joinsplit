@@ -1,3 +1,4 @@
+import Proofs.Compiler.Witness.Index
 import Proofs.Hash.Sinsemilla.Sequential.Lookup
 import Proofs.Hash.Sinsemilla.Sequential.Frame
 import Proofs.Hash.Sinsemilla.Positional.Export
@@ -83,53 +84,9 @@ structure Tables (C : ChipCircuit) where
   positions : ∀ j : Fin 109, TableProof C (entryPoint j.val)
   starts : ∀ j : Fin 2, TableProof C (startPoint j)
 
-private def gather {n} {P : Fin n → Type} (f : ∀ j, Option (P j)) : Option (∀ j, P j) :=
-  let cache := List.ofFn (fun i => (f i).map (fun t => (⟨i,t⟩ : Sigma P)))
-  let read (j : Fin n) : Option (P j) := do
-    let some (some ⟨k,v⟩) := cache[j.val]? | none
-    if h : k=j then return h ▸ v else none
-  if all : (List.finRange n).all (fun i => (read i).isSome) then
-    some fun i => (read i).get (List.all_eq_true.mp all i (List.mem_finRange i))
-  else none
-
 def tables? (C : ChipCircuit) (defs : Array ChipDef) (params : Parameters)
     (ok : ParameterCheck.check params 8 true) : Option (Tables C) := do
-  return ⟨← gather (position? C defs params ok), ← gather (initial? C defs params ok)⟩
-
-structure Site where
-  group : ChipGroup
-  i : Nat
-  pin : Nat
-
-def Site.At {n} (s : Site) (W : Witness n) := PointAt (s.group.pinVal W s.i) s.pin
-
-def Site.link (a b : Site) (C : ChipCircuit) (ix : PortIndex) :=
-  (List.range 510).all fun k => bound C ix (b.group.pinRef b.i (b.pin+k)) (wire a.group a.i (a.pin+k))
-
-theorem Site.move {C : ChipCircuit} {pub W} (sat : C.Satisfies pub W)
-    {ix a b p} (h : Site.link a b C ix) (src : a.At W p) : b.At W p := by
-  intro k
-  have e := bound_sound sat (List.all_eq_true.mp h k.val (List.mem_range.mpr k.isLt))
-  exact (by simpa only [wire,eval,ChipGroup.pinVal,Bool.xor_false] using e :
-    b.group.pinVal W b.i (b.pin+k.val) = a.group.pinVal W a.i (a.pin+k.val)).trans (src k)
-
-def TableProof.read? {C : ChipCircuit} {point} (f : TableProof C point) (ix : PortIndex)
-    (parent : ChipGroup) (inv : Nat) (m : Message) (digit i : Nat) :
-    Option {loc : Site // Global C fun W => loc.At W (point (m.digit (parent.pinVal W inv) digit))} := do
-  let src (k : Nat) := if 10*digit+k<m.width then wire parent inv (m.pin (10*digit+k)) else []
-  let g := f.member.group
-  if h : i < g.invocations ∧ (List.range 10).all (fun k => bound C ix (g.pinRef i (1+k)) (src k)) then
-    return ⟨⟨g,i,f.pin⟩,by
-      intro pub W sat place
-      have same : PositionalLookup.readDigit (g.pinVal W i)=m.digit (parent.pinVal W inv) digit := by
-        apply lookupDigit
-        intro k
-        rw [chunkBit _ _ _ _ k.isLt]
-        have v := bound_sound sat (List.all_eq_true.mp h.2 _ (List.mem_range.mpr k.isLt))
-        simpa [src,Message.bit,apply_ite (eval W),wire,eval,ChipGroup.pinVal] using v
-      rw [←same]
-      exact f.read (C.frameHolds_of_checkedPlacement place sat f.member.member h.1)
-        sat.1.2.2.1 (PositionalLookup.readInputs _)⟩
-  else none
+  return ⟨← CompiledWitness.collectFin? (position? C defs params ok),
+    ← CompiledWitness.collectFin? (initial? C defs params ok)⟩
 
 end Ironwood.R1CS.Circuit.JoinSplit.PositionalPorts.CachedDouble

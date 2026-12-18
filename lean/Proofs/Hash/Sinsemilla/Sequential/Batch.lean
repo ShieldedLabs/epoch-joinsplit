@@ -32,13 +32,14 @@ def tasks : List Task := TransferHash.all.flatMap fun q =>
   ⟨q,none⟩ :: (List.finRange ((Shape q).count-1)).flatMap fun i =>
     [Part.low,.high,.add,.denominator,.difference].map fun k => ⟨q,some (i,k)⟩
 
+theorem everyHash (q : TransferHash) : q ∈ TransferHash.all := by
+  cases q with
+  | key => simp [TransferHash.all]
+  | input i | output i => fin_cases i <;> decide
+
 theorem every : ∀ u : Task, u ∈ tasks := by
   rintro ⟨q,j⟩
-  have h : q ∈ TransferHash.all := by
-    cases q with
-    | key => simp [TransferHash.all]
-    | input i | output i => fin_cases i <;> decide
-  refine List.mem_flatMap.mpr ⟨q,h,?_⟩
+  refine List.mem_flatMap.mpr ⟨q,everyHash q,?_⟩
   rcases j with _|⟨i,k⟩
   · exact List.mem_cons_self
   exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr

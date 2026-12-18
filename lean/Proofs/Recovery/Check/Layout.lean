@@ -1,3 +1,4 @@
+import Proofs.Hash.Sinsemilla.Sequential.Soundness
 import Proofs.Recovery.Opening
 import Proofs.Compiler.Wiring.PackedPorts
 import Proofs.Transaction.Root.HashDomains
@@ -104,7 +105,8 @@ open Ironwood.Recovery
 private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
     (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
-    (place : Tuned.Placement C) (children : ChildPlan m ix.find) (batch : PositionalPorts.CachedDouble.Batch C) :
+    (place : Tuned.Placement C) (children : ChildPlan m ix.find) (batch : PositionalPorts.CachedDouble.Batch C)
+    (wiring : ∀ q, batch.Checked m.groups.keys note.group q) :
     IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies batch))) := do
   let g := m.groups
   let ports := ix.find
@@ -129,7 +131,7 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
         then some (PLift.up ok) else none)
       | throw (IO.userError "overlapping transaction, hash, curve or permutation invocations")
     let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
-    return ⟨⟨⟨plan,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+    return ⟨⟨⟨plan,wiring,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
@@ -137,7 +139,7 @@ set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 8192 in
 def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     (paramCert : ParameterCheck.check params 8 true) (ix : RecoveryLayout.CopyIndex)
-    (hashes : Array (NoteInput.Hash l.circuit)) (batch : PositionalPorts.CachedDouble.Batch l.circuit) :
+    (batch : PositionalPorts.CachedDouble.Batch l.circuit) :
     IO {r : Tuned.Checked l.circuit // Nonempty (OpeningConstruction l.circuit r.groups r.root.copies batch)} := do
   let C := l.circuit
   let width := 8
@@ -227,6 +229,11 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let some privateUses := PoseidonProof.arithmeticCalls l (["jsInput","jsOutput"].contains ·)
     | throw (IO.userError "could not locate private point arithmetic")
   let some noteMember := PoseidonProof.groupByName C "jsNote" | throw (IO.userError "missing note commitment frame")
+  unless g.keys.invocations == 1 && noteMember.group.invocations == 4 do
+    throw (IO.userError "unexpected Sinsemilla caller count")
+  let some wiring := batch.checkWiring? g.keys noteMember.group
+    | throw (IO.userError "incorrect Sinsemilla digit, accumulator, product or result wires")
+  IO.println "Checked all five Sinsemilla chains for extraction and witness construction."
   let some noteUses := PoseidonProof.collectCalls l (["jsInput","jsOutput"].contains ·) (["jsNote","jsVariable"].contains ·)
     | throw (IO.userError "could not locate note operands and the input diversified-key multiplier")
   let mut inputSources : Array (NoteInput.InputSource C) := #[]
@@ -457,8 +464,7 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "missing certified note scalar reducer")
   let some auth := spendProduct | throw (IO.userError "missing authorization point product")
   let kg : PoseidonProof.GroupMember C := ⟨g.keys,topMembers.keyMember⟩
-  let some keyHash := hashes.find? (fun h => h.group.body.name == "jsKeys")
-    | throw (IO.userError "missing viewing-key hash")
+  let keyHash := batch.asHash (wiring.down .key)
   let keyBlind := fun pin => blindings.find? (fun b => b.group.body.name == "jsKeys" && b.cm == pin)
   let some ext := keyBlind g.pins.externalIvk | throw (IO.userError "missing external viewing-key blinding")
   let some intKey := keyBlind g.pins.internalIvk | throw (IO.userError "missing internal viewing-key blinding")
@@ -471,8 +477,9 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let mut inputProofs : Array (TransferProof.AtSide (NoteInput.RootInputResult C g)) := #[]
   let some noteDef := l.defs.find? (fun d => d.body.name == "jsNote") | throw (IO.userError "missing note definition")
   for i in [:4] do
-    let some hash := hashes.find? (fun h => h.group.body.name == "jsNote" && h.inv == i)
-      | throw (IO.userError "missing note hash proof")
+    let some q := PositionalPorts.TransferHash.all.find? (fun q => q != .key && q.index == i)
+      | throw (IO.userError "missing note hash invocation")
+    let hash := batch.asHash (wiring.down q)
     let some blind := blindings.find? (fun b => b.group.body.name == "jsNote" && b.inv == i)
       | throw (IO.userError "missing note blinding proof")
     let some short := sites[4+2*i]? | throw (IO.userError "missing note psi derivation")
@@ -520,6 +527,6 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "incorrect GLV input or diversified public key return")
   let children : ChildPlan topMembers ports :=
     ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,recipient.down,nullifiers⟩
-  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch wiring.down
   IO.println "Certified the transaction, key, note, balance, path, expansion, curve, Sinsemilla and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩

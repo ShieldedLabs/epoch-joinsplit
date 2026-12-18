@@ -17,8 +17,7 @@ set_option maxRecDepth 8192
 
 /-- Only the final result of each chain occupies caller pins. -/
 def OpeningPlan.caller {C g} (p : OpeningPlan C g) (W : Witness C.numWords) (q : TransferHash) :=
-  let group := if q = .key then g.keys else p.note.group
-  group.pinVal W (index q)
+  (Batch.parent g.keys p.note.group q).group.pinVal W (index q)
 
 def OpeningPlan.HashAt {C g} (p : OpeningPlan C g) (family : Family C) (s : Statement)
     (t : Transfer) (W : Witness C.numWords) (q : TransferHash) (v : HashValues (Shape q)) :=
@@ -32,8 +31,9 @@ def OpeningPlan.HashAt {C g} (p : OpeningPlan C g) (family : Family C) (s : Stat
 def OpeningPlan.Hashes {C g} (p : OpeningPlan C g) (b : Batch C) (s : Statement)
     (t : Transfer) (W : Witness C.numWords) :=
   (∃ v, b.Written v W ∧ ∀ q, p.HashAt b.family s t W q (v q)) ∧
-  ∀ u, let a := b.loc u
-       a.group.body.LocalHolds (a.group.pinVal W a.index)
+  (∀ u, let a := b.loc u
+        a.group.body.LocalHolds (a.group.pinVal W a.index)) ∧
+  ∀ q, b.Wires g.keys p.note.group q W
 
 private theorem notePins {cm s t j w} (v : NoteParent.Values cm s t j w) :
     let (o,pk,rho) := noteOperands s t j
@@ -89,10 +89,7 @@ theorem transferHashesComplete {C} (c : Certificate C) {s t} (valid : RecoveryJo
   let out := sinsemillaHash parameters m.initial (preimage s t q)
   have caller := callerPins installed q
   have safe := (Sequential.sequential_iff ..).mpr valid.2
-  have ok : Legal m (preimage s t q) := List.all_eq_true.mp safe q (by
-    cases q with
-    | key => simp [TransferHash.all]
-    | input i | output i => fin_cases i <;> decide)
+  have ok : Legal m (preimage s t q) := List.all_eq_true.mp safe q (everyHash q)
   have h : Sequential.hash parameters m.initial (m.bits w) = some out := by
     rw [caller.1]
     exact (Sequential.hash_value ..).mp ok
@@ -119,10 +116,12 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
   have localGates q j := (filled q old prior).2.2.1.localGates j
   obtain ⟨W,installed,children,pins⟩ := a.build valid.1 prior v (fun q j => (localGates q j).1)
   have gates := c.hashes.gates pins c.root.placement.pins (fun q j => (localGates q j).2)
+  have copies (q) := c.hashes.place c.root.groups.keys a.plan.note.group q (a.wiring q) pins
+    ((filled q W installed).2.2.1.wiring (filled q W installed).2.2.2)
   have root := Tuned.rootOfOpening a.extra installed
   have frames := installed.1.rest
   exact ⟨W,a.plan,frames.publicBytes,root.decoded,root,installed,
     a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
-    ⟨⟨v,pins,fun q => filled q W installed⟩,gates⟩,children⟩
+    ⟨⟨v,pins,fun q => filled q W installed⟩,gates,copies⟩,children⟩
 
 end Ironwood.Recovery

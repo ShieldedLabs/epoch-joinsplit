@@ -35,5 +35,9 @@ run_cmd auditAxioms [
   ``Batch.check?,
   ``Batch.install,
   ``Batch.gates,
+  ``Batch.checkWiring?,
+  ``Batch.sound,
+  ``Built.wiring,
+  ``Batch.place,
   ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]
