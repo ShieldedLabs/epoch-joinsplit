@@ -1,4 +1,4 @@
-import Review.ProverDraw
+import Review.AllDraws
 import Review.Observer
 import Privacy.RSEndToEnd
 
@@ -74,5 +74,39 @@ theorem recoveryDrawBound (k : Controls) (b : StageDraw S₂) (d : StageDraw S�
     (equation L I (msg a r)) (publicInput a) id h
     (fun l z => (observe a id (some z)).expect l fun _ yes => if yes then 1 else 0)
     (claim a r) (fun stamp p => compiled_eq L I _ _ _ _ stamp (pin (word a r) p))).symm
+
+/-- With uniform mask coefficients and multiplier supplied to the
+outer prover, the comparison uses exactly one independent privacy tape.
+The inner response can still depend on the stamp and entry evaluations. -/
+theorem recoveryTapeBound (parent : Privacy.Trees.Parent) :
+    let word' := fun a (r : M × Masks × F) => word a r.1
+    let claim := fun a (r : M × Masks × F) =>
+      compiled L I (word' a r) r.2.1 r.2.2 (msg a r.1)
+    |realView start publicInput word' claim observe -
+      (start.expect [] fun h a => 𝔼 r, 𝔼 id, 𝔼 s, 𝔼 y, 𝔼 z : Query.Draws Query.OOD.count,
+        fixedDraw (controls parent s) (Query.Draws.weights z) (Query.Draws.alpha z)
+          (word a r) (stages y z) full (equation L I (msg a r)) (publicInput a) id h fun l p =>
+            (observe a id (some p)).expect l fun _ yes => if yes then 1 else 0)| ≤
+      255 / 2^128 + (Reference.maxCalls start : ℝ) / 2^256 := by
+  intro word' claim
+  refine le_trans (le_of_eq ?_) (observerBound start publicInput word' claim observe)
+  unfold releasedView
+  apply congrArg abs
+  apply congrArg
+  apply congrArg
+  funext h a
+  conv_rhs => rw [← univ_product_univ,expect_product]
+  apply expect_congr rfl
+  intro r _
+  conv_rhs =>
+    rw [expect_comm]
+    arg 2; ext id
+    rw [← univ_product_univ,expect_product]
+  apply expect_congr rfl
+  intro id _
+  exact (tapeLaw parent (word a r) full (equation L I (msg a r)) (publicInput a) id h
+    (fun l z => (observe a id (some z)).expect l fun _ yes => if yes then 1 else 0)
+    (fun m α => claim a (r,m,α))
+    (fun m α stamp p => compiled_eq L I _ m α _ stamp (pin (word a r) p))).symm
 
 end Review.Fields
