@@ -32,7 +32,7 @@ private theorem feeMono {n m : ℕ} (le : n ≤ m) : Raw.fee n ≤ Raw.fee m := 
   unfold Raw.fee
   gcongr
 
-private theorem secretCard : (Fintype.card Secret : ℝ) = 2^384 := by
+theorem secretCard : (Fintype.card Secret : ℝ) = 2^384 := by
   have triple (K : Type) [Fintype K] (size : Fintype.card K = 2^128) :
       (Fintype.card (Fin 3 → K) : ℝ) = 2^384 := by
     rw [Fintype.card_fun,Fintype.card_fin,size,← pow_mul,Nat.cast_pow,Nat.cast_ofNat]
