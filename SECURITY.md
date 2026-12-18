@@ -82,9 +82,9 @@ at most 255 / 2¹²⁸ + n / 2²⁵⁶. This covers the outer verifier only.
 The [joint simulation](verification/Review/JointPrivacy.lean) starts with
 an empty history. The observer sees the inner ciphertext and responses
 and may query the typed oracle adaptively after the attempt. For at most
-2⁶³ calls on release, the comparison costs at most 1890 / 2¹²⁸ plus
-[the rank failure probability](verification/Review/RoundLoss.lean) for
-uniform distinct positions. The real observation includes refusals and
+2⁶³ calls on release, the comparison costs at most 9.216%. This loose
+bound charges [rank failure](verification/Review/PositionLoss.lean) for
+uniform distinct positions to privacy. The real observation includes refusals and
 the simulated score counts only releases.
 
 The [guarded variant](verification/Review/GuardedJoint.lean) withholds
@@ -93,7 +93,8 @@ the proof on rank failure. Both sides include refusals and allow up to
 The observer may retain its state across the attempt. Sender inputs are
 fixed before the first call. The advantage is at most
 7560 / 2¹²⁸. With uniform mask weights and multiplier, the honest
-failure bound adds the rank failure probability, whose size remains open.
+failure bound is 9.216% + n / 2²⁵⁶ for a prior history of length n.
+This [upper bound](review/Guarded.md) includes rank failure.
 Both simulations fix the inner tape and three bridge scalars with a nonzero
 response challenge. Sampling them on the shared typed oracle, allowing prior answers to determine the sender inputs
 and covering the bridge search remain open.

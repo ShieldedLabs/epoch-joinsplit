@@ -65,4 +65,12 @@ theorem positionLoss_le :
   rw [← univ_product_univ,expect_product,expect_comm]
   exact expect_le univ_nonempty fun z _ => Columns.second z
 
+/-- Round up once, with room for the other losses in either experiment. -/
+theorem rounded : 1890 / 2^128 + positionLoss ≤ 9216 / 100000 :=
+  (add_le_add_right positionLoss_le _).trans (by norm_num)
+
+theorem honestBound (r : ℝ) : 255 / 2^128 + r + positionLoss ≤ 9216 / 100000 + r := by
+  rw [add_right_comm]
+  exact add_le_add_left ((add_le_add_left (by norm_num) positionLoss).trans rounded) _
+
 end Review.Fields.Tests

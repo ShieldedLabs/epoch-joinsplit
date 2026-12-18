@@ -26,11 +26,23 @@ Lean [moves the observer's first phase](../verification/Review/PriorPrivacy.lean
 past the sender and proves equality for the entire continuation.
 
 **Honest acceptance.** With a covering placement and satisfying witness,
-failure costs at most 255 / 2¹²⁸ + n / 2²⁵⁶ + `positionLoss` for a prior
-history of length n. The claim may depend on the stamp and entry values.
-Mask weights and the multiplier are uniform. The probability that uniform
-distinct samples fail the rank check remains unbounded beyond the trivial
-bound. A numerical guarantee of availability still needs this estimate.
+the probability of refusal or rejection is at most 9.216% + n / 2²⁵⁶
+for a prior history of length n. The claim may depend on the stamp and
+entry values. Mask weights and the multiplier are uniform.
+
+**Where 9.216% comes from.** Fix the new openings. At each inherited
+reading, a correction that preserves earlier readings can fail to
+change this one only at a root of its polynomial. Summing the
+[degree bounds](../verification/Review/RankBound.lean) gives at most
+a = 38,844 / 2²⁰ for the first matrix and b = 15,004 / 2¹⁸ for the
+second. [Requiring distinct positions](../verification/Review/SampleRank.lean)
+can only help because a repeated reading cannot realize arbitrary targets.
+The matrices share the middle sample. Fix the middle and last samples
+first. If the second matrix passes, the first still fails with probability
+at most a. Thus [joint failure](../verification/Review/PositionLoss.lean)
+costs at most a + (1 − a)b. Adding 255 / 2¹²⁸ and rounding up gives
+9.216%. This conservative estimate uses a single choice of columns in
+each matrix. It gives no evidence that refusals are common.
 
 **Extraction.** The full Recovery verifier uses the shared typed oracle.
 The standalone outer theorem below also allows arbitrary commitments

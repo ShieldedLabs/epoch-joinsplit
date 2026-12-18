@@ -20,6 +20,8 @@ run_cmd auditAxioms [``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load
   ``Review.OuterProof.exchangeQueries, ``Review.Fields.Guard.adaptive,
   ``Review.Fields.Guard.joint, ``Review.Fields.Guard.privacy, ``Review.Fields.Guard.availability,
   ``Review.Fields.Guard.allowed_iff, ``Review.OuterProof.hiddenQueries,
+  ``Review.Fields.Tests.Sampling.bound, ``Review.Fields.Tests.Columns.first,
+  ``Review.Fields.Tests.Columns.second, ``Review.Fields.Tests.positionLoss_le,
   ``Review.Fields.Tests.testLoss_le, ``Review.Fields.Tests.regular, ``Review.Fields.Tests.points,
   ``Review.Fields.jointComplete, ``Review.Fields.jointPrivacy, ``Review.Fields.solves, ``Review.Fields.independentLoss,
   ``Review.Fields.attemptPrivacy, ``Review.Fields.fieldPrivacy, ``Review.Fields.randomPrivacy,

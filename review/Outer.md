@@ -208,8 +208,9 @@ Lean [bounds that loss](../verification/Review/RoundLoss.lean) by
 1634 / 2¹²⁸ + `positionLoss`. The first term covers 120 fold and
 projection checks and [1514 field guesses](../verification/Review/PointLoss.lean)
 for the multiplier, evaluation points and terminal reconstruction. The
-union bound allows the checks to share draws. Only the chance of a
-rank failure on uniformly sampled positions remains to be estimated.
+union bound allows the checks to share draws. For uniformly sampled
+distinct positions, [the rank bound](../verification/Review/PositionLoss.lean)
+is 38,844 / 2²⁰ + (1 − 38,844 / 2²⁰) × 15,004 / 2¹⁸.
 
 **Certified Recovery.** The [checked loader](../verification/Review/Load.lean)
 returns two more results for a covering placement and a satisfying witness.
@@ -223,7 +224,8 @@ at most 255 / 2¹²⁸ + n / 2²⁵⁶.
 inner tape and bridge scalars u, a and d with u nonzero. The observer
 also sees the ciphertext and the two response values. The simulator
 draws these uniformly and runs the outer simulator on the resulting
-equation. This costs at most 1890 / 2¹²⁸ + `positionLoss`.
+equation. Charging rank failure to privacy gives a loose bound of
+1890 / 2¹²⁸ + `positionLoss`, at most 9.216%.
 
 **Public rank check.** The [guarded sender](../verification/Review/GuardedJoint.lean)
 refuses when the indices in its three openings fail the rank test.
@@ -237,7 +239,7 @@ comparison for each sender and each observation costs 4 × 1890 / 2¹²⁸.
 The acceptance bound adds `positionLoss` with uniform weights and multiplier.
 See [the focused contract](../review/Guarded.md).
 
-**Still open.** Bound `positionLoss`, handle sender inputs chosen using
+**Still open.** Handle sender inputs chosen using
 prior answers and run the inner and bridge procedures
 on the same typed oracle. The joint result supplies the inner tape,
 bridge challenges and uniform mask draws externally. It does not cover

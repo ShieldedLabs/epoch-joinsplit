@@ -193,7 +193,7 @@ def sections(reader, roots):
         order_by_chapter = {
             "Contract": "Review.GuardedJoint Review.JointPrivacy Review.JointComplete",
             "Attempt": """Review.Centered Review.Guard Review.AttemptPrivacy Review.RecoveryDraw
-                Review.CacheDraw Review.RoundLoss Review.TestBound""" + " " + observer,
+                Review.CacheDraw""" + " " + observer,
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
         }
@@ -312,7 +312,7 @@ def render():
     write_reader("outer", OUTER, counts + extra)
     guarded = write_reader("guarded", GUARDED, "")
     added = count(spans("outer-guarded") - spans("security"))
-    if guarded > 2453 or added > 266:
+    if guarded > 2451 or added > 264:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),

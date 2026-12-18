@@ -22,8 +22,10 @@ for the full Recovery pipeline remain open.
 and the generated `target/guarded.md`. `Review.loadGuarded` combines full
 extraction with honest outer acceptance and witness-free outer simulation.
 The observer may query before and after commitment. The sender inputs,
-inner tape and bridge challenges are fixed before the observer starts. A public rank check moves the unestimated position loss
-to honest availability. `Review.loadWithOuter` also gives the original
+inner tape and bridge challenges are fixed before the observer starts.
+The public rank check charges rank failure to honest availability. With
+uniform mask weights and multiplier and an empty prior log, the failure
+bound is 9.216%. `Review.loadWithOuter` also gives the original
 sender's comparison, which charges that loss to privacy. See the
 [outer reader](Outer.md) and `target/outer-joint.md` for the additional
 definitions.

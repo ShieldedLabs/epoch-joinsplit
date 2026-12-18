@@ -102,7 +102,7 @@ OUTER_ROUTES = {
 GUARDED_ROUTES = {
     "Contract": ["Guard.Joint", "Secure", "KnowledgeSound", "exitInputs", "OuterProof.valid"],
     "Simulation": ["realJoint", "simulateJoint", "dummy", "session", "realView"],
-    "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "positionLoss"],
+    "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "inheritedAt"],
     "Prover": OUTER_ROUTES["Prover"],
     "Verifier": ["verify", "OuterProof.verifier", "verifyStages", "foldVerifier", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],

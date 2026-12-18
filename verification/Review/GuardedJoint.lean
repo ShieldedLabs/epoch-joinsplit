@@ -38,7 +38,7 @@ def Joint (width : C.publicWords = 26) :=
         (prove full (p.rsWord w r + scatter m) claim x id >>= fun z =>
           Check.need (release (some z)) >>= fun y => verifier y.1 y.2).run.expect h
           (fun _ out => if out.isSome then 0 else 1)) ≤
-          255 / 2^128 + (h.length : ℝ) / 2^256 + Tests.positionLoss) ∧
+          9216 / 100000 + (h.length : ℝ) / 2^256) ∧
     ∀ (inner : InnerTape) (u a d : F), u ≠ 0 →
     ∀ {A : Type} (start : Algo Online.Oracle A)
       (after : Seeds → A → Digest → Option Outcome → Algo Online.Oracle Bool),
@@ -79,7 +79,7 @@ theorem joint (kernel : Certified C) : Joint kernel.dimensions kernel.certificat
       let k := draw s t
       let y := Privacy.Bridge.send (k.inner.clear I (p.rsBits w)) (k.inner.plan I) k.u r
       publicClaim p.layout I (reply k.inner k.u k.a k.d I y)
-    refine le_trans ?_ (availability (p.rsWord w r + scatter m) x h bridge)
+    refine le_trans ?_ ((availability (p.rsWord w r + scatter m) x h bridge).trans (Tests.honestBound _))
     apply expect_le_expect; intro weights _
     apply expect_le_expect; intro α _
     apply expect_le_expect; intro id _
