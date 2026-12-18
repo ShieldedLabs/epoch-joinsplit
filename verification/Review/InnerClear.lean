@@ -24,7 +24,7 @@ def swRun (packed : Packed) (n : ℕ) (x : FState n) :=
   run t.oracle ((Frobenius.rounds gf128TraceBasis (fun _ => bits) (R1CS.publicHolds I)
     InnerTape.switchOracle n).prove x packed)
 
-private theorem scStep (n : ℕ) (x : State (n+1)) :
+theorem scStep (n : ℕ) (x : State (n+1)) :
     scRun I bits t (n+1) x =
       let a := pair I bits x
       let tail := scRun I bits t n (Sumcheck.advance (x,a) (t.step n (x.y 0)))
@@ -34,7 +34,7 @@ private theorem scStep (n : ℕ) (x : State (n+1)) :
   erw [Inner.run_bind,Inner.run_bind,Inner.run_bind]
   rfl
 
-private theorem swStep (packed : Packed) (n : ℕ) (x : FState (n+1)) :
+theorem swStep (packed : Packed) (n : ℕ) (x : FState (n+1)) :
     swRun I bits t packed (n+1) x =
       let a := Frobenius.upper x packed
       let tail := swRun I bits t packed n (Frobenius.advance x a (t.frob n))
@@ -44,7 +44,7 @@ private theorem swStep (packed : Packed) (n : ℕ) (x : FState (n+1)) :
   erw [Inner.run_bind,Inner.run_bind,Inner.run_bind]
   rfl
 
-private theorem atPad {A : Type} [CommRing A] [CharP A 2] {n : ℕ}
+theorem atPad {A : Type} [CommRing A] [CharP A 2] {n : ℕ}
     (a : A) (mask : Pads → Messages A (n+1)) : (head p a mask p).1 = a := by
   simp only [head,add_assoc,CharTwo.add_self_eq_zero,add_zero]
 

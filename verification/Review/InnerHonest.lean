@@ -12,13 +12,13 @@ set_option maxHeartbeats 350000
 
 variable (I : Circuit) (bits : Bits) (t : InnerTape)
 
-private def initial := startSum t.high t.skip {zeroPads with skip := skipMessage I bits t.high}
+def initial := startSum t.high t.skip {zeroPads with skip := skipMessage I bits t.high}
 
-private def entry (y : State 0) :=
+def entry (y : State 0) :=
   startSwitch I y {zeroPads with a := (values I bits y).1, b := (values I bits y).2} t.mix
 
 attribute [local irreducible] Sumcheck.rounds Frobenius.rounds
-private theorem assemble (m : Msg 21) (y : State 0) (s : Messages GF128 7)
+theorem assemble (m : Msg 21) (y : State 0) (s : Messages GF128 7)
     (sc : scRun I bits t 21 (initial I bits t) = (m,bits))
     (last : scEnd I bits t 21 (initial I bits t) m = y)
     (sw : swRun I bits t (Frobenius.pack gf128TraceBasis bits) 7 (entry I bits t y) =
@@ -37,7 +37,7 @@ private theorem assemble (m : Msg 21) (y : State 0) (s : Messages GF128 7)
   dsimp only [InnerTape.unpack,values]
   rfl
 
-private theorem decrypt (a p : Pads) : (a.unmask p).unmask p = a := by
+theorem decrypt (a p : Pads) : (a.unmask p).unmask p = a := by
   rw [Scalars.unmask_comm,Scalars.unmask_comm a]
   exact Privacy.Bridge.cancel _ _
 
