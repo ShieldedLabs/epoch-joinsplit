@@ -75,7 +75,7 @@ private theorem fixedRound (i : Fin 13) (z : Draws OOD.count) :
     (Fold.round i (o.plan c z)).1 = (Fold.round i (o.plan c 0)).1 := by
   unfold Fold.round
   split_ifs <;> simp only [Fold.layer,Sender.plan,prepare,Fold.install,
-    Fold.attach,Sender.base,Sender.stage]
+    Fold.attach,Sender.base,Sender.withCodes,Sender.stage]
 
 private theorem carried (i : Fin 13) (j : OOD.Probe i) :
     Bound (fun z => (OOD.origin i.val j.val).fromFold + 1 = i.val →

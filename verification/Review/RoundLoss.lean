@@ -62,7 +62,7 @@ private theorem folds :
   refine ⟨Fields.projects mid ?_ ?_ ?_, Fields.projects last ?_ ?_ ?_,
     nontrivial one ?_, nontrivial two ?_, nontrivial three ?_⟩
   all_goals simp only [p,Query.Sender.plan,prepare,Fold.install,Fold.attach,
-    Query.Sender.base,Query.Sender.stage,Controls.sender,rounds]
+    Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage,Controls.sender,rounds]
 
 private theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty B]
     {P : A → Prop} {Q : A → B → Prop} {n m : ℕ}

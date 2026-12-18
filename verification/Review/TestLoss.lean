@@ -39,12 +39,12 @@ private theorem pass (o : Query.Sender) (parent : Privacy.Trees.Parent) (c d : C
     ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.first ?_,
       nontrivial h.regular.second ?_,nontrivial h.regular.third ?_⟩⟩
   all_goals try (simp only [Query.Sender.plan,Query.prepare,Query.Fold.install,
-    Query.Fold.attach,Query.Sender.base,Query.Sender.stage]; done)
+    Query.Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
   intro i j old
   have eq : (Query.Fold.round i (t.plan d z)).1 = (Query.Fold.round i (o.plan c z)).1 := by
     unfold Query.Fold.round
     split_ifs <;> simp only [Query.Fold.layer,Query.Sender.plan,Query.prepare,Query.Fold.install,
-      Query.Fold.attach,Query.Sender.base,Query.Sender.stage,t]
+      Query.Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage,t]
   exact fun e => h.points.2 i j old (e.trans eq)
 
 def testLoss := failure (fun a _ => a) ⟨0,0⟩
