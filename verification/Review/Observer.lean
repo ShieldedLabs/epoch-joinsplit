@@ -66,6 +66,24 @@ def releasedView :=
     independent (prove full (word a m) (claim a m) (publicInput a) d).run h fun l out =>
       out.elim 0 fun z => (observe a d (some z)).expect l fun _ yes => if yes then 1 else 0
 
+theorem observerAt (w : Composition.Word) (claim : Stamp → EntryPin → Boundary.Claim)
+    (x : Security.Public) (h : Online.Log) (score : Digest → Online.Log → Option (Statement × Proof) → ℝ)
+    (bounded : ∀ d l out, score d l out ∈ Set.Icc (0:ℝ) 1) :
+    |(𝔼 d, (prove full w claim x d).run.expect h (score d)) -
+      (𝔼 d, independent (prove full w claim x d).run h fun l out =>
+        out.elim 0 fun z => score d l (some z))| ≤ 255 / 2^128 + (h.length : ℝ) / 2^256 := by
+  have swap := challengesBound w claim x h score bounded
+  rw [add_comm]
+  refine (abs_sub_le _ _ _).trans (add_le_add swap ?_)
+  refine (average _ _ (fun _ => 255 / 2^128) ?_).trans (Fintype.expect_const _).le
+  intro d
+  refine le_trans ?_ (independentRefusal w claim x h d)
+  apply distance
+  rintro l (_|z)
+  · simpa only [refused,Option.elim_none,sub_zero,abs_of_nonneg (bounded d l none).1] using
+      (bounded d l none).2
+  · simp only [Option.elim_some,sub_self,abs_zero,refused,le_refl]
+
 /-- Only the sender's structured queries change. Both observer phases
 and the raw commitment computations retain the shared oracle. -/
 theorem observerBound :
@@ -80,16 +98,6 @@ theorem observerBound :
   let score := fun d l out => (observe a d out).expect l fun _ yes => if yes then 1 else 0
   have bounded (d l out) : score d l out ∈ Set.Icc (0:ℝ) 1 :=
     (boundedDraws _ _ _ (by intro _ yes; cases yes <;> simp)).1
-  have swap := challengesBound (word a m) (claim a m) (publicInput a) h score bounded
-  rw [add_comm]
-  refine (abs_sub_le _ _ _).trans (add_le_add swap ?_)
-  refine (average _ _ (fun _ => 255 / 2^128) ?_).trans (Fintype.expect_const _).le
-  intro d
-  refine le_trans ?_ (independentRefusal (word a m) (claim a m) (publicInput a) h d)
-  apply distance
-  rintro l (_|z)
-  · simpa only [refused,Option.elim_none,sub_zero,abs_of_nonneg (bounded d l none).1] using
-      (bounded d l none).2
-  · simp only [Option.elim_some,score,sub_self,abs_zero,refused,le_refl]
+  exact observerAt _ _ _ h score bounded
 
 end Review.OuterProof

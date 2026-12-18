@@ -191,6 +191,19 @@ private theorem released (x : Security.Public) (d : Digest) (h : Online.Log) (s 
   rfl
 
 omit enough in
+theorem honestReplay (x : Security.Public) (h : Online.Log) (d : Digest) (s : Statement) (p : Proof)
+    (honest : ∀ (a : Stamp) (points : Pins GF128 First.shape),
+      let c := claim a ⟨points,fun i => Binary.eval (points i) w⟩
+      c.holds w ∧ c.quadratic = 0)
+    (hit : Pass h (prove full w claim x d) (s,p)) :
+    ∃ out, Pass h (verifier s p) out := by
+  obtain ⟨points,eq⟩ := released full w claim x d h s p hit
+  have valid : s.claim.holds w ∧ s.claim.quadratic = 0 := by
+    rw [eq]
+    exact honest s.first points
+  exact replay full w claim x d h s p hit valid.1 valid.2
+
+omit enough in
 /-- One complete attempt on a single typed oracle. Refusal and rejection
 are counted together. The bound is uniform in the prior query history. -/
 theorem completeness (x : Security.Public) (h : Online.Log)
@@ -207,11 +220,7 @@ theorem completeness (x : Security.Public) (h : Online.Log)
   apply Algo.expect_bind_of_replay (prove full w claim x d).run
   rintro t (_|⟨s,p⟩) hit
   · rfl
-  obtain ⟨points,eq⟩ := released full w claim x d (h ++ t) s p hit
-  have valid : s.claim.holds w ∧ s.claim.quadratic = 0 := by
-    rw [eq]
-    exact honest s.first points
-  obtain ⟨out,ok⟩ := replay full w claim x d (h ++ t) s p hit valid.1 valid.2
+  obtain ⟨out,ok⟩ := honestReplay w claim x (h ++ t) d s p honest hit
   exact Algo.expect_of_replay (verifier s p).run _ (some out) ok
     (fun _ y => if y.isSome then 0 else 1)
 

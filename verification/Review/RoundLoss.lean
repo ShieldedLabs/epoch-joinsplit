@@ -91,11 +91,12 @@ theorem regular (eligible : Query.Sender.Eligible k.samples) :
 
 def positionLoss := 𝔼 xs : Positions, miss (Query.Sender.Eligible xs)
 
+theorem positionLoss_eq : positionLoss = 𝔼 s : Choices, miss (Query.Sender.Eligible s.1) := by
+  rw [← univ_product_univ,expect_product]
+  simp only [Fintype.expect_const,positionLoss]
+
 theorem testLoss_le : testLoss ≤ 1634 / 2^128 + positionLoss := by
-  have positions : positionLoss = 𝔼 s : Choices, miss (Query.Sender.Eligible s.1) := by
-    rw [← univ_product_univ,expect_product]
-    simp only [Fintype.expect_const,positionLoss]
-  rw [positions,← Fintype.expect_const (ι := Choices) (1634 / (2:ℝ)^128),← expect_add_distrib]
+  rw [positionLoss_eq,← Fintype.expect_const (ι := Choices) (1634 / (2:ℝ)^128),← expect_add_distrib]
   unfold testLoss failure
   apply expect_le_expect
   intro s _
