@@ -50,23 +50,24 @@ def watch (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) 
   let a := Reference.stamp input ⟨id,tree.digest⟩
   let claim := initial o c z d.1
   let codes := setup (Honest.scalar id)
+  let one := Fields.first o c z codes
+  let two := Fields.second o c z codes
+  let three := Fields.third o c z codes
   work (s := S₁) ids.first S₁.shape.depth fun u =>
-    let x := render Routes.Closed (Fields.first o c z) claim d.2.1 u
+    let x := render Routes.Closed one claim d.2.1 u
     transition (s := S₁) (t := S₂) ids.link ids.second x.exit fun aux i f v =>
-      let next := Boundary.carry (s := S₁) (b := Second.shape) codes.first.encode
-        (Link.splitColumn F 4 12).symm x.exit o.samples.1 (values (Fields.first o c z) d.2.1)
-        (mix (Fields.first o c z) x.exit x.mix)
-      let y := render (Outside S₁ S₂) (Fields.second o c z) next d.2.2.1 v
+      let next := Fields.link Routes.Closed one d.2.1 x (b := Second.shape)
+        (Link.splitColumn F 4 12) codes.first.encode
+      let y := render (Outside S₁ S₂) two next d.2.2.1 v
       transition (s := S₂) (t := S₃) ids.link ids.third y.exit fun aux' j g w =>
-        let endClaim := Boundary.carry (s := S₂) (b := Third.shape) codes.second.encode
-          (Link.splitColumn F 5 7).symm y.exit o.samples.2.1 (values (Fields.second o c z) d.2.2.1)
-          (mix (Fields.second o c z) y.exit y.mix)
-        let e := render (Outside S₂ S₃) (Fields.third o c z) endClaim d.2.2.2.1 w
+        let endClaim := Fields.link (Outside S₁ S₂) two d.2.2.1 y (b := Third.shape)
+          (Link.splitColumn F 5 7) codes.second.encode
+        let e := render (Outside S₂ S₃) three endClaim d.2.2.2.1 w
         finishWork ids.link fun aux'' k =>
           let out := (x,y,e)
           let t : Links out := ⟨i,j,k,aux,aux',aux'',f,g⟩
-          resume observe (l ++ calls o c z a mid last d out t [] [] [])
-            (⟨a,claim⟩,Fields.proof o c z a tree mid last d out t) r
+          resume observe (l ++ calls o c z a mid last d out t [] [] [] codes)
+            (⟨a,claim⟩,Fields.proof o c z a tree mid last d out t codes) r
 
 theorem watchMixed {q : ℕ} (cap : ∀ y, Reference.maxCalls (observe y) ≤ q)
     (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) :

@@ -80,24 +80,25 @@ variable (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
 
 /-- Assemble the high-level proof from the public plan, cached trees,
 field disclosure and successful work tapes. -/
-def proof : OuterProof.Proof :=
+def proof (codes : Online.Setup := Online.Setup.standard) : OuterProof.Proof :=
   ⟨{a with root := middle.digest},{a with root := last.digest},
     ⟨d.2.1.2.1,out.1.message,
       ((d.2.2.1.2.1,t.pos₁.winner,t.mix₁.winner,()),out.2.1.message),
       ((d.2.2.2.1.2.1,t.pos₂.winner,t.mix₂.winner,()),out.2.2.message),
       ((Terminal.split d.2.2.2.2).2,t.pos₃.winner),
-      ⟨opening (first o c z) d.2.1 tree,values (first o c z) d.2.1⟩,
-      ⟨opening (second o c z) d.2.2.1 middle,values (second o c z) d.2.2.1⟩,
-      opening (third o c z) d.2.2.2.1 last⟩⟩
+      ⟨opening (first o c z codes) d.2.1 tree,values (first o c z codes) d.2.1⟩,
+      ⟨opening (second o c z codes) d.2.2.1 middle,values (second o c z codes) d.2.2.1⟩,
+      opening (third o c z codes) d.2.2.2.1 last⟩⟩
 
-def calls (l₁ l₂ l₃ : Online.Log) : Online.Log :=
+def calls (l₁ l₂ l₃ : Online.Log)
+    (codes : Online.Setup := Online.Setup.standard) : Online.Log :=
   let b := {a with root := middle.digest}
   let e := {a with root := last.digest}
-  let p := o.plan c z
+  let p := prepare (o.withCodes c codes.first codes.second) z
   let l := history out.2.1 t.pos₁ t.aux₁ (out.1.exit,⟨p.second.anchors,d.2.2.1.2.1⟩)
-    o.samples.1 (mix (first o c z) out.1.exit out.1.mix) t.mix₁
+    o.samples.1 (mix (first o c z codes) out.1.exit out.1.mix) t.mix₁
   let r := history out.2.2 t.pos₂ t.aux₂ (out.2.1.exit,⟨p.third.anchors,d.2.2.2.1.2.1⟩)
-    o.samples.2.1 (mix (second o c z) out.2.1.exit out.2.1.mix) t.mix₂
+    o.samples.2.1 (mix (second o c z codes) out.2.1.exit out.2.1.mix) t.mix₂
   let endLog := finalLog out.2.2.exit t.pos₃ t.aux₃ o.samples.2.2 d.2.2.2.2
   l₁ ++ (liftLog (.first a) (⟨.entry,p.first.anchors⟩ :: out.1.log) ++ (l₂ ++ (liftLog (.second a b) l ++
     (l₃ ++ (liftLog (.third a b e) r ++ liftLog (.terminal a b e) endLog)))))
