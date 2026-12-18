@@ -5,22 +5,25 @@ use super::{Frame, read_integer, read_limbs, write_limbs};
 use crate::r1cs::{
     circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, Numerator, Step},
     limbs,
+    sliced::{self, BATCH, DeferredFrame},
 };
 use num_bigint::BigUint;
+use std::ops::Range;
 
 /// Group slots as the walk encounters them. A frame kind defers either its
 /// whole program (with a predicted output) or just its late ranges.
 #[derive(Default)]
 struct Queue<'a> {
-    field: Option<FieldFrame<'a>>,
-    late: Vec<(usize, usize)>,
+    plan: Plan<'a>,
     frames: Vec<DeferredFrame>,
 }
 
 #[derive(Default)]
-struct DeferredFrame {
-    base: usize,
-    output: smallvec::SmallVec<[u64; 4]>,
+enum Plan<'a> {
+    #[default]
+    Inline,
+    Whole(FieldFrame<'a>),
+    Late(Vec<Range<usize>>),
 }
 
 pub(super) struct Deferral<'a> {
@@ -37,11 +40,13 @@ impl<'a> Deferral<'a> {
         for group in &circuit.groups {
             if group.invocations >= MIN_DEFERRED {
                 let chip = &circuit.defs[group.chip_idx];
-                let queue = &mut queues[group.chip_idx];
-                queue.field = field_frame(chip);
-                if queue.field.is_none() {
-                    queue.late = crate::r1cs::sliced::late_ranges(chip).unwrap_or_default();
-                }
+                queues[group.chip_idx].plan = if let Some(field) = field_frame(chip) {
+                    Plan::Whole(field)
+                } else if let Some(ranges) = sliced::late_ranges(chip) {
+                    Plan::Late(ranges)
+                } else {
+                    Plan::Inline
+                };
             }
         }
         Self { queues }
@@ -50,14 +55,17 @@ impl<'a> Deferral<'a> {
     /// At the start of a late range, record the frame once and jump to its end.
     pub(super) fn late_end(&mut self, kind: usize, base: usize, start: usize) -> Option<usize> {
         let queue = &mut self.queues[kind];
-        let pos = queue.late.iter().position(|range| range.0 == start)?;
-        if pos == 0 {
+        let Plan::Late(ranges) = &queue.plan else {
+            return None;
+        };
+        let range = ranges.iter().find(|r| r.start == start)?;
+        if start == ranges[0].start {
             queue.frames.push(DeferredFrame {
                 base,
                 ..Default::default()
             });
         }
-        Some(queue.late[pos].1)
+        Some(range.end)
     }
 
     pub(super) fn finish(
@@ -66,14 +74,18 @@ impl<'a> Deferral<'a> {
         witness: &mut [u64],
         unit: bool,
     ) -> Result<(), String> {
-        use crate::r1cs::sliced::{BATCH, fill};
         use rayon::prelude::*;
         let mut batches = Vec::new();
         for (queue, chip) in self.queues.iter_mut().zip(&circuit.defs) {
+            let late = match &queue.plan {
+                Plan::Inline => continue,
+                Plan::Whole(_) => None,
+                Plan::Late(ranges) => Some(ranges.as_slice()),
+            };
             queue.frames.sort_unstable_by_key(|f| f.base);
             assert!(queue.frames.windows(2).all(|p| p[0].base != p[1].base));
             for frames in queue.frames.chunks(BATCH) {
-                batches.push((chip, &queue.late, frames));
+                batches.push((chip, late, frames));
             }
         }
         // Each batch reads only its own slots. Bound scratch space by writing
@@ -81,25 +93,13 @@ impl<'a> Deferral<'a> {
         for round in batches.chunks(2 * rayon::current_num_threads()) {
             let filled: Vec<_> = round
                 .par_iter()
-                .map(|&(chip, late, frames)| {
-                    let bases: Vec<_> = frames.iter().map(|f| f.base).collect();
-                    fill(chip, witness, &bases, unit, late)
-                })
+                .map(|&(chip, late, frames)| sliced::fill(chip, witness, frames, unit, late))
                 .collect::<Result<_, _>>()?;
-            for (&(chip, late, frames), filled) in round.iter().zip(filled) {
-                let words = chip.used_words;
+            for (&(chip, _, frames), filled) in round.iter().zip(filled) {
                 for (lane, frame) in frames.iter().enumerate() {
-                    if late.is_empty()
-                        && limbs::significant(&filled.outputs[lane])
-                            != limbs::significant(&frame.output)
-                    {
-                        return Err(format!(
-                            "frame {} does not return the output written ahead of it",
-                            chip.name
-                        ));
-                    }
-                    witness[frame.base..frame.base + words]
-                        .copy_from_slice(&filled.words[lane * words..(lane + 1) * words]);
+                    let start = lane * chip.used_words;
+                    witness[frame.base..frame.base + chip.used_words]
+                        .copy_from_slice(&filled[start..start + chip.used_words]);
                 }
             }
         }
@@ -128,7 +128,7 @@ enum FieldFrame<'a> {
 /// by its name and shape alone. Either way the filled frame's output is checked against the
 /// one written ahead of it.
 fn field_frame(chip: &ChipDef) -> Option<FieldFrame<'_>> {
-    if !crate::r1cs::sliced::eligible(chip) {
+    if !sliced::eligible(chip) {
         return None;
     }
     let bits = chip.program.output.len();
@@ -257,7 +257,7 @@ impl Deferral<'_> {
     ) -> bool {
         let site = &caller.chip.program.calls[site_idx];
         let queue = &mut self.queues[callee.node.chip_idx];
-        let Some(kind) = &queue.field else {
+        let Plan::Whole(kind) = &queue.plan else {
             return false;
         };
         let bits = callee.chip.program.output.len();

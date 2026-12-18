@@ -1,6 +1,7 @@
 """Run one system at a time, without changing the repository's prover or fixtures."""
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -81,7 +82,7 @@ def stage_hinoki(dest, platform, fork=False):
         (HERE / "check_public.inc").read_text() + anchor,
     )
     halo2 = FORK if fork else PINS["halo2"]
-    if platform == "mac" or fork:
+    if platform == "cli" or fork:
         upstream("halo2", dest / "pinned", halo2)
     if platform == "iphone":
         lib = dest / "lib.rs"
@@ -94,7 +95,7 @@ def stage_hinoki(dest, platform, fork=False):
         used = ' "constant_time_eq 0.6.2",\n "cpufeatures",\n'
         replace(lock, used + "]", used + ' "rayon-core",\n]')
         if platform == "iphone":
-            # The Mac manifest already takes Halo 2 from the staged copy.
+            # The CLI manifest already takes Halo 2 from the staged copy.
             with open(dest / "Cargo.toml", "a") as manifest:
                 manifest.write(HALO2_PATCH)
             pin = PINS["halo2"][1]
@@ -102,20 +103,20 @@ def stage_hinoki(dest, platform, fork=False):
             replace(lock, git, "", 3)
 
 
-def stage_cli(work, profile, platform, fork):
-    """Stage one profile as a command-line crate with the platform's driver."""
+def stage_cli(work, profile, fork):
+    """Stage one profile with the shared command-line driver."""
     hinoki = profile == "hinoki"
     crate = work / profile
     if hinoki:
-        stage_hinoki(crate, "mac", fork)
+        stage_hinoki(crate, "cli", fork)
     else:
         stage_epoch(crate)
     src = crate / ("src" if hinoki else "examples")
     src.mkdir(exist_ok=True)
     shutil.copyfile(
-        HERE / platform / "driver.rs", src / ("main.rs" if hinoki else "session.rs")
+        HERE / "cli/driver.rs", src / ("main.rs" if hinoki else "session.rs")
     )
-    case = HERE / "mac" / ("hinoki.rs" if hinoki else "epoch.rs")
+    case = HERE / "cli" / f"{profile}.rs"
     shutil.copyfile(case, src / "case.rs")
     build = ["cargo", "build", "--release", "--locked"]
     if not hinoki:
@@ -129,32 +130,51 @@ COLUMNS = (
 )
 
 
-def mac(work, profile, workers, repeats, fork):
-    crate, build, name = stage_cli(work, profile, "mac", fork)
-    target = TARGET / "benchmark-build" / profile
+def build_cli(work, profile, fork, platform):
+    android = platform == "android"
+    target = (
+        TARGET / ("benchmark-build-android" if android else "benchmark-build") / profile
+    )
     env = dict(
         os.environ,
         CARGO_TARGET_DIR=str(target),
-        RUSTFLAGS="-C target-cpu=native",
+        RUSTFLAGS=ANDROID_CPU if android else "-C target-cpu=native",
         CARGO_PROFILE_RELEASE_LTO="thin",
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1",
     )
+    if android:
+        if "ANDROID_NDK_HOME" not in os.environ:
+            sys.exit("Set ANDROID_NDK_HOME to an Android NDK")
+        ndk = Path(os.environ["ANDROID_NDK_HOME"])
+        compiler = next(
+            ndk.glob("toolchains/llvm/prebuilt/*/bin/aarch64-linux-android30-clang"),
+            None,
+        )
+        if compiler is None:
+            sys.exit(f"Missing Android ARM64 compiler under {ndk}")
+        env.update(
+            CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=str(compiler),
+            CC_aarch64_linux_android=str(compiler),
+            AR_aarch64_linux_android=str(compiler.with_name("llvm-ar")),
+        )
+    crate, build, name = stage_cli(work, profile, fork)
+    if android:
+        build += ["--target", "aarch64-linux-android"]
+        target /= "aarch64-linux-android"
     subprocess.run(build, cwd=crate, env=env, check=True)
-    binary = target / "release" / name
-    print(COLUMNS)
-    for run in range(1, repeats + 1):
-        for w in workers:
-            line = subprocess.check_output(
-                [binary, str(w)],
-                cwd=ROOT,
-                env=dict(os.environ, RAYON_NUM_THREADS=str(w)),
-                text=True,
-            )
-            print(f"{profile},{w},{run},{line.strip()}", flush=True)
+    return target / "release" / name
 
 
 def adb(*command):
     return subprocess.check_output(["adb", *command], text=True).strip()
+
+
+def push_circuit(circuit):
+    """A rebuilt image can have the same size as the previous one."""
+    dest = f"{PHONE_DIR}/circuits/recovery.bin"
+    remote = adb("shell", f"sha256sum {dest} 2>/dev/null || true").split()
+    if not remote or remote[0] != hashlib.sha256(circuit.read_bytes()).hexdigest():
+        adb("push", str(circuit), dest)
 
 
 def thermal():
@@ -162,57 +182,52 @@ def thermal():
     status = re.search(r"Thermal Status: (\d+)", adb("shell", "dumpsys thermalservice"))
     cpus = "/sys/devices/system/cpu/cpu*/cpufreq/"
     limits = adb("shell", f"cat {cpus}scaling_max_freq {cpus}cpuinfo_max_freq").split()
+    if not status or not limits or len(limits) % 2:
+        raise ValueError("incomplete Android thermal or CPU frequency readings")
     half = len(limits) // 2
     return int(status[1]), limits[:half] != limits[half:]
 
 
-def android(work, profile, workers, repeats, fork):
-    if "ANDROID_NDK_HOME" not in os.environ:
-        sys.exit("Set ANDROID_NDK_HOME to an Android NDK")
-    ndk = next(
-        Path(os.environ["ANDROID_NDK_HOME"]).glob("toolchains/llvm/prebuilt/*/bin")
+def android_launch(profile, workers, run):
+    # Wait up to 90 seconds for the phone to stop throttling.
+    for attempt in range(10):
+        if attempt:
+            time.sleep(10)
+        before, limited = thermal()
+        if not before and not limited:
+            break
+    else:
+        print(f"Run {run} at {workers} workers starts throttled", file=sys.stderr)
+    line = adb(
+        "shell",
+        f"cd {PHONE_DIR} && RAYON_NUM_THREADS={workers} ./{profile} {workers}",
     )
-    clang = str(ndk / "aarch64-linux-android30-clang")
-    crate, build, name = stage_cli(work, profile, "android", fork)
-    target = TARGET / "benchmark-build-android" / profile
-    env = dict(
-        os.environ,
-        CARGO_TARGET_DIR=str(target),
-        RUSTFLAGS=ANDROID_CPU,
-        CARGO_PROFILE_RELEASE_LTO="thin",
-        CARGO_PROFILE_RELEASE_CODEGEN_UNITS="1",
-        CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=clang,
-        CC_aarch64_linux_android=clang,
-        AR_aarch64_linux_android=str(ndk / "llvm-ar"),
-    )
-    subprocess.run(
-        [*build, "--target", "aarch64-linux-android"], cwd=crate, env=env, check=True
-    )
-    adb("shell", f"mkdir -p {PHONE_DIR}/circuits")
-    adb(
-        "push",
-        str(target / "aarch64-linux-android/release" / name),
-        f"{PHONE_DIR}/{profile}",
-    )
-    circuit = ROOT / "circuits/recovery.bin"
-    size = f"stat -c %s {PHONE_DIR}/circuits/recovery.bin 2>/dev/null || true"
-    if profile != "hinoki" and adb("shell", size) != str(circuit.stat().st_size):
-        adb("push", str(circuit), f"{PHONE_DIR}/circuits/recovery.bin")
-    print(COLUMNS + ",thermal_before,thermal_after")
+    return f"{line},{before},{thermal()[0]}"
+
+
+def cli(work, args):
+    profile = args.profile
+    binary = build_cli(work, profile, args.halo2 == "fork", args.platform)
+    android = args.platform == "android"
+    if android:
+        adb("shell", f"mkdir -p {PHONE_DIR}/circuits")
+        adb("push", str(binary), f"{PHONE_DIR}/{profile}")
+        if profile == "epoch":
+            push_circuit(ROOT / "circuits/recovery.bin")
+    print(COLUMNS + (",thermal_before,thermal_after" if android else ""))
+    repeats = args.repeats or (3 if profile == "hinoki" else 5)
     for run in range(1, repeats + 1):
-        for w in workers:
-            # Wait up to 90 seconds for the phone to stop throttling.
-            for _ in range(9):
-                before, limited = thermal()
-                if not before and not limited:
-                    break
-                time.sleep(10)
+        for w in args.workers:
+            if android:
+                line = android_launch(profile, w, run)
             else:
-                print(f"Run {run} at {w} workers starts throttled", file=sys.stderr)
-            line = adb(
-                "shell", f"cd {PHONE_DIR} && RAYON_NUM_THREADS={w} ./{profile} {w}"
-            )
-            print(f"{profile},{w},{run},{line},{before},{thermal()[0]}", flush=True)
+                line = subprocess.check_output(
+                    [binary, str(w)],
+                    cwd=ROOT,
+                    env=dict(os.environ, RAYON_NUM_THREADS=str(w)),
+                    text=True,
+                ).strip()
+            print(f"{profile},{w},{run},{line}", flush=True)
 
 
 def iphone(work, args):
@@ -275,9 +290,7 @@ def main():
     if args.platform == "iphone":
         iphone(work, args)
     else:
-        repeats = args.repeats or (3 if args.profile == "hinoki" else 5)
-        run = mac if args.platform == "mac" else android
-        run(work, args.profile, args.workers, repeats, args.halo2 == "fork")
+        cli(work, args)
 
 
 if __name__ == "__main__":

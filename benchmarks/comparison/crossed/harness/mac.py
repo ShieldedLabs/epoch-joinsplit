@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from experiment import BLOCKS, MIXING, check_size
+from experiment import BLOCKS, MIXING, read_launch, validate_launch
 
 lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
 
@@ -61,6 +61,7 @@ for i, workers in enumerate(BLOCKS):
         for p in order:
             dst = root / "samples" / p / str(i) / f"{p}@1-{n}.json"
             if dst.exists():
+                read_launch(dst, "mac", p, n)
                 continue
             dst.parent.mkdir(exist_ok=True, parents=True)
             exe = root / p
@@ -71,31 +72,20 @@ for i, workers in enumerate(BLOCKS):
                 text=True,
                 env=dict(os.environ, RAYON_NUM_THREADS=str(n)),
             )
-            a, b = log.strip().splitlines()
-            v = b.split(",")
-            sample = dict(
-                zip(
-                    [
-                        "prep_ms",
-                        "prove_ms",
-                        "verify_ms",
-                        "bytes",
-                        "peak_prove_bytes",
-                        "through_proof_peak_bytes",
-                    ],
-                    [float(x) for x in v[:3]] + [int(x) for x in v[3:]],
-                    strict=True,
-                )
-            )
+            counters, measurements = log.strip().splitlines()
+            prep, prove, verify, size, peak, life = measurements.split(",")
             data = dict(
                 profile=p,
                 prior_cpu_pct=busy,
                 workers=n,
-                phase_ns=json.loads(a),
-                **sample,
+                phase_ns=json.loads(counters),
+                prep_ms=float(prep),
+                prove_ms=float(prove),
+                verify_ms=float(verify),
+                bytes=int(size),
+                peak_prove_bytes=int(peak),
+                through_proof_peak_bytes=int(life),
             )
-            check_size(p, data["bytes"])
-            if len(data["phase_ns"]) != 20 or not all(x > 0 for x in sample.values()):
-                raise ValueError(f"invalid measurements for {dst}")
+            validate_launch(data, "mac", p, n)
             dst.write_text(json.dumps(data, indent=2) + "\n")
-            print(i, n, p, b, flush=True)
+            print(i, n, p, measurements, flush=True)

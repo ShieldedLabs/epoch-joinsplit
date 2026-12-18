@@ -30,8 +30,9 @@ fn hash_frame(name: &str, input: &[u64]) -> Vec<u8> {
         )
         .unwrap();
     let output = &chip.program.output;
-    (0..output.len() / 64)
-        .flat_map(|i| output.word(i, &frame, 0, 1).to_le_bytes())
+    output
+        .words(&frame, 0, 1)
+        .flat_map(u64::to_le_bytes)
         .collect()
 }
 
@@ -231,6 +232,32 @@ fn private_spans_preserve_bits_outside_the_destination() {
                     *word = (*word & !(1 << (pos % 64))) | ((bit as u64) << (pos % 64));
                 }
                 assert_eq!(actual, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn assignment_reads_the_original_frame_even_when_pins_overlap() {
+    use crate::r1cs::bus::tests::{Stream, bus};
+    let mut rng = Stream(0xbc29_3281_a021_2301);
+    for len in [1, 63, 64, 65, 129, 512, 513] {
+        for source in [
+            Bus::Span { first: 1, len },
+            bus(&mut rng, len as usize, 768),
+        ] {
+            let original: [u64; 24] = std::array::from_fn(|_| rng.next());
+            for pin in [1, 2, 64, 65, 799] {
+                for unit in [0, 1] {
+                    let mut expected = original;
+                    for (i, form) in source.iter().enumerate() {
+                        let bit = eval_form(unit, &original, 2, &form);
+                        set_pin(&mut expected, 2, pin + i as u32, bit);
+                    }
+                    let mut actual = original;
+                    Destination::new(&mut actual, 2, pin).assign(unit, &source);
+                    assert_eq!(actual, expected, "pin={pin} width={len} unit={unit}");
+                }
             }
         }
     }

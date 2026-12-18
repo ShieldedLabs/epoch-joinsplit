@@ -61,4 +61,6 @@ python3 "$D/mac.py" "$W" variants --quiet
 python3 "$D/collect.py" "$W"
 ```
 
+When resuming a sweep, both runners validate saved launches before skipping them. If a launch fails validation, move that sample outside the samples directory and rerun the same command to repeat it.
+
 The collector writes a fresh set of CSVs in `target/cross-replay/results/`. The archived measurements stay unchanged.

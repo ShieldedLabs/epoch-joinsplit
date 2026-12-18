@@ -13,6 +13,7 @@ use super::circuit::{Bus, ChipDef, Step};
 use super::limbs::{self, Digits};
 use crate::field::linear::transpose_64x64 as transpose;
 use crate::phase_buffer::PhaseBuffer;
+use std::ops::Range;
 
 /// Invocations run together.
 pub const BATCH: usize = 64;
@@ -46,11 +47,14 @@ fn form(vals: &[u64], form: &[u32]) -> u64 {
 }
 
 /// Transpose consecutive pins into one little-endian integer per invocation.
-fn integers(pins: &[u64], lanes: usize) -> Vec<Digits> {
-    let mut out = vec![smallvec::smallvec![0u64; pins.len().div_ceil(64)]; lanes];
-    for (limb, chunk) in pins.chunks(64).enumerate() {
+fn integers(mut pins: impl ExactSizeIterator<Item = u64>, lanes: usize) -> Vec<Digits> {
+    let limbs = pins.len().div_ceil(64);
+    let mut out = vec![smallvec::smallvec![0u64; limbs]; lanes];
+    for limb in 0..limbs {
         let mut block = [0; 64];
-        block[..chunk.len()].copy_from_slice(chunk);
+        for (slot, pin) in block.iter_mut().zip(&mut pins) {
+            *slot = pin;
+        }
         transpose(&mut block);
         for (value, word) in out.iter_mut().zip(block) {
             value[limb] = word;
@@ -73,30 +77,32 @@ fn pack_pins(pins: &mut [u64], lanes: usize, word: impl Fn(usize, usize) -> u64)
     }
 }
 
-fn bus_pins(vals: &[u64], bus: &Bus) -> Vec<u64> {
-    bus.iter().map(|f| form(vals, &f)).collect()
+/// Evaluate forms directly into each transpose block.
+fn bus_integers(vals: &[u64], bus: &Bus, lanes: usize) -> Vec<Digits> {
+    integers(bus.iter().map(|f| form(vals, &f)), lanes)
 }
 
-/// The frames of one batch, filled.
-pub struct Filled {
-    /// Each frame's `used_words` words, one frame after another.
-    pub words: PhaseBuffer<u64>,
-    /// Each frame's output, as 64-bit limbs.
-    pub outputs: Vec<Digits>,
+/// A pending frame and the result already consumed by its caller.
+/// A frame with only late work has no predicted output.
+#[derive(Default)]
+pub(super) struct DeferredFrame {
+    pub base: usize,
+    pub output: smallvec::SmallVec<[u64; 4]>,
 }
 
 /// Pin zero holds the unit. The following pins hold the requested prefix of each frame.
 fn load(
     chip: &ChipDef,
     witness: &[u64],
-    bases: &[usize],
+    lanes: usize,
+    base: impl Fn(usize) -> usize,
     unit: bool,
     pins: usize,
 ) -> PhaseBuffer<u64> {
     let mut vals = PhaseBuffer::filled(64 * chip.used_words + 1, 0);
     vals[0] = if unit { u64::MAX } else { 0 };
-    pack_pins(&mut vals[1..][..pins], bases.len(), |lane, i| {
-        witness[bases[lane] + i]
+    pack_pins(&mut vals[1..][..pins], lanes, |lane, i| {
+        witness[base(lane) + i]
     });
     vals
 }
@@ -118,14 +124,14 @@ fn store(chip: &ChipDef, vals: &[u64], lanes: usize) -> PhaseBuffer<u64> {
 
 /// The late step ranges of `chip`, each from after its `LateBegin` to its `LateEnd`, if it
 /// has any and this module runs every step in them.
-pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
+pub(super) fn late_ranges(chip: &ChipDef) -> Option<Vec<Range<usize>>> {
     let mut ranges = Vec::new();
     let mut begin = None;
     for (at, step) in chip.program.steps.iter().enumerate() {
         match (step, begin) {
             (Step::LateBegin, _) => begin = Some(at + 1),
             (Step::LateEnd, Some(first)) => {
-                ranges.push((first, at));
+                ranges.push(first..at);
                 begin = None;
             }
             (step, Some(_)) if !runs(step) => return None,
@@ -137,33 +143,37 @@ pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
 
 /// Recompute a whole frame from its inputs, or resume an existing frame
 /// at its late ranges. Only whole frames have a predicted output to check.
-pub fn fill(
+pub(super) fn fill(
     chip: &ChipDef,
     witness: &[u64],
-    bases: &[usize],
+    frames: &[DeferredFrame],
     unit: bool,
-    late: &[(usize, usize)],
-) -> Result<Filled, String> {
-    // Never read a predicted output when recomputing it.
-    let pins = if late.is_empty() {
-        chip.program.input_bits
-    } else {
-        64 * chip.used_words
-    };
-    let mut vals = load(chip, witness, bases, unit, pins);
-    let mut outputs = Vec::new();
-    if late.is_empty() {
-        run(&chip.program.steps, &mut vals, bases.len())?;
-        outputs = integers(&bus_pins(&vals, &chip.program.output), bases.len());
-    } else {
-        for &(first, end) in late {
-            run(&chip.program.steps[first..end], &mut vals, bases.len())?;
+    late: Option<&[Range<usize>]>,
+) -> Result<PhaseBuffer<u64>, String> {
+    let lanes = frames.len();
+    let load_frames = |pins| load(chip, witness, lanes, |i| frames[i].base, unit, pins);
+    let vals = if let Some(ranges) = late {
+        let mut vals = load_frames(64 * chip.used_words);
+        for range in ranges {
+            run(&chip.program.steps[range.clone()], &mut vals, lanes)?;
         }
-    }
-    Ok(Filled {
-        words: store(chip, &vals, bases.len()),
-        outputs,
-    })
+        vals
+    } else {
+        // Recompute from inputs alone, without reading the prediction.
+        let mut vals = load_frames(chip.program.input_bits);
+        run(&chip.program.steps, &mut vals, lanes)?;
+        let outputs = bus_integers(&vals, &chip.program.output, lanes);
+        for (i, frame) in frames.iter().enumerate() {
+            if limbs::significant(&outputs[i]) != limbs::significant(&frame.output) {
+                return Err(format!(
+                    "frame {} does not return the output written ahead of it",
+                    chip.name
+                ));
+            }
+        }
+        vals
+    };
+    Ok(store(chip, &vals, lanes))
 }
 
 /// Runs `steps`, all of which [`runs`] accepts, on `lanes` slots at once.
@@ -231,7 +241,7 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
                 }
             }
             Step::DivRem(d) => {
-                let result = d.evaluate(lanes, |x| integers(&bus_pins(vals, x), lanes))?;
+                let result = d.evaluate(lanes, |x| bus_integers(vals, x, lanes))?;
                 let quot = &mut vals[d.quot_pin as usize..][..d.width as usize];
                 pack_pins(quot, lanes, |lane, i| {
                     result[lane].0.get(i).copied().unwrap_or(0)
@@ -249,7 +259,8 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
                 in_bits,
                 k,
             } => {
-                let inputs = integers(&vals[*in_pin as usize..][..*in_bits as usize], lanes);
+                let pins = &vals[*in_pin as usize..][..*in_bits as usize];
+                let inputs = integers(pins.iter().copied(), lanes);
                 let dst = &mut vals[*out_pin as usize..][..*k as usize];
                 pack_pins(dst, lanes, |lane, _| {
                     limbs::mersenne(&inputs[lane], 0, 1, *in_bits, *k)
@@ -274,11 +285,11 @@ pub(super) fn eval_side(
 ) {
     let width = chip.packets();
     let lanes = out.len() / width;
-    let bases: [usize; BATCH] = std::array::from_fn(|i| first_base + i * chip.word_stride());
     let vals = load(
         chip,
         witness,
-        &bases[..lanes],
+        lanes,
+        |i| first_base + i * chip.word_stride(),
         witness[0] & 1 != 0,
         64 * chip.used_words,
     );
@@ -374,6 +385,30 @@ mod tests {
             });
             assert!(pins[..n].iter().all(|&p| p == 0b101));
             assert!(pins[n..].iter().all(|&p| p == 0));
+        }
+    }
+
+    #[test]
+    fn bus_integers_preserve_each_lane_and_zero_pad_the_last_limb() {
+        use crate::r1cs::bus::tests::{Stream, bus};
+        let mut stream = Stream(0xe810_516c_82fd_aa36);
+        let values: [u64; 129] = std::array::from_fn(|_| stream.next());
+        for bits in [0, 1, 63, 64, 65, 257, 513] {
+            let operand = bus(&mut stream, bits, 128);
+            for lanes in [1, 7, 63, 64] {
+                let actual = bus_integers(&values, &operand, lanes);
+                assert_eq!(actual.len(), lanes);
+                for (i, digits) in actual.iter().enumerate() {
+                    let mut expected = vec![0; bits.div_ceil(64)];
+                    for (bit, pins) in operand.iter().enumerate() {
+                        for &pin in &*pins {
+                            let value = (values[pin as usize] >> i) & 1;
+                            expected[bit / 64] ^= value << (bit % 64);
+                        }
+                    }
+                    assert_eq!(&digits[..], expected);
+                }
+            }
         }
     }
 

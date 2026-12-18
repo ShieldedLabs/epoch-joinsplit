@@ -1,14 +1,8 @@
 """Insert per-process timers into staged copies only. One proof per process."""
+
 from pathlib import Path
 
-
-def patch(path, *pairs):
-    text = path.read_text()
-    for anchor, replacement in pairs:
-        if text.count(anchor) != 1:
-            raise ValueError(f"{path} has {text.count(anchor)} copies of {anchor!r}")
-        text = text.replace(anchor, replacement)
-    path.write_text(text)
+from edits import patch
 
 
 def add(path, text):
