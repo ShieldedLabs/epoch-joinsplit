@@ -1,7 +1,7 @@
 //! During traversal, compute the outputs needed by callers. After traversal,
 //! fill the deferred frames in batches and check every precomputed output.
 
-use super::{read_integer, read_limbs, write_limbs};
+use super::{Frame, read_integer, read_limbs, write_limbs};
 use crate::r1cs::{
     circuit::{ArgSpan, Bus, ChipDef, CircuitLayout, Numerator, Step},
     limbs,
@@ -245,53 +245,52 @@ impl FieldFrame<'_> {
     }
 }
 
-/// For a call whose inputs are in place in a slot that stays where it is: if the callee is a
-/// field frame, writes its output where the caller will read it, records the frame, and
-/// returns true. The output goes to the callee's output pins when they are contiguous, and
-/// otherwise to the caller's return pins, which is only possible when no later call reads
-/// this one's output directly.
-pub(super) fn defer_call(
-    circuit: &CircuitLayout,
-    caller: &ChipDef,
-    site_idx: usize,
-    caller_base: usize,
-    callee_base: usize,
-    witness: &mut [u64],
-    deferral: &mut Deferral<'_>,
-) -> bool {
-    let site = &caller.program.calls[site_idx];
-    let callee_idx = site.callee_idx as usize;
-    let callee = &circuit.defs[callee_idx];
-    let queue = &mut deferral.queues[callee_idx];
-    let Some(kind) = &queue.field else {
-        return false;
-    };
-    let bits = callee.program.output.len();
-    let target = match callee.program.output_start_pin {
-        Some(pin) => (callee_base, pin),
-        None => {
-            let read_later = caller.program.calls.iter().any(|other| {
-                other.arg_spans.iter().any(|span| {
+impl Deferral<'_> {
+    /// Predict the output in the callee when possible. Only a result with
+    /// no other consumers may be written directly into the caller.
+    pub(super) fn defer_call(
+        &mut self,
+        caller: Frame<'_>,
+        site_idx: usize,
+        callee: Frame<'_>,
+        witness: &mut [u64],
+    ) -> bool {
+        let site = &caller.chip.program.calls[site_idx];
+        let queue = &mut self.queues[callee.node.chip_idx];
+        let Some(kind) = &queue.field else {
+            return false;
+        };
+        let bits = callee.chip.program.output.len();
+        let target = match callee.chip.program.output_start_pin {
+            Some(pin) => (callee.base, pin),
+            None => {
+                let mut args = caller
+                    .chip
+                    .program
+                    .calls
+                    .iter()
+                    .flat_map(|site| &site.arg_spans);
+                let read_later = args.any(|span| {
                     matches!(span, ArgSpan::ChildOut { call_idx, .. } if *call_idx as usize == site_idx)
-                })
-            });
-            if read_later
-                || site.ret_pin == 0
-                || site.ret_bits as usize != bits
-                || !site.expected.is_empty()
-            {
-                return false;
+                });
+                if read_later
+                    || site.ret_pin == 0
+                    || site.ret_bits as usize != bits
+                    || !site.expected.is_empty()
+                {
+                    return false;
+                }
+                (caller.base, site.ret_pin)
             }
-            (caller_base, site.ret_pin)
-        }
-    };
-    let output = kind.predict(witness, callee_base, callee.program.input_bits, bits);
-    write_limbs(witness, target.0, target.1, bits as u32, &output);
-    queue.frames.push(DeferredFrame {
-        base: callee_base,
-        output,
-    });
-    true
+        };
+        let output = kind.predict(witness, callee.base, callee.chip.program.input_bits, bits);
+        write_limbs(witness, target.0, target.1, bits as u32, &output);
+        queue.frames.push(DeferredFrame {
+            base: callee.base,
+            output,
+        });
+        true
+    }
 }
 
 #[cfg(test)]

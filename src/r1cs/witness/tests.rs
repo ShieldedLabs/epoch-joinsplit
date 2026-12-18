@@ -20,7 +20,15 @@ fn hash_frame(name: &str, input: &[u64]) -> Vec<u8> {
     };
     let mut frame = vec![0; chip.used_words];
     frame[..input.len()].copy_from_slice(input);
-    writer.exec_node(idx, &mut frame, 0).unwrap();
+    writer
+        .exec_node(
+            Frame {
+                base: 0,
+                ..writer.frame(idx)
+            },
+            &mut frame,
+        )
+        .unwrap();
     let output = &chip.program.output;
     (0..output.len() / 64)
         .flat_map(|i| output.word(i, &frame, 0, 1).to_le_bytes())
@@ -215,7 +223,7 @@ fn private_spans_preserve_bits_outside_the_destination() {
             for len in [0, 1, 7, 8, 63, 64, 65, 129, 191] {
                 let mut actual = [0xaa55_aa55_aa55_aa55u64; 6];
                 let mut expected = actual;
-                copy_priv_span(&mut actual, &bytes, start, 1, dst, len);
+                Destination::new(&mut actual, 1, dst as u32 + 1).private(&bytes, start, len);
                 for i in 0..len {
                     let pos = dst + i;
                     let bit = (bytes[(start + i) / 8] >> ((start + i) % 8)) & 1;

@@ -2,24 +2,23 @@
 //! the callee output, and finally transfers that output to the caller.
 
 use super::{
-    FrameWriter, Gate, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
-    deferred::defer_call,
-    eval_form, get_pin,
+    Destination, Frame, FrameWriter, Gate, apart, eval_form, get_pin,
     hints::{eisenstein_split, point_mul},
     read_integer, read_limbs, set_pin, write_chunk, write_integer, write_limbs,
 };
 use crate::r1cs::{bus::read_chunk, circuit::Step, limbs};
 
-impl FrameWriter<'_> {
+impl<'a> FrameWriter<'a> {
     pub(super) fn exec_node(
         &mut self,
-        node_idx: usize,
+        frame: Frame<'a>,
         witness: &mut [u64],
-        w_base: usize,
     ) -> Result<(), String> {
-        let circuit = self.circuit;
-        let node = circuit.nodes.frame(node_idx);
-        let chip = &circuit.defs[node.chip_idx];
+        let Frame {
+            chip,
+            node,
+            base: w_base,
+        } = frame;
         let unit = self.unit;
 
         let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.program.priv_slots];
@@ -39,7 +38,7 @@ impl FrameWriter<'_> {
                     if bits % 8 != 0 && (bytes[bits / 8] >> (bits % 8)) != 0 {
                         return Err("nonzero padding in private bit string".into());
                     }
-                    copy_priv_span(witness, bytes, 0, w_base, (*out_pin - 1) as usize, bits);
+                    Destination::new(witness, w_base, *out_pin).private(bytes, 0, bits);
                 }
                 Step::MuxBits { out_pin, bits } => {
                     bits.run(
@@ -52,13 +51,10 @@ impl FrameWriter<'_> {
                     let d = eval_form(unit, witness, w_base, dir);
                     let chosen = if d { y } else { x };
                     if let Some(p0) = chosen.contiguous() {
-                        copy_bit_span(
-                            witness,
+                        Destination::new(witness, w_base, *out_pin).pins(
                             w_base,
-                            (p0 - 1) as usize,
-                            w_base,
-                            (*out_pin - 1) as usize,
-                            chosen.len(),
+                            p0,
+                            chosen.len() as u32,
                         );
                     } else {
                         Gate::Copy(chosen).write(witness, unit, w_base, *out_pin);
@@ -236,8 +232,13 @@ impl FrameWriter<'_> {
                 } => {
                     let write = eval_form(unit, witness, w_base, guard);
                     if write && apart(vals, *dst_pin, vals.len()) {
-                        let (len, dst) = (vals.len(), (*dst_pin - 1) as usize);
-                        copy_bus(witness, unit, vals, w_base, 0, len, w_base, dst);
+                        Destination::new(witness, w_base, *dst_pin).bus(
+                            w_base,
+                            unit,
+                            vals,
+                            0,
+                            vals.len(),
+                        );
                     } else if write {
                         let evaluated: Vec<bool> = vals
                             .iter()
@@ -249,47 +250,7 @@ impl FrameWriter<'_> {
                     }
                 }
                 Step::Call { site_idx } => {
-                    let s_idx = *site_idx as usize;
-                    let site = &chip.program.calls[s_idx];
-                    let child_node_idx = node.child_nodes[s_idx] as usize;
-                    let callee_base = self.frame(child_node_idx);
-                    self.bind_inputs(
-                        node_idx,
-                        w_base,
-                        s_idx,
-                        witness,
-                        &mut priv_slots,
-                        callee_base,
-                    )?;
-                    let ahead = defer_call(
-                        circuit,
-                        chip,
-                        s_idx,
-                        w_base,
-                        callee_base,
-                        witness,
-                        &mut self.deferred,
-                    );
-                    if !ahead {
-                        self.exec_node(child_node_idx, witness, callee_base)?;
-                    }
-                    let callee = &circuit.defs[site.callee_idx as usize];
-                    // A deferred callee without contiguous output pins had its output written
-                    // straight to the return pins.
-                    let returned = ahead && callee.program.output_start_pin.is_none();
-
-                    if site.ret_pin > 0 && site.ret_bits > 0 && !returned {
-                        copy_output(
-                            witness,
-                            unit,
-                            callee,
-                            callee_base,
-                            0,
-                            site.ret_bits as usize,
-                            w_base,
-                            (site.ret_pin - 1) as usize,
-                        );
-                    }
+                    self.call(frame, *site_idx as usize, witness, &mut priv_slots)?;
                 }
             }
             st_idx += 1;
