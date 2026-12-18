@@ -21,6 +21,8 @@ cargo run --release --locked --example recovery -- 8 1
 Preparation keeps the certified export in `circuits/recovery.iwk` for review.
 The [packer](src/r1cs/circuit/kernel/packed.rs) derives `circuits/recovery.bin`
 from that file. Only the smaller file is needed to load the circuit at runtime.
+After switching from the older LZ4 image, regenerate the file with
+`cargo run --release --locked --example pack` if you already have the pinned export.
 See the [circuit guide](docs/verification/circuit.md) for the two digest checks.
 
 The example loads the circuit, constructs a witness, generates one proof with
@@ -48,12 +50,15 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
-For a mathematical review, run `./check security` and open
-`target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
-`target/knowledge.html` lets you follow verifier calls, toggle the source
-comments and expand Lean signatures. The [guide](review/Knowledge.md) follows both [guarantees](verification/Review/Load.lean), the
-[knowledge experiment](verification/Review/Knowledge.lean), [verifier](verification/Review/Verifier.lean)
-and [witness relation](lean/Spec/RecoveryJoinSplit.lean). For the shared compression function
+Run `./check security` to generate two mathematical reviews. Start with
+`target/outer.md` for [outer extraction and simulation](review/Outer.md).
+It also covers the [challenge freshness theorem](verification/Review/Fresh.lean)
+and its conditions on the sender. Open `target/knowledge.md` for the
+[Recovery guarantees](verification/Review/Load.lean) on one checked circuit.
+With `markdown-it-py` and `Pygments` installed, both readers also have HTML
+versions with links between calls and expandable Lean signatures.
+
+For the shared compression function
 and the production correspondence, see the [single-oracle guide](docs/verification/compression.md).
 
 The [privacy audit](verification/AuditPrivacy.lean) shows the real

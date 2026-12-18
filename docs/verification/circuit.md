@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 20,600,845 bytes |
+| Rust deployment image | 17,363,678 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -171,7 +171,9 @@ The deployment image stores the programs and each batch's frame bases.
 The loader builds the column index directly from them. Both the index and
 the cache of resolved whole words stay out of the image.
 
-LZ4 blocks allow parallel decoding of the wiring and chip data.
+Independent Zstandard frames allow parallel decoding of the wiring and chip
+data. The offline packer uses level 11. The loader checks the image pin
+before reading lengths and limits each decoded block to 32 MiB.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table
