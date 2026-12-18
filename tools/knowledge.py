@@ -213,6 +213,24 @@ def sections(reader, roots):
     return result, sizes
 
 
+def appendix(root, title, limit, shared, previous, first=()):
+    """Print exactly the definitions a reader has not already seen."""
+    types = context(root, [root])
+    added = spans(root) - shared
+    size = count(added)
+    statement = (TARGET / f"{root}-statement.txt").read_text()
+    note = (f"Read after {', '.join(previous)}. This appendix adds {size:,} "
+            "definition lines reachable from the following statement.")
+    blocks = [f"# {title}", note, f"```lean\n{statement}```"]
+    grouped = modules(added)
+    for mod in [*first, *sorted(grouped.keys() - set(first))]:
+        blocks.append(excerpt(mod, grouped[mod], types[mod], root)[1])
+    (TARGET / f"{root}.md").write_text("\n\n".join(blocks) + "\n")
+    if size > limit:
+        raise ValueError(f"Appendix budget exceeded. See target/{root}.md.")
+    return size
+
+
 def appendices(shared):
     """Follow the intermediate theorems in order, displaying each definition once."""
     previous = ["[outer reader](outer.md)"]
@@ -221,20 +239,10 @@ def appendices(shared):
         ("outer-agreement", "Reconstructing a successful attempt", 169),
         ("outer-law", "Replaying the attempt from one field tape", 108),
         ("outer-draw", "Using the compiled Recovery equation", 228),
+        ("outer-attempt", "Simulating one outer attempt", 18),
     ]:
-        types = context(root, [root])
-        added = spans(root) - shared
-        shared = shared | added
-        size = count(added)
-        statement = (TARGET / f"{root}-statement.txt").read_text()
-        note = (f"Read after {', '.join(previous)}. This appendix adds {size:,} "
-                "definition lines reachable from the following statement.")
-        blocks = [f"# {title}", note, f"```lean\n{statement}```"]
-        for mod, lines in sorted(modules(added).items()):
-            blocks.append(excerpt(mod, lines, types[mod], root)[1])
-        (TARGET / f"{root}.md").write_text("\n\n".join(blocks) + "\n")
-        if size > limit:
-            raise ValueError(f"Appendix budget exceeded. See target/{root}.md.")
+        size = appendix(root, title, limit, shared, previous)
+        shared = shared | spans(root)
         previous.append(f"[{title}]({root}.md)")
         rows.append(f"| Additional lines for {previous[-1]} | {size:,} |\n")
     return "".join(rows)
@@ -278,9 +286,14 @@ def render():
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
+    joint = appendix("outer-joint", "Recovery with the typed outer prover", 488,
+                     spans("security"), ["[Recovery reader](knowledge.md)"],
+                     first=("Review.JointPrivacy", "Review.TestLoss", "Review.AttemptPrivacy",
+                            "Review.Simulation", "Review.RandomObserver"))
     recovery = f"""| Recovery knowledge through Encoding | {core:,} |
 | Recovery knowledge outside the application specification | {review:,} |
 | **Both Recovery guarantees including the specification** | **{full:,}** |
+| Additional lines for [typed outer simulation](outer-joint.md) | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 
 """

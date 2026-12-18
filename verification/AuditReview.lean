@@ -1,7 +1,6 @@
 import Lean
 import Review.Load
 import Review.Fresh
-import Review.PublicLaw
 
 open Lean
 set_option maxHeartbeats 0
@@ -12,8 +11,11 @@ noncomputable example : IO {i : Review.Instance //
     (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
     Ironwood.Boundary.Private i.dims i.width} := Review.load
 
-run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+run_cmd auditAxioms [``Review.loadWithSimulation, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Fields.jointPrivacy, ``Review.Fields.solves, ``Review.Fields.independentLoss,
+  ``Review.Fields.attemptPrivacy, ``Review.Fields.fieldPrivacy, ``Review.Fields.randomPrivacy,
+  ``Review.Fields.fixObserver, ``Review.Fields.watchMixed,
   ``Review.Fields.recoveryDrawBound, ``Review.Fields.publicEquation,
   ``Review.Fields.publicLaw, ``Review.Fields.recoveryFieldBound, ``Review.Fields.Post.budget, ``Review.Fields.beforeClaim,
   ``Review.Fields.Post.law, ``Review.Fields.viewLaw, ``Review.Fields.cacheLaw,
@@ -59,12 +61,14 @@ run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  if decl.isTheorem then
-    let sig ← Elab.Command.liftTermElabM do
+  let contract := decl.isTheorem || root == ``Review.load || root == ``Review.loadWithSimulation
+  if contract then
+    let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
+        if root == ``Review.loadWithSimulation then opts.setBool `pp.proofs true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
       pure (fmt.fmt.pretty 100)
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
-  let mut pending := if decl.isTheorem || root == ``Review.load then
+  let mut pending := if contract then
     decl.type.getUsedConstantsAsSet.toList.toArray else #[root]
   let mut seen : NameSet := {}
   let mut spans := #[]
@@ -90,7 +94,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let a := pos.map (fun p => p.range.pos.line) |>.getD 0
     let b := pos.map (fun p => p.range.endPos.line) |>.getD 0
     if a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n then
-      let sig ← Elab.Command.liftTermElabM do
+      let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
+        if root == ``Review.loadWithSimulation then opts.setBool `pp.proofs true else opts) do
         let fmt ← PrettyPrinter.ppSignature n
         pure (fmt.fmt.pretty 100)
       -- Structural recursion puts the recursive clauses into a local _f.
@@ -124,6 +129,8 @@ run_cmd do
   traceReview "outer-agreement" ``Review.Fields.agreement
   traceReview "outer-draw" ``Review.Fields.recoveryFieldBound
   traceReview "outer-law" ``Review.Fields.publicLaw
+  traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
+  traceReview "outer-joint" ``Review.loadWithSimulation
 
 #check Review.OuterProof.knowledge
 #check Review.load

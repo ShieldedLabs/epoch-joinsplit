@@ -1,6 +1,6 @@
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
-import Privacy.RSEndToEnd
+import Review.JointPrivacy
 
 /-! A successful check gives one circuit for both experiments. Extraction works
 for every layout. Privacy needs a covering placement and a satisfying witness.
@@ -25,8 +25,16 @@ def bundle {C : R1CS.ChipCircuit} (cert : Certified C) : {i : Instance // Guaran
   ⟨⟨C, cert.dimensions, cert.certificate.publicSize⟩,
     Review.sound cert, Ironwood.Boundary.privacy cert⟩
 
-def load : IO {i : Instance // Guarantees i} := do
+/-- A single check supplies both original guarantees and the comparison
+with the typed outer prover. The latter still charges Fields.testLoss. -/
+def loadWithSimulation : IO {i : Instance // Guarantees i ∧
+    ∀ parent, Fields.Joint parent i.dims i.width} := do
   let ⟨_, cert⟩ ← checkedDimensions
-  return bundle cert
+  let i := bundle cert
+  return ⟨i.val, i.property, fun parent => Fields.jointPrivacy parent cert⟩
+
+def load : IO {i : Instance // Guarantees i} := do
+  let i ← loadWithSimulation
+  return ⟨i.val,i.property.1⟩
 
 end Review
