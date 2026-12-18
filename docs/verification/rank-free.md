@@ -1,11 +1,11 @@
 # RSM4 outer proof prototype
 
-**Scope.** Lean checks the two new codes and a single outer attempt with
-independent challenges and ideal indexed leaf hashing. The existing
+**Scope.** Lean checks typed outer knowledge for the two new codes.
+It checks privacy for a single outer attempt with independent
+challenges and ideal indexed leaf hashing. The existing
 [Fiat–Shamir system](../../verification/Review/System.lean) still uses
 the RSM3 position guard. Its 9.216% upper bound is specific to that
-experiment. Neither that bound nor the RSM3 knowledge theorem transfers
-automatically to this version.
+experiment. That bound does not apply to this version.
 
 ## What changes
 
@@ -60,6 +60,13 @@ This argument covers consecutive positions too.
   hold for every scalar. At most 94 scalars can fail either link.
   Converting this count to a probability requires the honest uniform draw.
   Choosing a fixed scalar at setup needs a separate argument.
+* [Outer knowledge](../../verification/RankFree/Knowledge.lean) holds
+  for any fixed rule mapping the first commitment stamp to z. The
+  adversary may try many stamps before choosing one. The extractor gets
+  z, the verifier exits and the compression history. Within the original
+  2⁵⁴ gate budget it recovers a word satisfying the claim and agreeing
+  with the frozen first commitment, subject to the same query bound.
+  Knowledge requires no random choice assumption on z.
 * [Simulation](../../verification/RankFree/Privacy.lean) includes public
   refusal. For u prior and v subsequent leaf calls, the advantage is at
   most `(u+v)/2^384 + 13·2^19/2^256 + 94/2^128`. The last term pays
@@ -108,12 +115,11 @@ The [dense replay](rank.md#sampling-the-rust-sender) is a Rust test.
 
 ## Remaining high-level proof
 
-Bind z to the first commitment in the typed oracle. Show that fresh
+Instantiate the first-stamp rule in the honest typed experiment. Show that fresh
 answers and the nonce searches justify the independent-draw calculation,
 including prior queries and refusals. Prove honest verifier replay
-and compose with the bridge. For extraction, handle a prover-selected z
-in every commitment context and recover the original coefficients in
-the costed extractor. The fixed-code bounds alone do not prove that step.
+and compose with the bridge. Carry the outer extraction result through the
+bridge to the original statement.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements
