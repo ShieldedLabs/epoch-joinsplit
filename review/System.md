@@ -28,6 +28,11 @@ clauses in order. The same verifier appears in extraction and acceptance.
    or refusal. With at most 2⁶³ calls across both phases, its probability
    of returning true changes by at most **3561 / 2¹²⁸**.
 
+The [placement rules](../verification/Boundary/Placement.lean) require
+every pad and helper to be present. Occupied addresses must be distinct
+and avoid public and mask positions. `ofCheck` proves these rules for
+every table the checker accepts.
+
 The simulator is chosen before the observer. It receives the placement,
 statement, prior oracle history and identifier. Read `Sampler.draw` and
 `Sampler.run` to see when the observer resumes. A finite draw returns
@@ -36,9 +41,16 @@ with the original table. The existence proof gives no runtime bound.
 
 **Where to stop**
 
-The definitions below cover the security statement. The native certificate
-checker and file reads remain trusted. The oracle has separate structured
-and compression domains. The result concerns the high-level typed protocol.
+The generated reader follows the result type recursively. Its first
+chapter contains the experiments and the simulator interface. The
+remaining chapters give the extractor model, typed oracle, messages,
+placement rules, mathematical types and transfer specification.
+The [audit](../verification/AuditReview.lean) skips theorem proofs,
+standard libraries and the bodies of finite enumerations and equality
+decisions. It checks the axioms separately.
+
+The native certificate checker and file reads remain trusted. The typed
+oracle has separate structured and compression domains.
 
 To check the algorithm identity, open `target/system-verifier.md`.
 `loadVerifier` also proves that the returned verifier equals

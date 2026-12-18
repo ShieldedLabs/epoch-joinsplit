@@ -63,10 +63,11 @@ theorem distinct : Distinct p.layout := by
   · intro i j h
     apply injective
     apply p.unique (p.valid_key i).1 (p.valid_key j).1 (p.valid_key i).2
+    change p.entry (key i) = p.entry (key j)
     rw [← addr i,h,addr j]
   · intro i
     unfold Available
     rw [addr i]
-    exact (p.occupied (p.valid_key i).1 (p.valid_key i).2).2.1
+    exact (p.occupied (p.valid_key i).1 (p.valid_key i).2).2
 
 end Ironwood.Boundary.Placement.Checked

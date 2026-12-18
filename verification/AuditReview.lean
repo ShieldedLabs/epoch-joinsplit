@@ -21,6 +21,7 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
 
 run_cmd auditAxioms [``Review.loadSystem, ``Review.loadVerifier, ``Review.recovery_secure, ``Review.recovery_failure,
   ``Review.recovery_real, ``Review.recovery_packed, ``Review.satisfies_iff, ``Review.retained_iff,
+  ``Ironwood.Boundary.Placement.ofCheck_data,
   ``Review.Prefix.Rank.simulate_eq, ``Review.Prefix.Rank.Sampled.publication,
   ``Review.Prefix.Rank.Sampler.total, ``Review.loadSession, ``Review.Prefix.Rank.guarantees,
   ``Review.Prefix.Rank.adaptiveInputs, ``Review.Prefix.Rank.fromCache, ``Review.Prefix.priorCharge,
@@ -155,6 +156,18 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
         ("uses", toJson (uses.mergeSort (· < ·)))])
     spans := spans.push s!"{mod} {a} {b} {n}"
     for d in c.getUsedConstantsAsSet do pending := pending.push d
+  -- A smaller result must still expose the games. The exact algorithm
+  -- belongs in the second reader, with the same games and matrix key.
+  if root == ``Review.loadSystem || root == ``Review.loadVerifier then
+    for n in [``Review.KnowledgeSound, ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
+        ``Review.System.failure, ``Review.System.real, ``Review.Prefix.Rank.Sampler.run,
+        ``Review.Prefix.Rank.Preserves] do
+      unless seen.contains n do throwError "{root} lost {n}"
+    unless seen.contains ``Review.verify == (root == ``Review.loadVerifier) do
+      throwError "Unexpected verifier dependency in {root}"
+    for n in [``Review.prove, ``Review.Prefix.Rank.simulate, ``Ironwood.Boundary.Placement.check,
+        ``Ironwood.R1CS.ChipCircuit.toInstance] do
+      if seen.contains n then throwError "{root} now depends on {n}"
   IO.FS.writeFile s!"../target/{file}-types.json" (Json.arr signatures).compress
   let data := String.intercalate "\n" (spans.qsort (· < ·)).toList
   IO.FS.writeFile s!"../target/{file}-deps.txt" (data ++ "\n")

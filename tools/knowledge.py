@@ -356,14 +356,14 @@ def render():
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
-    if system > 897 or not contract <= spans("system-verifier"):
+    if system > 890 or not contract <= spans("system-verifier"):
         raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
-    verifier = appendix("system-verifier", "High-level verifier for the returned system", 381,
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 380,
                         contract, ["[Security statement](system.md)"],
                         first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")
     shared_session = spans("recovery-session")
-    if session > 2912:
+    if session > 2904:
         raise ValueError("Guarded Recovery review budget exceeded. See target/recovery.md.")
     extra_attempt = appendix("recovery-attempt", "Unguarded sender and fixed-entry simulation", 51,
                              shared_session, ["[Recovery reader](recovery.md)"])

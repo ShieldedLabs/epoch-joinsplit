@@ -2,12 +2,24 @@ import Proofs.Recovery.Coverage
 import Ironwood.Composition.Layout
 import Ironwood.Privacy.Algebra.Coordinates
 
-/-! A placement is public data, fixed before choosing the statement.
+/-! A placement is public data, fixed before the sender runs.
 Validate the result of the allocator independently of its search strategy.
 The first N entries give a physical address per logical pair (N means
 absent). The rest are the 114 pads and three helpers in allocation order. -/
 namespace Ironwood.Boundary.Placement
 open Ironwood.Composition Ironwood.Privacy
+
+/-- Pads and helpers must be present. Occupied addresses avoid the public
+prefix and mask, and no two logical entries share an address. -/
+structure Checked where
+  data : Array ℕ
+  length : data.size = size
+  required : ∀ i, N ≤ i → i < size → data.getD i N ≠ N
+  occupied : ∀ {i}, i < size → data.getD i N ≠ N →
+    (13 ≤ i ∧ 16384 ≤ data.getD i N ∧ data.getD i N < N) ∧ ¬Mask.marked 13 (data.getD i N)
+  unique : ∀ {i k}, i < size → k < size → data.getD i N ≠ N → data.getD i N = data.getD k N → i = k
+
+def Checked.entry (p : Checked) (i : ℕ) := p.data.getD i N
 
 /-- The reverse index is only a candidate. Checking the left inverse
 at every occupied entry suffices, even if this builder changes. -/
@@ -26,42 +38,28 @@ def check (a : Array ℕ) : Bool :=
     let inv := owners a
     (Array.range size).all fun i => valid inv i (a.getD i N)
 
-structure Checked where
-  data : Array ℕ
-  ok : check data
+/-- Each successful check supplies exactly the original table. -/
+def ofCheck (a : Array ℕ) (ok : check a) : Checked := by
+  simp only [check,Bool.and_eq_true,beq_iff_eq,Array.all_eq_true] at ok
+  have at_entry (i : ℕ) (hi : i < size) : valid (owners a) i (a.getD i N) := by
+    have h := ok.2 i (by simpa using hi)
+    rwa [Array.getElem_range] at h
+  have used {i : ℕ} (hi : i < size) (ne : a.getD i N ≠ N) :
+      (13 ≤ i ∧ 16384 ≤ a.getD i N ∧ a.getD i N < N) ∧
+        ¬Mask.marked 13 (a.getD i N) ∧ (owners a)[a.getD i N]? = some i := by
+    simpa only [valid,ite_eq_right ne,Bool.and_eq_true,decide_eq_true_eq,
+      Bool.not_eq_true',beq_iff_eq,Mask.marked,Bool.not_eq_true,and_assoc] using at_entry i hi
+  refine ⟨a,ok.1,?_,?_,?_⟩
+  · intro i lo hi eq
+    have h := at_entry i hi
+    simp [valid,eq,not_lt.mpr lo] at h
+  · intro i hi ne
+    exact ⟨(used hi ne).1,(used hi ne).2.1⟩
+  · intro i k hi hk ne same
+    have left := (used hi ne).2.2
+    rw [same] at left
+    exact Option.some.inj (left.symm.trans (used hk (same ▸ ne)).2.2)
 
-namespace Checked
-variable (p : Checked)
+theorem ofCheck_data (a : Array ℕ) (ok : check a) : (ofCheck a ok).data = a := rfl
 
-def entry (i : ℕ) := p.data.getD i N
-
-private theorem at_entry (i : ℕ) (h : i < size) :
-    valid (owners p.data) i (p.entry i) := by
-  have ok := p.ok
-  simp only [check,Bool.and_eq_true,Array.all_eq_true] at ok
-  have all := ok.2
-  have bound : i < (Array.range size).size := by rw [Array.size_range]; exact h
-  have at_i := all i bound
-  rw [Array.getElem_range] at at_i
-  exact at_i
-
-theorem required (i : ℕ) (lo : N ≤ i) (hi : i < size) : p.entry i ≠ N := by
-  intro e
-  have ok := p.at_entry i hi
-  simp [valid,e,not_lt.mpr lo] at ok
-
-theorem occupied {i : ℕ} (hi : i < size) (used : p.entry i ≠ N) :
-    (13 ≤ i ∧ 16384 ≤ p.entry i ∧ p.entry i < N) ∧
-      ¬Mask.marked 13 (p.entry i) ∧ (owners p.data)[p.entry i]? = some i := by
-  have ok := p.at_entry i hi
-  simpa only [valid,ite_eq_right used,Bool.and_eq_true,decide_eq_true_eq,
-    Bool.not_eq_true',beq_iff_eq,Mask.marked,Bool.not_eq_true,and_assoc] using ok
-
-theorem unique {i k : ℕ} (hi : i < size) (hk : k < size)
-    (used : p.entry i ≠ N) (same : p.entry i = p.entry k) : i = k := by
-  have left := (p.occupied hi used).2.2
-  rw [same] at left
-  exact Option.some.inj (left.symm.trans (p.occupied hk (same ▸ used)).2.2)
-
-end Checked
 end Ironwood.Boundary.Placement
