@@ -1,5 +1,5 @@
 import Proofs.Hash.Sinsemilla.Sequential.Soundness
-import Proofs.Recovery.Opening
+import Proofs.Recovery.Certificate
 import Proofs.Compiler.Wiring.PackedPorts
 import Proofs.Transaction.Root.HashDomains
 import Proofs.Curve.VariableBase.Loop.Placement
@@ -142,7 +142,11 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     let some blind := (if h : children.blind.Checked g note.group cm then some (PLift.up h) else none)
       | throw (IO.userError "incorrect final blinding addition operands or result connections")
     IO.println "Checked eight final additions, their seven cached squares and their caller connections."
-    return ⟨⟨⟨plan,covered.down,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+    let some copies := (if h : Marks.complete C (plan.sweepCopies root.copies batch).marks
+        then some (PLift.up h) else none)
+      | throw (IO.userError "uncovered physical copy equation in opening construction")
+    IO.println s!"Checked every nonempty lane of all {C.ports.size} stored copy ports."
+    return ⟨⟨⟨plan,covered.down,copies.down,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 

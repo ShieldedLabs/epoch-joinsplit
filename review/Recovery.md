@@ -94,7 +94,7 @@ bound is 9.216%. See `target/recovery-attempt.md` for this comparison and
 the exact simulation of both searches at a fixed entry.
 
 The honest acceptance theorem starts with a satisfying circuit witness
-and a fresh oracle. Constructing such a witness for every valid transfer
-[remains open](../docs/verification/circuit.md).
+and a fresh oracle. [Circuit completeness](../docs/verification/circuit.md)
+supplies the witness for every valid opening.
 
 <!-- Contents -->

@@ -3,7 +3,7 @@
 This is research software. Do not use it to protect funds or private
 transaction data.
 
-## Circuit soundness
+## Circuit soundness and completeness
 
 The [transaction relation](lean/Spec/RecoveryJoinSplit.lean) describes the
 public statement and what counts as a valid opening. Given a certificate and
@@ -18,14 +18,11 @@ The packer and its correspondence to the certified export are trusted.
 
 For every valid opening, Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
 with the correct public input that decodes to the original transfer.
-It satisfies **every gate equation**. The checker covers all 4,528 active
-frame invocations, and the proof also covers packet padding.
-
-The [wiring proofs](docs/verification/circuit.md) include the five
-Sinsemilla chains, all nine fixed-base returns and the eight final
-blinding additions with their seven cached squares. Proving every physical
-copy equation on this assignment remains open. The loader, serializer,
-allocator and witness generator are outside the circuit theorem.
+It satisfies **every gate and copy equation**. The checker covers all
+4,528 active frame invocations and all nonempty lanes of the 70,578
+stored copy ports. The [proof](docs/verification/circuit.md) also covers
+padding. The loader, serializer, allocator and Rust witness generator
+are outside the circuit theorem.
 
 ## Proof system
 
@@ -61,8 +58,7 @@ a covering placement and any fixed private pads, helpers and mask.
 For a uniform session identifier and n prior calls, refusal or rejection
 costs at most 289 / 2¹²⁸ + n / 2²⁵⁶. The [proof](review/Recovery.md)
 includes the inner and bridge searches and all outer stages. This sender
-has no rank guard. Constructing a satisfying witness for every valid
-transfer remains open.
+has no rank guard.
 
 The [adaptive comparison](verification/Review/RecoveryObserver.lean)
 allows prior responses to determine the statement, witness and placement.
@@ -74,11 +70,11 @@ Both experiments retain cached compression and use the witness.
 while keeping the real outer word costs at most twice that bound in total.
 
 The [checked system](review/System.md) gives all three guarantees for one
-sender and verifier. Every valid opening yields the public prefix and
-all binary gate equations on the returned key. Adding all copy equations
-gives a condition equivalent to packed satisfaction. The honest input
-condition checks both kinds of equations after clearing omitted pairs. A covering placement preserves every satisfying
-assignment. [Lean also proves](verification/Review/System.lean) that the
+sender and verifier. Existence of a valid opening is equivalent to
+satisfiability of the binary equations on the returned key. The honest
+input condition checks those equations after clearing omitted pairs.
+A covering placement preserves every satisfying assignment.
+[Lean also proves](verification/Review/System.lean) that the
 returned verifier equals the high-level algorithm on the returned key.
 The [simulator](verification/Review/Sampler.lean) draws a finite outcome
 before the observer resumes. Its running time is unbounded by the theorem.

@@ -48,5 +48,10 @@ run_cmd auditAxioms [
   ``PoseidonProof.Invocation.Gates.all,
   ``Ironwood.Recovery.OpeningPlan.parentGates,
   ``Ironwood.Recovery.ChildPlan.Installed.gates,
+  ``VariableBase.GLV.Loops.Placed.copies,
+  ``VariableBase.GLV.Products.Site.copies,
+  ``Ironwood.Recovery.OpeningPlan.sweepCopies,
+  ``Sweep.covered,
+  ``Marks.copies,
   ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]

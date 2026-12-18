@@ -18,9 +18,10 @@ copy equations are evaluated with [whole-word operations](../../lean/Proofs/Comp
 Neither theorem assumes honest witness generation or the improbability of
 exceptional points.
 
-**Partial completeness.** For every valid opening,
+**Completeness is proved for the same certified circuit.** For every valid opening,
 [`openingComplete`](../../lean/Proofs/Recovery/Completeness.lean) gives one
-packed assignment. Its public prefix matches the statement and decoding
+packed assignment satisfying all of [`Instance.Satisfies`](../../lean/Model.lean).
+Its public prefix matches the statement and decoding
 recovers the original transfer. The same assignment handles the transaction
 root, keys, four note frames and their callers, signed balance, both paths,
 66 tree compressions and all twelve key and note expansions. The checker
@@ -69,12 +70,14 @@ uses the final assignment for all 4,528 invocations. Checked packet
 placement [lifts these local proofs](../../lean/Proofs/Compiler/Gates.lean)
 to all packets, including padding.
 
-**Full packed completeness remains open.** The
-[circuit review](../../review/Circuit.lean) gives the public prefix and
-gate clauses of [`Instance.Satisfies`](../../lean/Model.lean).
-The remaining clause requires every physical copy equation on this
-same assignment. Counting the connections proved so far cannot establish
-coverage because several connections can use one lane.
+**Every copy equation holds.** The [wiring proofs](../../lean/Proofs/Recovery/CopySweep.lean)
+mark the physical lanes whose parity they prove zero. They include
+the [variable-base loop and field calls](../../lean/Proofs/Curve/VariableBase/CopyLanes.lean).
+A repeated connection sets the same bit again. The [coverage proof](../../lean/Proofs/Compiler/Wiring/Sweep.lean)
+requires every unmarked lane in the 70,578 stored ports to have an empty
+bit form. Ports beyond the stored array evaluate to zero by construction.
+The [circuit review](../../review/Circuit.lean) states both directions
+without mentioning a frame schedule or copy index.
 
 ## Artifact and scope
 

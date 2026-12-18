@@ -18,11 +18,9 @@ The same verifier appears in extraction and acceptance.
    abstract units, excluding verification and initial log indexing.
 2. **From equations to a transfer.** Every assignment satisfying
    `Key.Satisfies` gives an opening of the same bytes under `Security.Opens`.
-3. **From a transfer to gates.** Every valid opening gives an assignment
-   satisfying `Key.Gates` for the same key. This checks the public prefix
-   and every equation A·B = C. The public prefix is a 64-bit one followed
-   by the statement. The remaining step to `Key.Satisfies` is proving all
-   copy parities zero on that assignment.
+3. **From a transfer to equations.** Every valid opening gives an assignment
+   satisfying the public prefix, every gate equation and every copy parity
+   on that same key. The prefix is a 64-bit one followed by the statement.
 4. **Acceptance.** The placement clears unallocated witness pairs.
    If the remaining bits satisfy the equations, one fresh attempt fails
    with probability at most **9.216%**. `System.failure` counts both
@@ -47,7 +45,7 @@ with the original table. The existence proof gives no runtime bound.
 **Where to stop**
 
 Start with **Games**. The **Equations** chapter contains every definition
-needed to read `Key.Satisfies`, including `Key.Gates`. The witness builder,
+needed to read `Key.Satisfies`. The witness builder,
 placement checker and circuit certificate stay outside both clauses.
 At `Cost`, follow the separate extractor budget.
 At `Security.Opens`, the **Specification** chapter gives the original

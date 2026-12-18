@@ -17,13 +17,11 @@ structure System {Q : Type} (O : Q → Type) (P : Type) where
     Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo O (Option P)
   verify : Composition.Layout → Verifier O P
 
-/-- The public prefix and the three gate matrices. -/
-def Key.Gates (k : Key) (x : Security.Public) (w : Flat) :=
-  (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
-  ∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)
-
+/-- Read the same four binary matrices as the verifier. -/
 def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
-  k.Gates x w ∧ ∀ i j, R1CS.parity w (k.copy i j) = false
+  (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
+  (∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)) ∧
+  ∀ i j, R1CS.parity w (k.copy i j) = false
 
 /-- Keep the public prefix and the private pairs assigned a slot. -/
 def kept (p : Placement.Checked) (w : Flat) : Flat :=
@@ -47,7 +45,7 @@ of the shared log onto its compression entries. No party chooses these. -/
 def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
   (∀ layout, Knowledge raw (sys.verify layout)) ∧
   (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
-  (∀ x t, Security.Opens x t → ∃ w, sys.key.Gates x w) ∧
+  (∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x w) ∧
   (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
   ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
     ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
@@ -80,7 +78,7 @@ theorem satisfies_iff (width : C.publicWords = 26) :
   let v := Frobenius.pack gf128TraceBasis w
   have bits_eq : bits v = w := Frobenius.unpack_pack gf128TraceBasis w
   constructor
-  · rintro ⟨⟨pub,gates⟩,copies⟩
+  · rintro ⟨pub,gates,copies⟩
     have ok : Solves (binary dims x) v := by
       rw [solves_iff,bits_eq]
       refine ⟨⟨?_,?_⟩,gates,copies⟩
@@ -103,7 +101,7 @@ theorem satisfies_iff (width : C.publicWords = 26) :
     exact Fin.ext (by dsimp; omega)
   have h := statement_of_satisfies dims width x _ sat
   rw [eq] at h
-  refine ⟨⟨?_,h.2.1⟩,h.2.2⟩
+  refine ⟨?_,h.2⟩
   intro j hj
   rw [publicBits_eq]
   exact h.1.2.2 j (show j.val ≤ 26*64-1 by omega)
@@ -163,22 +161,18 @@ theorem recovery_real (h : Online.Log) (after : Follow) :
   simp only [System.real,recovery,Algo.expect_bind,Rank.executed,Rank.guarded]
   rfl
 
-/-- Every opening reaches the gate matrices of the very same verifier key.
-Copy satisfaction is a separate obligation. -/
-theorem opening_gates {t} (ok : Security.Opens x t) :
-    ∃ v, (key cert.dimensions).Gates x v := by
+/-- The original opening supplies all four matrices on the verifier key. -/
+theorem opening_satisfies {t} (ok : Security.Opens x t) :
+    ∃ v, (key cert.dimensions).Satisfies x v := by
   obtain ⟨s,rfl,valid⟩ := ok
-  obtain ⟨v,_,pub,gates,_⟩ := Recovery.openingComplete cert.certificate valid
-  obtain ⟨bits,eqs⟩ := unpack_gates cert.dimensions cert.certificate.publicSize s.encode v pub gates
-  refine ⟨unpackWords v,?_,eqs⟩
-  intro j hj
-  rw [publicBits_eq]
-  exact bits.2 j (show j.val ≤ 26*64-1 by omega)
+  obtain ⟨v,sat,_⟩ := Recovery.openingComplete cert.certificate valid
+  refine ⟨unpackWords v,(satisfies_iff _ _ _ cert.certificate.publicSize).mpr ?_⟩
+  rwa [words_unpack]
 
 theorem recovery_secure (cert : Certified C) :
     (recovery cert.dimensions).Secure Online.raw := by
   let parent : Privacy.Trees.Parent := fun a _ => a
-  refine ⟨sound cert,?_,fun x _ => opening_gates x cert,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+  refine ⟨sound cert,?_,fun x _ => opening_satisfies x cert,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
   · intro x w ok
     have sat := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp ok
     obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat

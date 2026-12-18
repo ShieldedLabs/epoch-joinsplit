@@ -3,8 +3,8 @@ import Proofs.Recovery.Soundness
 import Proofs.Transaction.Assembly.Root
 import Proofs.Hash.Sinsemilla.Sequential.Transfer
 
-/-! All five Sinsemilla chains share the packed witness with their key and
-note callers. Full circuit satisfaction remains open. -/
+/-! From a valid opening to a satisfying packed assignment on the same
+certified circuit and public input used in extraction. -/
 namespace Ironwood.Recovery
 open R1CS R1CS.Circuit R1CS.Circuit.JoinSplit
 open RecoveryJoinSplit
@@ -28,13 +28,6 @@ def OpeningPlan.HashAt {C g} (p : OpeningPlan C g) (family : Family C) (s : Stat
   PointAt w (resultPin q) (sinsemillaHash parameters m.initial (preimage s t q)) ∧
   Built family m w v ∧
   CachedDouble.Copies (v (source m (last m))) (sourcePin family m (last m)) w (resultPin q)
-
-def OpeningPlan.Hashes {C g} (p : OpeningPlan C g) (b : Batch C) (s : Statement)
-    (t : Transfer) (W : Witness C.numWords) :=
-  (∃ v, b.Written v W ∧ ∀ q, p.HashAt b.family s t W q (v q)) ∧
-  (∀ u, let a := b.loc u
-        a.group.body.LocalHolds (a.group.pinVal W a.index)) ∧
-  ∀ q, b.Wires g.keys p.note.group q W
 
 private theorem notePins {cm s t j w} (v : NoteParent.Values cm s t j w) :
     let (o,pk,rho) := noteOperands s t j
@@ -99,21 +92,11 @@ theorem transferHashesComplete {C} (c : Certificate C) {s t} (valid : RecoveryJo
   have dst := callerPins now q
   exact ⟨dst.1,dst.2,built.congr (caller.1.trans dst.1.symm),fun k => (output k).trans (dst.2 k).symm⟩
 
-/-- A single packed assignment contains the original transfer, its public
-prefix, the root and note calls, both paths, all key and note expansions
-and the hash, permutation and scalar multiplication batches. All packet
-equations hold. The individual wiring proofs cover a subset of the copies. -/
+/-- Every valid opening admits a satisfying assignment. The public input
+and recovered private transfer are exactly the originals. -/
 theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit.opens parameters s t) :
-    ∃ (W : Witness C.numWords) (p : OpeningPlan C c.root.groups),
-      C.toInstance.PublicHolds (Public.packFor c.publicSize s.encode) W ∧
-      (∀ r : Fin C.numPackets, evalPacketRow W (C.toInstance.a r) &&&
-        evalPacketRow W (C.toInstance.b r) = evalPacketRow W (C.toInstance.c r)) ∧
-      extract c s.encode W = some (s,t) ∧
-      Tuned.Root c.root.groups c.root.root.copies 1024 s t W ∧
-      p.Installed c.root.root.copies s t W ∧
-      Path.Wired c.root.groups.path p.hash p.ports p.constants W ∧
-      p.Hashes c.hashes s t W ∧ p.FixedReturns W ∧
-      p.children.blind.Copies c.root.groups p.note.group p.cm W ∧ p.children.Installed valid.1 W := by
+    ∃ W : Witness C.numWords,
+      C.Satisfies (Public.packFor c.publicSize s.encode) W ∧ extract c s.encode W = some (s,t) := by
   obtain ⟨a⟩ := c.opening
   obtain ⟨old,prior⟩ := a.start valid.1
   choose v filled using transferHashesComplete c valid prior
@@ -133,9 +116,11 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
   have frames := installed.1.rest
   have schedule := (OpeningPlan.parentGates installed).append (children.gates gates)
   have all := schedule.all c.root.placement.words a.covered
-  exact ⟨W,a.plan,frames.publicBytes,C.gates_of_checkedFrames W c.root.placement.packets all,
-    root.decoded,root,installed,
-    a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
-    ⟨⟨v,pins,fun q => filled q W installed⟩,gates,copies⟩,returns,blind,children⟩
+  have connected : a.plan.Connected c.root.root.copies c.hashes W :=
+    ⟨⟨s,t,installed,root⟩,a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
+      copies,returns,blind,s,t,valid.1,children,frames.publicBytes.2.2.1⟩
+  have lanes := (a.plan.sweepCopies c.root.root.copies c.hashes).covered connected
+  exact ⟨W,⟨frames.publicBytes,C.gates_of_checkedFrames W c.root.placement.packets all,
+    Marks.copies lanes a.copies⟩,root.decoded⟩
 
 end Ironwood.Recovery

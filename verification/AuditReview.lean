@@ -24,7 +24,7 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
 run_cmd auditAxioms [``Review.loadSystem, ``Review.loadVerifier, ``Review.recovery_secure, ``Review.recovery_failure,
-  ``Review.recovery_real, ``Review.recovery_packed, ``Review.opening_gates, ``Review.satisfies_iff, ``Review.retained_iff,
+  ``Review.recovery_real, ``Review.recovery_packed, ``Review.opening_satisfies, ``Review.satisfies_iff, ``Review.retained_iff,
   ``Ironwood.Boundary.Placement.ofCheck_data,
   ``Review.Prefix.Rank.simulate_eq, ``Review.Prefix.Rank.Sampled.publication,
   ``Review.Prefix.Rank.Sampler.total, ``Review.loadSession, ``Review.Prefix.Rank.guarantees,
@@ -183,7 +183,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
       unless seen.contains n == (root != ``Review.System.Secure) do
         throwError "Unexpected dependence on the Recovery model at {root} for {n}"
     for n in [``DriftLab.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.Knowledge, ``Review.FailureBound,
-        ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Gates, ``Review.Key.Satisfies,
+        ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
         ``Review.System.failure, ``Review.System.real, ``Review.Prefix.Rank.Sampler.run,
         ``Review.Prefix.Rank.Preserves] do
       unless seen.contains n do throwError "{root} lost {n}"

@@ -12,17 +12,13 @@ example {C : ChipCircuit} (cert : Certificate C) (s : Statement) (W : Witness C.
     RecoveryJoinSplit.opens Orchard.parameters s (TransferProof.transfer cert.root.groups W) :=
   transferOfWitness_opens cert s W sat
 
--- The first two clauses of Instance.Satisfies hold on one assignment
--- that decodes to the original opening. The copy clause is still open.
+-- The converse constructs a satisfying assignment and recovers exactly t.
 example {C : ChipCircuit} (cert : Certificate C) {s t}
     (ok : RecoveryJoinSplit.opens Orchard.parameters s t) :
     ∃ W : Witness C.numWords,
-      C.toInstance.PublicHolds (Public.packFor cert.publicSize s.encode) W ∧
-      (∀ r : Fin C.numPackets, evalPacketRow W (C.toInstance.a r) &&&
-        evalPacketRow W (C.toInstance.b r) = evalPacketRow W (C.toInstance.c r)) ∧
-      extract cert s.encode W = some (s,t) := by
-  obtain ⟨W,_,pub,gates,read,_⟩ := openingComplete cert ok
-  exact ⟨W,pub,gates,read⟩
+      C.Satisfies (Public.packFor cert.publicSize s.encode) W ∧
+      extract cert s.encode W = some (s,t) :=
+  openingComplete cert ok
 
 run_cmd do
   for name in [``checkedRecovery, ``Ironwood.Recovery.sound, ``transferOfWitness_opens,

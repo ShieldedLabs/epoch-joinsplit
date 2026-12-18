@@ -96,16 +96,4 @@ theorem parentGates {p : OpeningPlan C g} {slots s t W}
 
 end OpeningPlan
 
-structure OpeningConstruction (C : ChipCircuit) (g : RootGroups) (slots : Copies) (b : Batch C) where
-  plan : OpeningPlan C g
-  covered : Invocation.covers C (plan.schedule b)
-  wiring : ∀ q, b.Checked g.keys plan.note.group q
-  returns : ∀ i, (plan.fixedCaller i).Checked (plan.children.fixed.scalars.use i)
-  blind : plan.children.blind.Checked g plan.note.group plan.cm
-  extra : Tuned.extra C g plan.keyDef slots 1024
-  start : ∀ {s t}, transferRules Orchard.parameters s t → ∃ W, plan.Installed slots s t W
-  build : ∀ {s t old} (valid : transferRules Orchard.parameters s t), plan.Installed slots s t old →
-    ∀ v : Values, (∀ q j, v q j 0=true) →
-      ∃ W, plan.Installed slots s t W ∧ plan.children.Installed valid W ∧ b.Written v W
-
 end Ironwood.Recovery

@@ -56,10 +56,10 @@ Lean proves three guarantees on their shared typed Fiat–Shamir oracle.
   refusal. With at most 2⁶³ calls in total, the advantage over a public
   simulator is at most 3561 / 2¹²⁸. Lean gives no simulator runtime bound.
 
-Every valid opening gives the correct public prefix and all gate equations
-on one assignment. **The open step** is [proving all copy equations](docs/verification/circuit.md)
-on that assignment. The reverse direction, from satisfaction to the
-[transaction specification](lean/Spec/RecoveryJoinSplit.lean), is proved.
+The [circuit proof](docs/verification/circuit.md) goes both ways.
+Every satisfying assignment gives a valid transfer for the same statement.
+Every valid opening yields a satisfying assignment that decodes to the
+original transfer.
 
 Run `./check security` to generate the review in `target/`.
 
@@ -79,7 +79,7 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
 | Component | What is established |
 | --- | --- |
-| [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
+| [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. [Completeness](lean/Proofs/Recovery/Completeness.lean) gives the converse. |
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
