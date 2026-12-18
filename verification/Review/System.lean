@@ -1,7 +1,7 @@
 import Review.Load
 
-/-! The certificate returns a pair of algorithms. All three guarantees
-refer to this pair. The simulator has no access to the witness, observer
+/-! The certificate returns one key, sender and verifier. All guarantees
+refer to that system. The simulator has no access to the witness, observer
 state or continuation when it draws a proof and an oracle table. -/
 noncomputable section
 namespace Review
@@ -17,14 +17,17 @@ structure System {Q : Type} (O : Q → Type) (P : Type) where
     Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo O (Option P)
   verify : Composition.Layout → Verifier O P
 
-/-- Read the same four binary matrices as the verifier. -/
-def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
+/-- The public prefix and the three gate matrices. -/
+def Key.Gates (k : Key) (x : Security.Public) (w : Flat) :=
   (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
-  (∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)) ∧
-  (∀ i j, R1CS.parity w (k.copy i j) = false)
+  ∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)
 
+def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
+  k.Gates x w ∧ ∀ i j, R1CS.parity w (k.copy i j) = false
+
+/-- Keep the public prefix and the private pairs assigned a slot. -/
 def kept (p : Placement.Checked) (w : Flat) : Flat :=
-  fun j => if Placement.live p.data (j.val / 64) then w j else false
+  fun j => if j.val < 13*128 ∨ p.entry (j.val/128) < Composition.N then w j else false
 
 section
 variable {Q P : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
@@ -32,9 +35,8 @@ variable (sys : System O P)
 
 def System.failure (p : Placement.Checked) (x : Security.Public) (w : Flat) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect [] fun l out =>
-    match out with
-    | none => 1
-    | some proof => (sys.verify p.layout x proof).expect l fun _ z => if z.isSome then 0 else 1
+    -- Refusal counts as failure. A released proof uses the sender's oracle log.
+    out.elim 1 fun proof => (sys.verify p.layout x proof).expect l fun _ z => if z.isSome then 0 else 1
 
 def System.real (p : Placement.Checked) (x : Security.Public) (w : Flat)
     (h : DriftLab.Log O) (after : Digest → Option P → Algo O Bool) :=
@@ -45,6 +47,7 @@ of the shared log onto its compression entries. No party chooses these. -/
 def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
   (∀ layout, Knowledge raw (sys.verify layout)) ∧
   (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
+  (∀ x t, Security.Opens x t → ∃ w, sys.key.Gates x w) ∧
   (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
   ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
     ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
@@ -77,7 +80,7 @@ theorem satisfies_iff (width : C.publicWords = 26) :
   let v := Frobenius.pack gf128TraceBasis w
   have bits_eq : bits v = w := Frobenius.unpack_pack gf128TraceBasis w
   constructor
-  · rintro ⟨pub,gates,copies⟩
+  · rintro ⟨⟨pub,gates⟩,copies⟩
     have ok : Solves (binary dims x) v := by
       rw [solves_iff,bits_eq]
       refine ⟨⟨?_,?_⟩,gates,copies⟩
@@ -100,7 +103,7 @@ theorem satisfies_iff (width : C.publicWords = 26) :
     exact Fin.ext (by dsimp; omega)
   have h := statement_of_satisfies dims width x _ sat
   rw [eq] at h
-  refine ⟨?_,h.2⟩
+  refine ⟨⟨?_,h.2.1⟩,h.2.2⟩
   intro j hj
   rw [publicBits_eq]
   exact h.1.2.2 j (show j.val ≤ 26*64-1 by omega)
@@ -112,7 +115,13 @@ theorem kept_words :
   intro j hj
   simp only [Placement.trim,Boundary.words]
   rw [R1CS.getLsbD_pack64 _ ⟨j,hj⟩]
-  simp only [kept, show (64*i.val+j)/64 = i.val by omega]
+  have bound : i.val < 2^21 := dims.words ▸ i.isLt
+  have live : (64*i.val+j < 13*128 ∨ p.entry ((64*i.val+j)/128) < Composition.N) ↔
+      Placement.live p.data i.val := by
+    simp only [Placement.live,Placement.pairs,Composition.N,Placement.Checked.entry,
+      Bool.or_eq_true,Bool.and_eq_true,decide_eq_true_eq,show (64*i.val+j)/128=i.val/2 by omega]
+    omega
+  rw [kept,if_congr live rfl rfl]
   split
   · rw [R1CS.getLsbD_pack64 _ ⟨j,hj⟩]
   · simp
@@ -154,10 +163,22 @@ theorem recovery_real (h : Online.Log) (after : Follow) :
   simp only [System.real,recovery,Algo.expect_bind,Rank.executed,Rank.guarded]
   rfl
 
+/-- Every opening reaches the gate matrices of the very same verifier key.
+Copy satisfaction is a separate obligation. -/
+theorem opening_gates {t} (ok : Security.Opens x t) :
+    ∃ v, (key cert.dimensions).Gates x v := by
+  obtain ⟨s,rfl,valid⟩ := ok
+  obtain ⟨v,_,pub,gates,_⟩ := Recovery.openingComplete cert.certificate valid
+  obtain ⟨bits,eqs⟩ := unpack_gates cert.dimensions cert.certificate.publicSize s.encode v pub gates
+  refine ⟨unpackWords v,?_,eqs⟩
+  intro j hj
+  rw [publicBits_eq]
+  exact bits.2 j (show j.val ≤ 26*64-1 by omega)
+
 theorem recovery_secure (cert : Certified C) :
     (recovery cert.dimensions).Secure Online.raw := by
   let parent : Privacy.Trees.Parent := fun a _ => a
-  refine ⟨sound cert,?_,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+  refine ⟨sound cert,?_,fun x _ => opening_gates x cert,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
   · intro x w ok
     have sat := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp ok
     obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat

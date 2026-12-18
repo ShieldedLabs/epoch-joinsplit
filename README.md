@@ -56,15 +56,16 @@ Lean proves three guarantees on their shared typed Fiat–Shamir oracle.
   refusal. With at most 2⁶³ calls in total, the advantage over a public
   simulator is at most 3561 / 2¹²⁸. Lean gives no simulator runtime bound.
 
-**The open step** is [constructing a satisfying assignment](docs/verification/circuit.md)
-for every valid transfer. The reverse direction, from satisfaction to the
+Every valid opening gives the correct public prefix and all gate equations
+on one assignment. **The open step** is [proving all copy equations](docs/verification/circuit.md)
+on that assignment. The reverse direction, from satisfaction to the
 [transaction specification](lean/Spec/RecoveryJoinSplit.lean), is proved.
 
 Run `./check security` to generate the review in `target/`.
 
 | Read | What it adds |
 | --- | --- |
-| `system.md` | The four clauses of `System.Secure`, followed by the cost model, opening relation and exact Recovery oracle and proof type. |
+| `system.md` | The five clauses of `System.Secure`, followed by the binary equations, cost model, opening relation and exact Recovery oracle and proof type. |
 | `system-verifier.md` | The equality to the high-level verifier and the extra definitions it uses. |
 | `system-paths.md` | Longest paths with source links, both in full and after accounting for shared definitions. |
 

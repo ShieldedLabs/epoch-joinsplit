@@ -165,6 +165,7 @@ def review_paths():
     reviewed = set()
     for root, name, limit, extra in [("opening", "Security.Opens", 14, 14),
                                      ("cost", "Cost", 9, 9),
+                                     ("equations", "Key.Satisfies", 5, 5),
                                      ("games", "System.Secure", 16, 10),
                                      ("recovery-system", "loadSystem", 19, 15),
                                      ("system-verifier", "loadVerifier", 23, 10),
@@ -284,15 +285,16 @@ def sections(reader, roots):
     if reader == "system":
         # Each boundary is traced independently in Lean. Keep shared lines
         # in the first prerequisite that uses them, even within one module.
-        spec, cost = spans("opening"), spans("cost")
+        spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
         games, checked = spans("games"), spans("recovery-system")
-        if not (spec | cost) < games < checked:
-            raise ValueError("The checked games must include the opening relation and cost model")
+        if not (spec | cost | equations) < games < checked:
+            raise ValueError("The checked games must include the opening relation, equations and cost model")
         arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
                   if chapter(mod, name) == "Parameters" for i in lines}
-        groups = {"Games": modules(games - spec - cost),
+        groups = {"Games": modules(games - spec - cost - equations),
+                  "Equations": modules(equations),
                   "Cost": modules(cost - spec),
-                  "Specification": modules(spec - arrays),
+                  "Specification": modules(spec - arrays - equations),
                   "Recovery": modules(checked - games),
                   "Parameters": modules(arrays)}
         first = ["Review.System", "Review.Sampler", "Review.RecoveryHybrid", "Review.Cost"]
@@ -385,7 +387,7 @@ def write_reader(reader, roots, summary):
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     if reader == "system":
-        if sizes["Games"] > 210 or size - sizes["Recovery"] > 621:
+        if sizes["Equations"] > 18 or sizes["Games"] + sizes["Equations"] > 210 or size - sizes["Recovery"] > 619:
             raise ValueError("Security game review budget exceeded. See target/system.md.")
         summary += (f"\nStart with the **{sizes['Games']}** lines of game rules. "
                     "The other chapters give their dependencies, counted once.\n")
@@ -431,11 +433,11 @@ def render():
     review_paths()
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
-    if system > 880 or not contract <= spans("system-verifier"):
+    if system > 878 or not contract <= spans("system-verifier"):
         raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
     # The verifier still needs interpolation nodes absent from the games.
     # Cap the full closure, including all shared definitions exactly once.
-    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1266 - system,
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1264 - system,
                         contract, ["[Security statement](system.md)"],
                         first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")

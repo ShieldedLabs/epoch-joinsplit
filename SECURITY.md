@@ -74,9 +74,10 @@ Both experiments retain cached compression and use the witness.
 while keeping the real outer word costs at most twice that bound in total.
 
 The [checked system](review/System.md) gives all three guarantees for one
-sender and verifier. The binary equations on the returned key are equivalent
-to packed satisfaction. The honest input condition checks those equations
-after clearing omitted pairs. A covering placement preserves every satisfying
+sender and verifier. Every valid opening yields the public prefix and
+all binary gate equations on the returned key. Adding all copy equations
+gives a condition equivalent to packed satisfaction. The honest input
+condition checks both kinds of equations after clearing omitted pairs. A covering placement preserves every satisfying
 assignment. [Lean also proves](verification/Review/System.lean) that the
 returned verifier equals the high-level algorithm on the returned key.
 The [simulator](verification/Review/Sampler.lean) draws a finite outcome

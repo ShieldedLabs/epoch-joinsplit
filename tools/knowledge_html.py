@@ -112,7 +112,7 @@ GUARDED_ROUTES = {
 SYSTEM_ROUTES = {
     "Contract": ["Review.System", "System.Secure", "System.failure", "System.real"],
     "Extraction": ["Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
-    "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
+    "Equations": ["Review.Key", "Key.Gates", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
     "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
     "Verifier": ROUTES["Verifier"],
