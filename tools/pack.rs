@@ -1,3 +1,4 @@
+//! Pack the Lean export into the pinned runtime image for `./check prepare`.
 use epoch_joinsplit::r1cs::KernelCircuit;
 
 fn main() -> Result<(), String> {

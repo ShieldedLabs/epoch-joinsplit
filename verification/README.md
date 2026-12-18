@@ -1,16 +1,31 @@
 # Reviewing Recovery
 
-For the complete statement on the shared typed oracle, run `./check security`
-from the repository root. Read `target/system.md` and `target/system-verifier.md`,
-or open `target/review/index.html` when the HTML dependencies are installed.
-The reader follows the types and definitions Lean actually uses, across both
-packages and Drift. It counts shared definitions once.
+Start with the [security boundary](../SECURITY.md). For a Markdown reader,
+run `./check security` from the repository root with elan and Python 3.10
+or later. To include the standalone HTML file, use this sequence instead.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install markdown-it-py Pygments
+./check security
+```
+
+Open **`target/review/index.html`**. This single file includes the statement,
+the verifier, Lean signatures and parameter tables. It follows the definitions
+Lean actually uses across both packages and Drift, counting shared lines once.
+Read through **Verifier** for the algorithm. **Parameters** contains the
+Orchard arrays, which are counted separately.
+
+For source links, use `target/system.md` and `target/system-verifier.md`.
+The dependency paths are in `target/system-paths.md`. The [source guides](../docs/readers/)
+supply the prose. The build fills in the statements and definitions.
 
 ## Start with the returned system
 
 [System](Review/System.lean) contains the two loaders. A successful
 `loadVerifier` returns one checked system and proves that its verifier
-equals the algorithm below. Start at `System.Secure` in the contract.
+equals the [high-level algorithm](Review/Verifier.lean). Start at `System.Secure` in the contract.
 
 | Question | Definitions |
 | --- | --- |
@@ -51,5 +66,35 @@ The supporting files are grouped by the part of the experiment they describe.
 - [Privacy](Privacy/) also covers a separate experiment with ideal leaf hashing.
   Its [local simulator](Privacy/Ideal/) belongs to that experiment.
 
-Run `./check proofs` for the Lean builds and audits. The translated verifier
-has a separate [toolchain and check](../docs/verification/compression.md).
+## Reproduce the checks
+
+Run these commands from the repository root. The first group needs no
+generated circuit.
+
+| Command | What to inspect |
+| --- | --- |
+| `./check proofs` | Both Lean packages, theorem axioms, [Drift dependencies](../docs/verification/drift.md) and the security reader |
+| `./check inner` | [Inner reduction](../docs/verification/inner.md) and its [paper](../docs/protocol/inner.pdf) |
+| `./check outer` | [Reed–Solomon agreement and extraction](AuditRS.lean) |
+| `./check reference` | [Typed verifier](../docs/verification/knowledge.md) and the extractor behind the knowledge claim |
+| `./check compression` | [Single-oracle byte verifier](../docs/verification/compression.md) and extractor |
+| `./check rust` | [Rust translation and correspondence](AuditRust.lean), requiring [Charon and Aeneas](../docs/verification/compression.md) |
+| `./check pricing` | [Schedule](../benchmarks/codes/schedule.csv) and calculated wire costs |
+| `./check docs` | Documentation links and the published proof size |
+
+Run `./check prepare` once before this group.
+
+| Command | What to inspect |
+| --- | --- |
+| `./check review` | Certified kernel, packed image, parameters and the complete reader |
+| `./check circuit` | [Circuit proofs](../docs/verification/circuit.md), exported fixtures and byte-for-byte kernel comparison |
+| `./check parameters` | [Orchard constants](../lean/Tests/Parameters.lean) against the generated table |
+| `./check fit` | Coverage of the Lean verifier’s public placement |
+| `./check placement` | Rust allocation checked in Lean against the circuit and mask layout |
+| `./check integration` | Rust tests, deterministic proof vector and rejection cases |
+| `./check privacy` | Ideal privacy bound, fold dimensions, position checks and fixture replay |
+| `./check privacy-sample` | [Sampled disclosures and hidden leaves](../docs/verification/rank.md#sampling-the-rust-sender) on two challenge tapes |
+
+For the concrete sender and simulator, see `target/recovery.md`. The separate
+outer experiments are in `target/guarded.md` and `target/outer.md`. The ideal
+privacy comparison is in `target/knowledge.md`.

@@ -31,3 +31,20 @@ sinsemilla = "0.1"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 libc = "0.2"
+
+# Keep the existing Cargo commands for circuit preparation and measurement.
+[[example]]
+name = "parameters"
+path = "tools/parameters.rs"
+
+[[example]]
+name = "pack"
+path = "tools/pack.rs"
+
+[[example]]
+name = "recovery"
+path = "benchmarks/recovery.rs"
+
+[[example]]
+name = "load_bench"
+path = "benchmarks/load_bench.rs"

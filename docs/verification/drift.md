@@ -2,7 +2,7 @@
 
 The [root package](../../lakefile.toml) checks the transaction specification,
 circuit and opening relation independently. Only the [verification package](../../verification/lakefile.toml)
-depends on Drift. [AuditCircuit](../../verification/AuditCircuit.lean) checks
+depends on [Drift](https://github.com/ShieldedLabs/drift). [AuditCircuit](../../verification/AuditCircuit.lean) checks
 the compiled imports of the circuit and security specification together.
 The root package can build with no Drift checkout.
 
@@ -50,20 +50,10 @@ The last experiment has a [local simulator](../../verification/Privacy/Ideal/Ora
 with programmable answers. The audit checks that only the last root uses
 that experiment. Shared finite draws and tree paths come from Drift.
 
-## Source ownership
+## Shared data conventions
 
-The following groups moved out of the verification package. Imports begin
-with `Drift.`. Each domain keeps supporting proofs in its `Proofs` directory.
-
-| Former source | Reusable domain |
-| --- | --- |
-| `Ironwood.Table`, `Ironwood.Accounting`, `Outer.Join`, `Outer.Rename`, generic permutations in `Outer.Routes` | `Oracle` |
-| `Coding.Index`, `Commitment.Address`, `Commitment.Projection` | `Binary` and `Folding` |
-| `Coding.Decode` matrix, tree, rational interpolation and reader | `Decoding` |
-| `Verifier.Frontier` | `Merkle` |
-| `Review.Rank` | `Probability` |
-| Little-endian packing in `Review.Payload` and bounded reads in `Verifier.Recovery` | `Data` |
-
-The application and the protocol can each state how bytes are interpreted.
-[Output](../../verification/Review/Proof/Output.lean) proves that decoding
-extracted bits gives the transfer certified by the independent circuit.
+Drift supplies the bit and byte operations used by the verifier. The
+[transaction specification](../../lean/Spec/Bytes.lean) defines its own
+encoding independently. [Output](../../verification/Review/Proof/Output.lean)
+proves that decoding the extracted bits gives the transfer certified by
+the circuit.

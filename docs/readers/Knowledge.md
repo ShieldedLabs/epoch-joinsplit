@@ -11,9 +11,9 @@ p − ε. Here q bounds the combined number of prover and verifier queries,
 and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
-**Full Recovery**  Start with [the security statement](../review/System.md)
+**Full Recovery**  Start with [the security statement](System.md)
 in `target/system.md`. The verifier equality adds `target/system-verifier.md`.
-For the [concrete algorithms](../review/Recovery.md), see `target/recovery.md`.
+For the [concrete algorithms](Recovery.md), see `target/recovery.md`.
 With a satisfying witness and covering placement, the public rank
 guard gives honest failure at most 9.216% on a fresh attempt.
 The simulation bound is 3561 / 2¹²⁸ for up to 2⁶³ adaptive calls.
@@ -28,7 +28,7 @@ simulator. Its distinguishing advantage includes refusal and is less than
 2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
 from the shared typed oracle above.
 
-**Typed outer prover**  Start with [the guarded contract](../review/Guarded.md)
+**Typed outer prover**  Start with [the guarded contract](Guarded.md)
 and the generated `target/guarded.md`. `Review.loadGuarded` combines full
 extraction with honest outer acceptance and witness-free outer simulation.
 The observer may query before and after commitment. The sender inputs,
@@ -57,8 +57,8 @@ through Interface to see the concrete parameters, Merkle checks, shared
 definitions and bit conversions. In Computation, check what the extractor
 can see and how much each operation costs. Revisit shared definitions
 whenever they change. For privacy, start with Privacy and Messages.
-The [outer reader](Outer.md) and the outer counts trace [extraction](../verification/Review/Outer/Knowledge.lean)
-and [simulation](../verification/Review/Commitment/RawPrivacy.lean) independently. Their
+The [outer reader](Outer.md) and the outer counts trace [extraction](../../verification/Review/Outer/Knowledge.lean)
+and [simulation](../../verification/Review/Commitment/RawPrivacy.lean) independently. Their
 statements include different internals from the combined Recovery reader.
 The counts overlap and should not be added together.
 
@@ -68,14 +68,14 @@ no statement bytes. It must recover a table that satisfies the equation
 and agrees at more than the cutoff number of positions with the partial
 word frozen when the first root was exposed. The log enters this relation
 to specify that word. At the Recovery boundary, validity depends only on
-the statement and transfer. The stronger [internal transcript result](../verification/Ironwood/Online/Knowledge.lean)
+the statement and transfer. The stronger [internal transcript result](../../verification/Ironwood/Online/Knowledge.lean)
 also rules out a failing accepted transcript selected after seeing the log.
 
 <!-- Contents -->
 
 ## Guarantees
 
-The [loader](../verification/Review/Load.lean) has type
+The [loader](../../verification/Review/Load.lean) has type
 `IO { i : Review.Instance // Review.Guarantees i }`. Its native input check constructs
 the circuit, checks its certificate and dimensions, and compares the kernel
 with `circuits/recovery.iwk`. Lean proves the result for the returned
@@ -182,7 +182,7 @@ After 13 folds, reserve all 128 remaining positions.
 
 The three stages contribute 979, 975 and 614 odd positions. Together with
 the 128 terminal positions these account for the full draw. This placement
-is part of the verifier. The [sender’s privacy checks](../verification/AuditPrivacy.lean)
+is part of the verifier. The [sender’s privacy checks](../../verification/AuditPrivacy.lean)
 are separate and impose no condition on the adaptive prover in this claim.
 
 <!-- Weights -->
@@ -196,7 +196,7 @@ and the fresh evaluations separately. The last stage takes 96 coordinates
 from the proof. In `solve`, the fold count must be five and exactly one
 choice of the remaining 32 coordinates must satisfy every anchor and
 fresh evaluation. Then `close` checks the completed column and openings.
-Lean [proves](../verification/Boundary/Equations.lean) that this rule
+Lean [proves](../../verification/Boundary/Equations.lean) that this rule
 and the reconstruction algorithm agree even when they reject.
 
 <!-- Folds -->
@@ -319,7 +319,7 @@ This is a conservative nonuniform arithmetic model. It does not bound wall
 time, memory, verifier replay, or the cost of a uniform circuit generator.
 
 Indexing takes a scan of the compression log and 256 trie edges per retained
-entry. The [index proofs](../verification/Boundary/Index.lean) check the edge
+entry. The [index proofs](../../verification/Boundary/Index.lean) check the edge
 count and agreement with the lookup rule. A lookup is charged 256. The
 fixed output parsing in Interface is a representation convention, outside
 the circuit budget.
@@ -393,15 +393,15 @@ The verifier's typed oracle is independent of them.
 
 ## Audit boundary
 
-The [audit](../verification/AuditReview.lean) follows the compiled type of
+The [audit](../../verification/AuditReview.lean) follows the compiled type of
 `Review.load` into the definitions it uses. Lean checks the proofs, including
-[equality of the query trees](../verification/Review/Proof/Verifier.lean)
-and the [costed extraction theorem](../verification/Review/Proof/Sound.lean).
+[equality of the query trees](../../verification/Review/Proof/Verifier.lean)
+and the [costed extraction theorem](../../verification/Review/Proof/Sound.lean).
 See `target/knowledge-audit.txt` for the postcondition and the axiom list.
 Only propositional extensionality, classical choice and quotient soundness
 are allowed as axioms.
 
-The [reader generator](../tools/knowledge.py) assigns declarations to
+The [reader generator](../../tools/knowledge.py) assigns declarations to
 chapters. It fails on unclassified modules, missing source ranges outside
 known generated helpers, or counts reaching 500 through Encoding or
 900 outside the specification for knowledge alone. It also checks the
@@ -421,7 +421,7 @@ positions still contribute their dependencies. The reader is a navigation
 aid. Lean checks the original sources. The rendered excerpts cannot
 be compiled on their own.
 
-The [Orchard arrays](../lean/Spec/Recovery/Orchard.lean) are data.
-The [parameter check](../review/Parameters.lean) compares 1,030 points and 201 field
+The [Orchard arrays](../../lean/Spec/Recovery/Orchard.lean) are data.
+The [parameter check](../../lean/Tests/Parameters.lean) compares 1,030 points and 201 field
 elements to the generated parameter file. Review the provenance of that
 file separately. The comparison alone does not authenticate its origin.

@@ -149,7 +149,7 @@ estimates for the two searches alone. A dependent position matrix,
 including a reading already determined by a full band of new openings,
 causes a public refusal. The ideal privacy bound includes such refusals.
 
-The separate [typed outer experiment](../../review/Guarded.md) samples
+The separate [typed outer experiment](../readers/Guarded.md) samples
 uniform distinct positions without skipping pairs. Lean bounds honest
 refusal or rejection there by 9.216% with an empty prior log. The bound
 does not estimate the Rust sender’s refusal rate.
