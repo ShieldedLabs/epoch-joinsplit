@@ -27,7 +27,7 @@ def failure := 𝔼 s, 𝔼 y, loss ((controls parent s).sender y) c
 def simulator := 𝔼 id, 𝔼 s, 𝔼 y, simulate ((controls parent s).sender y) c full x id []
   (fun p => after id (some p))
 
-private theorem reorder {I A B C : Type} [Fintype I] [Fintype A] [Fintype B] [Fintype C]
+theorem reorder {I A B C : Type} [Fintype I] [Fintype A] [Fintype B] [Fintype C]
     (f : I → A → B → C → ℝ) :
     (𝔼 i, 𝔼 a, 𝔼 b, 𝔼 d, f i a b d) = 𝔼 a, 𝔼 b, 𝔼 d, 𝔼 i, f i a b d := by
   rw [expect_comm]
