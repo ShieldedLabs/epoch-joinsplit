@@ -3,8 +3,9 @@
 **Scope.** Lean checks typed extraction through the original Recovery
 opening predicate, publication and acceptance. All three use the same
 high-level typed verifier.
-It checks privacy for a single outer attempt with independent
-challenges and ideal indexed leaf hashing. The existing
+It checks two single-attempt privacy comparisons with independent
+field draws, one with indexed leaf hashing and one with shared
+compression and a typed observer. The existing
 [Fiat–Shamir system](../../verification/Review/System.lean) still uses
 the RSM3 position guard. Its 9.216% upper bound is specific to that
 experiment. That bound does not apply to this version.
@@ -199,11 +200,35 @@ is bounded by `q/2^128 + 4q(q+1)/2^256`. This argument permits a malicious
 choice of basis. It relies on successful loading and the existing trusted
 native artifact checks.
 
+## Released transcripts with shared compression
+
+[Transcript.adaptive](../../verification/RankFree/Adaptive.lean) lets a
+typed oracle computation make up to n calls and select the public
+parameters, linear equation, witness values and observer. Fix the three
+position samples and the mixing and closing draws before sampling the
+trial identifier. The equation must hold for every mask. The initial
+and subsequent queries together have a budget of 2⁶³.
+
+The [comparison](../../verification/RankFree/Observer.lean) scores a
+released transcript by the observer’s output bit. Refusal contributes
+zero. Both sides expose the full trial identifier and share compression
+answers with the observer. The simulator uses a public solution of the
+equation, fresh masks and simulated caches. Its advantage bound is
+`95/2^128 + 2n(n+1)/2^256`. The [first term](../../verification/RankFree/RawPrivacy.lean)
+covers the exceptional basis, fold minors and compression comparison.
+The second term accounts for prior queries.
+
+The [fold law](../../verification/RankFree/GuardLog.lean) moves the
+public scalar tests to the challenge tape. The [link law](../../verification/RankFree/LinkDraw.lean)
+separates the positions and weights from the work searches. Both preserve
+failed nonce answers. The [terminal law](../../verification/RankFree/TerminalDraw.lean)
+holds even for singular exits.
+
 ## Remaining high-level proof
 
-Connect the independent field simulation to the shared oracle and compose
-with the bridge. The privacy proof still needs to reproduce the structured
-log, failed searches, refusal and the shared compression history for RSM4.
+The released-transcript comparison starts from a fixed public equation.
+The remaining proof must identify that game with the typed sender, compose
+with the inner proof and bridge, and account for the observer on refusal.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements

@@ -233,6 +233,7 @@ run_cmd do
   traceReview "rsm4-complete" ``Review.LinkShear.Honest.completeness
   traceReview "rsm4-publish" ``Review.LinkShear.Honest.refusal
   traceReview "rsm4-privacy" ``Review.LinkShear.privacy
+  traceReview "rsm4-shared" ``Review.LinkShear.Transcript.adaptive
   traceReview "rsm4-refusal" ``Review.LinkShear.refusal
   traceReview "rsm4-field" ``Review.LinkShear.fieldLoss
 

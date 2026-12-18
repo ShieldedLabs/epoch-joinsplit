@@ -459,6 +459,7 @@ def rsm4_reader():
         "rsm4-complete": "Honest acceptance in the typed oracle",
         "rsm4-publish": "Publication in the typed oracle",
         "rsm4-privacy": "Simulation for one independent attempt",
+        "rsm4-shared": "Released transcript on a shared compression table",
         "rsm4-refusal": "Public scalar refusal",
         "rsm4-field": "Refusal or singular reconstruction",
         "rsm4-recovery": "Recovery opening extraction",
@@ -496,9 +497,11 @@ for the basis, as does the honest sender. The separate outer theorem
 allows any public rule for choosing the basis from the first stamp.
 The outer acceptance and publication results use a supplied linear claim.
 Full Recovery runs the inner and bridge programs on the same log.
-Both include nonce searches. Simulation uses independent challenges and ideal indexed
-leaf hashing. The two field bounds include the mask
-multiplier. Simulation on the shared typed oracle remains open."""
+Both include nonce searches. The privacy comparisons use independent
+field draws. One uses ideal indexed leaves. The other shares a compression
+table with a typed observer and scores released transcripts only. Identifying
+the latter game with the full Recovery sender remains open. The two field
+bounds include the mask multiplier."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 

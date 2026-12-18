@@ -46,16 +46,17 @@ list of Drift modules for each root.
 | `Ironwood.Boundary.Compression.knowledge-drift.txt` | What verifies extraction in the compression experiment? |
 | `Ironwood.Boundary.privacy-drift.txt` | What proves the separate ideal-leaf privacy comparison? |
 
-The [RSM4 prototype](rank-free.md) has three additional inventories.
+The [RSM4 prototype](rank-free.md) has four additional inventories.
 
 | File under `target/` | Question |
 | --- | --- |
 | `Review.LinkShear.Recovery.load-drift.txt` | What proves RSM4 extraction to the original opening predicate? |
 | `Review.LinkShear.Recovery.loadSession-drift.txt` | What adds honest acceptance for the same typed verifier? |
 | `Review.LinkShear.privacy-drift.txt` | What proves RSM4 simulation for a single independent attempt? |
+| `Review.LinkShear.Transcript.adaptive-drift.txt` | What proves the released-transcript comparison with shared compression? |
 
-The two privacy experiments use a [local simulator](../../verification/Privacy/Ideal/Oracle.lean)
-with programmable answers. The audit checks that the other four roots are
+The two ideal-leaf privacy experiments use a [local simulator](../../verification/Privacy/Ideal/Oracle.lean)
+with programmable answers. The audit checks that the other five roots are
 independent of that simulator. Shared finite draws and tree paths come from Drift.
 
 ## Source ownership
