@@ -156,15 +156,18 @@ After `./check prepare`, run `./check privacy-sample`. Replay a run with
   Separately, `./check placement` sends a deterministic address table
   to [Lean](../../verification/CheckPlacement.lean).
 * The [sample](../../src/outer/privacy_audit.rs) freezes the public coins,
-  once with ordinary positions and once with consecutive positions
-  starting at zero in every stage, with no retries. It runs the outer sender with a random difference adjusted
+  using ordinary positions, consecutive positions starting at zero,
+  and consecutive positions with a singular terminal system. The last
+  case makes two probes agree on the low five coordinates and checks
+  that verifier reconstruction fails. Each trial runs the outer sender
+  without retries, using a random difference adjusted
   in one coordinate to preserve the claim. It solves for 2,696 mask
   coefficients and runs the sender again. The two executions must agree
   on all 2,248 transmitted fields, every full opened leaf and the entire
   terminal word. Changing one solved mask must break equality.
 * Three more solutions leave these observations unchanged. The actual
   encoder checks that their effects on the three selected lanes form a
-  nonsingular diagonal matrix at **every** unopened address. Both cases must have rank 2,373, including the 126 reserved coefficients.
+  nonsingular diagonal matrix at **every** unopened address. All three trials must have rank 2,373, including the 126 reserved coefficients.
 
 [Plan.falsePass](../../verification/Privacy/Coverage.lean) proves a
 conditional sampling guarantee. If containment fails on one fixed tape,

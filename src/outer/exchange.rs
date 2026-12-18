@@ -139,7 +139,15 @@ impl Exchange {
 
     pub fn points(&mut self, count: usize, dim: usize) -> Vec<Vec<F128>> {
         // A draw without grinding is identical on both sides.
-        sample_points(&mut self.channel, count, dim).expect("unfiltered 0-PoW draw cannot fail")
+        let points = sample_points(&mut self.channel, count, dim)
+            .expect("unfiltered 0-PoW draw cannot fail");
+        #[cfg(test)]
+        if let Some(trace) = &self.audit {
+            let mut points = points;
+            trace.adjust_points(&mut points, dim);
+            return points;
+        }
+        points
     }
 
     pub fn draw(&mut self, bits: u32, count: usize) -> Result<Vec<F128>, String> {

@@ -177,6 +177,7 @@ pub(crate) struct Trace {
     reconstructed: Vec<F>,
     folds: Vec<F>,
     samples: Samples,
+    singular: bool,
     system: Option<System>,
 }
 
@@ -202,7 +203,24 @@ impl Trace {
         sys.fold(q, anchors, fresh, &self.fields[start..], r);
     }
 
-    pub(super) fn terminal(&mut self, h: &[F]) {
+    // Make the first two final probes proportional on the omitted head
+    // while keeping their full evaluations distinct. Bits 5 and 6 are
+    // zero at every index below 32.
+    pub(super) fn adjust_points(&self, points: &mut [Vec<F>], dim: usize) {
+        if self.singular && dim == 7 {
+            let (first, rest) = points.split_first_mut().unwrap();
+            rest[0][..5].copy_from_slice(&first[..5]);
+            assert_ne!(first[5], rest[0][5]);
+        }
+    }
+
+    pub(super) fn terminal(&mut self, eqs: &[Evaluation], h: &[F]) {
+        if self.singular {
+            assert_eq!(
+                super::terminal::reconstruct(eqs, &h[eqs.len()..]),
+                Err("singular terminal OOD system")
+            );
+        }
         self.reconstructed.extend_from_slice(h);
         let Some(sys) = &mut self.system else { return };
         for (i, &y) in h.iter().enumerate() {
@@ -255,7 +273,7 @@ fn check_leaves(
     assert_eq!(k, folds.len());
 }
 
-fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
+fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool, singular: bool) {
     let stream = |label| BlindingStream::outer(&blake3::derive_key(label, &seed));
     let mut public = stream("outer audit public");
     let z = public.next_field();
@@ -291,6 +309,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
                 reconstructed: vec![],
                 folds: vec![],
                 samples: samples.clone(),
+                singular,
                 system,
             }),
         };
@@ -349,7 +368,9 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
             );
         }
     }
-    eprintln!("clustered={clustered}: all fields replayed and all three leaf directions checked");
+    eprintln!(
+        "clustered={clustered}, singular={singular}: all fields replayed and all three leaf directions checked"
+    );
 }
 
 #[test]
@@ -369,10 +390,18 @@ fn containment() {
         &key,
         blake3::derive_key("random positions", seed.as_bytes()),
         false,
+        false,
     );
     trial(
         &key,
         blake3::derive_key("forced clustered", seed.as_bytes()),
+        true,
+        false,
+    );
+    trial(
+        &key,
+        blake3::derive_key("singular terminal", seed.as_bytes()),
+        true,
         true,
     );
 }

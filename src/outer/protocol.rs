@@ -378,11 +378,11 @@ impl Key<'_> {
                 entry = next_entry;
             } else {
                 // The prover knows the entire word. A singular reconstruction
-                // counts against both privacy and acceptance in the analysis.
+                // can prevent acceptance. Privacy uses the full word.
                 io.fields(&exit.folded[exit.pending.len()..]);
                 #[cfg(test)]
                 if let Some(trace) = &mut io.audit {
-                    trace.terminal(&exit.folded);
+                    trace.terminal(&exit.pending, &exit.folded);
                 }
                 entry.open(z, io, code, None)?;
                 return claim.finish(&exit.folded);
