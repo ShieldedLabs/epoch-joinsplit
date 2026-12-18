@@ -1,13 +1,13 @@
 # RSM4 outer proof prototype
 
-**Scope.** Lean checks typed outer knowledge for the two new codes.
+**Scope.** Lean checks typed outer knowledge, publication and acceptance for the two new codes.
 It checks privacy for a single outer attempt with independent
 challenges and ideal indexed leaf hashing. The existing
 [Fiat–Shamir system](../../verification/Review/System.lean) still uses
 the RSM3 position guard. Its 9.216% upper bound is specific to that
 experiment. That bound does not apply to this version.
 
-Run `./check security` and open `target/rsm4.md` for the four theorem
+Run `./check security` and open `target/rsm4.md` for the outer theorem
 statements and the definitions Lean reaches from them. Read in order.
 Each section adds only new definitions. The original 878-line Recovery
 contract in `target/system.md` describes a different scope and version.
@@ -143,10 +143,23 @@ succeeds on the same log whenever the sender publishes and the terminal
 system is regular. The exit retained for this lemma is private to the
 analysis. The verifier receives the usual proof.
 
+[Acceptance](../../verification/RankFree/Acceptance.lean) for a supplied
+true linear claim includes 18 nonce searches. Each costs at most one
+field guess. The 414 outer field exclusions plus those searches give
+`432/2^128 + h/2^256` for refusal. Adding the terminal charge gives
+`656/2^128 + h/2^256` for refusal or rejection, with no conditioning
+on publication.
+
+The [Recovery specialization](../../verification/RankFree/Recovery.lean)
+starts from a satisfying circuit witness and a covering placement. It
+uses the compiled bridge equation and separately samples the uniform
+mask multiplier. Counting zero as refusal raises the latter bound to
+`657/2^128 + h/2^256`. This experiment takes the inner tape and bridge
+scalars as inputs. It covers the outer call only.
+
 ## Remaining high-level proof
 
-Carry the field bounds through nonce search and the typed sender. Connect
-the independent field simulation to the shared oracle and compose with
+Connect the independent field simulation to the shared oracle and compose with
 the bridge. Carry outer extraction through the bridge to the original statement.
 Concrete hashing and Rust correspondence are outside this target.
 

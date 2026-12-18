@@ -451,6 +451,8 @@ def rsm4_reader():
     """Show the exact joint closure, keeping the two experiments separate."""
     roots = {
         "rsm4-knowledge": "Extraction in the typed oracle",
+        "rsm4-complete": "Honest acceptance in the typed oracle",
+        "rsm4-publish": "Publication in the typed oracle",
         "rsm4-privacy": "Simulation for one independent attempt",
         "rsm4-refusal": "Public scalar refusal",
         "rsm4-field": "Refusal or singular reconstruction",
@@ -478,9 +480,11 @@ the statements and their definitions recursively. Proof terms are outside
 this count. See the [proof guide](../docs/verification/rank-free.md).
 
 Extraction allows any public rule for choosing the basis from the first
-stamp. Simulation uses independent challenges and ideal indexed leaf
-hashing. The last two bounds cover field draws only. Full Fiat–Shamir
-simulation and honest acceptance remain open."""
+stamp. The honest sender uses its first 128 state bits for the basis.
+Acceptance and publication cover a supplied linear claim and include
+nonce searches. Simulation uses independent challenges and ideal indexed
+leaf hashing. The last two bounds cover field draws including the mask
+multiplier. Simulation on the shared typed oracle remains open."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 

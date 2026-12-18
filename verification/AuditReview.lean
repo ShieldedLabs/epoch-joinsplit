@@ -227,6 +227,8 @@ run_cmd do
   traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
   traceReview "rsm4-knowledge" ``Review.LinkShear.knowledge
+  traceReview "rsm4-complete" ``Review.LinkShear.Honest.completeness
+  traceReview "rsm4-publish" ``Review.LinkShear.Honest.refusal
   traceReview "rsm4-privacy" ``Review.LinkShear.privacy
   traceReview "rsm4-refusal" ``Review.LinkShear.refusal
   traceReview "rsm4-field" ``Review.LinkShear.fieldLoss
