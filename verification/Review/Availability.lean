@@ -20,7 +20,7 @@ local instance {n k : ℕ} : Nonempty (Weights F n k) := by
 
 variable {b : ℝ}
 
-private theorem oracle_le {A : Type} (p : Algo FiatShamir.Blake3.Answer A)
+theorem oracle_le {A : Type} (p : Algo FiatShamir.Blake3.Answer A)
     (h : History) (f : History → A → ℝ) (ok : ∀ r a, f r a ≤ b) :
     p.expect h f ≤ b := by
   induction p generalizing h with
@@ -65,17 +65,17 @@ private theorem link_le {s t : Schedule} [Nonempty (Sample s)] (nonneg : 0 ≤ b
     exact work_le nonneg _ _ _ (ok aux i f)
   exact nonneg
 
-private def denied (p : Outcome) := decide (¬ Allowed p)
-
-private theorem charges (o : Query.Sender) (z : Draws OOD.count) (w : Word)
-    (x : Security.Public) (id : Digest) (h : Online.Log) (bridge : Bridge) :
-    fieldGame o z w full x id h (fun p => .done (denied p)) bridge ≤ Tests.miss o.FullRank := by
-  have nn : 0 ≤ Tests.miss o.FullRank := by unfold Tests.miss; split <;> simp
-  unfold fieldGame watch publicWork
+/-- A bound depending only on the public position test holds through
+all outer work searches, including exhaustion and refusal. -/
+theorem watch_le (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
+    (x : Security.Public) (id : Digest) (h : Online.Log) (observe : Outcome → Algo Online.Oracle Bool)
+    (d : Concrete.View) (a : Tree 20) (mid : Tree 18) (e : Tree 17) (r : History)
+    (nn : 0 ≤ b)
+    (ok : ∀ p : Outcome, (Allowed p.2.stages ↔ o.FullRank) → ∀ l coin,
+      ((Post.run (observe p) coin l).expect r fun _ yes => if yes then 1 else 0) ≤ b) :
+    watch o c z full x id h observe d a mid e r ≤ b := by
+  unfold watch publicWork
   dsimp only
-  apply oracle_le; intro r₁ a
-  apply oracle_le; intro r₂ b
-  apply oracle_le; intro r₃ e
   apply work_le nn; intro u
   apply link_le nn; intro aux i f v
   apply link_le nn; intro aux' j g r
@@ -85,8 +85,24 @@ private theorem charges (o : Query.Sender) (z : Draws OOD.count) (w : Word)
   apply expect_le univ_nonempty; intro aux'' _
   apply search_le nn; intro k
   apply expect_le univ_nonempty; intro coin _
+  apply ok
+  exact allowed_iff _ _ _ _ _ _ _ _ _ _
+
+private def denied (p : Outcome) := decide (¬ Allowed p.2.stages)
+
+private theorem charges (o : Query.Sender) (z : Draws OOD.count) (w : Word)
+    (x : Security.Public) (id : Digest) (h : Online.Log) (bridge : Bridge) :
+    fieldGame o z w full x id h (fun p => .done (denied p)) bridge ≤ Tests.miss o.FullRank := by
+  have nn : 0 ≤ Tests.miss o.FullRank := by unfold Tests.miss; split <;> simp
+  unfold fieldGame
+  dsimp only
+  apply oracle_le; intro r₁ a
+  apply oracle_le; intro r₂ b
+  apply oracle_le; intro r₃ e
+  apply watch_le _ _ _ _ _ _ _ _ _ _ _ _ nn
+  intro p eq l coin
   simp only [Post.run,Algo.expect,denied,decide_eq_true_eq]
-  rw (config := {transparency := .default}) [allowed_iff]
+  rw [eq]
   by_cases ok : o.FullRank <;> simp [Tests.miss,ok]
 
 variable (w : Word) (x : Security.Public) (h : Online.Log) (bridge : Bridge)
@@ -101,7 +117,7 @@ private theorem rankLoss (id : Digest) :
   have law := publicLaw parent bridge w full x id h (fun p => .done (denied p))
   have eq (p : Outcome) (l : Online.Log) :
       rejected l (some p) = if denied p then 1 else 0 := by
-    by_cases ok : Allowed p <;> simp [denied,rejected,release,ok]
+    by_cases ok : Allowed p.2.stages <;> simp [denied,rejected,release,ok]
   simp only [eq,Algo.expect] at law ⊢
   rw [law]
   rw [Tests.positionLoss_eq]

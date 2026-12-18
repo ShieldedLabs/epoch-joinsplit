@@ -84,24 +84,31 @@ open Outer Binary Folding Privacy.RS.Concrete in
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance
 
+theorem maskedMean (parent : Privacy.Trees.Parent) :
+    (𝔼 v, 𝔼 α, masked x id I L w s t after v α) =
+      𝔼 k, 𝔼 y, 𝔼 z, 𝔼 m, trees x id [] I L (w + scatter m) s t (publish after)
+        ((controls parent k).sender y) z := by
+  unfold masked
+  conv_lhs =>
+    arg 2; ext v
+    rw [expect_comm]
+  rw [expect_comm]
+  simp only [fun m => disclose x id [] I L (w + scatter m) s t (publish after) parent]
+  rw [reorder]
+
+theorem publishCap (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) (α p) :
+    Reference.maxCalls (publish after α id (some p)) ≤ 2^63 := by
+  unfold publish
+  split
+  · apply cap
+  · simp [Reference.maxCalls]
+
 theorem pathBound (parent : Privacy.Trees.Parent)
     (valid : ∀ m, (s.claim I L).claim.holds (w + scatter m))
     (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) :
     |(𝔼 v, 𝔼 α, masked x id I L w s t after v α) - pathSim x id I L s t after parent| ≤
       1 / 2^128 + testLoss := by
-  have limit (α p) : Reference.maxCalls (publish after α id (some p)) ≤ 2^63 := by
-    unfold publish
-    split
-    · apply cap
-    · simp [Reference.maxCalls]
-  unfold masked pathSim
-  conv_lhs =>
-    arg 1; lhs
-    arg 2; ext v
-    rw [expect_comm]
-  rw [expect_comm]
-  simp only [fun m => disclose x id [] I L (w + scatter m) s t (publish after) parent]
-  rw [reorder,← independentLoss parent (s.claim I L)]
+  rw [maskedMean _ _ _ _ _ _ _ _ parent,pathSim,← independentLoss parent (s.claim I L)]
   unfold Fields.failure
   rw [← Fintype.expect_const (ι := Choices) (1 / (2:ℝ)^128),← expect_add_distrib]
   apply OuterProof.average
@@ -109,6 +116,6 @@ theorem pathBound (parent : Privacy.Trees.Parent)
   rw [← Fintype.expect_const (ι := Winners) (1 / (2:ℝ)^128),← expect_add_distrib]
   apply OuterProof.average
   intro y
-  exact pathPrivacy _ _ _ _ _ _ _ _ _ valid limit
+  exact pathPrivacy _ _ _ _ _ _ _ _ _ valid (publishCap id after cap)
 
 end Review.Prefix

@@ -18,12 +18,11 @@ attribute [local irreducible] Finset.expect
 def Shows {s : Schedule} (a : Commitment.Opening F s) (xs : Sample s) :=
   ∀ j, a.tree.opening 0 (xs j).val = some j
 
-def Allowed (p : Outcome) :=
-  let t := p.2.stages
+def Allowed (t : Stages) :=
   ∃ xs : Positions, Query.Sender.Eligible xs ∧ Shows t.open₁.opening xs.1 ∧
     Shows t.open₂.opening xs.2.1 ∧ Shows t.open₃ xs.2.2
 
-def release (out : Option Outcome) := out.filter fun p => decide (Allowed p)
+def release (out : Option Outcome) := out.filter fun p => decide (Allowed p.2.stages)
 
 private theorem location {n : ℕ} {J : Type} (t : Tree n) (pos : J → ℕ) (i k : ℕ) (j : J)
     (hit : (t.prune pos i).opening i k = some j) : pos j = k := by
@@ -60,8 +59,8 @@ private theorem shows_iff {s : Schedule} (t : Tree s.logN) (x y : Sample s) (sen
 variable (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
 
 theorem allowed_iff (a : Online.Stamp) (t : Tree S₁.logN) (b : Tree S₂.logN) (e : Tree S₃.logN)
-    (d : Concrete.View) (out : Output) (u : Links out) (x : Statement) :
-    Allowed (x,Fields.proof o c z a t b e d out u) ↔ o.FullRank := by
+    (d : Concrete.View) (out : Output) (u : Links out) :
+    Allowed (Fields.proof o c z a t b e d out u).stages ↔ o.FullRank := by
   simp only [Allowed,Fields.proof,Fields.opening,shows_iff]
   constructor
   · rintro ⟨⟨i,j,k⟩,ok,rfl,rfl,rfl⟩

@@ -64,7 +64,7 @@ private theorem replay (w : Word) (claim : Online.Stamp → Online.EntryPin → 
     (fun _ y => if y.isSome then 0 else 1)
   change (Check.need (release (some (s,p))) >>= fun y => verifier y.1 y.2).run.expect _ _ =
     rejected _ (some (s,p))
-  by_cases good : Allowed (s,p)
+  by_cases good : Allowed p.stages
   · simp only [rejected,release,Option.filter,good,decide_true,ite_true]
     exact eq
   simp only [rejected,release,Option.filter,good,decide_false,Bool.false_eq_true,ite_false]
