@@ -46,7 +46,7 @@ private theorem readStage (coins : Coins s) (k : Fin s.shape.depth)
 def message (i : Fin 13) (b : Bool) : Index :=
   if h : i.val < 4 then .inl (.inr (.inr ⟨⟨3-i.val,show 3-i.val < 4 by omega⟩,.inl b⟩))
   else if h₂ : i.val < 8 then .inr (.inl (.inr (.inr ⟨⟨7-i.val,show 7-i.val < 4 by omega⟩,.inl b⟩)))
-  else .inr (.inr (.inl (.inr (.inr ⟨⟨12-i.val,show 12-i.val < 5 by omega⟩,.inl b⟩))))
+  else .inr (.inr (.inr (.inl ⟨⟨12-i.val,show 12-i.val < 5 by omega⟩,.inl b⟩)))
 
 set_option maxHeartbeats 1200000 in
 private theorem readWire (p : Plan) (i : Fin 13) (m : Masks) (b : Bool) :

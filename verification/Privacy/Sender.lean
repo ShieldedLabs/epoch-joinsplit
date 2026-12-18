@@ -146,7 +146,7 @@ theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
 /-- Recover the announcement from the public claim and the three
 disclosures, starting at the terminal word and working backwards. -/
 theorem equationsFor (one : Outer.RS.Code S₁ F) (two : Outer.RS.Code S₂ F)
-    {z : Draws OOD.count} (reg : Regular (prepare (o.withCodes c one two) z))
+    {z : Draws OOD.count} (reg : FoldChecks (prepare (o.withCodes c one two) z))
     (nz : Draws.alpha z ≠ 0) : Equations (prepare (o.withCodes c one two) z) c := by
   refine ⟨reg,?_⟩
   intro v valid first second third terminal
@@ -178,7 +178,7 @@ theorem equationsFor (one : Outer.RS.Code S₁ F) (two : Outer.RS.Code S₂ F)
   exact map_zero (Running.run o.third p.third.fresh last 0 (Nat.zero_le _))
 
 theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan c z) c :=
-  o.equationsFor c Outer.RS.primary Outer.RS.secondary pass.regular pass.alpha
+  o.equationsFor c Outer.RS.primary Outer.RS.secondary pass.regular.folds pass.alpha
 
 end Sender
 end Ironwood.Privacy.RS.Query

@@ -2,7 +2,7 @@ import Privacy.Wire
 import Privacy.Endpoints
 
 /-! Reconstruct the public field view on a difference of two words.
-A transmitted zero at every coordinate must imply a zero full view. -/
+Zero in the chosen coordinates must imply zero in the whole view. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
 open Drift.Core DriftLab.Binary Concrete Ironwood.Coding
@@ -109,36 +109,42 @@ def Head (c : Coins S₃) : Prop :=
     (∀ j, eval (suffixPoint (c.anchors j) (Nat.zero_le _)) t = 0) →
     (∀ j, eval (c.fresh ⟨0,by decide⟩ j) t = 0) → t = 0
 
-private theorem terminal (p : Plan) (v : Word) (head : Head p.third)
-    (tail : ∀ j : Fin 96, p.terminal v Fin.elim0 ((index 7).symm ⟨32+j.val,by omega⟩) = 0)
-    (h : (disclose p.third p.last v).2 = 0) : p.terminal v = 0 := by
-  apply head _ tail (fun j => (AtStage.third (p := p)).projected h j 0 (Nat.zero_le _))
-  intro j
+private theorem finalRight (p : Plan) (v : Word) (endZero : p.terminal v = 0)
+    (nz : p.third.r ⟨0,by decide⟩ ≠ 0) (j : Fin 5)
+    (left : (((disclose p.third p.last v).2.2 ⟨0,by decide⟩).2.2 j).1 = 0) :
+    (((disclose p.third p.last v).2.2 ⟨0,by decide⟩).2.2 j).2 = 0 := by
   let i : Fin S₃.shape.depth := ⟨0,by decide⟩
-  have endpoints := congrFun (congrArg Prod.snd (congrArg Prod.snd
-      (congrFun (congrArg Prod.snd h) i))) j
   let t : Table F 7 1 := atDepth p.last p.third.r 1 (by decide) v
   let q : Point F 7 0 := p.third.fresh i j
-  have hl : eval q (side false t) = 0 := congrArg Prod.fst endpoints
-  have hr : eval q (side true t) = 0 := congrArg Prod.snd endpoints
-  change eval q (fold (p.third.r i) t) = 0
-  rw [eval_fold,hl,hr,mul_zero,mul_zero,add_zero]
+  change eval q (side false t) = 0 at left
+  have h : eval q (fold (p.third.r i) t) = 0 := by
+    change eval q (p.terminal v) = 0
+    rw [endZero]; simp [eval]
+  rw [eval_fold,left,mul_zero,zero_add] at h
+  exact (mul_eq_zero.mp h).resolve_left nz
 
-private theorem lastOpen (p : Plan) (v : Word) (reg : ∀ i, p.third.r i ≠ 1)
-    (endZero : p.terminal v = 0)
-    (h : ∀ i, readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))
-      (disclose p.third p.last v) i = 0) : disclose p.third p.last v = 0 := by
-  apply openLink p.third reg
+private theorem lastOpen (p : Plan) (v : Word) (reg : ∀ i, p.third.r i ≠ 0 ∧ p.third.r i ≠ 1)
+    (endZero : p.terminal v = 0) (h : ∀ i, finalRead (p.view v) i = 0) :
+    disclose p.third p.last v = 0 := by
+  apply openLink p.third (fun i => (reg i).2)
   rintro (⟨j,k⟩|i)
   · change Fin 32 at k
     refine Fin.cases (lastLink p v endZero j) (fun a => ?_) k
     exact h (.inl (j,a))
   · rcases i with j | ⟨j,b|k|w⟩
-    · exact h (.inr (.inl j))
-    · exact h (.inr (.inr ⟨j,.inl b⟩))
-    · exact h (.inr (.inr ⟨j,.inr (.inl k)⟩))
+    · exact (AtStage.third (p := p)).backwards (w := v) j
+        (fun k => h (.inr (.inl ⟨k,.inr (.inl j)⟩))) endZero
+    · exact h (.inr (.inl ⟨j,.inl b⟩))
+    · exact h (.inr (.inl ⟨j,.inr (.inl k)⟩))
     · rcases w with ⟨k,b⟩
-      exact h (.inr (.inr ⟨j,.inr (.inr (k,b))⟩))
+      cases b
+      · exact h (.inr (.inl ⟨j,.inr (.inr k)⟩))
+      · change Fin 5 at j
+        induction j using Fin.cases with
+        | zero =>
+          exact finalRight p v endZero (reg _).1 k
+            (h (.inr (.inl ⟨0,.inr (.inr k)⟩)))
+        | succ a => exact h (.inr (.inr (.inl ⟨a,k⟩)))
 
 theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
     (a : Equation.dot (side false q) (side false t) = 0)
@@ -158,30 +164,33 @@ theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
   change 0 = (z.message t).atPoint (Equation.dot q t) r at step
   simpa [Sum.Cubic.atPoint,low,high,top,nz,eq_comm] using step
 
-/-- The public checks on the fold challenges and the terminal system. -/
-structure Regular (p : Plan) : Prop where
-  head : Head p.third
+structure FoldChecks (p : Plan) : Prop where
   first : ∀ i, p.first.r i ≠ 0 ∧ p.first.r i ≠ 1
   second : ∀ i, p.second.r i ≠ 0 ∧ p.second.r i ≠ 1
   third : ∀ i, p.third.r i ≠ 0 ∧ p.third.r i ≠ 1
 
+/-- The legacy release test also checks terminal solvability. -/
+structure Regular (p : Plan) : Prop where
+  head : Head p.third
+  folds : FoldChecks p
+
 /-- The mask announcement is determined by the bridge, disclosures
 and terminal word. The sender proves this by reversing the folds. -/
-structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
+structure Equations (p : Plan) (c : Claim) : Prop extends FoldChecks p where
   announcement : ∀ v, c.lhs v = 0 →
     disclose p.first Plan.start v = 0 → disclose p.second p.middle v = 0 →
     disclose p.third p.last v = 0 → p.terminal v = 0 → Equation.dot (scatter p.weights) v = 0
 
-/-- Recover the terminal head and last opening from the wire. The first
-two stages transmit their folded readings directly. -/
+/-- The analysis coordinates determine the whole view, even if the actual
+wire loses rank. In particular the verifier may fail to recover the head. -/
 theorem Equations.replay {p : Plan} {c : Claim} (e : Equations p c)
     (v : Word) (eq : c.lhs v = 0) (h : p.wire v = 0) : p.view v = 0 := by
-  have last (j) : p.wire v (.inr (.inr j)) = 0 := congrFun h _
-  have fields (i : StageIndex S₃ 31) :
-      readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))
-        (disclose p.third p.last v) i = 0 := last (.inl i)
-  have t := terminal p v e.head (fun i => last (.inr i)) (messages _ _ fields)
-  have d := lastOpen p v (fun i => (e.third i).2) t fields
+  have last (j) : finalRead (p.view v) j = 0 := congrFun h (.inr (.inr j))
+  have t : p.terminal v = 0 := by
+    funext i j
+    rw [Subsingleton.elim i Fin.elim0,← (index 7).symm_apply_apply j]
+    exact last (.inr (.inr (.inr (index 7 j))))
+  have d := lastOpen p v e.third t last
   have b := openLink p.second (fun i => (e.second i).2) (disclose p.second p.middle v)
     (fun j => congrFun h (.inr (.inl j)))
   have a := openLink p.first (fun i => (e.first i).2) (disclose p.first Plan.start v)

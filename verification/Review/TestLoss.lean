@@ -36,8 +36,8 @@ private theorem pass (o : Query.Sender) (parent : Privacy.Trees.Parent) (c d : C
     Query.Sender.Pass {o with parent} d z := by
   let t := {o with parent}
   refine ⟨h.positions,projects h.middle ?_ ?_ ?_,projects h.last ?_ ?_ ?_,h.alpha,
-    ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.first ?_,
-      nontrivial h.regular.second ?_,nontrivial h.regular.third ?_⟩⟩
+    ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.folds.first ?_,
+      nontrivial h.regular.folds.second ?_,nontrivial h.regular.folds.third ?_⟩⟩
   all_goals try (simp only [Query.Sender.plan,Query.prepare,Query.Fold.install,
     Query.Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
   intro i j old

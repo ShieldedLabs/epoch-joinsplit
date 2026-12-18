@@ -31,6 +31,22 @@ that fails verification.
 
 ## What Lean checks
 
+Fix the public coins. For each of the 13 folds a
+[local change](../../verification/Privacy/Local.lean) varies the odd mask
+of a pair by v and the even one by `-rv/(1-r)`. This preserves the fold
+exit and every later input. The [backwards proof](../../verification/Privacy/Backwards.lean)
+shows each fold can realize its local targets outside the exceptional
+events. Equal outputs force equal terminal words, then equal targets
+from the last fold to the first. Counting gives surjectivity onto the
+chosen coordinates and 126 auxiliary coefficients.
+
+[Image containment](../../verification/Privacy/Query.lean) follows for
+the whole view. For each difference preserving the claim, match its
+chosen coordinates with masks and replay the rest. Setting the view
+to zero instead leaves three free field elements that move every
+unopened leaf. The prover never runs this construction.
+
+Folds five and nine also have to match the preceding stage's openings.
 Fix any three lists of distinct positions and the fold and mixing coins.
 After fixing a fold exit, the odd member of each mask pair determines
 the even member. Vary those odd members while keeping new openings fixed.
@@ -46,8 +62,8 @@ This argument covers consecutive positions too.
   Choosing a fixed scalar at setup needs a separate argument.
 * [Simulation](../../verification/RankFree/Privacy.lean) includes public
   refusal. For u prior and v subsequent leaf calls, the advantage is at
-  most `(u+v)/2^384 + 13·2^19/2^256 + 318/2^128`. The last term pays
-  for both links (94) and singular terminal reconstruction (224).
+  most `(u+v)/2^384 + 13·2^19/2^256 + 94/2^128`. The last term pays
+  for both links.
   The bound allows publication on exceptional draws.
 * [Field loss](../../verification/RankFree/Availability.lean) is at most
   `1340/2^128` for every basis scalar and sample pattern, averaging over
@@ -60,16 +76,31 @@ This argument covers consecutive positions too.
 | OOD coordinate equals one | 1,041 | 0 |
 | Carried point collides with a fold challenge | 48 | 0 |
 | Fold challenge equals zero or one | 26 | 0 |
-| Singular terminal system | 224 | 224 |
+| Singular terminal system | 224 | 0 |
 | Exceptional link scalar | 0 | 94 |
 
 The first four events give a [refusal bound](../../verification/RankFree/Availability.lean)
 of `1116/2^128`. Both experiments return the same refusal on these
 draws. Only [48 of the 248 probes](../../verification/Review/PointLoss.lean)
 come from a preceding fold. The terminal charge covers all singular
-draws, including any already counted among refusals. A published proof
-can fail verification and also fall outside the simulation argument.
+draws, including any already counted among refusals.
 The remaining leaf and local algebraic terms appear only in simulation.
+
+### Why terminal rejection costs no privacy
+
+The simulator has to match the image of valid differences. Some
+transmitted values can be dependent. In the proof we [choose 2,247
+coordinates](../../verification/Privacy/Wire.lean) that determine the
+full field view. Keep all 128 terminal values, including the 32 that the
+wire omits. In exchange, drop the 27 final-stage anchor answers and
+the right endpoint of each of the five last fresh evaluations.
+
+The [slopes](../../verification/Privacy/Endpoints.lean) recover the
+anchors by following them backwards from the terminal word. For the
+last five pairs, the terminal evaluation is `(1-r)L + rR`. We know L
+and r is nonzero, so we can [recover R](../../verification/Privacy/Replay.lean).
+These identities hold on every released tape, even when the 32 terminal
+equations are singular. This change affects only the privacy proof.
 
 Run `cd verification && lake --wfail build RankFree Review.System` to
 check both versions and the [axiom audit](../../verification/RankFree/Audit.lean).
