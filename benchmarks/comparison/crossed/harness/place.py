@@ -1,35 +1,25 @@
-from pathlib import Path
+"""Apply the placement port to a staged Hinoki crate."""
+
 import sys
+from pathlib import Path
 
-h = Path(sys.argv[1])
-p = h / "pinned/halo2_proofs/src/plonk/hinoki"
-b = p / "pcs/beep/mod.rs"
-s = b.read_text()
+from edits import Source
 
-
-def sub(a, b):
-    global s
-    assert a in s, a
-    s = s.replace(a, b)
-
-
-def cut(a, b, repl):
-    global s
-    i = s.index(a)
-    j = s.index(b, i)
-    s = s[:i] + repl + s[j:]
-
-
-sub("mod compact_mask;", "")
-sub("COMPACT_MASK_FLAGS", "PLACEMENT_FLAGS")
-sub("0b1100_0000", "0b1000_0000")
-sub("    pub(in crate::plonk::hinoki) mixer_seed: Hash,", "")
-sub(
+crate = Path(sys.argv[1])
+root = crate / "pinned/halo2_proofs/src/plonk/hinoki"
+source = Source(root / "pcs/beep/mod.rs")
+source.replace("mod compact_mask;", "")
+source.replace("COMPACT_MASK_FLAGS", "PLACEMENT_FLAGS", expected=2)
+source.replace("0b1100_0000", "0b1000_0000")
+source.replace("    pub(in crate::plonk::hinoki) mixer_seed: Hash,", "")
+source.replace(
     "transcript.absorb_slice(&self.mixer_seed);",
     'transcript.absorb_slice(b"Recovery placement v1");',
 )
-sub("data_words.checked_add(compact_mask::PAD_WORDS)?", "data_words.checked_add(2048)?")
-cut(
+source.replace(
+    "data_words.checked_add(compact_mask::PAD_WORDS)?", "data_words.checked_add(2048)?"
+)
+source.replace_until(
     "        let layout = policy.mask_layout();",
     "        Some(policy)",
     """        let slots = policy.placement();
@@ -42,11 +32,11 @@ cut(
         }
 """,
 )
-sub(
+source.replace(
     "let fixed = fields * size_of::<F>()",
     "let fixed = 16 + 8 + fields * size_of::<F>()",
 )
-cut(
+source.replace_until(
     "    fn mask_layout(",
     "    pub(super) fn initial_params",
     """    // Backward marking as in Recovery RSM2, using this opening's actual fold depths
@@ -99,7 +89,7 @@ cut(
 
 """,
 )
-cut(
+source.replace_until(
     "    pub(super) fn prepare_message(",
     "    pub(in crate::plonk::hinoki) fn frame",
     """    pub(super) fn prepare_message(&self, words:&[F])->Option<Vec<F>> {
@@ -109,31 +99,31 @@ cut(
 
 """,
 )
-sub(
+source.replace(
     ", seed: &Hash) {\n        challenger.absorb_slice(&root);",
     ") {\n        challenger.absorb_slice(&root);",
 )
-sub(
+source.replace(
     "challenger.absorb_slice(seed);",
     'challenger.absorb_slice(b"Recovery placement v1");',
 )
-sub("basis: &NovelBasis, seed: &Hash)", "basis: &NovelBasis)")
-sub(
+source.replace("basis: &NovelBasis, seed: &Hash)", "basis: &NovelBasis)")
+source.replace(
     "self.bind_policy(&mut challenger, root, seed);",
     "self.bind_policy(&mut challenger, root);",
 )
-sub("message: &[F], mixer_seed: Hash)", "message: &[F])")
-sub("new(self.packed_log), &mixer_seed", "new(self.packed_log)")
-sub("Binding { mixer_seed, values }", "Binding { values }")
-cut(
+source.replace("message: &[F], mixer_seed: Hash)", "message: &[F])")
+source.replace("new(self.packed_log), &mixer_seed", "new(self.packed_log)")
+source.replace("Binding { mixer_seed, values }", "Binding { values }")
+source.replace_until(
     "    weights = policy\n        .mask_layout()",
     "    let basis = NovelBasis",
     """    let slots=policy.placement();
     weights=policy.place(&weights,&slots,&vec![F::ZERO;slots.len()])?;
 """,
 )
-sub("root, &binding.mixer_seed);", "root);")
-sub(
+source.replace("root, &binding.mixer_seed);", "root);")
+source.replace(
     "let pins = policy.binding_weights(root, &basis, &binding.mixer_seed);",
     """// Fresh coefficients over reserved slots, followed by a mask evaluation
     // and a nonzero batching challenge. Both sides use the native nonce format.
@@ -149,23 +139,24 @@ sub(
     let target=target+alpha*mu;
     let pins = policy.binding_weights(root, &basis);""",
 )
-b.write_text(s)
-p1 = p / "pcs/mod.rs"
-s = p1.read_text()
-sub("    mixer_seed: Hash,", "")
-sub(
+source.write()
+
+source = Source(root / "pcs/mod.rs")
+source.replace("    mixer_seed: Hash,", "")
+source.replace(
     "let (message, mixer_seed) = policy.prepare_message",
     "let message = policy.prepare_message",
 )
-sub("            mixer_seed,", "")
-sub("&self.message, self.mixer_seed", "&self.message")
-p1.write_text(s)
-p1 = p / "proof/proof_encoding.rs"
-s = p1.read_text()
-sub("        bytes.extend_from_slice(&self.binding.mixer_seed);", "")
-sub("            mixer_seed: take(&mut bytes)?,", "")
-p1.write_text(s)
+source.replace("            mixer_seed,", "")
+source.replace("&self.message, self.mixer_seed", "&self.message")
+source.write()
 
-(h / "orchard/src/circuit_data/circuit_description_ironwood_recovery").write_bytes(
+source = Source(root / "proof/proof_encoding.rs")
+source.replace("        bytes.extend_from_slice(&self.binding.mixer_seed);", "")
+source.replace("            mixer_seed: take(&mut bytes)?,", "")
+source.write()
+
+
+(crate / "orchard/src/circuit_data/circuit_description_ironwood_recovery").write_bytes(
     bytes.fromhex("34fbdf000f5017bbe49c4b0018e629559e0a5372355fca2f0a51b3ee7dbd33f6")
 )
