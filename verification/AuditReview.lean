@@ -97,7 +97,16 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   let required := match root with
     | ``Review.Protocol.Recovery.loadSession =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.Complete,
-       ``Review.Protocol.Recovery.ZeroKnowledge, ``Review.Protocol.Recovery.Session]
+       ``Review.Protocol.Recovery.ZeroKnowledge, ``Review.Protocol.Recovery.Session, ``Review.CheckedCircuit,
+       ``Review.Protocol.Recovery.Session.HonestAcceptance,
+       ``Review.Protocol.Recovery.Session.WitnessKnowledge]
+    | ``Review.Protocol.Recovery.Session.HonestAcceptance =>
+      [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.sender,
+       ``Review.Protocol.Recovery.verify]
+    | ``Review.Protocol.Recovery.Session.WitnessKnowledge =>
+      [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.recovered,
+       ``Review.Protocol.Recovery.verify, ``Review.FailureBound, ``Ironwood.Security.Opens,
+       ``Review.CheckedCircuit.decode]
     | ``Review.Protocol.Recovery.load =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.verify, ``Review.check,
        ``Review.Cost, ``Review.FailureBound, ``Ironwood.Security.Opens]
@@ -131,8 +140,9 @@ run_cmd do
   traceReview "circuit" ``Review.loadCircuit
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession
-  -- The reader checks the union of these four traces against loadSession.
-  traceReview "instance" ``Review.Protocol.Recovery.Session
+  -- Trace each conclusion independently, then check the union against loadSession.
+  traceReview "r1cs-acceptance" ``Review.Protocol.Recovery.Session.HonestAcceptance
+  traceReview "r1cs-extraction" ``Review.Protocol.Recovery.Session.WitnessKnowledge
   traceReview "honest" ``Review.Protocol.Recovery.Complete
   traceReview "zk" ``Review.Protocol.Recovery.ZeroKnowledge
   traceReview "recovery" ``Review.Protocol.Recovery.load

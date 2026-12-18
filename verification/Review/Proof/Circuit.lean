@@ -139,13 +139,13 @@ theorem circuit_iff :
     obtain ⟨v, sat, _⟩ := circuit_complete x cert t valid
     exact ⟨v, sat⟩
 
-def loadCircuit : IO CheckedCircuit := do
+def checkedCircuit : CheckedCircuit (key cert.dimensions).r1cs where
+  decode := decode cert
+  sound := fun x w => circuit_sound x w cert
+  complete := fun x => circuit_complete x cert
+
+def loadCircuit : IO (Σ k, CheckedCircuit k) := do
   let ⟨_, cert⟩ ← checkedDimensions
-  return {
-    key := (key cert.dimensions).r1cs
-    decode := decode cert
-    sound := fun x w => circuit_sound x w cert
-    complete := fun x => circuit_complete x cert
-  }
+  return ⟨_, checkedCircuit cert⟩
 
 end Review

@@ -54,16 +54,23 @@ Rust and concrete hashing.
 
 ## Review the proofs in Lean
 
-Start with [AuditContract.lean](verification/AuditContract.lean) for the full
-proof system. It checks the circuit, the [inner reduction](verification/Boundary/InnerSoundness.lean),
-the [outer argument](verification/Ironwood/Outer/ReedSolomon.lean), the
-[composed protocol](verification/Review/Protocol/Load.lean) and the
-[ideal compression result](verification/AuditCompression.lean).
+Start with two Lean files. Both use the same binary R1CS and public bytes.
 
-For circuit correctness alone, [Circuit.lean](verification/Review/Circuit.lean)
-puts the generic R1CS, the JoinSplit predicate and the witness bridge together.
-[The proof](verification/Review/Proof/Circuit.lean) constructs the checked key
-and decoder. The [source map](lean/README.md) links to each implementation.
+1. [Circuit.lean](verification/Review/Circuit.lean) defines satisfaction, expands
+   the JoinSplit specification and states the two directions of the witness
+   bridge. [The proof](verification/Review/Proof/Circuit.lean) constructs the
+   key and decoder.
+2. [ProofSystem.lean](verification/Review/ProofSystem.lean) takes a satisfying
+   witness through the prover and verifier. In the reverse direction, it
+   bounds the chance of accepting without recovering a satisfying witness
+   that decodes to a valid transfer. The file ends with the checked session
+   and its typed random oracle guarantees.
+
+[AuditContract.lean](verification/AuditContract.lean) checks both files and
+links the [inner reduction](verification/Boundary/InnerSoundness.lean),
+[outer argument](verification/Ironwood/Outer/ReedSolomon.lean),
+[composed verifier](verification/Review/Verifier.lean) and
+[ideal compression result](verification/AuditCompression.lean).
 
 Run `./check proofs` to check the statements and audit their axioms.
 The [verification guide](verification/README.md) also covers the translated

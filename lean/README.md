@@ -5,9 +5,10 @@ correctness proofs and security definitions. The [verification package](../verif
 builds on it to prove properties of the inner and outer arguments and the
 composed protocol.
 
-Open [AuditContract.lean](../verification/AuditContract.lean) for the proof
-system or [Circuit.lean](../verification/Review/Circuit.lean) for the circuit
-alone. Both files are checked by Lean.
+Read [Circuit.lean](../verification/Review/Circuit.lean) for the R1CS and
+specification, then [ProofSystem.lean](../verification/Review/ProofSystem.lean)
+for proving and extracting a witness to that R1CS. [AuditContract.lean](../verification/AuditContract.lean)
+checks both and the component theorems.
 
 | Question | Lean source |
 | --- | --- |
@@ -16,7 +17,7 @@ alone. Both files are checked by Lean.
 | What does the inner argument reduce to? | [Inner verifier](../verification/Review/Inner.lean), [inner theorem](../verification/Boundary/InnerSoundness.lean) |
 | How does the inner equation become the outer claim? | [Bridge](../verification/Boundary/Reference.lean), [combined equation and verifier](../verification/Review/Verifier.lean) |
 | How are the three outer stages checked? | [Folding and terminal check](../verification/Boundary/VerifyOuter.lean), [Reed–Solomon knowledge](../verification/Ironwood/Outer/ReedSolomon.lean) |
-| What does the composed proof system guarantee? | [Typed oracle session](../verification/Review/Protocol/Load.lean), [extraction](../verification/Review/Protocol/Extract.lean), [acceptance](../verification/Review/Protocol/Complete.lean), [privacy](../verification/Review/Protocol/ZeroKnowledge.lean) |
+| What does the composed proof system guarantee? | [Typed oracle session](../verification/Review/ProofSystem.lean), [extraction](../verification/Review/Protocol/Extract.lean), [acceptance](../verification/Review/Protocol/Complete.lean), [privacy](../verification/Review/Protocol/ZeroKnowledge.lean) |
 | How far does the result extend to proof bytes and Rust? | [Ideal compression](../verification/AuditCompression.lean), [translated verifier](../verification/Rust/Prepared.lean) |
 
 Run `./check proofs` from the repository root for the Lean builds and audits.

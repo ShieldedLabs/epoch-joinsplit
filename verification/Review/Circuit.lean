@@ -45,8 +45,7 @@ def publicInput (x : Public) (j : Fin (64 + 200 * 8)) : Bool :=
     let i := j.val - 64
     (x[i / 8]'(by omega)).toBitVec.getLsbD (i % 8)
 
-structure CheckedCircuit where
-  key : R1CS (64 + 200 * 8)
+structure CheckedCircuit (key : R1CS (64 + 200 * 8)) where
   decode : key.Witness → Transfer
   -- Every satisfying witness opens the same public statement.
   sound : ∀ x w, key.Satisfies (publicInput x) w → Opens x (decode w)

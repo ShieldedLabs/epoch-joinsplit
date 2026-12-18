@@ -178,7 +178,8 @@ def review_sections(reader):
         raise ValueError("The extractor no longer reaches the Orchard tables")
     return {
         "Knowledge soundness": recovery - arrays,
-        "Honest acceptance": spans("honest") | spans("instance"),
+        "Honest acceptance": spans("honest"),
+        "R1CS witnesses": (spans("r1cs-acceptance") | spans("r1cs-extraction")) - arrays,
         "Zero knowledge": spans("zk"),
         "Orchard parameters": arrays,
     }
@@ -240,7 +241,7 @@ The bridge assumes successful loading and makes no claim about a wire proof or c
         }
     elif reader == "guarantees":
         if seen != spans("session"):
-            raise ValueError("The three chapters must cover exactly the checked session")
+            raise ValueError("The chapters must cover exactly the checked session")
         extra = chapters["Zero knowledge"]
         boundary = {"Review.Protocol.Recovery.ZeroKnowledge", "Review.Protocol.Recovery.realView",
                     "Review.Prefix.Rank.Sampler", "Review.Prefix.Rank.Sampler.run",
@@ -268,7 +269,11 @@ opening relation. Its Orchard tables are in the appendix.
 """ + statement("recovery"),
             "Honest acceptance": """Check the covering placement and the satisfying witness, then follow the
 sender into the same verifier. The first bound covers refusal. The second
-also covers rejection. This chapter includes the checked session data.""",
+also covers rejection.""",
+            "R1CS witnesses": """The checked placement fixes the sender and verifier for this session.
+Follow the same binary R1CS from honest witness values to acceptance and from
+the verifier’s result and oracle history back to a satisfying assignment.
+The extraction cost bound in the first chapter applies to the transfer payload.""",
             "Zero knowledge": f"""**{count(extra):,} additional lines** complete the review. On its own this guarantee
 reaches {count(sections["Zero knowledge"]):,} lines, including
 {drift_lines(sections["Zero knowledge"]):,} from Drift.

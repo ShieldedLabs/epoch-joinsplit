@@ -44,12 +44,15 @@ are outside the circuit theorem.
 
 ## Recovery
 
-On successful loading, [`loadSession`](verification/Review/Protocol/Load.lean)
+On successful loading, [`loadSession`](verification/Review/ProofSystem.lean)
 gives three guarantees for one checked circuit and key in the typed
 random oracle model.
 
 - **Extraction.** Acceptance without extracting a valid opening costs at
   most `q / 2^128 + 4q(q + 1) / 2^256` for q total prover and verifier calls.
+  `WitnessKnowledge` gives the same probability bound for recovering the full
+  R1CS assignment and decoding a valid transfer for the submitted bytes.
+  The extraction cost bound applies only to the transfer payload.
 - **Honest acceptance.** For a satisfying witness and a covering placement,
   refusal or rejection costs at most `690 / 2^128 + h / 2^256` per attempt
   with h prior typed queries.

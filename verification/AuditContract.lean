@@ -1,6 +1,5 @@
 import Checks
-import Review.Proof.Circuit
-import Review.Protocol.Load
+import Review.ProofSystem
 import Boundary.InnerSoundness
 import Ironwood.Outer.ReedSolomon
 import Boundary.Compression.Implementation
@@ -13,15 +12,15 @@ The same key and decoder must work in both directions. -/
 #print Review.R1CS.Satisfies
 #check Review.opens_iff
 #check Review.loadCircuit
-example : IO Review.CheckedCircuit := Review.loadCircuit
+example : IO (Σ k, Review.CheckedCircuit k) := Review.loadCircuit
 #print Review.CheckedCircuit
-example (c : Review.CheckedCircuit) :
-    ∀ x w, c.key.Satisfies (Review.publicInput x) w → Ironwood.Security.Opens x (c.decode w) :=
+example {k} (c : Review.CheckedCircuit k) :
+    ∀ x w, k.Satisfies (Review.publicInput x) w → Ironwood.Security.Opens x (c.decode w) :=
   c.sound
 
-example (c : Review.CheckedCircuit) :
+example {k} (c : Review.CheckedCircuit k) :
     ∀ x t, Ironwood.Security.Opens x t →
-      ∃ w, c.key.Satisfies (Review.publicInput x) w ∧ c.decode w = t :=
+      ∃ w, k.Satisfies (Review.publicInput x) w ∧ c.decode w = t :=
   c.complete
 
 /-! ## 2. Inner reduction
@@ -35,11 +34,21 @@ This component accounts for the folds and the terminal opening. -/
 #check Ironwood.Outer.RS.knowledge
 
 /-! ## 4. Composed protocol in the typed random oracle model
-The verifier binds the inner equation to the outer opening. The three
-guarantees share one checked circuit. -/
+Review/ProofSystem.lean gives the prover, verifier, extractor and session
+guarantees for the R1CS from part 1. The verifier binds the inner equation
+to the outer opening. -/
 #print Ironwood.Boundary.Reference.bridge
 #print Review.equation
 #print Review.check
+#print Review.Protocol.Recovery.Session
+#print Review.Protocol.Recovery.Session.r1cs
+#print Review.Protocol.Recovery.Session.prove
+#print Review.Protocol.Recovery.Session.verify
+#print Review.Protocol.Recovery.Session.extract
+#print Review.Protocol.Recovery.Session.HonestAcceptance
+#print Review.Protocol.Recovery.Session.WitnessKnowledge
+#print Review.FailureBound
+#print Ironwood.Composition.ceiling
 #check Review.Protocol.Recovery.loadSession
 #print Review.Protocol.Recovery.Knowledge
 #print Review.Protocol.Recovery.Complete
@@ -52,5 +61,6 @@ translated verifier separately with its circuit pairing assumptions. -/
 
 run_cmd auditAxioms [``Review.opens_iff, ``Review.Key.r1cs_iff, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.loadCircuit, ``Ironwood.Boundary.RecoveryInner.sound,
+  ``Review.Protocol.Recovery.Session.honestAcceptance, ``Review.Protocol.Recovery.Session.witnessKnowledge,
   ``Ironwood.Outer.RS.knowledge, ``Review.Protocol.Recovery.loadSession,
   ``Ironwood.Boundary.Compression.knowledge]

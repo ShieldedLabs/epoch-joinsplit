@@ -3,8 +3,9 @@
 Lean proves [extraction](#recovery-extraction), [honest acceptance](#full-recovery-on-one-typed-log)
 and [statistical zero knowledge](#statistical-zero-knowledge) for one Recovery
 system in the typed random oracle model. Start with the
-[loader](../../verification/Review/Protocol/Load.lean) to see the three statements
-on the same checked circuit and key.
+[proof system](../../verification/Review/ProofSystem.lean) to see the shared
+R1CS, the prover, the verifier and the extractor. The final declaration
+loads one checked session with all three guarantees.
 
 Run `./check security` and open `target/guarantees.md` or the
 [standalone reader](../../verification/README.md#recovery). Read through
@@ -169,7 +170,7 @@ scalars as inputs. It covers the outer call only.
 
 ## Full Recovery on one typed log
 
-[Recovery.loadSession](../../verification/Review/Protocol/Load.lean) binds
+[Recovery.loadSession](../../verification/Review/ProofSystem.lean) binds
 extraction, [honest acceptance](../../verification/Review/Protocol/Complete.lean)
 and [zero knowledge](../../verification/Review/Protocol/ZeroKnowledge.lean)
 to the same checked circuit and key. It also returns a placement and

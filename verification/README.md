@@ -16,6 +16,17 @@ for the full transaction relation. [The proof](Review/Proof/Circuit.lean)
 constructs the checked circuit and decoder. Run `./check review` to check the
 concrete artifacts and parameters.
 
+## Proof system
+
+[ProofSystem.lean](Review/ProofSystem.lean) fixes one key, decoder and placement.
+Read `HonestAcceptance` to follow a satisfying assignment through the sender
+and the [composed verifier](Review/Verifier.lean). Read `WitnessKnowledge`
+to follow an accepted proof and the oracle history back to an assignment
+and a transfer for the same public bytes. [FailureBound](Review/Knowledge.lean)
+defines the event whose probability Lean bounds. The final declaration,
+`loadSession`, returns these guarantees together with the cost bound for
+transfer extraction, honest completeness and statistical zero knowledge.
+
 ## Optional offline readers
 
 Start with the [security boundary](../SECURITY.md). For a Markdown reader,
@@ -42,15 +53,15 @@ between the definitions. You can read it offline.
 The [proof guide](../docs/verification/knowledge.md) explains the models,
 the numerical bounds and the scope of each guarantee.
 
-Start at [`loadSession`](Review/Protocol/Load.lean). Read **Knowledge soundness**,
-**Honest acceptance** and **Zero knowledge** in order. Shared definitions
+Start at [`loadSession`](Review/ProofSystem.lean). Read **Knowledge soundness**,
+**Honest acceptance**, **R1CS witnesses** and **Zero knowledge** in order. Shared definitions
 appear once. The overview separates each chapter's total from the lines it
 adds. The appendix collects the Orchard arrays for `./check parameters`.
 
-If you have already reviewed extraction and acceptance, the last guarantee
+After the R1CS chapter, the last guarantee
 adds just [the game and real experiment](Review/Protocol/ZeroKnowledge.lean)
 and [the sampler interface](Review/Observation.lean). [AuditReview](AuditReview.lean)
-traces the three guarantees independently. The [reader generator](../tools/knowledge.py)
+traces each statement independently. The [reader generator](../tools/knowledge.py)
 checks their combined coverage and flags changes in the definitions added by
 zero knowledge.
 
@@ -61,9 +72,9 @@ cover the outer experiments and the intermediate sender comparison.
 | --- | --- |
 | Which columns change and how are they decoded? | [Basis](Review/Protocol/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
 | Do the tap indices match the privacy argument? | [LinkShear](Review/Protocol/LinkShear.lean) |
-| Where does the verifier use the new encoders? | [Extract](Review/Protocol/Extract.lean), [shared verifier](Review/Verifier.lean) |
+| Where does the verifier use the encoders? | [Extract](Review/Protocol/Extract.lean), [shared verifier](Review/Verifier.lean) |
 | How does the sender move from the bridge to the folds? | [Entry, inner proof and bridge](Review/Sender/Attempt.lean), [Outer stages](Review/Protocol/Session.lean) |
-| Where are the three guarantees tied to the same checked circuit? | [Load](Review/Protocol/Load.lean), [Complete](Review/Protocol/Complete.lean), [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean) |
+| Where are the three guarantees tied to the same checked circuit? | [Proof system](Review/ProofSystem.lean), [Complete](Review/Protocol/Complete.lean), [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean) |
 | What changes when the observer sees a refusal? | [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean), [Observation](Review/Observation.lean) |
 | How is the witness removed? | [Inner proof and bridge](Review/Protocol/Prefix.lean), [public replay](Review/Protocol/Simulation/Playback.lean), [masked word](Review/Protocol/Simulation/Comparison.lean) |
 | How does the simulator preserve prior answers and handle refusal? | [Sampler](Review/Protocol/Simulation/Sampler.lean), [Normalize](Review/Protocol/Simulation/Normalize.lean) |

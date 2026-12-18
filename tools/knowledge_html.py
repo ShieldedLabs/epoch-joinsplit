@@ -80,8 +80,9 @@ mark();
 
 
 RECOVERY_ROUTES = {
-    "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
+    "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "Payload.unpack", "Opens"],
     "Honest acceptance": ["Recovery.Complete", "Recovery.sender", "Recovery.verify"],
+    "R1CS witnesses": ["Session.HonestAcceptance", "Session.WitnessKnowledge", "R1CS.Satisfies"],
     "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler",
                        "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["Algo.expect", "Log.lookup", "maxCalls"],

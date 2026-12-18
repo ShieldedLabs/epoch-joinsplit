@@ -9,7 +9,7 @@ The root package can build with no Drift checkout.
 ## Reading the statement
 
 Run `./check security`. The [Recovery reader](knowledge.md) follows the result of
-[`Recovery.loadSession`](../../verification/Review/Protocol/Load.lean). It checks
+[`Recovery.loadSession`](../../verification/Review/ProofSystem.lean). It checks
 that the three guarantees and checked session data together reach exactly
 the definitions in that result. A separate reader covers the component experiments.
 | Review question | Drift modules |
