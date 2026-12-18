@@ -16,7 +16,7 @@ ROUTES = {
     "Oracle": ["family", "Question.shape", "Masked", "verifierKey", "draw", "Algo.prob",
                "Algo.expect", "maxCalls"],
     "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
-    "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "transpose",
+    "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "BinaryR1CS.rhs", "transpose",
               "Review.start", "switches", "Frobenius.advance"],
     "Outer": ["folds", "foldVerifier", "Folding.advance", "Boundary.link", "Boundary.encode", "carry", "close", "solve"],
     "Openings": ["authenticate", "root", "leaf"],

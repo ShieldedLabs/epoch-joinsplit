@@ -1,6 +1,6 @@
 import Lean
 import Review.System
-import Review.Fresh
+import Review.Outer.Fresh
 
 open Lean
 open scoped Classical
