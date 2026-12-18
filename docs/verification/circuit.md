@@ -41,8 +41,10 @@ preserves the previous batches at their checked invocation addresses.
 For each input, the [recipient proof](../../lean/Proofs/Curve/VariableBase/Recipient.lean)
 checks all 765 bits of the base point and selected viewing key sent to the
 variable-base multiplier, and all 510 bits of the diversified key returned
-to the input frame. The fixed-base return pins and the eight final
-blinding additions still need connections.
+to the input frame. The [fixed-base return proof](../../lean/Proofs/Curve/FixedBase/Returns.lean)
+connects all 510 result bits of each multiplication to the caller. It covers
+one authorization point, two viewing-key blinders, four note blinders and
+two nullifier products. The eight final blinding additions remain open.
 
 The five Sinsemilla chains read the key and note messages from that same
 assignment and agree with all 510 result bits per caller. The

@@ -39,5 +39,7 @@ run_cmd auditAxioms [
   ``Batch.sound,
   ``Built.wiring,
   ``Batch.place,
+  ``FixedLookup.Caller.correct,
+  ``FixedLookup.Caller.place,
   ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]

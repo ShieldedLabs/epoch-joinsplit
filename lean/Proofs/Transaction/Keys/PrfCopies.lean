@@ -31,16 +31,6 @@ private theorem Values.reducedBit {l s t w} (v : Values l s t w) (j : Fin 4) (k 
   · exact v 7 k.val k.isLt
   · exact v 9 k.val k.isLt
 
-private theorem natWord {w start x} (limit : x<2^255) (read : ∀ k : Fin 255, w (start+k.val)=x.testBit k.val) :
-    natAt w start=x := by
-  apply Nat.eq_of_testBit_eq;intro k
-  rw [natAt,BitVec.testBit_toNat]
-  by_cases lo : k<255
-  · rw [Canonical.value,decode_bit _ _ lo]
-    simpa [consecutive,parity] using read ⟨k,lo⟩
-  · rw [BitVec.getLsbD_of_ge _ _ (by omega),Nat.testBit_lt_two_pow]
-    exact limit.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
-
 attribute [local irreducible] Orchard.parameters keys expandSeed
 set_option maxRecDepth 8192
 
@@ -50,12 +40,12 @@ theorem Values.hashOperands {l s t w} (v : Values l s t w) :
     natAt w 1024 = k.authorizationPoint.extract.val ∧ natAt w 2561 = k.nk.val := by
   let k := keys Orchard.parameters t.spendingKey
   have auth : natAt w 1024=k.authorizationPoint.extract.val := by
-    apply natWord (k.authorizationPoint.extract.isLt.trans (by decide))
+    apply NoteParent.natWord (k.authorizationPoint.extract.isLt.trans (by decide))
     intro i
     have q := v 3 i.val (by change i.val<510;omega)
     exact q.trans (akBit _ i)
   have nk : natAt w 2561=k.nk.val := by
-    apply natWord (k.nk.isLt.trans (by decide));intro i
+    apply NoteParent.natWord (k.nk.isLt.trans (by decide));intro i
     have q := v.reducedBit 1 i
     unfold k keys
     exact q
@@ -74,7 +64,7 @@ theorem Values.record {C : ChipCircuit} {key l s t} {W : Witness C.numWords} (v 
     exact v 0 i (by exact hi)
   obtain ⟨auth,nk⟩ := v.hashOperands
   have external : natAt w 3329=ext.val := by
-    apply natWord (ext.isLt.trans (by decide));intro i
+    apply NoteParent.natWord (ext.isLt.trans (by decide));intro i
     have q := v.reducedBit 2 i
     exact q
   change (PrfExport.seedBytes recd W).toArray ++ #[recd.tag] ++ (PrfExport.dataBytes recd W).toArray=_

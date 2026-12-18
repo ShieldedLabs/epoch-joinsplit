@@ -3,15 +3,15 @@ import Proofs.Transaction.Notes.PrfCopies
 namespace Ironwood.R1CS.Circuit.JoinSplit.NoteParent
 open HashBased RecoveryJoinSplit TransferPrf RecoveryBlake2 PackedAdder PoseidonProof
 
-private theorem natAtOfBits {w : Nat → Bool} {a : Nat} (b : Base)
-    (bits : ∀ k : Fin 255, w (a+k.val)=b.val.testBit k.val) : natAt w a=b.val := by
-  apply Nat.eq_of_testBit_eq
-  intro k
-  by_cases small : k<255
-  · rw [natAt,Canonical.value,BitVec.testBit_toNat,decode_bit _ _ small]
-    simpa [consecutive,parity] using bits ⟨k,small⟩
-  · rw [natAt,BitVec.testBit_toNat,BitVec.getLsbD_of_ge _ _ (by omega),Nat.testBit_lt_two_pow]
-    exact b.isLt.trans_le (le_trans (by decide : baseModulus≤2^255) (Nat.pow_le_pow_right (by decide) (by omega)))
+theorem natWord {w start x} (limit : x<2^255) (read : ∀ k : Fin 255, w (start+k.val)=x.testBit k.val) :
+    natAt w start=x := by
+  apply Nat.eq_of_testBit_eq;intro k
+  rw [natAt,BitVec.testBit_toNat]
+  by_cases lo : k<255
+  · rw [Canonical.value,decode_bit _ _ lo]
+    simpa [consecutive,parity] using read ⟨k,lo⟩
+  · rw [BitVec.getLsbD_of_ge _ _ (by omega),Nat.testBit_lt_two_pow]
+    exact limit.trans_le (Nat.pow_le_pow_right (by decide) (by omega))
 
 attribute [local irreducible] noteOperands openNote Orchard.parameters keys expandSeed
 
@@ -29,9 +29,9 @@ theorem Values.hashOperands {cm s t j w} (v : Values cm s t j w) :
     apply Path.bytesEq;intro k hk
     rw [NoteInput.payload,Path.readBit _ _ _ _ hk]
     exact v 0 k (by exact hk)
-  have r : natAt w 577=rho.val := natAtOfBits rho (fun k => v 1 k.val k.isLt)
+  have r : natAt w 577=rho.val := natWord (rho.isLt.trans (by decide)) (fun k => v 1 k.val k.isLt)
   have ps : natAt w 1601=psi.val := by
-    apply natAtOfBits psi
+    apply natWord (psi.isLt.trans (by decide))
     intro k
     have val := v 4 k.val k.isLt
     change w (1601+k.val)=(reduced (material s t (.psi j)) (.psi j)).testBit k.val at val

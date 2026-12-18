@@ -131,7 +131,11 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
         then some (PLift.up ok) else none)
       | throw (IO.userError "overlapping transaction, hash, curve or permutation invocations")
     let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
-    return ⟨⟨⟨plan,wiring,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+    let some returns := (if h : ∀ i, (plan.fixedCaller i).Checked (children.fixed.scalars.use i)
+        then some (PLift.up h) else none)
+      | throw (IO.userError "incorrect fixed-base caller, scalar or result connections")
+    IO.println "Checked the 510 return bits of each of the nine fixed-base products."
+    return ⟨⟨⟨plan,wiring,returns.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
