@@ -109,7 +109,8 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-OUTER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete")
+PROVER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete")
+OUTER = (*PROVER, "outer-observer")
 
 
 def signatures(roots):
@@ -182,7 +183,7 @@ def sections(reader, roots):
     order_by_chapter = CHAPTERS
     if reader == "outer":
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
-                                Freshness="Review.Fresh",
+                                Freshness="Review.Observer Review.Fresh",
                                 Prover="""Review.Prove Review.First Review.Trial Review.Commit
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
     groups = {key: defaultdict(set) for key in order_by_chapter}
@@ -225,8 +226,10 @@ def render():
     review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
     outer_blocks, outer_sizes = sections("outer", OUTER)
     with_replay = count(extraction | privacy | spans("outer-replay"))
-    with_prover = count(set().union(*(spans(root) for root in OUTER)))
-    if sum(outer_sizes.values()) != with_prover:
+    prover = set().union(*(spans(root) for root in PROVER))
+    with_prover = count(prover)
+    with_observer = count(prover | spans("outer-observer"))
+    if sum(outer_sizes.values()) != with_observer:
         raise ValueError("Outer reader does not match the union of the theorem statements")
     intro = (ROOT / "review/Outer.md").read_text().replace("](Knowledge.md)", "](knowledge.md)")
     for root in OUTER:
@@ -241,6 +244,7 @@ def render():
 """
     extra = f"| Including replay of the standalone outer prover | {with_replay:,} |\n"
     extra += f"| Including challenge replacement and completeness | {with_prover:,} |\n"
+    extra += f"| Including the adaptive observer comparison | {with_observer:,} |\n"
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
@@ -264,6 +268,8 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
+    if with_observer > 1474:
+        raise ValueError("Outer observer review budget exceeded. See target/outer.md.")
     if with_prover > 1466 or with_replay > 1451:
         raise ValueError("Standalone outer prover review budget exceeded. See target/outer.md.")
     if core >= 500 or review >= 900 or outer > 1283 or full > 2585:

@@ -156,6 +156,11 @@ private theorem proveLoss (x : Security.Public) (h : Online.Log) (d : Digest) :
   exact rawLoss _ _ _ fun _ _ => sendLoss ids enough w claim _ _ _
 
 omit enough in
+theorem independentRefusal (x : Security.Public) (h : Online.Log) (d : Digest) :
+    independent (prove full w claim x d).run h refused ≤ 255 / 2^128 := by
+  simpa only [unitLoss,mul_one_div] using proveLoss full fullEnough w claim x h d
+
+omit enough in
 /-- The bound holds even when the public claim is false. It measures
 the sender returning none, before asking whether the verifier accepts. -/
 theorem refusal (x : Security.Public) (h : Online.Log) :
@@ -165,8 +170,7 @@ theorem refusal (x : Security.Public) (h : Online.Log) :
     intro _ _ y
     cases y <;> simp [refused])
   have avg := expect_le (univ_nonempty (α := Digest))
-    (fun d _ => proveLoss full fullEnough w claim x h d)
-  unfold unitLoss at avg
+    (fun d _ => independentRefusal w claim x h d)
   linarith only [avg, (abs_le.mp diff).2]
 
 omit enough in

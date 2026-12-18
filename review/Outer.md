@@ -74,6 +74,17 @@ queries cost the challenge replacement term once for the entire attempt.
 
 <!-- outer-complete -->
 
+**Adaptive observation.** The observer can query the shared oracle, retain
+state, see the public trial identifier and the result, then query again.
+It sees the statement and proof on release and learns of a refusal even
+when no proof appears. Its inputs exclude the private log and the sender’s
+random mask. In the comparison experiment only the sender’s structured
+queries use independent draws. Count a positive observation only on release,
+without conditioning on release. The difference costs at most 255 / 2¹²⁸
+plus the maximum number of prior calls divided by 2²⁵⁶.
+
+<!-- outer-observer -->
+
 **Remaining gap.** The standalone sender still uses the witness in both
 challenge experiments. The privacy theorem uses indexed whole-leaf hashing,
 a public parent function and public release tests. A Fiat–Shamir simulator

@@ -14,7 +14,7 @@ set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000
 set_option maxHeartbeats 700000
 
-private theorem average {I : Type} [Fintype I] (f g b : I → ℝ)
+theorem average {I : Type} [Fintype I] (f g b : I → ℝ)
     (point : ∀ i, |f i - g i| ≤ b i) :
     |(𝔼 i, f i) - (𝔼 i, g i)| ≤ 𝔼 i, b i := by
   rw [abs_sub_le_iff,← Finset.expect_sub_distrib,← Finset.expect_sub_distrib]
@@ -83,7 +83,7 @@ private theorem inRange {I : Type} [Fintype I] [Nonempty I] (f : I → ℝ)
   ⟨Finset.expect_nonneg fun i _ => (ok i).1,
    Finset.expect_le Finset.univ_nonempty fun i _ => (ok i).2⟩
 
-private theorem boundedDraws (p : Algo Online.Oracle A) (l : Online.Log)
+theorem boundedDraws (p : Algo Online.Oracle A) (l : Online.Log)
     (pay : Online.Log → A → ℝ) (bound : ∀ l y, pay l y ∈ Set.Icc 0 1) :
     p.expect l pay ∈ Set.Icc 0 1 ∧ independent p l pay ∈ Set.Icc 0 1 := by
   induction p generalizing l with
