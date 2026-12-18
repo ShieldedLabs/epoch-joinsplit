@@ -1,6 +1,6 @@
 import Review.Sender.BridgeTape
-import Review.Simulation.RecoveryHybrid
-import Review.Challenges.JointPrivacy
+import Review.Simulation.PrefixMove
+import Review.Challenges.RecoveryDraw
 
 /-! Fix the public prefix before averaging the outer mask. The only
 remaining dependence of the bridge proof and trial log on that mask is
@@ -73,6 +73,12 @@ theorem valid {C : R1CS.ChipCircuit} (kernel : Certified C) (x : Security.Public
 def paths (pay : Path → Masks → F → Batching.Tape → ℝ) :=
   𝔼 y : Seeds, released (InnerSender.simulate I y.1) fun l v =>
     Batching.samples Batching.nonces fun u ad => pay ⟨y,l,v.1,v.2,u,ad⟩
+
+theorem reorderThree {A B D : Type} [Fintype A] [Fintype B] [Fintype D] (f : A → B → D → ℝ) :
+    (𝔼 a, 𝔼 b, 𝔼 d, f a b d) = 𝔼 d, 𝔼 b, 𝔼 a, f a b d := by
+  rw [expect_comm]
+  conv_rhs => rw [expect_comm]
+  exact expect_congr rfl fun _ _ => expect_comm _ _ _
 
 theorem maskLast (pay : Word → Score) :
     (𝔼 m, coupled I m (p.rsBits w) fun r => pay (p.rsWord w r + scatter m)) =

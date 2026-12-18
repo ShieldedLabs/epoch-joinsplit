@@ -43,3 +43,4 @@ run_cmd do
   inventory ``Review.RSM4.privacy true
   inventory ``Review.RSM4.Transcript.adaptive false
   inventory ``Review.RSM4.Recovery.observerBound false
+  inventory ``Review.RSM4.Recovery.prefixBound false

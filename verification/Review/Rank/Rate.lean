@@ -49,7 +49,7 @@ private theorem fixed (cap : h.length ≤ 2^63) :
   refine (OuterProof.average _ _ _ ?_).trans (Root.bound h x d word cap)
   intro m
   let u := word + scatter m
-  let go := fun (t : FirstTree) => (Attempt.send p.layout I u make t
+  let go := fun (t : FirstTree) => (Attempt.send p.layout I u make (Attempt.finish p.layout I u) t
     (Reference.stamp x ⟨d,t.digest⟩)).run
   have run : (Review.prove dims p x w r m d).run = (firstTree u).bind go := by
     simp only [Review.prove,Attempt.prove,Check.useAlgo,Check.bind,Bind.bind,Algo.bind_assoc,Algo.bind]

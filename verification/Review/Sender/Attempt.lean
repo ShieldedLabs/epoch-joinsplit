@@ -21,21 +21,23 @@ variable (L : Layout) (I : Circuit) (w : Word) (make : InnerProgram)
 
 def finish (tree : FirstTree) (a : Stamp) (pin : EntryPin) (m : InnerProof)
     (r : Batching.Result) : Check Online.Oracle Reference.Proof := do
-  let claim := L.claim I r.batch r.alpha
-  let start := Folding.start (s := First.shape) claim pin.points pin.values
+  let start := Folding.start (s := First.shape) (L.claim I r.batch r.alpha) pin.points pin.values
   let y ← atKey (.first a) (Sender.rounds Routes.Closed full.first First.shape.depth start w)
   let p ← afterFirst full w tree a (pin,y)
   pure ⟨⟨a.state,a.root⟩,⟨a.state,p.second.root⟩,⟨a.state,p.third.root⟩,m,r.proof,p.stages⟩
 
-def send (tree : FirstTree) (a : Stamp) : Check Online.Oracle Reference.Proof := do
+/-- Both encodings share the entry, inner proof and bridge. The continuation
+chooses the outer stages and which parts of their result to retain. -/
+def send {A : Type} (next : FirstTree → Stamp → EntryPin → InnerProof → Batching.Result → Check Online.Oracle A)
+    (tree : FirstTree) (a : Stamp) : Check Online.Oracle A := do
   let pin ← useAlgo (entry w a)
   let (m,z) ← atKey (.inner a pin) make
   let r ← atKey (.bridge a pin) (Batching.send Batching.nonces (L.opening I w) z)
-  finish L I w tree a pin m r
+  next tree a pin m r
 
 def prove (x : Security.Public) (id : Digest) : Check Online.Oracle Reference.Proof := do
   let tree ← useAlgo (firstTree w)
-  send L I w make tree (Reference.stamp x ⟨id,tree.digest⟩)
+  send L I w make (finish L I w) tree (Reference.stamp x ⟨id,tree.digest⟩)
 
 def Correct :=
   ∀ h m z, Pass h make (m,z) →

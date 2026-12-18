@@ -20,8 +20,6 @@ variable (parent : Privacy.Trees.Parent) {C : R1CS.ChipCircuit}
   (inner : InnerTape) (u a d : F)
   (after : Seeds → Digest → Option Outcome → Algo Online.Oracle Bool)
 
-def reply (I : Circuit) (y : Seeds) := (response (inner.plan I) u y,a,d)
-
 def realJoint {A : Type} (start : Algo Online.Oracle A)
     (observe : Seeds → A → Digest → Option Outcome → Algo Online.Oracle Bool) (w : R1CS.Witness C.numWords) :=
   let I := binary dims x
@@ -35,19 +33,6 @@ def simJoint :=
 
 variable (kernel : Certified C) (w : R1CS.Witness C.numWords)
   (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
-
-include sat in
-theorem solves (r : Seeds) (m : Masks) :
-    let I := binary kernel.dimensions x
-    let y := Privacy.Bridge.send (inner.clear I (p.rsBits w)) (inner.plan I) u r
-    (publicClaim p.layout I (reply inner u a d I y)).claim.holds (p.rsWord w r + scatter m) := by
-  let e : PublicTape := ⟨inner,u,a,d,fun _ => none⟩
-  intro I y
-  apply (Equation.claim_iff (publicClaim p.layout I (reply inner u a d I y)) (p.rsWord w r + scatter m)).mpr
-  have h := e.correct p.layout I (p.rsBits w) (fun b => p.rsWord w b + scatter m)
-      (p.rsStatement kernel x w sat)
-      (p.rsMasked (p.rsPlaced kernel x w sat inner) (fun _ => m)) r
-  simpa only [Outer.Equation.holds,publicClaim,reply,PublicTape.claim,e,y] using h
 
 theorem permute {A : Type} [Fintype A] [Nonempty A] (e : A ≃ A)
     (f g : A → ℝ) {ε : ℝ} (step : ∀ i, |f i - g (e i)| ≤ ε) :
