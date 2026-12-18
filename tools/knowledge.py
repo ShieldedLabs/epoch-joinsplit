@@ -457,6 +457,7 @@ def rsm4_reader():
         "rsm4-refusal": "Public scalar refusal",
         "rsm4-field": "Refusal or singular reconstruction",
         "rsm4-recovery": "Recovery opening extraction",
+        "rsm4-session": "Full Recovery acceptance and extraction",
     }
     types = context("rsm4", roots)
     seen = set()
@@ -473,12 +474,12 @@ def rsm4_reader():
         grouped = modules(added)
         for mod in sorted(grouped, key=lambda m: (not m.startswith("RankFree."), m)):
             parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
-    outer = set().union(*(spans(root) for root in roots if root != "rsm4-recovery"))
+    outer = set().union(*(spans(root) for root in roots if root not in {"rsm4-recovery", "rsm4-session"}))
     intro = f"""# RSM4 outer proof
 
 The outer statements reach **{count(outer):,} definition lines**, including
 {drift_lines(outer):,} from Drift. Stop before Recovery opening extraction for an
-outer-only review. That last section adds {count(seen - outer):,} lines for a total
+outer-only review. The two Recovery sections add {count(seen - outer):,} lines for a total
 of {count(seen):,}, including {drift_lines(seen):,} from Drift.
 
 Each section shows only the definitions it adds. Lean follows
@@ -488,8 +489,9 @@ this count. See the [proof guide](../docs/verification/rank-free.md).
 Recovery extraction uses the first 128 state bits of the first commitment
 for the basis, as does the honest sender. The separate outer theorem
 allows any public rule for choosing the basis from the first stamp.
-Acceptance and publication cover a supplied linear claim and include
-nonce searches. Simulation uses independent challenges and ideal indexed
+The outer acceptance and publication results use a supplied linear claim.
+Full Recovery runs the inner and bridge programs on the same log.
+Both include nonce searches. Simulation uses independent challenges and ideal indexed
 leaf hashing. The two field bounds include the mask
 multiplier. Simulation on the shared typed oracle remains open."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")

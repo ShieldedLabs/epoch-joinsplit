@@ -1,7 +1,8 @@
 # RSM4 outer proof prototype
 
 **Scope.** Lean checks typed extraction through the original Recovery
-opening predicate, plus publication and acceptance for the outer call.
+opening predicate, publication and acceptance. All three use the same
+high-level typed verifier.
 It checks privacy for a single outer attempt with independent
 challenges and ideal indexed leaf hashing. The existing
 [Fiat–Shamir system](../../verification/Review/System.lean) still uses
@@ -10,7 +11,8 @@ experiment. That bound does not apply to this version.
 
 Run `./check security` and open `target/rsm4.md` for the theorem
 statements and the definitions Lean reaches from them. Read in order.
-The last section adds Recovery opening extraction to the outer review.
+Stop before Recovery opening extraction for an outer-only review.
+The final section adds the full Recovery acceptance experiment.
 Each section adds only new definitions. The original 878-line Recovery
 contract in `target/system.md` describes a different scope and version.
 
@@ -159,7 +161,29 @@ mask multiplier. Counting zero as refusal raises the latter bound to
 `657/2^128 + h/2^256`. This experiment takes the inner tape and bridge
 scalars as inputs. It covers the outer call only.
 
-## Recovery extraction
+## Full Recovery on one typed log
+
+[Recovery.loadSession](../../verification/RankFree/Load.lean) binds
+extraction and [honest acceptance](../../verification/RankFree/Complete.lean)
+to the same checked circuit and key. For a satisfying witness and a
+covering placement, fix arbitrary honest pads, helpers and masks. The
+[sender](../../verification/RankFree/Session.lean) now runs the inner
+program and bridge between the first commitment and the first fold.
+Both see the same entry points and claimed values as the verifier.
+
+| Per attempt | Refusal | Refusal or rejection |
+|---|---:|---:|
+| Outer call with a supplied claim | 432 | 656 |
+| Inner searches | 31 | 31 |
+| Bridge work search and two forbidden scalars | 3 | 3 |
+| Full Recovery | 466 | 690 |
+
+Divide the totals by 2¹²⁸ and add `h/2^256` once for the prior log.
+The bridge charge already includes the zero mask multiplier. The 224
+difference is the terminal singularity bound. The experiment uses the
+same proof for publication and verification.
+
+### Recovery extraction
 
 [Recovery.load](../../verification/RankFree/Extract.lean) fixes the verifier
 key on successful certificate checking. The prover chooses the public
@@ -178,8 +202,8 @@ native artifact checks.
 ## Remaining high-level proof
 
 Connect the independent field simulation to the shared oracle and compose
-with the bridge. Run the honest inner and bridge programs in the same
-acceptance experiment as the outer sender.
+with the bridge. The privacy proof still needs to reproduce the structured
+log, failed searches, refusal and the shared compression history for RSM4.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements

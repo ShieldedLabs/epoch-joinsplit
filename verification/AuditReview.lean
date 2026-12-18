@@ -112,7 +112,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   let some decl := env.find? root | throwError "Missing {root}"
   let loader := [``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession, ``Review.loadAttempt,
     ``Review.loadRecovery, ``Review.loadWithOuter, ``Review.loadGuarded,
-    ``Review.LinkShear.Recovery.load].contains root
+    ``Review.LinkShear.Recovery.load, ``Review.LinkShear.Recovery.loadSession].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
@@ -227,6 +227,7 @@ run_cmd do
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
   traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
+  traceReview "rsm4-session" ``Review.LinkShear.Recovery.loadSession
   traceReview "rsm4-recovery" ``Review.LinkShear.Recovery.load
   traceReview "rsm4-knowledge" ``Review.LinkShear.knowledge
   traceReview "rsm4-complete" ``Review.LinkShear.Honest.completeness
