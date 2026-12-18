@@ -93,7 +93,7 @@ pub const STAGES: [Stage; 3] = [
 ];
 
 // High coordinates beyond the local mask prefix, by stage. Projection
-// only drops low coordinates. See RankFree/Suffix.lean.
+// only drops low coordinates. See Review/RSM4/Suffix.lean.
 const MASK_SUFFIX: [usize; 3] = [9, 5, 2];
 
 pub(crate) const MASK_BITS: u32 = 8;

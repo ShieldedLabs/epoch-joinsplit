@@ -42,7 +42,7 @@ theorem average {I : Type} [Fintype I] {f : I → History → ℝ}
     apply expect_congr rfl
     intro i _
     rw [law]
-    exact (Post.marginal (B := fun j => (s j).carrier) i
+    exact (Tests.Bound.marginal (D := fun j => (s j).carrier) i
       (fun u => (run i u).expect r fun _ yes => if yes then 1 else 0)).symm
 
 theorem search {I A : Type} {m : ℕ} [NeZero m] [Fintype A]

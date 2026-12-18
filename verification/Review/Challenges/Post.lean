@@ -1,3 +1,4 @@
+import Review.Challenges.TestBound
 import Review.Challenges.SharedHistory
 
 /-! An adaptive online observer can be run on the shared compression
@@ -62,18 +63,6 @@ theorem budget (p : Algo Online.Oracle A) (u : (coins p).carrier) (l : Online.Lo
     · simp only [ask,dite_eq_right eq]
       split <;> exact (step _ _).trans (Nat.le_add_left _ _)
 
-/-- A uniform family of continuation tapes has a uniform tape at the
-branch chosen by the current answer. -/
-theorem marginal {I : Type} [Fintype I] {B : I → Type} [∀ i, Fintype (B i)]
-    [∀ i, Nonempty (B i)] (i : I) (g : B i → ℝ) :
-    (𝔼 t : ∀ i, B i, g (t i)) = 𝔼 y, g y := by
-  let swap := fun p : (∀ i, B i) × B i => (Function.update p.1 i p.2,p.1 i)
-  have inv : Function.Involutive swap := by intro p; simp [swap]
-  have eq := Fintype.expect_equiv (⟨swap,swap,inv,inv⟩ : Equiv.Perm ((∀ i, B i) × B i))
-    (fun p => g (p.1 i)) (fun p => g p.2) (fun _ => rfl)
-  rw [← univ_product_univ,expect_product,expect_product] at eq
-  simpa only [Fintype.expect_const] using eq
-
 theorem law (p : Algo Online.Oracle A) {h l : Online.Log} {r : History}
     (ok : SplitLog h l r) (pay : A → ℝ) :
     p.expect h (fun _ a => pay a) =
@@ -86,6 +75,9 @@ theorem law (p : Algo Online.Oracle A) {h l : Online.Log} {r : History}
     change _ = 𝔼 u : Online.Reply c k × (∀ y, (coins (f y)).carrier),
       (ask l c k u.1 (fun y => run (f y) (u.2 y))).expect r (fun _ a => pay a)
     conv_rhs => rw [← univ_product_univ,expect_product]
+    have branch (y : Online.Reply c k) (log : Online.Log) (raw : History) :=
+      (@Tests.Bound.marginal _ _ (Classical.typeDecidableEq _) (fun i => (coins (f i)).carrier) _ _ y
+        (fun u => (run (f y) u log).expect raw fun _ a => pay a)).symm
     by_cases eq : c = .raw
     · subst c
       have hit : h.lookup ⟨.raw,k⟩ = r.lookup k := by
@@ -99,16 +91,14 @@ theorem law (p : Algo Online.Oracle A) {h l : Online.Log} {r : History}
       | some y =>
         dsimp only
         rw [ih y ok]
-        exact (marginal (B := fun i => (coins (f i)).carrier) y
-          (fun u => (run (f y) u l).expect r fun _ a => pay a)).symm
+        exact branch y l r
       | none =>
         dsimp only
         conv_rhs => rw [expect_comm]
         apply expect_congr rfl
         intro y _
         rw [ih y (ok.query k y)]
-        exact (marginal (B := fun i => (coins (f i)).carrier) y
-          (fun u => (run (f y) u l).expect (r ++ [⟨k,y⟩]) fun _ a => pay a)).symm
+        exact branch y l (r ++ [⟨k,y⟩])
     · have hit : h.lookup ⟨c,k⟩ = l.lookup ⟨c,k⟩ := by
         rw [← Family.lookup,← Family.lookup l,ok.other c eq]
       rw [hit]
@@ -117,14 +107,12 @@ theorem law (p : Algo Online.Oracle A) {h l : Online.Log} {r : History}
       | some y =>
         simp only [Fintype.expect_const]
         rw [ih y ok]
-        exact (marginal (B := fun i => (coins (f i)).carrier) y
-          (fun u => (run (f y) u l).expect r fun _ a => pay a)).symm
+        exact branch y l r
       | none =>
         apply expect_congr rfl
         intro y _
         erw [ih y (ok.structured c eq [⟨k,y⟩])]
-        exact (marginal (B := fun i => (coins (f i)).carrier) y
-          (fun u => (run (f y) u (l ++ [⟨⟨c,k⟩,y⟩])).expect r fun _ a => pay a)).symm
+        exact branch y (l ++ [⟨⟨c,k⟩,y⟩]) r
 
 end Post
 end Review.Fields

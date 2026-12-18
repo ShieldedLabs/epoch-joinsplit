@@ -58,9 +58,7 @@ structure Links (out : Output) where
   pos₁ : Sampling S₁
   pos₂ : Sampling S₂
   pos₃ : Sampling S₃
-  aux₁ : Link.Tape
-  aux₂ : Link.Tape
-  aux₃ : Link.Tape
+  (aux₁ aux₂ aux₃ : Link.Tape)
   mix₁ : SearchTape Link.Trial (2^13) (Link.Index out.1.exit S₁.queries → F)
   mix₂ : SearchTape Link.Trial (2^13) (Link.Index out.2.1.exit S₂.queries → F)
 

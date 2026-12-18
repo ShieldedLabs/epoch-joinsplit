@@ -49,8 +49,7 @@ def rounds : (n : ℕ) → (Fin n → Label) →
     let r : Step ((x zeroPads).y 0) ← draw (label 0) (fun w => .step n (x w) (m w).1)
       (fun w => by simp only [Question.shape,h w])
     -- Advance by one coordinate. The remaining n coordinates go to the recursive call.
-    let next := fun w => Sumcheck.advance (x w,(m w).1)
-      ⟨r.val,by rw [h w]; exact r.property⟩
+    let next w := Sumcheck.advance (x w,(m w).1) ⟨r.val,by rw [h w]; exact r.property⟩
     let (last,rest) ← rounds n (Fin.tail label) next (fun w => (m w).2)
       (fun w => congrArg Fin.tail (h w))
     pure (last,(((x zeroPads).y 0,r.val),rest))
@@ -74,9 +73,8 @@ structure Result where
   scale : F
 
 def inner (k : Key) (m : InnerProof) : Check Draw Result := do
-  let c := m.cipher
   -- clear w is what the proof would say if w were the pad.
-  let clear := c.unmask
+  let clear := m.cipher.unmask
   let high : High F 10 4 ← draw (m.label 0) (fun _ => .packet) (fun _ => rfl)
   -- z is an interpolation point outside the 64 original lanes.
   let z : Skip ← draw (m.label 1) (fun w => .skip (packetPoint high) (clear w).skip) (fun _ => rfl)
@@ -89,7 +87,7 @@ def inner (k : Key) (m : InnerProof) : Check Draw Result := do
   let (out,rho) ← switches 7 m.switchLabel
     (fun w => start k (last w) (clear w) r) (fun w => (clear w).frob)
   -- Use zero pads to read the shared coefficients. Keep the target for every pad.
-  let plan := Plan.mk ((out zeroPads).q (0 : Fin 1)) ⟨z.val,coins,r,rho⟩ c (m.label 30)
+  let plan := Plan.mk ((out zeroPads).q (0 : Fin 1)) ⟨z.val,coins,r,rho⟩ m.cipher (m.label 30)
   pure ⟨plan,fun w => (out w).c (0 : Fin 1),r 1 * (last zeroPads).scale⟩
 
 end Review

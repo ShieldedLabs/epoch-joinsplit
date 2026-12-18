@@ -48,14 +48,14 @@ are outside the circuit theorem.
 
 The [RSM4 reader](docs/verification/rank-free.md) distinguishes the typed
 sender from the independent field experiments. On successful loading,
-[`loadSession`](verification/RankFree/Load.lean) gives extraction and
+[`loadSession`](verification/Review/RSM4/Load.lean) gives extraction and
 honest acceptance for the same circuit and key. For a satisfying witness
 and a covering placement, refusal or rejection costs at most
 `690 / 2^128 + h / 2^256` per attempt with h prior typed queries.
 
-[Adaptive observation](verification/RankFree/Observation.lean) charges
+[Adaptive observation](verification/Review/RSM4/RecoveryView.lean) charges
 for refusal and replaces structured queries by independent replies.
-Both experiments still use the witness. The [outer simulation](verification/RankFree/Adaptive.lean)
+Both experiments still use the witness. The [outer simulation](verification/Review/RSM4/Adaptive.lean)
 uses a supplied public equation. Proving that the full Recovery sender
 admits a simulator without the witness remains open.
 

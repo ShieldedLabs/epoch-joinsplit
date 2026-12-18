@@ -10,7 +10,8 @@ compression and a typed observer. The existing
 the RSM3 position guard. Its 9.216% upper bound is specific to that
 experiment. That bound does not apply to this version.
 
-Run `./check security` and open `target/rsm4.md` for the theorem
+Run `./check security` and open `target/rsm4.md` or the
+[standalone reader](../../verification/README.md#rsm4) for the theorem
 statements and the definitions Lean reaches from them. Read in order.
 Stop before Recovery opening extraction for an outer-only review.
 The remaining sections cover Recovery extraction, acceptance and
@@ -32,16 +33,16 @@ word. The verifier applies the corresponding change to the weights
 in the two links. See the [basis and dual](../../src/outer/shear.rs).
 
 The [basis change](../../verification/Ironwood/Outer/Shear.lean) is a linear
-equivalence. Its inverse subtracts the same correction. The [schedule](../../verification/RankFree/Basis.lean)
+equivalence. Its inverse subtracts the same correction. The [schedule](../../verification/Review/RSM4/Basis.lean)
 enumerates unreserved lanes by increasing degree in the next stage.
-[`primary_matches` and `secondary_matches`](../../verification/RankFree/LinkShear.lean)
+[`primary_matches` and `secondary_matches`](../../verification/Review/RSM4/LinkShear.lean)
 check that all 94 source indices agree with the interpolation proof.
 Only the proof needs the interpolation machinery. The verifier and
 extractor use the schedule directly.
 
 The [prover](../../src/outer/protocol.rs) accepts low-bit pairs. Its
 privacy checks compare field elements, as specified by
-[Checks](../../verification/RankFree/Privacy.lean). The prover knows the
+[Checks](../../verification/Review/RSM4/Privacy.lean). The prover knows the
 terminal word and sends its last 96 values. Only the
 [verifier](../../src/outer/terminal.rs) solves the 32 equations for the
 omitted values. A singular system can therefore yield a published proof
@@ -74,23 +75,23 @@ The resulting square matrix has the form M + z I. Its determinant is
 monic, so at most 56 or 38 values of z can fail at the respective links.
 This argument covers consecutive positions too.
 
-* [The RS code bounds](../../verification/RankFree/ShearedCode.lean)
+* [The RS code bounds](../../verification/Review/RSM4/ShearedCode.lean)
   hold for every scalar. At most 94 scalars can fail either link.
   Converting this count to a probability requires the honest uniform draw.
   Choosing a fixed scalar at setup needs a separate argument.
-* [Outer knowledge](../../verification/RankFree/Knowledge.lean) holds
+* [Outer knowledge](../../verification/Review/RSM4/Knowledge.lean) holds
   for any fixed rule mapping the first commitment stamp to z. The
   adversary may try many stamps before choosing one. The extractor gets
   z, the verifier exits and the compression history. Within the original
   2⁵⁴ gate budget it recovers a word satisfying the claim and agreeing
   with the frozen first commitment, subject to the same query bound.
   Knowledge requires no random choice assumption on z.
-* [Simulation](../../verification/RankFree/Privacy.lean) includes public
+* [Simulation](../../verification/Review/RSM4/Privacy.lean) includes public
   refusal. For u prior and v subsequent leaf calls, the advantage is at
   most `(u+v)/2^384 + 13·2^19/2^256 + 94/2^128`. The last term pays
   for both links.
   The bound allows publication on exceptional draws.
-* [Field loss](../../verification/RankFree/Availability.lean) is at most
+* [Field loss](../../verification/Review/RSM4/Availability.lean) is at most
   `639/2^128` for every basis scalar and sample pattern, averaging over
   uniform field and fold draws. This contributes to completeness.
   It excludes nonce exhaustion and does not prove full verifier acceptance.
@@ -108,12 +109,12 @@ An OOD point evaluates a mask prefix of length m. Its first
 `ceil(log₂ m)` coordinates vary within the prefix. Each later coordinate
 x contributes the same factor `1-x` to every term. Only those factors
 need a nonzero check. Projection drops coordinates from the front, so
-the [suffix proof](../../verification/RankFree/Suffix.lean) checks each
+the [suffix proof](../../verification/Review/RSM4/Suffix.lean) checks each
 point once, including points carried to the next stage. The stages
 test the last 9, 5 and 2 coordinates of 18, 18 and 44 points respectively.
 That is 340 comparisons across 1,041 uniform OOD draws.
 
-The first four events give a [refusal bound](../../verification/RankFree/Availability.lean)
+The first four events give a [refusal bound](../../verification/Review/RSM4/Availability.lean)
 of `415/2^128`. Both experiments return the same refusal on these
 draws. Only [48 of the 248 probes](../../verification/Review/Rank/PointLoss.lean)
 come from a preceding fold. The terminal charge covers all singular
@@ -136,34 +137,34 @@ and r is nonzero, so we can [recover R](../../verification/Privacy/Replay.lean).
 These identities hold on every released tape, even when the 32 terminal
 equations are singular. This change affects only the privacy proof.
 
-Run `cd verification && lake --wfail build RankFree Review.System` to
-check both versions and the [axiom audit](../../verification/RankFree/Audit.lean).
+Run `cd verification && lake --wfail build Review.RSM4.Audit Review.System` to
+check both versions and the [axiom audit](../../verification/Review/RSM4/Audit.lean).
 The [dense replay](rank.md#sampling-the-rust-sender) is a Rust test.
 
 ## Typed outer sender
 
-The [sender](../../verification/RankFree/Send.lean) uses the first
+The [sender](../../verification/Review/RSM4/Send.lean) uses the first
 128 bits of a fresh 256-bit public trial identifier for the basis.
 Both halves remain in every structured query. The
-[freshness proof](../../verification/RankFree/Fresh.lean) counts previously
+[freshness proof](../../verification/Review/RSM4/Fresh.lean) counts previously
 queried identifiers, so the first root can depend on the basis. Replacing
 the structured challenges with independent replies costs at most
 `h/2^256` for a prior log of length h. This includes failed nonces and
 refusals. Raw compression keeps its ordinary shared lookup rule.
 
-For any true linear entry claim, [replay](../../verification/RankFree/Replay.lean)
+For any true linear entry claim, [replay](../../verification/Review/RSM4/Replay.lean)
 succeeds on the same log whenever the sender publishes and the terminal
 system is regular. The exit retained for this lemma is private to the
 analysis. The verifier receives the usual proof.
 
-[Acceptance](../../verification/RankFree/Acceptance.lean) for a supplied
+[Acceptance](../../verification/Review/RSM4/Acceptance.lean) for a supplied
 true linear claim includes 18 nonce searches. Each costs at most one
 field guess. The 414 outer field exclusions plus those searches give
 `432/2^128 + h/2^256` for refusal. Adding the terminal charge gives
 `656/2^128 + h/2^256` for refusal or rejection, with no conditioning
 on publication.
 
-The [Recovery specialization](../../verification/RankFree/Recovery.lean)
+The [Recovery specialization](../../verification/Review/RSM4/Recovery.lean)
 starts from a satisfying circuit witness and a covering placement. It
 uses the compiled bridge equation and separately samples the uniform
 mask multiplier. Counting zero as refusal raises the latter bound to
@@ -172,11 +173,13 @@ scalars as inputs. It covers the outer call only.
 
 ## Full Recovery on one typed log
 
-[Recovery.loadSession](../../verification/RankFree/Load.lean) binds
-extraction and [honest acceptance](../../verification/RankFree/Complete.lean)
-to the same checked circuit and key. For a satisfying witness and a
-covering placement, fix arbitrary honest pads, helpers and masks. The
-[sender](../../verification/RankFree/Session.lean) now runs the inner
+[Recovery.loadSession](../../verification/Review/RSM4/Load.lean) binds
+extraction and [honest acceptance](../../verification/Review/RSM4/Complete.lean)
+to the same checked circuit and key. It also returns a placement and
+a proof that it covers the circuit. Loading fails if the placement check
+fails. The theorem applies to any covering placement. For a satisfying
+witness, fix arbitrary honest pads, helpers and masks. The
+[sender](../../verification/Review/RSM4/Session.lean) now runs the inner
 program and bridge between the first commitment and the first fold.
 Both see the same entry points and claimed values as the verifier.
 
@@ -194,7 +197,7 @@ same proof for publication and verification.
 
 ### Recovery extraction
 
-[Recovery.load](../../verification/RankFree/Extract.lean) fixes the verifier
+[Recovery.load](../../verification/Review/RSM4/Extract.lean) fixes the verifier
 key on successful certificate checking. The prover chooses the public
 bytes, the first commitment identifier and the rest of the proof together.
 The verifier runs the inner check and bridge on the same entry pin and
@@ -210,7 +213,7 @@ native artifact checks.
 
 ## Observation of the full Recovery sender
 
-[`Recovery.observerBound`](../../verification/RankFree/Observation.lean)
+[`Recovery.observerBound`](../../verification/Review/RSM4/RecoveryView.lean)
 starts with the actual typed sender. An observer makes up to n prior
 queries and chooses the placement, statement and witness. It can continue
 querying after it sees the public trial identifier and either a message
@@ -225,32 +228,32 @@ the sender with the witness.
 
 ## Released transcripts with shared compression
 
-[Transcript.adaptive](../../verification/RankFree/Adaptive.lean) lets a
+[Transcript.adaptive](../../verification/Review/RSM4/Adaptive.lean) lets a
 typed oracle computation make up to n calls and select the public
 parameters, linear equation, witness values and observer. Fix the three
 position samples and the mixing and closing draws before sampling the
 trial identifier. The equation must hold for every mask. The initial
 and subsequent queries together have a budget of 2⁶³.
 
-The [comparison](../../verification/RankFree/Observer.lean) scores a
+The [comparison](../../verification/Review/RSM4/OuterView.lean) scores a
 released transcript by the observer’s output bit. Refusal contributes
 zero. Both sides expose the full trial identifier and share compression
 answers with the observer. The simulator uses a public solution of the
 equation, fresh masks and simulated caches. Its advantage bound is
-`95/2^128 + 2n(n+1)/2^256`. The [first term](../../verification/RankFree/RawPrivacy.lean)
+`95/2^128 + 2n(n+1)/2^256`. The [first term](../../verification/Review/RSM4/RawPrivacy.lean)
 covers the exceptional basis, fold minors and compression comparison.
 The second term accounts for prior queries.
 
-The [fold law](../../verification/RankFree/GuardLog.lean) moves the
-public scalar tests to the challenge tape. The [link law](../../verification/RankFree/LinkDraw.lean)
+The [fold law](../../verification/Review/RSM4/GuardLog.lean) moves the
+public scalar tests to the challenge tape. The [link law](../../verification/Review/RSM4/LinkDraw.lean)
 separates the positions and weights from the work searches. Both preserve
-failed nonce answers. The [terminal law](../../verification/RankFree/TerminalDraw.lean)
+failed nonce answers. The [terminal law](../../verification/Review/RSM4/TerminalDraw.lean)
 holds even for singular exits.
 
 ## Remaining high-level proof
 
 The released-transcript comparison starts from a fixed public equation.
-The [fold traces](../../verification/RankFree/Alignment.lean) use the
+The [fold traces](../../verification/Review/RSM4/Alignment.lean) use the
 same two encoders for the transmitted values and the next equation.
 What remains is to identify the independent released Recovery experiment
 with the simulation after composing the inner proof, bridge, searches

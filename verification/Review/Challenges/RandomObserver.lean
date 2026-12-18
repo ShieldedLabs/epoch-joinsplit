@@ -39,7 +39,7 @@ private theorem bundle {I : Type} [Finite I] {q : ℕ}
   choose s run cap law using ok
   refine ⟨{carrier := ∀ i, (s i).carrier},fun u i => run i (u i),fun _ _ => cap _ _,?_⟩
   intro i r
-  exact (law i r).trans (Post.marginal (B := fun j => (s j).carrier) i
+  exact (law i r).trans (Tests.Bound.marginal (D := fun j => (s j).carrier) i
     (fun u => (run i u).expect r fun _ yes => if yes then 1 else 0)).symm
 
 theorem fixObserver [Finite Z] [Finite Y] (f : Z → RandomObserver Y) {q : ℕ}

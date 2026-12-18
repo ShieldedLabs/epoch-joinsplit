@@ -16,7 +16,7 @@ def check():
         assert str(COUNTS).replace(" ", "") in "".join((ROOT / name).read_text().split())
     with (ROOT / "benchmarks/codes/schedule.csv").open() as f:
         schedule = list(csv.DictReader(f))
-    # LinkShear.taps uses the odd member of each pair. The second
+    # RSM4.taps uses the odd member of each pair. The second
     # shear must leave all 65 coefficients of the first grid unchanged.
     for prev, nxt, height, spare in [(0, 1, 65, 12), (1, 2, 65, 3)]:
         t = int(schedule[prev]["queries"])

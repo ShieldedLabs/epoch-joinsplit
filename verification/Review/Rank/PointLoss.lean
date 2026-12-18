@@ -1,4 +1,5 @@
-import Review.Rank.TestBound
+import Review.Challenges.TestBound
+import Review.Challenges.TestLoss
 
 /-! Recover the public terminal rank test and carried point tests on the
 same uniform tape used by the sender. No independence between tests

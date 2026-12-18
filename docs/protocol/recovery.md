@@ -73,8 +73,8 @@ candidate owns a disjoint family of 128-subsets of its 134 or more hits.
 Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
 The [knowledge theorem](../verification/knowledge.md) uses the RSM3 bases.
-The [RSM4 outer extractor](../../verification/RankFree/Knowledge.lean)
-allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/RankFree/Extract.lean)
+The [RSM4 outer extractor](../../verification/Review/RSM4/Knowledge.lean)
+allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/Review/RSM4/Extract.lean)
 uses the low 128 state bits and proves extraction through the bridge
 to the original opening predicate.
 

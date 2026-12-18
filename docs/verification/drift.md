@@ -50,11 +50,11 @@ The [RSM4 prototype](rank-free.md) has five additional inventories.
 
 | File under `target/` | Question |
 | --- | --- |
-| `Review.LinkShear.Recovery.load-drift.txt` | What proves RSM4 extraction to the original opening predicate? |
-| `Review.LinkShear.Recovery.loadSession-drift.txt` | What adds honest acceptance for the same typed verifier? |
-| `Review.LinkShear.privacy-drift.txt` | What proves RSM4 simulation for a single independent attempt? |
-| `Review.LinkShear.Transcript.adaptive-drift.txt` | What proves the released-transcript comparison with shared compression? |
-| `Review.LinkShear.Recovery.observerBound-drift.txt` | What changes when the full sender uses independent structured challenges? |
+| `Review.RSM4.Recovery.load-drift.txt` | What proves RSM4 extraction to the original opening predicate? |
+| `Review.RSM4.Recovery.loadSession-drift.txt` | What adds honest acceptance for the same typed verifier? |
+| `Review.RSM4.privacy-drift.txt` | What proves RSM4 simulation for a single independent attempt? |
+| `Review.RSM4.Transcript.adaptive-drift.txt` | What proves the released-transcript comparison with shared compression? |
+| `Review.RSM4.Recovery.observerBound-drift.txt` | What changes when the full sender uses independent structured challenges? |
 
 The two ideal-leaf privacy experiments use a [local simulator](../../verification/Privacy/Ideal/Oracle.lean)
 with programmable answers. The audit checks that the other six roots are

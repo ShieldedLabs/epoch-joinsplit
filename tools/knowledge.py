@@ -15,7 +15,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 # Every source module belongs to one chapter. Within a chapter, follow
 # the verifier's call order where possible. Arrays are data from Orchard.
 CHAPTERS = {
-    "Guarantees": "Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
+    "Guarantees": "Review.Instance Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
     "Knowledge": "Review.Knowledge Ironwood.Composition.Budget Boundary.Ideal Ironwood.Online.Backward",
     "Verifier": """Review.Verifier Boundary.Reference Review.Inner Ironwood.BinaryR1CS.Constraints Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
@@ -89,7 +89,7 @@ def chapter(module, name, chapters=CHAPTERS):
 
 def source(module):
     base = module.split(".")[0]
-    project = {"Review", "Boundary", "Ironwood", "Privacy", "RankFree"}
+    project = {"Review", "Boundary", "Ironwood", "Privacy"}
     if base == "Drift":
         folder = DRIFT
     else:
@@ -335,7 +335,7 @@ def sections(reader, roots):
             "Simulation": order_by_chapter.pop("Simulation"),
             "Planning": """Review.Challenges.AllDraws Review.Challenges.JointPrivacy Review.Challenges.RecoveryDraw Review.Challenges.ChallengePlan
                 Review.Challenges.FieldPlan Review.Challenges.Fields Review.Challenges.Carry Review.Challenges.FoldDraw Review.Challenges.LinkDraw
-                Review.Challenges.FieldLinks Review.Challenges.Transcript Privacy.Endpoints Privacy.Wire""",
+                Review.Challenges.FieldLinks Review.Challenges.Transcript Privacy.Endpoints Privacy.Wire Ironwood.Online.Accounts Ironwood.Online.Setup""",
             "Inner": "Review.Sender.InnerProgram Review.Sender.InnerSearch Review.Sender.Batching Boundary.InnerRounds",
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
@@ -497,7 +497,7 @@ def rsm4_reader():
         guide.append(f"| [{title}](#{anchor}) | {count(reached):,} | {count(added):,} |")
         parts.extend([f"## {title}", f"```lean\n{statement}```"])
         grouped = modules(added)
-        for mod in sorted(grouped, key=lambda m: (not m.startswith("RankFree."), m)):
+        for mod in sorted(grouped, key=lambda m: (not m.startswith("Review.RSM4."), m)):
             parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
     recovery = {"rsm4-recovery", "rsm4-session", "rsm4-observer"}
     outer = set().union(*(chapters[RSM4[root]] for root in RSM4.keys() - recovery))

@@ -14,10 +14,6 @@ set_option maxRecDepth 6500
 set_option maxHeartbeats 1500000
 open Drift.Probability (Draw)
 
-theorem uniformMean {A : Type} [Fintype A] [Nonempty A] (f : A → ℝ) :
-    (Draw.uniform A).mean f = 𝔼 a, f a := by
-  rw [Draw.mean_uniform,expect_eq_sum_div_card,card_univ]
-
 private theorem unfiltered {A : Type} [Fintype A] (pass : A → Bool) (f g : A → ℝ)
     (range : ∀ a, |f a - g a| ≤ 1) {ε : ℝ}
     (filtered : |(𝔼 a, if pass a then f a else 0) -

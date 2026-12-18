@@ -13,31 +13,24 @@ set_option maxHeartbeats 900000
 
 variable (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
 
-def first (codes : Online.Setup := Online.Setup.standard) : Stage S₁ :=
-  let base := o.withCodes c codes.first codes.second
-  let p := prepare base z
-  let b := base (Draws.ordinary z)
-  ⟨p.first,Plan.start,o.first,c.lhs,Draws.alpha z,Draws.weights z,
-    ⟨p,0,.first⟩,rfl,fun i => Query.Sender.installed (p := b) .first _ _ 3 i
-      (by fin_cases i <;> rfl)⟩
-
-def second (codes : Online.Setup := Online.Setup.standard) : Stage S₂ :=
+/-- Prepare one plan for all three stages. Each transfer consumes the
+previous stage's form and the corresponding part of that same plan. -/
+def fieldStages (codes : Online.Setup) : Stage S₁ × Stage S₂ × Stage S₃ :=
   let base := o.withCodes c codes.first codes.second
   let p := prepare base z
   let b := base (Draws.ordinary z)
   let q := Running.transfer o.first c.lhs p.first (Link.splitColumn F 4 12)
-  ⟨p.second,p.middle,o.second,q,Draws.alpha z,Draws.weights z,
-    ⟨p,4,.second⟩,rfl,fun i => Query.Sender.installed (p := b) .second _ _ 7 i
-      (by fin_cases i <;> rfl)⟩
+  let r := Running.transfer o.second q p.second (Link.splitColumn F 5 7)
+  (⟨p.first,Plan.start,o.first,c.lhs,Draws.alpha z,Draws.weights z,⟨p,0,.first⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .first _ _ 3 i (by fin_cases i <;> rfl)⟩,
+   ⟨p.second,p.middle,o.second,q,Draws.alpha z,Draws.weights z,⟨p,4,.second⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .second _ _ 7 i (by fin_cases i <;> rfl)⟩,
+   ⟨p.third,p.last,o.third,r,Draws.alpha z,Draws.weights z,⟨p,8,.third⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .third _ _ 12 i (by fin_cases i <;> rfl)⟩)
 
-def third (codes : Online.Setup := Online.Setup.standard) : Stage S₃ :=
-  let base := o.withCodes c codes.first codes.second
-  let p := prepare base z
-  let b := base (Draws.ordinary z)
-  let q := Running.transfer o.second (second o c z codes).q p.second (Link.splitColumn F 5 7)
-  ⟨p.third,p.last,o.third,q,Draws.alpha z,Draws.weights z,
-    ⟨p,8,.third⟩,rfl,fun i => Query.Sender.installed (p := b) .third _ _ 12 i
-      (by fin_cases i <;> rfl)⟩
+def first (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).1
+def second (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).2.1
+def third (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).2.2
 
 section
 variable {s : Schedule} {D : Type} (O : D → Type) (a : Stage s)
@@ -113,8 +106,7 @@ abbrev Outside (s t : Schedule) :=
     (j := s.queries) Routes.Closed
 
 def initial (mu : F) : Boundary.Claim :=
-  ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,
-    c.rhs + Draws.alpha z * mu⟩
+  ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,c.rhs + Draws.alpha z * mu⟩
 
 theorem firstReady (mu : F) (codes : Online.Setup := Online.Setup.standard) :
     Ready (first o c z codes) (initial o c z mu) := by

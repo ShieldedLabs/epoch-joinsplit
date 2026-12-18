@@ -1,6 +1,6 @@
 //! Triangular RS basis change at a stage with a successor.
 //! Keep the original word for sumcheck and the public equation. Only the
-//! RS evaluations and their duals change. See RankFree/LinkShear.lean.
+//! RS evaluations and their duals change. See Review/RSM4/LinkShear.lean.
 use super::{STAGES, encoder::Encoder};
 use crate::{F128, eq::monomial_weights_gf64};
 

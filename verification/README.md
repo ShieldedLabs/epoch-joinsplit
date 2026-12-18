@@ -2,7 +2,7 @@
 
 Start with the [security boundary](../SECURITY.md). For a Markdown reader,
 run `./check security` from the repository root with elan and Python 3.10
-or later. To include the standalone HTML file, use this sequence instead.
+or later. To include the standalone HTML readers, use this sequence instead.
 
 ```sh
 python3 -m venv .venv
@@ -14,18 +14,20 @@ python3 -m pip install markdown-it-py Pygments
 ## RSM4
 
 The [transfer example](../examples/transfer.rs) uses RSM4. Open
-**`target/rsm4.md`** for the statements and the definitions they reach.
+**`target/review/rsm4.html`** or `target/rsm4.md` for the statements and the
+definitions they reach. The HTML file includes Lean signatures and links
+between the definitions. You can read it offline.
 The [proof guide](../docs/verification/rank-free.md) explains the models,
 the numerical bounds and what remains to prove.
 
 | Question | Source |
 | --- | --- |
-| Which columns change and how are they decoded? | [Basis](RankFree/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
-| Do the tap indices match the privacy argument? | [LinkShear](RankFree/LinkShear.lean) |
-| Where does the verifier use the new encoders? | [Extract](RankFree/Extract.lean), [shared verifier](Review/Verifier.lean) |
-| Which sender shares its key and circuit? | [Session](RankFree/Session.lean), [Complete](RankFree/Complete.lean), [Load](RankFree/Load.lean) |
-| What changes when the observer sees a refusal? | [Observation](RankFree/Observation.lean) |
-| What can be simulated today? | [Adaptive](RankFree/Adaptive.lean), [Observer](RankFree/Observer.lean) |
+| Which columns change and how are they decoded? | [Basis](Review/RSM4/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
+| Do the tap indices match the privacy argument? | [LinkShear](Review/RSM4/LinkShear.lean) |
+| Where does the verifier use the new encoders? | [Extract](Review/RSM4/Extract.lean), [shared verifier](Review/Verifier.lean) |
+| Which sender shares its key and circuit? | [Session](Review/RSM4/Session.lean), [Complete](Review/RSM4/Complete.lean), [Load](Review/RSM4/Load.lean) |
+| What changes when the observer sees a refusal? | [RecoveryView](Review/RSM4/RecoveryView.lean) |
+| What can be simulated today? | [Adaptive](Review/RSM4/Adaptive.lean), [OuterView](Review/RSM4/OuterView.lean) |
 
 ## RSM3
 

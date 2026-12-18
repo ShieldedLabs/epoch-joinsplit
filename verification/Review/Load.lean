@@ -1,3 +1,4 @@
+import Review.Instance
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
 import Review.Rank.GuardedJoint
@@ -11,11 +12,6 @@ namespace Review
 open Ironwood Ironwood.Boundary
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
-
-structure Instance where
-  circuit : R1CS.ChipCircuit
-  dims : Dimensions circuit
-  width : circuit.publicWords = 26
 
 /-- The knowledge experiment uses a shared typed oracle. The privacy
 experiment fixes a public challenge tape and samples the remaining draws. -/

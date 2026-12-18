@@ -18,8 +18,7 @@ structure Statement where
   claim : Claim
 
 structure Proof where
-  second : Stamp
-  third : Stamp
+  (second third : Stamp)
   stages : Stages
 
 abbrev Encoding (s : Schedule) := Stamp → Binary.Cube s.shape.m Inner.GF128 → s.Position → Inner.GF128
