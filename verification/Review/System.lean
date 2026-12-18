@@ -11,11 +11,11 @@ open scoped Privacy.Bridge Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500
 
-structure System where
+structure System {Q : Type} (O : Q → Type) (P : Type) where
   key : Key
   send : Placement.Checked → Security.Public → Flat →
-    Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo Online.Oracle (Option Reference.Proof)
-  verify : Composition.Layout → Verifier Reference.Proof
+    Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo O (Option P)
+  verify : Composition.Layout → Verifier O P
 
 /-- Read the same four binary matrices as the verifier. -/
 def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
@@ -26,7 +26,9 @@ def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
 def kept (p : Placement.Checked) (w : Flat) : Flat :=
   fun j => if Placement.live p.data (j.val / 64) then w j else false
 
-variable (sys : System)
+section
+variable {Q P : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
+variable (sys : System O P)
 
 def System.failure (p : Placement.Checked) (x : Security.Public) (w : Flat) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect [] fun l out =>
@@ -35,16 +37,18 @@ def System.failure (p : Placement.Checked) (x : Security.Public) (w : Flat) :=
     | some proof => (sys.verify p.layout x proof).expect l fun _ z => if z.isSome then 0 else 1
 
 def System.real (p : Placement.Checked) (x : Security.Public) (w : Flat)
-    (h : Online.Log) (after : Follow) :=
+    (h : DriftLab.Log O) (after : Digest → Option P → Algo O Bool) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect h fun l out => yes l (after d out)
 
-def System.Secure : Prop :=
-  (∀ layout, Knowledge (sys.verify layout)) ∧
+/-- The loader fixes the answer family O, the proof type P and the projection
+of the shared log onto its compression entries. No party chooses these. -/
+def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
+  (∀ layout, Knowledge raw (sys.verify layout)) ∧
   (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
   (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
-  ∃ sim : Placement.Checked → Security.Public → (h : Online.Log) → Digest → Rank.Sampler h,
-    ∀ {A : Type} (start : Algo Online.Oracle A) (place : A → Placement.Checked)
-      (input : A → Security.Public) (wit : A → Flat) (observe : A → Follow),
+  ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
+    ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
+      (input : A → Security.Public) (wit : A → Flat) (observe : A → Digest → Option P → Algo O Bool),
       (∀ a, sys.key.Satisfies (input a) (kept (place a) (wit a))) →
       ∀ q, Reference.maxCalls start + q ≤ 2^63 →
       (∀ a d out, Reference.maxCalls (observe a d out) ≤ q) →
@@ -52,11 +56,13 @@ def System.Secure : Prop :=
        start.expect [] (fun h a => 𝔼 d, (sim (place a) (input a) h d).run d (observe a))| ≤
         3561 / 2^128
 
+end
+
 set_option maxHeartbeats 400000
 attribute [local irreducible] Finset.expect Review.prove Review.check
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C)
 
-def recovery : System where
+def recovery : System Online.Oracle Reference.Proof where
   key := key dims
   send p x w r m d :=
     (prove dims p x (Boundary.words dims w) r m d).run.bind fun out => .done (Rank.release out)
@@ -149,7 +155,7 @@ theorem recovery_real (h : Online.Log) (after : Follow) :
   rfl
 
 theorem recovery_secure (cert : Certified C) :
-    (recovery cert.dimensions).Secure := by
+    (recovery cert.dimensions).Secure Online.raw := by
   let parent : Privacy.Trees.Parent := fun a _ => a
   refine ⟨sound cert,?_,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
   · intro x w ok
@@ -165,12 +171,13 @@ theorem recovery_secure (cert : Certified C) :
     observe (fun a => (retained_iff _ _ _ cert).mp (valid a)) q budget cap
 
 /-- The algorithm audit adds just the equality with the high-level verifier. -/
-def loadVerifier : IO {sys : System // sys.Secure ∧ sys.verify = verify sys.key} := do
+def loadVerifier : IO {sys : System Online.Oracle Reference.Proof //
+    sys.Secure Online.raw ∧ sys.verify = verify sys.key} := do
   let ⟨_, cert⟩ ← checkedDimensions
   return ⟨recovery cert.dimensions,recovery_secure cert,rfl⟩
 
 /-- Keep the same checked pair and all its security guarantees. -/
-def loadSystem : IO {sys : System // sys.Secure} := do
+def loadSystem : IO {sys : System Online.Oracle Reference.Proof // sys.Secure Online.raw} := do
   let s ← loadVerifier
   return ⟨s.val,s.property.1⟩
 

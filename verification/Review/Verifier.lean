@@ -57,8 +57,8 @@ def check (k : Key) (layout : Layout) (x : Public) (p : Proof) : Check Online.Or
   let claim := affine (equation layout x z batch.val alpha)
   verifyStages a (stamp x p.second) (stamp x p.third) points claim p.stages
 
-def verify (k : Key) (layout : Layout) : Verifier Proof := fun x p => (check k layout x p).run
+def verify (k : Key) (layout : Layout) : Verifier Online.Oracle Proof := fun x p => (check k layout x p).run
 
-def Secure (k : Key) := ∀ layout, Knowledge (verify k layout)
+def Secure (k : Key) := ∀ layout, Knowledge Online.raw (verify k layout)
 
 end Review

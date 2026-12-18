@@ -33,7 +33,9 @@ private theorem differenceOfDraws {A : Type} (p : Algo Online.Oracle A) (l : Onl
 
 abbrev Follow := Digest → Option Reference.Proof → Algo Online.Oracle Bool
 
-def yes (l : Online.Log) (p : Algo Online.Oracle Bool) :=
+
+variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] in
+def yes (l : DriftLab.Log O) (p : Algo O Bool) :=
   p.expect l fun _ b => if b then 1 else 0
 
 def delta (observe : Follow) (d : Digest) (l : Online.Log) (proof : Reference.Proof) :=

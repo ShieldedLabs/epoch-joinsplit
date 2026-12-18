@@ -3,16 +3,20 @@ import Review.System
 import Review.Fresh
 
 open Lean
+open scoped Classical
+set_option synthInstance.maxSize 5000
 set_option maxHeartbeats 0
 
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
-noncomputable example : IO {sys : Review.System // sys.Secure} := Review.loadSystem
-noncomputable example : IO {sys : Review.System // sys.Secure ∧
+noncomputable example : IO {sys : Review.System Ironwood.Online.Oracle Ironwood.Boundary.Reference.Proof //
+    sys.Secure Ironwood.Online.raw} := Review.loadSystem
+noncomputable example : IO {sys : Review.System Ironwood.Online.Oracle Ironwood.Boundary.Reference.Proof //
+    sys.Secure Ironwood.Online.raw ∧
     sys.verify = Review.verify sys.key} := Review.loadVerifier
 
 noncomputable example : IO {i : Review.Instance //
-    (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
+    (∀ layout, Review.Knowledge Ironwood.Online.raw (Review.verify (Review.key i.dims) layout)) ∧
     Ironwood.Boundary.Private i.dims i.width} := Review.load
 
 noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
@@ -109,7 +113,9 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
-        if loader then opts.setBool `pp.proofs true else opts) do
+        if root == ``Review.loadSystem || root == ``Review.loadVerifier then
+          opts.setBool `pp.funBinderTypes true
+        else if loader then opts.setBool `pp.proofs true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
       pure (fmt.fmt.pretty 100)
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
@@ -140,7 +146,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
     let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
     for d in deps do pending := pending.push d
-    if [``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession].contains root then
+    if [``Review.System.Secure, ``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession].contains root then
       graph := graph.push (owner n, deps.toList.toArray.map owner)
     if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
@@ -168,8 +174,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     IO.FS.writeFile s!"../target/{file}-graph.json" (toJson graph).compress
   -- A smaller result must still expose the games. The exact algorithm
   -- belongs in the second reader, with the same games and matrix key.
-  if root == ``Review.loadSystem || root == ``Review.loadVerifier then
-    for n in [``Review.KnowledgeSound, ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
+  if root == ``Review.System.Secure || root == ``Review.loadSystem || root == ``Review.loadVerifier then
+    for n in [``Ironwood.Online.Oracle, ``Ironwood.Online.family, ``Ironwood.Online.raw,
+        ``Ironwood.Boundary.Reference.Proof] do
+      unless seen.contains n == (root != ``Review.System.Secure) do
+        throwError "Unexpected dependence on the Recovery model at {root} for {n}"
+    for n in [``DriftLab.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.KnowledgeSound, ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
         ``Review.System.failure, ``Review.System.real, ``Review.Prefix.Rank.Sampler.run,
         ``Review.Prefix.Rank.Preserves] do
       unless seen.contains n do throwError "{root} lost {n}"
@@ -184,6 +194,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "review" ``Review.Secure
+  traceReview "games" ``Review.System.Secure
   traceReview "recovery-system" ``Review.loadSystem
   traceReview "system-verifier" ``Review.loadVerifier
   traceReview "recovery-session" ``Review.loadSession

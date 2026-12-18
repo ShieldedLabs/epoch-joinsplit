@@ -56,9 +56,11 @@ def exitInputs {V : Type} (z : V → Exits) : Bank V :=
 def inputs : Bank View :=
   insert (wire (fun v => publicBits v.statement)) (exitInputs View.exits)
 
-abbrev Verifier (P : Type) := Public → P → Algo Online.Oracle (Option Exits)
+abbrev Verifier {Q : Type} (O : Q → Type) (P : Type) := Public → P → Algo O (Option Exits)
 
-def Knowledge {P : Type} (verify : Verifier P) : Prop :=
+variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
+
+def Knowledge {P : Type} (raw : DriftLab.Log O → Commitment.History) (verify : Verifier O P) : Prop :=
   -- Keep the statement and verifier result, plus the compression part of the log.
   KnowledgeSound verify (fun x z l => View.mk x z (raw l))
     -- The circuit must fit this budget for every input.

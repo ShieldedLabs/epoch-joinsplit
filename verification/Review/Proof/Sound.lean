@@ -18,7 +18,7 @@ private theorem recover {n} (g : R1CS.Circuit.JoinSplit.RootGroups) (x : Public)
   cases RecoveryJoinSplit.Statement.decode x <;> simp_all
 
 theorem reference {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Composition.Layout) :
-    Knowledge (fun x p => (Reference.verify kernel.dimensions layout x p).run) := by
+    Knowledge Online.raw (fun x p => (Reference.verify kernel.dimensions layout x p).run) := by
   let groups := kernel.certificate.root.groups
   refine ⟨_,Extract.cost groups layout.privateAt,?_⟩
   intro adversary run failure

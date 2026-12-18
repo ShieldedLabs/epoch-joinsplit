@@ -11,27 +11,34 @@ open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500
 
-def Preserves (h l : Online.Log) := ∀ i a, h.lookup i = some a → l.lookup i = some a
+section
+variable {Q : Type} {O : Q → Type} [DecidableEq Q]
 
-structure Sampler (h : Online.Log) where
+def Preserves (h l : DriftLab.Log O) := ∀ i a, h.lookup i = some a → l.lookup i = some a
+
+structure Sampler (P : Type) (h : DriftLab.Log O) where
   Coins : Type
   [finite : Fintype Coins]
   [inhabited : Nonempty Coins]
-  draw : Coins → Option (Reference.Proof × {l : Online.Log // Preserves h l})
+  draw : Coins → Option (P × {l : DriftLab.Log O // Preserves h l})
 
 attribute [instance] Sampler.finite Sampler.inhabited
 
-variable {h : Online.Log} (d : Digest)
+variable [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] {P : Type} {h : DriftLab.Log O} (d : Digest)
 
-def Sampler.run (s : Sampler h) (after : Follow) :=
+def Sampler.run (s : Sampler P h) (after : Digest → Option P → Algo O Bool) :=
   𝔼 i, match s.draw i with
     | none => yes h (after d none)
     | some (p,l) => yes l.val (after d (some p))
 
-def Sampler.published (s : Sampler h) (after : Follow) :=
+end
+
+variable {h : Online.Log} (d : Digest)
+
+def Sampler.published (s : Sampler Reference.Proof h) (after : Follow) :=
   𝔼 i, (s.draw i).elim 0 fun (p,l) => yes l.val (after d (some p))
 
-theorem Sampler.total (s : Sampler h) (after : Follow) :
+theorem Sampler.total (s : Sampler Reference.Proof h) (after : Follow) :
     s.run d after = s.published d after +
       (1 - s.published d (fun _ _ => .done true)) * yes h (after d none) := by
   unfold run published
@@ -43,7 +50,7 @@ theorem Sampler.total (s : Sampler h) (after : Follow) :
   | some a => rcases a with ⟨p,l⟩; simp [yes,Algo.expect]
 
 def Sampled (h : Online.Log) (f : Follow → ℝ) :=
-  ∃ s : Sampler h, ∀ a, f a = s.published d a
+  ∃ s : Sampler Reference.Proof h, ∀ a, f a = s.published d a
 
 variable {d}
 
@@ -59,7 +66,7 @@ theorem Sampled.proof (p : Reference.Proof) (l : Online.Log) (ok : Preserves h l
 theorem Sampled.mean {I : Type} [Fintype I] [Nonempty I] {f : Follow → I → ℝ}
     (ok : ∀ i, Sampled d h (fun a => f a i)) : Sampled d h (fun a => 𝔼 i, f a i) := by
   choose s eq using ok
-  let mix : Sampler h := {
+  let mix : Sampler Reference.Proof h := {
     Coins := I × (∀ i, (s i).Coins)
     draw := fun (i,u) => (s i).draw (u i) }
   refine ⟨mix,fun a => ?_⟩

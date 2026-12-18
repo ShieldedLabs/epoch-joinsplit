@@ -144,7 +144,8 @@ def review_paths():
               "Each step follows a dependency in a Lean type or definition. "
               "Constructors count with their type. The walk follows generated helpers "
               "without counting them as reading steps. Ties show one longest path."]
-    for root, name, limit in [("recovery-system", "loadSystem", 23),
+    for root, name, limit in [("games", "System.Secure", 16),
+                              ("recovery-system", "loadSystem", 20),
                               ("system-verifier", "loadVerifier", 24),
                               ("recovery-session", "loadSession", 30)]:
         path = longest_path(root)
@@ -271,24 +272,33 @@ def sections(reader, roots):
             **order_by_chapter,
         }
     groups = {key: defaultdict(set) for key in order_by_chapter}
-    for root in roots:
+    for root in (["games"] if reader == "system" else roots):
         for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
             key = chapter(mod, name, order_by_chapter)
             groups[key][mod].update(numbers)
+    if reader == "system":
+        # Keep the experiment and its concrete instantiation on the same
+        # page. A single module can contribute definitions to both parts.
+        games = spans("games")
+        if not games < spans("recovery-system"):
+            raise ValueError("The games must be included in the checked Recovery statement")
+        order_by_chapter["Recovery"] = " ".join(order_by_chapter.values())
+        groups["Recovery"] = modules(spans("recovery-system") - games)
+        groups["Parameters"] = groups.pop("Parameters")
     result, sizes = {}, {}
-    for key, modules in groups.items():
+    for key, by_module in groups.items():
         order = order_by_chapter[key].split()
         if reader != "knowledge":
-            if not modules:
+            if not by_module:
                 continue
-            order = [mod for mod in order if mod in modules]
+            order = [mod for mod in order if mod in by_module]
         if key == "Parameters":
-            order = list(modules)
-        if not modules or set(order) != set(modules):
-            raise ValueError(f"Stale chapter {key}, check {set(order) ^ set(modules)}")
+            order = list(by_module)
+        if not by_module or set(order) != set(by_module):
+            raise ValueError(f"Stale chapter {key}, check {set(order) ^ set(by_module)}")
         size, pieces = 0, []
         for mod in order:
-            n, block = excerpt(mod, modules[mod], types[mod], reader)
+            n, block = excerpt(mod, by_module[mod], types[mod], reader)
             size += n
             pieces.append(block)
         sizes[key] = size
@@ -356,6 +366,14 @@ def write_reader(reader, roots, summary):
     contents = " · ".join(f"[{k}](#{k.lower()}) ({v})" for k, v in sizes.items())
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
+    if reader == "system":
+        games = count(spans("games")) - sizes["Parameters"]
+        if games > 624:
+            raise ValueError("Security game review budget exceeded. See target/system.md.")
+        if games + sizes["Recovery"] != size:
+            raise ValueError("The game and Recovery sections overlap")
+        summary += (f"\nThe games use **{games}** of these lines, including the transfer specification. "
+                    f"[Recovery](#recovery) adds **{sizes['Recovery']}** for the exact model.\n")
     intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
     intro = reader_links(intro)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
@@ -398,11 +416,11 @@ def render():
     review_paths()
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
-    if system > 884 or not contract <= spans("system-verifier"):
+    if system > 883 or not contract <= spans("system-verifier"):
         raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
     # The verifier still needs interpolation nodes absent from the games.
     # Cap the full closure, including all shared definitions exactly once.
-    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1270 - system,
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1269 - system,
                         contract, ["[Security statement](system.md)"],
                         first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")

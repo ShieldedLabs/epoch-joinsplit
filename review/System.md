@@ -3,8 +3,11 @@
 <!-- recovery-system -->
 
 Start with [System.Secure](../verification/Review/System.lean). A successful
-check returns the binary matrices, a sender and a verifier. Read the four
-clauses in order. The same verifier appears in extraction and acceptance.
+check returns the binary matrices, a sender and a verifier. In the games
+`O` gives the answer type for each oracle key, `P` is the proof type and
+`raw` selects the compression history. The result fixes them to
+`Online.Oracle`, `Boundary.Reference.Proof` and `Online.raw`.
+The same verifier appears in extraction and acceptance.
 
 1. **Extraction.** For each layout, one extractor works for every adaptive
    prover. Follow `Knowledge` to `KnowledgeSound`. The probability of
@@ -41,10 +44,11 @@ with the original table. The existence proof gives no runtime bound.
 
 **Where to stop**
 
-The generated reader follows the result type recursively. Its first
-chapter contains the experiments and the simulator interface. The
-remaining chapters give the extractor model, typed oracle, messages,
-placement rules, mathematical types and transfer specification.
+Read through **Hashes** for the games and the original transfer rules.
+The **Recovery** chapter then gives exactly the additional definitions
+used to instantiate the games. Check which messages share a key, what a
+fresh query returns and which log entries reach the extractor. The
+verifier algorithm and the Orchard arrays have separate sections.
 The [audit](../verification/AuditReview.lean) skips theorem proofs,
 standard libraries and the bodies of finite enumerations and equality
 decisions. It checks the axioms separately. Open `target/system-paths.md`
