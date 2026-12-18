@@ -11,9 +11,13 @@ noncomputable example : IO {i : Review.Instance //
     (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
     Ironwood.Boundary.Private i.dims i.width} := Review.load
 
-run_cmd auditAxioms [``Review.loadWithSimulation, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
+    Review.Fields.Complete i.dims i.width ∧
+    ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
+
+run_cmd auditAxioms [``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
-  ``Review.Fields.jointPrivacy, ``Review.Fields.solves, ``Review.Fields.independentLoss,
+  ``Review.Fields.jointComplete, ``Review.Fields.jointPrivacy, ``Review.Fields.solves, ``Review.Fields.independentLoss,
   ``Review.Fields.attemptPrivacy, ``Review.Fields.fieldPrivacy, ``Review.Fields.randomPrivacy,
   ``Review.Fields.fixObserver, ``Review.Fields.watchMixed,
   ``Review.Fields.recoveryDrawBound, ``Review.Fields.publicEquation,
@@ -61,10 +65,10 @@ run_cmd auditAxioms [``Review.loadWithSimulation, ``Review.load, ``Review.bundle
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let contract := decl.isTheorem || root == ``Review.load || root == ``Review.loadWithSimulation
+  let contract := decl.isTheorem || root == ``Review.load || root == ``Review.loadWithOuter
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
-        if root == ``Review.loadWithSimulation then opts.setBool `pp.proofs true else opts) do
+        if root == ``Review.loadWithOuter then opts.setBool `pp.proofs true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
       pure (fmt.fmt.pretty 100)
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
@@ -94,8 +98,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let a := pos.map (fun p => p.range.pos.line) |>.getD 0
     let b := pos.map (fun p => p.range.endPos.line) |>.getD 0
     if a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n then
-      let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
-        if root == ``Review.loadWithSimulation then opts.setBool `pp.proofs true else opts) do
+      let sig ← Elab.Command.liftTermElabM do
         let fmt ← PrettyPrinter.ppSignature n
         pure (fmt.fmt.pretty 100)
       -- Structural recursion puts the recursive clauses into a local _f.
@@ -130,7 +133,7 @@ run_cmd do
   traceReview "outer-draw" ``Review.Fields.recoveryFieldBound
   traceReview "outer-law" ``Review.Fields.publicLaw
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
-  traceReview "outer-joint" ``Review.loadWithSimulation
+  traceReview "outer-joint" ``Review.loadWithOuter
 
 #check Review.OuterProof.knowledge
 #check Review.load

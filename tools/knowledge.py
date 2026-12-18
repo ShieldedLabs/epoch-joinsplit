@@ -286,14 +286,14 @@ def render():
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
-    joint = appendix("outer-joint", "Recovery with the typed outer prover", 488,
+    joint = appendix("outer-joint", "Recovery with the typed outer prover", 514,
                      spans("security"), ["[Recovery reader](knowledge.md)"],
-                     first=("Review.JointPrivacy", "Review.TestLoss", "Review.AttemptPrivacy",
-                            "Review.Simulation", "Review.RandomObserver"))
+                     first=("Review.JointComplete", "Review.JointPrivacy", "Review.TestLoss",
+                            "Review.AttemptPrivacy", "Review.Simulation", "Review.RandomObserver"))
     recovery = f"""| Recovery knowledge through Encoding | {core:,} |
 | Recovery knowledge outside the application specification | {review:,} |
 | **Both Recovery guarantees including the specification** | **{full:,}** |
-| Additional lines for [typed outer simulation](outer-joint.md) | {joint:,} |
+| Additional lines for [typed outer acceptance and simulation](outer-joint.md) | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 
 """
