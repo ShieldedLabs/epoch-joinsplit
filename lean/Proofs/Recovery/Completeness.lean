@@ -27,7 +27,8 @@ def OpeningPlan.Hashes {C g} (p : OpeningPlan C g) (family : Family C) (s : Stat
   let w := p.caller W q
   m.bits w = preimage s t q ∧
   PointAt w (resultPin q) (sinsemillaHash parameters m.initial (preimage s t q)) ∧
-  ∃ v pin, Built family m w m.count v pin ∧ CachedDouble.Copies v pin w (resultPin q)
+  ∃ v : HashValues m, Built family m w v ∧
+    CachedDouble.Copies (v (source m (last m))) (sourcePin family m (last m)) w (resultPin q)
 
 private theorem notePins {cm s t j w} (v : NoteParent.Values cm s t j w) :
     let (o,pk,rho) := noteOperands s t j
@@ -84,8 +85,8 @@ theorem transferHashesComplete {C} (c : Certificate C) {s t} (valid : RecoveryJo
   have h : Sequential.hash parameters m.initial (m.bits w) = some out := by
     rw [caller.1]
     exact (Sequential.hash_value ..).mp ok
-  obtain ⟨v,pin,built,output⟩ := hashComplete c.family m w h
-  exact ⟨caller.1,caller.2,v,pin,built,fun k => (output k).trans (caller.2 k).symm⟩
+  obtain ⟨v,built,output⟩ := hashComplete c.family m w h
+  exact ⟨caller.1,caller.2,v,built,fun k => (output k).trans (caller.2 k).symm⟩
 
 /-- A single packed assignment contains the original transfer, its public
 prefix, the root and note calls, both paths, all key and note expansions
