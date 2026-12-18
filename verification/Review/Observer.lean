@@ -49,21 +49,21 @@ private theorem prior (p : Algo Online.Oracle A) (h : Online.Log)
 
 variable [Fintype M] [Nonempty M]
   (start : Algo Online.Oracle A) (publicInput : A → Security.Public)
-  (word : A → M → Composition.Word) (claim : A → Stamp → EntryPin → Boundary.Claim)
+  (word : A → M → Composition.Word) (claim : A → M → Stamp → EntryPin → Boundary.Claim)
   (observe : A → Digest → Option (Statement × Proof) → Algo Online.Oracle Bool)
 
 /-- The two independent coins are private masking randomness and the
 public trial identifier. The observer learns only the latter directly. -/
 def realView :=
   start.expect [] fun h a => 𝔼 m, 𝔼 d,
-    (prove full (word a m) (claim a) (publicInput a) d).run.expect h fun l out =>
+    (prove full (word a m) (claim a m) (publicInput a) d).run.expect h fun l out =>
       (observe a d out).expect l fun _ yes => if yes then 1 else 0
 
 /-- Count only positive observations on release. This is a joint
 probability, with no conditioning or resampling. -/
 def releasedView :=
   start.expect [] fun h a => 𝔼 m, 𝔼 d,
-    independent (prove full (word a m) (claim a) (publicInput a) d).run h fun l out =>
+    independent (prove full (word a m) (claim a m) (publicInput a) d).run h fun l out =>
       out.elim 0 fun z => (observe a d (some z)).expect l fun _ yes => if yes then 1 else 0
 
 /-- Only the sender's structured queries change. Both observer phases
@@ -80,12 +80,12 @@ theorem observerBound :
   let score := fun d l out => (observe a d out).expect l fun _ yes => if yes then 1 else 0
   have bounded (d l out) : score d l out ∈ Set.Icc (0:ℝ) 1 :=
     (boundedDraws _ _ _ (by intro _ yes; cases yes <;> simp)).1
-  have swap := challengesBound (word a m) (claim a) (publicInput a) h score bounded
+  have swap := challengesBound (word a m) (claim a m) (publicInput a) h score bounded
   rw [add_comm]
   refine (abs_sub_le _ _ _).trans (add_le_add swap ?_)
   refine (average _ _ (fun _ => 255 / 2^128) ?_).trans (Fintype.expect_const _).le
   intro d
-  refine le_trans ?_ (independentRefusal (word a m) (claim a) (publicInput a) h d)
+  refine le_trans ?_ (independentRefusal (word a m) (claim a m) (publicInput a) h d)
   apply distance
   rintro l (_|z)
   · simpa only [refused,Option.elim_none,sub_zero,abs_of_nonneg (bounded d l none).1] using

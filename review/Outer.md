@@ -157,12 +157,26 @@ plus the maximum number of prior calls divided by 2²⁵⁶.
 
 <!-- outer-observer -->
 
-**Remaining gap.** The adaptive comparison still uses the witness in
-both experiments. The simulation theorem uses a public challenge plan
-and starts with an empty compression log. Connecting them requires a
-composition of the stage and link probability identities across all three
-commitments. We must also account for differences in release
-tests, refusals and prior adaptive compression calls. Recovery inserts
-the inner proof and bridge after entry.
+**From the sender to the field draws.**
+[Fields.proverLaw](../verification/Review/ProverDraw.lean) gives the
+same joint probability of release and any observation of the proof
+and log in two ways. One runs the outer sender with independent
+structured replies. The other draws the field challenges for each
+stage together and runs the work searches separately. Both keep the
+three commitments in order on the shared compression oracle.
+
+[Fields.recoveryDrawBound](../verification/Review/RecoveryDraw.lean)
+uses the verifier’s compiled equation and the adaptive observer above.
+The comparison costs the same 255 / 2¹²⁸ plus prior calls divided by
+2²⁵⁶. The caller supplies the mask weights and multiplier. The inner
+response and two mixing scalars may depend on the commitment and entry
+evaluations. Both sides still use the private word.
+
+**Remaining gap.** The simulator needs one public challenge plan for
+the whole attempt. We still need to regroup the stage draws into that
+plan across the commitments, account for prior compression queries,
+and compare the sender’s actual refusals with the ideal release tests.
+Recovery also needs to sample the inner and bridge queries on the
+same oracle after entry.
 
 <!-- Contents -->

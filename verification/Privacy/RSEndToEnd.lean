@@ -23,6 +23,22 @@ set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000
 set_option maxHeartbeats 800000
 
+/-- The first equation compiled by the verifier, with the mask
+coordinates and multiplier exposed independently of later folds. -/
+theorem mixedClaim (r : Response) (a d : F) (m : Masks) (alpha mu : F) :
+    let f := L.mixed I r a d
+    let b : Batch := ⟨r,a,d,scatter m,mu⟩
+    L.claim I b alpha =
+      ⟨0,Running.vector (Outer.Equation.dot f.coeff) + alpha • scatter m,f.offset + alpha * mu⟩ := by
+  intro f b
+  have coeff : Running.vector (Outer.Equation.dot f.coeff) = f.coeff := by
+    funext i j
+    simp [Running.vector,Outer.Equation.dot,Outer.Equation.basisVector,ite_and]
+  rw [coeff]
+  change (⟨0,f.coeff + alpha • (b.weights + 0),f.offset + alpha * (0 + mu)⟩ :
+    Composition.Claim) = _
+  rw [zero_add,add_zero]
+
 /-- The privacy sender starts from the bridge equation. After including
 the public mask sum and multiplier, its first fold uses exactly the
 equation checked by the Recovery verifier, for every message and draw. -/
@@ -32,28 +48,19 @@ theorem firstClaim (y : Seeds) (o : Sender) (z : Draws OOD.count) (mu : F) :
     L.claim I b (Draws.alpha z) =
       ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,c.rhs + Draws.alpha z * mu⟩ := by
   intro c b
-  let f := L.mixed I b.response e.a e.d
   let p := o.base c (Draws.ordinary z)
-  have coeff : p.first.coeff ⟨3,by decide⟩ = f.coeff := by
-    have start : p.first.coeff ⟨3,by decide⟩ = Running.vector c.lhs := by
-      have top : Running.run o.first p.first.fresh c.lhs S₁.shape.depth le_rfl = c.lhs := by
-        unfold Running.run
-        exact Nat.decreasingInduction_self ..
-      exact congrArg Running.vector top
-    rw [start]
-    change Running.vector (Outer.Equation.dot f.coeff) = _
-    funext i j
-    simp [Running.vector,Outer.Equation.dot,Outer.Equation.basisVector,ite_and]
-  have first : (o.plan c z).first.coeff ⟨3,by decide⟩ = f.coeff + Draws.alpha z • b.weights := by
-    rw [← coeff]
+  have start : p.first.coeff ⟨3,by decide⟩ = Running.vector c.lhs := by
+    have top : Running.run o.first p.first.fresh c.lhs S₁.shape.depth le_rfl = c.lhs := by
+      unfold Running.run
+      exact Nat.decreasingInduction_self ..
+    exact congrArg Running.vector top
+  have first : (o.plan c z).first.coeff ⟨3,by decide⟩ = Running.vector c.lhs + Draws.alpha z • b.weights := by
+    rw [← start]
     funext i j
     exact congrArg (fun u => p.first.coeff ⟨3,by decide⟩ i j + Draws.alpha z * u)
       (Fold.start p (Draws.weights z) i j).symm
   rw [first]
-  change (⟨0,f.coeff + Draws.alpha z • (b.weights + 0),f.offset + Draws.alpha z * (0 + mu)⟩ :
-    Composition.Claim) = _
-  rw [zero_add,add_zero]
-  rfl
+  exact mixedClaim L I b.response e.a e.d (Draws.weights z) (Draws.alpha z) mu
 
 end Ironwood.Privacy.RS.Concrete.PublicTape
 
