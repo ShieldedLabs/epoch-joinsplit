@@ -1,4 +1,4 @@
-import Review.RSM4.Complete
+import Review.RSM4.ZeroKnowledge
 import Review.Outer.Observer
 import Review.Challenges.OnlineDraw
 
@@ -71,11 +71,6 @@ theorem observerAt (p : Placement.Checked) (x : Security.Public)
 variable {A : Type} (start : Algo Online.Oracle A) (placement : A → Placement.Checked)
   (input : A → Security.Public) (witness : A → R1CS.Witness C.numWords)
   (observe : A → Digest → Option Message → Algo Online.Oracle Bool)
-
-def realView :=
-  start.expect [] fun h a => 𝔼 r, 𝔼 m, 𝔼 d,
-    (sender dims (placement a) (input a) (witness a) r m d).run.expect h fun l out =>
-      (observe a d out).expect l fun _ yes => if yes then 1 else 0
 
 def releasedView :=
   start.expect [] fun h a => 𝔼 r, 𝔼 m, 𝔼 d,

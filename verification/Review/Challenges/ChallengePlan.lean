@@ -101,10 +101,10 @@ private theorem alignedDraws (x : StageDraw s) (a : Stage s) (v : LinkWeights s)
 
 variable (k : Controls) (c : Concrete.Claim) (m : Masks) (α : F)
 
-theorem schedule (x : Three) :
+theorem schedule (x : Three) (codes : Online.Setup := Online.Setup.standard) :
     let o := k.sender (winners x)
     let z := points m α x
-    Matches x.1 (first o c z) ∧ Matches x.2.1 (second o c z) ∧ Matches x.2.2 (third o c z) := by
+    Matches x.1 (first o c z codes) ∧ Matches x.2.1 (second o c z codes) ∧ Matches x.2.2 (third o c z codes) := by
   obtain ⟨a,bc⟩ := Prod.mk.inj
     (PointDraw.blocks m α (probes x.1,probes x.2.1,probes x.2.2))
   obtain ⟨b,d⟩ := Prod.mk.inj bc

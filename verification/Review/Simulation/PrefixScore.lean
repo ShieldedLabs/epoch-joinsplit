@@ -23,7 +23,7 @@ def assemble (msg : InnerProof) (r : Batching.Result) (z : Outcome) : Reference.
   let a := z.1.first
   ⟨⟨a.state,a.root⟩,⟨a.state,z.2.second.root⟩,⟨a.state,z.2.third.root⟩,msg,r.proof,z.2.stages⟩
 
-private theorem entryScore (a : Online.Stamp) (f : Online.Log → Online.EntryPin → ℝ) :
+theorem entryScore (a : Online.Stamp) (f : Online.Log → Online.EntryPin → ℝ) :
     seen (Check.useAlgo (OuterProof.entry w a)) h f =
       𝔼 p : Pins F First.shape,
         f (h ++ [⟨⟨.first a,.entry⟩,p⟩]) (Fields.pin w p) := by

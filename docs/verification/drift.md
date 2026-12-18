@@ -8,8 +8,10 @@ The root package can build with no Drift checkout.
 
 ## Reading the statement
 
-Run `./check security`. The [RSM4 reader](rank-free.md) follows ten statements,
-including [`Recovery.loadSession`](../../verification/Review/RSM4/Load.lean).
+Run `./check security`. The [RSM4 reader](rank-free.md) follows the result of
+[`Recovery.loadSession`](../../verification/Review/RSM4/Load.lean). It checks
+that the three guarantees and checked session data together reach exactly
+the definitions in that result. A separate reader covers the component experiments.
 The guarded RSM3 reader starts at [`Review.loadVerifier`](../../verification/Review/System.lean).
 [AuditReview](../../verification/AuditReview.lean) follows definitions and
 constructors, including inferred arguments. For the guarded verifier,
@@ -53,11 +55,12 @@ The [RSM4 results](rank-free.md) have separate inventories.
 | File under `target/` | Question |
 | --- | --- |
 | `Review.RSM4.Recovery.load-drift.txt` | What proves RSM4 extraction to the original opening predicate? |
-| `Review.RSM4.Recovery.loadSession-drift.txt` | What adds honest acceptance for the same typed verifier? |
+| `Review.RSM4.Recovery.loadSession-drift.txt` | Which proofs support all three guarantees on the checked circuit? |
 | `Review.RSM4.privacy-drift.txt` | What proves RSM4 simulation for a single independent attempt? |
 | `Review.RSM4.Transcript.adaptive-drift.txt` | What proves the released-transcript comparison with shared compression? |
 | `Review.RSM4.Recovery.observerBound-drift.txt` | What changes when the full sender uses independent structured challenges? |
 | `Review.RSM4.Recovery.prefixBound-drift.txt` | How do the inner and bridge simulations affect the full sender comparison? |
+| `Review.RSM4.Recovery.zeroKnowledge-drift.txt` | What proves statistical zero knowledge for the full typed sender, including refusals? |
 
 The two ideal-leaf privacy experiments use a [local simulator](../../verification/Privacy/Ideal/Oracle.lean)
 with programmable answers. The audit checks that all remaining roots are

@@ -19,7 +19,7 @@ abbrev Choices := (Query.Sample S₁ × Query.Sample S₂ × Query.Sample S₃) 
 def controls (parent : Privacy.Trees.Parent) (s : Choices) : Controls :=
   ⟨parent,s.1,s.2.1,s.2.2⟩
 
-private theorem regroupLinks {A B C I J K U V : Type}
+theorem regroupLinks {A B C I J K U V : Type}
     [Fintype A] [Fintype B] [Fintype C] [Fintype I] [Fintype J] [Fintype K]
     [Fintype U] [Fintype V] (pay : ((I × J × K) × U × V) → A × B × C → ℝ) :
     (𝔼 a, 𝔼 i, 𝔼 f, 𝔼 b, 𝔼 j, 𝔼 g, 𝔼 c, 𝔼 k, pay ((i,j,k),f,g) (a,b,c)) =
