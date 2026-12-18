@@ -92,6 +92,13 @@ trials. Both experiments reuse raw compression answers.
 
 <!-- outer-prover -->
 
+**Work searches.** For any one search in the independent experiment,
+[SearchTape.factor](../verification/Review/SearchDraw.lean) lets us
+sample a uniform winning answer before the search begins. Draw each
+tag in order. A miss gets its own fresh answer. A hit uses the
+preselected answer. Exhaustion discards it. This preserves the joint
+distribution of the result and the entire log, including on refusal.
+
 **Honest completeness.** Run the sender and public verifier on the same
 typed oracle. The equation may depend on the stamp and entry evaluations.
 It must be linear and true for every honest entry. A single attempt fails
