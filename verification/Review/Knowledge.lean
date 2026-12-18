@@ -20,7 +20,7 @@ public result and the specified observation of the log cross the boundary. -/
 def KnowledgeSound {Q X P Z V W : Type} {O : Q → Type}
     [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
     (verify : X → P → Algo O (Option Z)) (observe : X → Z → DriftLab.Log O → V)
-    (allowed : (V → W) → Prop) (valid : X → W → Prop) (error : ℕ → ℝ) : Prop :=
+    (allowed : (V → W) → Prop) (valid : X → DriftLab.Log O → W → Prop) (error : ℕ → ℝ) : Prop :=
   -- Choose one allowed extractor before considering any prover.
   ∃ extract, allowed extract ∧ ∀ prover : Algo O (X × P),
     -- The prover chooses statement x and proof p. Verification continues on the same log.
@@ -30,7 +30,7 @@ def KnowledgeSound {Q X P Z V W : Type} {O : Q → Type}
     let failure (log : DriftLab.Log O) (out : X × Option Z) :=
       match out with
       | (_,none) => False
-      | (x,some z) => ¬valid x (extract (observe x z log))
+      | (x,some z) => ¬valid x log (extract (observe x z log))
     -- Average over oracle answers. Charge q for the longest prover-plus-verifier path.
     run.prob failure ≤ error (maxCalls run)
 
@@ -47,12 +47,14 @@ def publicBits (x : Security.Public) (j : Fin (Composition.N*128)) :=
   if j.val < 64 then decide (j.val = 0)
   else ((⟨x.toArray⟩ : ByteArray)[j.val/8-8]?.getD 0).toBitVec.getLsbD (j.val%8)
 
+/-- These are the free inputs. The circuit must pay for lookups in the log. -/
+def exitInputs {V : Type} (z : V → Exits) : Bank V :=
+  {wire (fun v => (z v).a), wire (fun v => (z v).b), wire (fun v => (z v).c),
+   wire (fun v => (z v).first), wire (fun v => (z v).second), wire (fun v => (z v).third),
+   wire (fun v => (z v).column)}
+
 def inputs : Bank View :=
-  -- These are the free inputs. The circuit must pay for lookups in the log.
-  {wire (fun v => publicBits v.statement),
-   wire (fun v => v.exits.a), wire (fun v => v.exits.b), wire (fun v => v.exits.c),
-   wire (fun v => v.exits.first), wire (fun v => v.exits.second), wire (fun v => v.exits.third),
-   wire (fun v => v.exits.column)}
+  insert (wire (fun v => publicBits v.statement)) (exitInputs View.exits)
 
 abbrev Verifier (P : Type) := Public → P → Algo Online.Oracle (Option Exits)
 
@@ -62,7 +64,7 @@ def Knowledge {P : Type} (verify : Verifier P) : Prop :=
     -- The circuit must fit this budget for every input.
     (fun extract => Cost View.log inputs extract (2^54))
     -- Decode the output bits w as a transfer that opens exactly the submitted bytes x.
-    (fun x w => Opens x (Payload.unpack w))
-    (fun q => (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256)
+    (fun x _ w => Opens x (Payload.unpack w))
+    Composition.ceiling
 
 end Review

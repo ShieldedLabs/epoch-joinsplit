@@ -35,10 +35,19 @@ through Interface to see the concrete parameters, Merkle checks, shared
 definitions and bit conversions. In Computation, check what the extractor
 can see and how much each operation costs. Revisit shared definitions
 whenever they change. For privacy, start with Privacy and Messages.
-The two outer counts trace [extraction](../verification/Ironwood/Online/Knowledge.lean)
+The two outer counts trace [extraction](../verification/Review/Outer.lean)
 and [simulation](../verification/Privacy/Query.lean) independently. Their
 statements include different internals from the combined Recovery reader.
 The counts overlap and should not be added together.
+
+For outer extraction, the prover chooses an equation and first commitment.
+The same seven verifier outputs feed both decoders. The outer decoder gets
+no statement bytes. It must recover a table that satisfies the equation
+and agrees at more than the cutoff number of positions with the partial
+word frozen when the first root was exposed. The log enters this relation
+to specify that word. At the Recovery boundary, validity depends only on
+the statement and transfer. The stronger [internal transcript result](../verification/Ironwood/Online/Knowledge.lean)
+also rules out a failing accepted transcript selected after seeing the log.
 
 <!-- Contents -->
 

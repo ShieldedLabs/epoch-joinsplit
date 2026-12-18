@@ -13,7 +13,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 # the verifier's call order where possible. Arrays are data from Orchard.
 CHAPTERS = {
     "Guarantees": "Review.Load Review.Proof.Verifier Review.Proof.Inner",
-    "Knowledge": "Review.Knowledge Boundary.Ideal Ironwood.Online.Backward",
+    "Knowledge": "Review.Knowledge Ironwood.Composition.Budget Boundary.Ideal Ironwood.Online.Backward",
     "Verifier": """Review.Verifier Boundary.Reference Review.Inner Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
     "Requests": """Ironwood.Online.Log Ironwood.Composition.Requests Ironwood.Outer.Oracle
@@ -200,8 +200,7 @@ def render(groups):
     core = count({(m, i) for m, i in knowledge if m.split(".")[0] != "Spec" and
                   chapter(m, "") in {"Knowledge", "Verifier", "Requests", "Trials",
                                      "Bridge", "Weights", "Folds", "Encoding"}})
-    spec = sizes["Transfer"] + sizes["Hashes"]
-    review = count(knowledge) - sizes["Parameters"] - spec
+    review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
     counts = f"""| Reading scope | Definition lines |
 | --- | ---: |
 | Outer extraction | {count(extraction):,} |
@@ -226,7 +225,7 @@ def render(groups):
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if core >= 500 or review >= 900 or outer > 1646 or full > 2610:
+    if core >= 500 or review >= 900 or outer > 1308 or full > 2612:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 

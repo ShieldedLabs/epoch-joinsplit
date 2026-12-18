@@ -48,7 +48,7 @@ def packed (v : View) := Layout.restore atWord (pub v) (table v)
 def compute (v : View) := Output.read groups (readPacked (packed atWord v))
 
 theorem backward : Cost View.log inputs table Backward.price := by
-  simp only [inputs,publicBits_eq]
+  simp only [inputs,exitInputs,publicBits_eq]
   apply Backward.cost <;> apply Cost.input <;>
     simp only [Set.mem_insert_iff,Set.mem_singleton_iff] <;> tauto
 
@@ -95,7 +95,7 @@ theorem cost : Cost View.log inputs (compute groups atWord) (2^54) := by
   refine Cost.pad (backward.use ?_) Backward.small
   intro t inc prev
   have src : Cost View.log inputs pub 0 := by
-    simp only [inputs,publicBits_eq]
+    simp only [inputs,exitInputs,publicBits_eq]
     exact .input (Set.mem_insert ..)
   exact Output.cost groups fun _ _ _ => pin atWord (src.more inc) prev _ _
 

@@ -152,6 +152,21 @@ theorem measured (x : Public) (z : Exits) (l : Commitment.History) :
 private def policy : Adaptive.Policy :=
   fun _ a _ => (binary dims (statement a),layout)
 
+/-- A successful online extraction agrees with the costed decoder on the
+completed tree log, including when the prover made speculative queries. -/
+theorem recover_table {z : Exits} {t : Online.Transcript} {h : Online.Log} {w : Word}
+    (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
+    (saved : (Outer.Terminal.reconstruct t.z t.last.1).map t.exits = some z)
+    (found : t.extract Setup.standard h = some w) :
+    Online.backward Setup.standard z (z.trees (Commitment.treeLog (raw h))) = w := by
+  obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
+  let z := t.exits col
+  have trees : z.trees (Commitment.treeLog (raw h)) = z.trees (raw h) := by
+    unfold Online.Exits.trees
+    congr 1 <;> funext i <;> exact safe.tree_extract _ _ _ 0 i.val
+  rw [trees]
+  exact Online.backward_eq Setup.standard safe early exit found
+
 /-- Use the same table as the composition proof. On a safe log,
 discarding non-tree calls and waiting for verification to finish
 preserves every word the proof recovered. -/
@@ -161,19 +176,13 @@ private theorem recover {x : Public} {z : Exits} {t : Composition.Transcript} {h
     (ok : t.Recovered Setup.standard (binary kernel.dimensions x) layout h) :
     ∃ w, extract kernel.certificate.root.groups layout.privateAt x z (raw h) = some w ∧
       Security.Opens x w := by
-  obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
   obtain ⟨packed,found,sol⟩ := ok
   obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
-  have back := Online.backward_eq Setup.standard safe early exit decoded
-  let z := t.outer.exits col
-  have trees : z.trees (Commitment.treeLog (raw h)) = z.trees (raw h) := by
-    unfold Online.Exits.trees
-    congr 1 <;> funext i <;> exact safe.tree_extract _ _ _ 0 i.val
   obtain ⟨w,result,valid⟩ := Boundary.opens kernel.dimensions kernel.certificate x _ sol
   refine ⟨w,?_,valid⟩
   change Boundary.decode _ x (layout.words (binary kernel.dimensions x)
     (Online.backward Setup.standard z (z.trees (Commitment.treeLog (raw h))))) = some w
-  rw [trees,back]
+  rw [recover_table safe early saved decoded]
   exact result
 
 /-! ## Guarantees -/

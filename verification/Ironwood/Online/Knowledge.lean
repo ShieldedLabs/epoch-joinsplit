@@ -125,8 +125,20 @@ theorem control {f : Log → ℝ} (a : Allowance f) (zero : f [] = 0)
   · exact a.nonneg l
 
 include ok in
+theorem knowledge_of_safe {bad : Log → Prop}
+    (cover : ∀ l, Commitment.Safe LaneCodec.iv (raw l) → hits l < 1 → bad l → Failure s l)
+    {X : Type} (p : Algo Oracle X) :
+    p.prob (fun l _ => bad l) ≤ p.expect [] (fun l _ => bound l) := by
+  have paid (l : Log) (event : bad l) : 1 ≤ (account ok).value l := by
+    apply le_of_not_gt
+    intro small
+    obtain ⟨safe,early⟩ := safe_of_small l ok small
+    exact small.not_ge (pays l ok (cover l safe early event))
+  simpa only [accounting] using control (account ok) empty paid p
+
+include ok in
 theorem knowledge {X : Type} (p : Algo Oracle X) :
     p.prob (fun l _ => Failure s l) ≤ p.expect [] (fun l _ => bound l) := by
-  simpa only [accounting] using control (account ok) empty (bad := Failure s) (fun l => pays l ok) p
+  exact knowledge_of_safe ok (fun _ _ _ => id) p
 
 end Ironwood.Online

@@ -1,5 +1,6 @@
 import Lean
 import Review.Load
+import Review.Outer
 
 open Lean
 set_option maxHeartbeats 0
@@ -11,7 +12,7 @@ noncomputable example : IO {i : Review.Instance //
     Review.Private i} := Review.load
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
-  ``Ironwood.Online.knowledge, ``Ironwood.Privacy.RS.Query.outerPrivacy, ``Review.check_eq, ``Review.certify,
+  ``Review.OuterProof.knowledge, ``Ironwood.Online.knowledge, ``Ironwood.Privacy.RS.Query.outerPrivacy, ``Review.check_eq, ``Review.certify,
   ``Review.equation_eq, ``Review.inner_eq, ``Review.transpose_eq, ``Review.start_eq,
   ``Review.publicBits_eq, ``Review.Cost.divide,
   ``Ironwood.Composition.Question.equiv, ``Ironwood.Composition.Question.spec,
@@ -77,9 +78,10 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 run_cmd do
   traceReview "review" ``Review.Secure
   traceReview "security" ``Review.load
-  traceReview "outer-knowledge" ``Ironwood.Online.knowledge
+  traceReview "outer-knowledge" ``Review.OuterProof.knowledge
   traceReview "outer-privacy" ``Ironwood.Privacy.RS.Query.outerPrivacy
 
+#check Review.OuterProof.knowledge
 #check Review.load
 #print Review.Guarantees
 #print Review.Private

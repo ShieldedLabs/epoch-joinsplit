@@ -14,7 +14,7 @@ def maxCalls {Q : Type} {O : Q → Type} [∀ i, Fintype (O i)] : Algo O X → �
   -- Charge this call and the most expensive continuation, even for a repeated key.
   | .query _ next => 1 + Finset.univ.sup (fun a => maxCalls (next a))
 
-private theorem spend (run : Algo Online.Oracle X) (h : Online.Log) :
+theorem spend (run : Algo Online.Oracle X) (h : Online.Log) :
     run.expect h (fun l _ => ceiling l.length) ≤ ceiling (h.length + maxCalls run) := by
   induction run generalizing h with
   | done => simp [Algo.expect,maxCalls]
