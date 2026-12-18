@@ -1,6 +1,7 @@
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
 import Review.GuardedJoint
+import Review.RecoveryComplete
 
 /-! A successful check gives one circuit for both experiments. Extraction works
 for every layout. Privacy needs a covering placement and a satisfying witness.
@@ -24,6 +25,12 @@ def Guarantees (i : Instance) : Prop :=
 def bundle {C : R1CS.ChipCircuit} (cert : Certified C) : {i : Instance // Guarantees i} :=
   ⟨⟨C, cert.dimensions, cert.certificate.publicSize⟩,
     Review.sound cert, Ironwood.Boundary.privacy cert⟩
+
+/-- Extraction and honest acceptance use the same Recovery verifier.
+The prover draws the inner and bridge challenges on its typed log. -/
+def loadRecovery : IO {i : Instance // Secure (key i.dims) ∧ Complete i.dims i.width} := do
+  let ⟨_, cert⟩ ← checkedDimensions
+  return ⟨⟨_, cert.dimensions, cert.certificate.publicSize⟩, sound cert, complete cert⟩
 
 /-- The checked circuit supports both public release rules.
 The rank guard moves position loss from privacy to acceptance. -/

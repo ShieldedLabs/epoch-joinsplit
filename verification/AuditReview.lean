@@ -15,7 +15,11 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+run_cmd auditAxioms [``Review.loadRecovery, ``Review.complete, ``Review.Attempt.certified,
+  ``Review.InnerSender.honest, ``Review.InnerSender.order, ``Review.InnerSender.replay,
+  ``Review.InnerSender.Runs.loss, ``Review.Attempt.challenges, ``Review.Attempt.replay,
+  ``Review.Batching.replay, ``Review.Batching.bound,
+  ``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
   ``Review.OuterProof.exchangeQueries, ``Review.Fields.Guard.adaptive,
   ``Review.Fields.Guard.joint, ``Review.Fields.Guard.privacy, ``Review.Fields.Guard.availability,
@@ -72,7 +76,7 @@ run_cmd auditAxioms [``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := root == ``Review.loadWithOuter || root == ``Review.loadGuarded
+  let loader := root == ``Review.loadRecovery || root == ``Review.loadWithOuter || root == ``Review.loadGuarded
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
@@ -129,6 +133,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "review" ``Review.Secure
+  traceReview "recovery-complete" ``Review.loadRecovery
   traceReview "security" ``Review.load
   traceReview "outer-knowledge" ``Review.OuterProof.knowledge
   traceReview "outer-prover" ``Review.OuterProof.challengesBound
