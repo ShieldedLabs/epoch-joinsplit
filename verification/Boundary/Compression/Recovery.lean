@@ -10,7 +10,7 @@ import Ironwood.Commitment.TreeLog
 history. Only the proof uses the protected ideal transcript. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Ironwood.Composition Online Outer Outer.Family
+open Drift Ironwood.Composition Online Outer Outer.Family
 open scoped Classical
 
 variable {C : R1CS.ChipCircuit} (d : Dimensions C) (cert : Recovery.Certificate C)

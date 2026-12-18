@@ -1,12 +1,12 @@
 import RankFree.Acceptance
-import Review.JointComplete
+import Review.Challenges.JointComplete
 
 /-! Specialize typed outer acceptance to the Recovery equation. The
 inner tape and bridge scalars remain caller inputs. The mask multiplier
 is sampled independently and its zero case is counted as refusal. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Ironwood Boundary Outer Online Composition Fields
+open Drift Ironwood Boundary Outer Online Composition Fields
 open Privacy.RS.Concrete Privacy.Bridge Finset
 open OuterProof (full)
 open scoped Classical BigOperators

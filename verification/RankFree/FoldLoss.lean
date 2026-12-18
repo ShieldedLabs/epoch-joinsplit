@@ -1,13 +1,13 @@
 import RankFree.Folds
-import Review.StageRisk
-import Review.TestBound
+import Review.Outer.StageRisk
+import Review.Rank.TestBound
 
 /-! Local loss of the live guards and the nonce searches. Only the
 last round needs a terminal test. That test can be trivial (publication)
 or regularity (acceptance), without changing the sender. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Binary Folding Ironwood Outer Inner Boundary Finset
+open Drift Binary Folding Ironwood Outer Inner Boundary Finset
 open Sender (Test unitLoss unitPos searchLoss)
 open Fields.Tests (Bound miss)
 open scoped Classical BigOperators

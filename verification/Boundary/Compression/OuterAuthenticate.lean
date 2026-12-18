@@ -7,7 +7,7 @@ then hash the whole batch and all occupied levels. Once the root
 matches, the exact consumed sibling prefix can enter the transcript. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Opening
-open DriftLab Security Speculation Binary Ironwood.Inner
+open Drift Security Speculation Binary Ironwood.Inner
 open Commitment (Layout)
 open scoped Classical
 set_option maxHeartbeats 850000
@@ -69,10 +69,10 @@ def Accepted (g : Context) (m : RawLog) (state : Channel.State)
     ss.length = siblings pos ∧
     (o.check fmt root path pos y).replay (Online.raw g.ideal) = some True ∧
     Channel.log g.table m t.calls <+: l ∧ Sampling.Consistent g.table l ∧
-    Table.play g.table (Raw.program (next t ss v)) l = (g.raw,some z)
+    Drift.Table.play g.table (Raw.program (next t ss v)) l = (g.raw,some z)
 
 theorem accepted (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (authenticate fmt root path pos y state w next))
+    (run : Drift.Table.play g.table (Raw.program (authenticate fmt root path pos y state w next))
       (Channel.log g.table m state.calls) = (g.raw,some z)) :
     Accepted fmt root path pos y g m state next z := by
   dsimp only [authenticate] at run
@@ -84,9 +84,9 @@ theorem accepted (ok : Sampling.Consistent g.table m)
   let t := Channel.absorb g.table state (Entry.fields (List.ofFn f))
   let k := Channel.log g.table m t.calls
   let batch := Raw.program (Tree.batch fmt path pos y (sent f) ss)
-  obtain ⟨l,d,auth⟩ : ∃ l d, Table.play g.table batch k = (l,d) := ⟨_,_,rfl⟩
-  change Table.play g.table (Raw.program (check root ss t v next
-    (Table.play g.table batch k).2)) (Table.play g.table batch k).1 = _ at run
+  obtain ⟨l,d,auth⟩ : ∃ l d, Drift.Table.play g.table batch k = (l,d) := ⟨_,_,rfl⟩
+  change Drift.Table.play g.table (Raw.program (check root ss t v next
+    (Drift.Table.play g.table batch k).2)) (Drift.Table.play g.table batch k).1 = _ at run
   have pre := extends_log g.table batch k
   rw [auth] at pre run
   cases d with

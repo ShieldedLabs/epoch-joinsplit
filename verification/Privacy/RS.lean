@@ -7,7 +7,7 @@ field coordinate, three commitments and all requested authentication paths.
 A failed public check aborts both experiments before releasing a proof. -/
 noncomputable section
 namespace Ironwood.Privacy.RS
-open Drift.Core Drift.Core.Merkle DriftLab.Binary Trees Ironwood.Inner Ironwood.Composition
+open Drift.Probability Drift.Data IdealLeaf IdealLeaf.Merkle Drift.Binary Trees Ironwood.Inner Ironwood.Composition
 open scoped Classical Bridge
 set_option synthInstance.maxSize 4096
 

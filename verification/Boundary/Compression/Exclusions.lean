@@ -5,7 +5,7 @@ import Ironwood.Inner.Sumcheck
 and challenge filtering therefore consume no additional randomness. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner
+open Drift Ironwood.Inner
 open scoped Classical
 set_option maxHeartbeats 700000
 

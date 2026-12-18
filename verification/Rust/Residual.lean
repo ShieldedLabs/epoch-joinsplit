@@ -9,14 +9,14 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Gauss
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.terminal
-open DriftLab Binary Ironwood.Outer.Terminal
+open Drift Binary Ironwood.Outer.Terminal
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6500
 
 abbrev Probe := Evaluation F128 7 0
 
 def weights (a : Probe) := List.ofFn fun i : Fin 128 =>
-  basis a.point.2 ((Coding.index 7).symm i)
+  basis a.point.2 ((Drift.Coding.index 7).symm i)
 
 theorem table {e : outer.probes.Evaluation} {a : Probe} (packed : Fold.Packed e a) :
     epoch_joinsplit.eq.eq_table_boolean e.point.deref ⦃ v => v.val = weights a ⦄ := by
@@ -30,7 +30,7 @@ theorem table {e : outer.probes.Evaluation} {a : Probe} (packed : Fold.Packed e 
     apply List.ext_getElem (by simp [data.1,weights])
     intro k hk hk'
     let i : Fin 128 := ⟨k,by simpa [weights] using hk'⟩
-    have h := Native.Equality.basis_eq r ((Coding.index 7).symm i)
+    have h := Native.Equality.basis_eq r ((Drift.Coding.index 7).symm i)
     rw [Equiv.apply_symm_apply] at h
     have eq : (fun j : Fin 7 => r j.val) = a.point.2 := by funext j; simp [r]
     rw [eq] at h
@@ -51,7 +51,7 @@ theorem total (a : Probe) (u : Head F128) (v : Tail F128) :
     (products (weights a) (List.ofFn u ++ List.ofFn v)).sum =
       Binary.eval a.point (join u v) := by
   have data : products (weights a) (List.ofFn u ++ List.ofFn v) =
-      List.ofFn (fun i : Fin 128 => basis a.point.2 ((Coding.index 7).symm i) *
+      List.ofFn (fun i : Fin 128 => basis a.point.2 ((Drift.Coding.index 7).symm i) *
         Fin.append u v i) := by
     rw [← joined]
     apply List.ext_getElem
@@ -59,7 +59,7 @@ theorem total (a : Probe) (u : Head F128) (v : Tail F128) :
     · intro k hk hg; simp [products,weights]
   rw [data,List.sum_ofFn,Binary.eval]
   conv_rhs => rw [Fintype.sum_unique]
-  erw [← (Coding.index 7).sum_comp]
+  erw [← (Drift.Coding.index 7).sum_comp]
   refine Finset.sum_congr rfl fun x _ => ?_
   simp only [Equiv.symm_apply_apply,Binary.weight,join]
   have empty (i : Bits 0) : basis a.point.1 i = 1 := by simp [basis]

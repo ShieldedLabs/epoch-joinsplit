@@ -1,5 +1,6 @@
 module
 public import Ironwood.Inner.Tower
+import Mathlib.LinearAlgebra.Lagrange
 import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.ComputeDegree
 

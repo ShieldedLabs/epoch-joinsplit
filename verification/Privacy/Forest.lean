@@ -4,7 +4,7 @@ import Privacy.Leaves
 one position, so the guessing rate stays at one over the cube of the field size. -/
 noncomputable section
 namespace Ironwood.Privacy.Trees
-open Drift.Core Finset
+open Drift.Probability IdealLeaf Finset
 open scoped Classical
 variable {F Ω : Type}
 

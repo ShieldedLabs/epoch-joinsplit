@@ -5,7 +5,7 @@ renames keys and transports the answer. The equations for probes
 and closes enforce a single origin for the whole adaptive round. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Ironwood.Inner
+open Drift Folding Security FieldStream Ironwood.Inner
 open scoped Classical
 set_option maxHeartbeats 900000
 set_option maxRecDepth 6000
@@ -13,7 +13,7 @@ set_option synthInstance.maxSize 6000
 
 structure Route (Q : Type) (O : Q → Type) [DecidableEq Q] where
   query : Q → Simulator.Request
-  localLog : Online.Log → DriftLab.Log O
+  localLog : Online.Log → Drift.Log O
   answer : ∀ q, Online.Oracle (query q) ≃ O q
   lookup : ∀ l q, (localLog l).lookup q = (l.lookup (query q)).map (answer q)
 

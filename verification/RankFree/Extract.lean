@@ -7,7 +7,7 @@ the public bytes, first commitment and remaining messages together. Of
 the trial state, only the basis scalar is an input to extraction. -/
 noncomputable section
 namespace Review.LinkShear.Recovery
-open DriftLab Ironwood Boundary Online Security Composition Check
+open Drift Ironwood Boundary Online Security Composition Check
 open Reference (CommitmentId stamp bridge BridgeProof)
 open Honest (basis)
 open scoped Classical

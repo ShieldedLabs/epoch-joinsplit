@@ -11,10 +11,10 @@ The log may contain attempts from before the point draw. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical BigOperators
 
-/- The parent/child account argument follows DriftLab's FourAdaptive.
+/- The parent/child account argument follows Drift's FourAdaptive.
    Separating the levels lets each fold export its own Sound theorem. -/
 variable {F I D : Type} [Field F] {s : Shape} {n : ℕ}
   (O : D → Type)
@@ -95,7 +95,7 @@ private theorem probe_update (l : Log (Answer F s O)) (x : State F s (n+1)) (a :
     positivity
 
 /-- A new nonce reveals exactly one cell in the table of possible closes.
-DriftLab's child inequality applies before or after learning the points. -/
+Drift's child inequality applies before or after learning the points. -/
 private theorem close_update (l : Log (Answer F s O)) (x : State F s (n+1)) (a : Packet F s) (id : Wire.ProbeId)
     (p : Points F s n) (e : Reply F s n) (i : Nonce s)
     (miss : l.lookup (.close x a id p e i) = none) :

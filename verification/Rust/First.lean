@@ -220,16 +220,16 @@ theorem bind_first {k : outer.Key} (config : Parameters k)
   rw [src,Array.val_to_slice,parsed.answers] at eq
   exact bind f stored _ count dim (a := a) parsed.root eq run
 
-open DriftLab
+open Drift
 
-attribute [local irreducible] Table.play Channel.log Raw.program Channel.receive Channel.absorb
+attribute [local irreducible] Drift.Table.play Channel.log Raw.program Channel.receive Channel.absorb
 
 private theorem buffered (cv : Security.Digest) (p : Entry.Pins)
     (n : BitVec 64) (ys : Channel.Bytes) (fits : ys.length ≤ 64)
     (calls : List Security.Key) {l : Log Raw.O} (ok : Sampling.Consistent f l) :
-    Table.play f (Raw.program (Channel.receive (Entry.innerGame n p) (Channel.empty cv) ys))
+    Drift.Table.play f (Raw.program (Channel.receive (Entry.innerGame n p) (Channel.empty cv) ys))
       (Channel.log f l calls) =
-    Table.play f (Raw.program (Entry.innerGame n p (Channel.absorb f (Channel.empty cv calls) ys)))
+    Drift.Table.play f (Raw.program (Entry.innerGame n p (Channel.absorb f (Channel.empty cv calls) ys)))
       (Channel.log f l (Channel.absorb f (Channel.empty cv calls) ys).calls) := by
   have step := Channel.receive_eq f (Entry.innerGame n p) (Channel.empty cv) ys
     (Channel.consistent f ok calls)
@@ -243,10 +243,10 @@ private theorem buffered (cv : Security.Digest) (p : Entry.Pins)
 buffered answers, points and complete first-answer history. -/
 theorem play (s : Channel.State) (a : Recovery.Frame)
     {l : Log Raw.O} (ok : Sampling.Consistent f l) :
-    Table.play f (Raw.program (Channel.receive
+    Drift.Table.play f (Raw.program (Channel.receive
       (Entry.firstGame (Entry.nonce a) (Entry.fields (Entry.answers a.answers)))
       s (Entry.rootBytes a.root))) (Channel.log f l s.calls) =
-    Table.play f (Raw.program (Entry.innerGame (Entry.nonce a) (pins f s a) (state f s a)))
+    Drift.Table.play f (Raw.program (Entry.innerGame (Entry.nonce a) (pins f s a) (state f s a)))
       (Channel.log f l (state f s a).calls) := by
   rw [Channel.receive_eq _ _ _ _ ok]
   unfold Entry.firstGame

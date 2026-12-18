@@ -4,7 +4,7 @@ import Boundary.Compression.Shadow
 step. The witness path used by Replays is the whole inner slice. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition
+open Drift Ironwood.Inner Ironwood.Composition
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000

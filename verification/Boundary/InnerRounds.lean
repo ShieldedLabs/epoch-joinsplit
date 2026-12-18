@@ -5,7 +5,7 @@ round. Each state below is a function of the pads, never a supplied
 witness. The sumcheck evaluation point is public at every round. -/
 noncomputable section
 namespace Ironwood.Boundary.InnerCheck
-open DriftLab Ironwood.Inner Ironwood.Composition Check
+open Drift Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 6000
@@ -50,7 +50,7 @@ variable (I : Circuit) (t : InnerTape) {l : History}
 
 abbrev steps (n : ℕ) := Sumcheck.rounds (InnerTape.src I) InnerTape.replies n
 abbrev switches (n : ℕ) := Frobenius.rounds gf128TraceBasis InnerTape.fixed
-  (R1CS.publicHolds I) InnerTape.switchOracle n
+  (Ironwood.BinaryR1CS.publicHolds I) InnerTape.switchOracle n
 
 private theorem cast_step {y z : GF128} (e : y = z) (r : Step y) :
     cast (congrArg Step e) r = extend r z := by

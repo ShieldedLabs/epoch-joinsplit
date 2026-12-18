@@ -4,7 +4,7 @@ import Boundary.Compression.Streaming
 and repeated calls never contribute to this depth. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment FieldStream
+open Drift FiatShamir.Blake3 Ironwood.Commitment FieldStream
 open scoped Classical
 set_option maxHeartbeats 600000
 
@@ -30,7 +30,7 @@ theorem entry_paths (seen : ∀ k ∈ Entry.prelude f d x r v, l.lookup k = some
     (List.mem_map.mpr ⟨0,List.mem_range.mpr (by decide),rfl⟩)))
   exact ⟨first,.step first zero⟩
 
-theorem Path.depth {cv : Digest} {keys : List Key} {e : DriftLab.Entry Answer} {t : History}
+theorem Path.depth {cv : Digest} {keys : List Key} {e : Drift.Entry Answer} {t : History}
     (path : Path d (l ++ [e] ++ t) cv keys) (same : e.input.1 = cv)
     (good : ¬Entry.Bad d (l ++ [e] ++ t)) :
     (ancestry l e.input.1).2.length = keys.length := by

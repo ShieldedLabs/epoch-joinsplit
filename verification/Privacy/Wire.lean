@@ -11,7 +11,7 @@ the right endpoints. This works even on a singular terminal system.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open Drift.Core DriftLab Binary Ironwood.Composition
+open Drift.Probability Drift Binary Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -67,16 +67,16 @@ def linkLane {s : Outer.Schedule} (c : Coins s) (j : Fin (2^s.shape.depth)) :
     Leaf s →ₗ[F] F :=
   if j.val = 0 then
     ∑ i : Bits s.shape.depth, basis (c.r ∘ Fin.rev) i • (LinearMap.proj i : Leaf s →ₗ[F] F)
-  else LinearMap.proj ((Ironwood.Coding.index _).symm j)
+  else LinearMap.proj ((Drift.Coding.index _).symm j)
 
 def finalRead (v : View) : FinalIndex → F
-  | .inl (q,j) => v.2.2.2.1.1 q ((Ironwood.Coding.index 5).symm j.succ)
+  | .inl (q,j) => v.2.2.2.1.1 q ((Drift.Coding.index 5).symm j.succ)
   | .inr (.inl ⟨i,.inl b⟩) =>
     if b then (v.2.2.2.1.2.2 i).1.2 else (v.2.2.2.1.2.2 i).1.1
   | .inr (.inl ⟨i,.inr (.inl j)⟩) => (v.2.2.2.1.2.2 i).2.1 j
   | .inr (.inl ⟨i,.inr (.inr j)⟩) => ((v.2.2.2.1.2.2 i).2.2 j).1
   | .inr (.inr (.inl ⟨i,j⟩)) => ((v.2.2.2.1.2.2 i.succ).2.2 j).2
-  | .inr (.inr (.inr j)) => v.2.2.2.2 Fin.elim0 ((Ironwood.Coding.index 7).symm j)
+  | .inr (.inr (.inr j)) => v.2.2.2.2 Fin.elim0 ((Drift.Coding.index 7).symm j)
 
 private def finalStage : View →ₗ[F] (FinalIndex → F) where
   toFun := finalRead

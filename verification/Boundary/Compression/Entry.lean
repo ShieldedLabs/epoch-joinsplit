@@ -4,7 +4,7 @@ import Ironwood.Online.Log
 
 noncomputable section
 namespace Ironwood.Boundary.Entry
-open DriftLab Ironwood.Security Ironwood.Verifier.Query Ironwood.Inner
+open Drift Ironwood.Security Ironwood.Verifier.Query Ironwood.Inner
 
 open FieldStream
 open scoped Classical BigOperators
@@ -128,14 +128,14 @@ def result (p : Pins) (s : Channel.State) : List Key × Result :=
   else (s.calls ++ [key b 0],none)
 
 theorem inner_eq (p : Pins) (s : Channel.State) {l : Log Raw.O} (ok : Sampling.Consistent f l) :
-    Table.play f (Raw.program (innerGame nonce p s)) (Channel.log f l s.calls) =
+    Drift.Table.play f (Raw.program (innerGame nonce p s)) (Channel.log f l s.calls) =
       (Channel.log f l (result nonce f p s).1,(result nonce f p s).2) := by
   by_cases bad : nonce.toNat ≥ 2^64-1
   · simp only [innerGame,result,bad,ite_true]; rfl
   let b := Channel.block s 5 nonce
   simp only [innerGame,result,bad,ite_false]
   rw [Sampling.ask f _ _ _ (Channel.consistent f ok _)]
-  change Table.play f (Raw.program (if (eight (f (key b 0)) 7).val < 2^59 then _ else _)) _ = _
+  change Drift.Table.play f (Raw.program (if (eight (f (key b 0)) 7).val < 2^59 then _ else _)) _ = _
   by_cases tag : (eight (f (key b 0)) 7).val < 2^59
   · have ht : (eight (stream f b 4 0) 7).val < 2^59 := tag
     rw [ite_eq_left tag,read_eq f _ _ _ _ (Sampling.kept f (Channel.consistent f ok _) _)]
@@ -162,13 +162,13 @@ def run (domain : Digest) (xs ys : Channel.Bytes) :=
 
 theorem play (domain : Digest) (xs ys : Channel.Bytes) {l : Log Raw.O}
     (ok : Sampling.Consistent f l) :
-    Table.play f (Raw.program (game nonce domain xs ys)) l =
+    Drift.Table.play f (Raw.program (game nonce domain xs ys)) l =
       (Channel.log f l (run nonce f domain xs ys).1,(run nonce f domain xs ys).2) := by
   let s := Channel.absorb f (Channel.empty domain) xs
   let b := Channel.block s 0 0
   let r := stream f b 10
   let pre := Channel.log f l (s.calls ++ Channel.squeezeKeys b (List.range 11))
-  change Table.play f _ (Channel.log f l (Channel.empty domain).calls) = _
+  change Drift.Table.play f _ (Channel.log f l (Channel.empty domain).calls) = _
   rw [game,Channel.receive_eq f _ _ _ ok,firstGame,read_eq f _ _ _ _ (Channel.consistent f ok _),
     trace_eq]
   have hr : (fun j : Fin 11 => f (key b (0+j.val))) = r := by simp [r]; rfl
@@ -193,15 +193,15 @@ def program (a : Game Input) := (Raw.program a).bind fun x =>
   Raw.program (game x.nonce x.domain x.publicRoot x.answers)
 
 theorem adaptive (a : Game Input) {l : Log Raw.O} (ok : Sampling.Consistent f l) :
-    let z := Table.play f (Raw.program a) l
+    let z := Drift.Table.play f (Raw.program a) l
     let x := z.2
     let out := run x.nonce f x.domain x.publicRoot x.answers
-    Table.play f (program a) l = (Channel.log f z.1 out.1,out.2) := by
+    Drift.Table.play f (program a) l = (Channel.log f z.1 out.1,out.2) := by
   induction a generalizing l with
   | done x => exact play _ _ _ _ _ ok
   | ask q next ih =>
     dsimp only
-    rw [Sampling.ask f _ _ _ ok,program,Raw.program,Algo.bind,Table.play]
+    rw [Sampling.ask f _ _ _ ok,program,Raw.program,Algo.bind,Drift.Table.play]
     cases e : l.lookup q with
     | some x =>
       rw [ok q x e,Sampling.record,ite_eq_right (by simp [e])]

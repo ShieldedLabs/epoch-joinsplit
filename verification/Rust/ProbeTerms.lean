@@ -9,7 +9,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab.Binary
+open Drift.Binary
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 6400
 
@@ -28,7 +28,7 @@ def Fits (rs : List F128) (pair : ProbeTerm) :=
 
 private theorem point_table (ps : Slice F128) (len : ps.val.length = 7) :
     eq.eq_table_boolean ps ⦃ v => v.deref.val = List.ofFn (fun i =>
-      basis (probePoint ps.val) ((Coding.index 7).symm i)) ⦄ := by
+      basis (probePoint ps.val) ((Drift.Coding.index 7).symm i)) ⦄ := by
   let r (i : ℕ) := ps.val[i]?.getD 0
   apply spec_mono (Equality.table ps r (by omega) (fun i hi => by
     simp [r,List.getElem?_eq_getElem hi]))
@@ -38,12 +38,12 @@ private theorem point_table (ps : Slice F128) (len : ps.val.length = 7) :
   apply List.ext_getElem (by rw [sz,List.length_ofFn])
   intro i hi hj
   rw [vals i hi,List.getElem_ofFn]
-  have ok := Equality.basis_eq r ((Coding.index 7).symm ⟨i,hi.trans_eq sz⟩)
+  have ok := Equality.basis_eq r ((Drift.Coding.index 7).symm ⟨i,hi.trans_eq sz⟩)
   rw [Equiv.apply_symm_apply] at ok
   exact ok
 
 theorem probes (d : Deferred) (h : Slice F128) (a : Cube 7 F128)
-    (data : h.val = List.ofFn (a ∘ (Coding.index 7).symm))
+    (data : h.val = List.ofFn (a ∘ (Drift.Coding.index 7).symm))
     (fit : ∀ p ∈ d.probes.val, Fits d.folds.val p) :
     d.probes_value h ⦃ out => out = (d.probes.val.map (probeTerm d.folds.val a)).sum ⦄ := by
   let terms := d.probes.val.map (probeTerm d.folds.val a)
@@ -78,7 +78,7 @@ theorem probes (d : Deferred) (h : Slice F128) (a : Cube 7 F128)
       rw [mul_ok,bind_ok]
       apply spec_bind (point_table tail width)
       intro v table
-      apply spec_bind (dot_sum (Coding.index 7).symm a (basis (probePoint tail.val)) h v.deref data table)
+      apply spec_bind (dot_sum (Drift.Coding.index 7).symm a (basis (probePoint tail.val)) h v.deref data table)
       rintro _ rfl
       rw [mul_ok,bind_ok,xor_eq,bind_ok]
       step as ⟨next,inc⟩

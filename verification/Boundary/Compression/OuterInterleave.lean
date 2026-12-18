@@ -31,7 +31,7 @@ theorem receive_valid {X : Type} {next : State → Game X} {k : ℕ}
 
 end Ironwood.Boundary.Channel
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security Speculation FieldStream
+open Drift Security Speculation FieldStream
 open scoped Classical
 set_option maxHeartbeats 660000
 set_option maxRecDepth 5000
@@ -81,8 +81,8 @@ theorem after_eq {m l : RawLog} {f : Channel.Table} {cv : Digest} {xs : Channel.
     (start : state = Channel.absorb f (Channel.empty cv) xs)
     (ok : Sampling.Consistent f m) (stable : Sampling.Consistent f l)
     (pre : Channel.log f m state.calls <+: l) :
-    Table.play f (Raw.program (continueAt s bits next state ys i)) l =
-      Table.play f (Raw.program (game s bits next cv (xs ++ ys) i)) l := by
+    Drift.Table.play f (Raw.program (continueAt s bits next state ys i)) l =
+      Drift.Table.play f (Raw.program (game s bits next cv (xs ++ ys) i)) l := by
   let k := fun t => match i with
     | none => Game.done none
     | some n => prepare s bits next t n

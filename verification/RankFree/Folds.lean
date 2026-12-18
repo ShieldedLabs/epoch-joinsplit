@@ -1,4 +1,4 @@
-import Review.Once
+import Review.Outer.Once
 import RankFree.Suffix
 
 /-! Honest RSM4 folding. A point is checked when it arrives. A fold
@@ -6,8 +6,8 @@ compares only the heads retired into the running claim by its predecessor.
 The last fold hands those heads to the next stage. -/
 noncomputable section
 namespace Review.LinkShear
-open DriftLab Binary Folding Ironwood Outer Boundary Online Check
-open Commitment.Projection
+open Drift Binary Folding Ironwood Outer Boundary Online Check
+open Drift.Projection
 open scoped Classical
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 5500

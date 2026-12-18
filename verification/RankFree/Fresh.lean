@@ -5,7 +5,7 @@ trial identifier. Count prior identifiers directly, irrespective of roots.
 The observer sees the whole log, including unsuccessful searches. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Folding Ironwood Boundary Check Online Outer Inner
+open Drift Folding Ironwood Boundary Check Online Outer Inner
 open OuterProof (Request once stageBind branch rawBind returnMap pureOnce replaceOnce
   FirstTree Tree FirstResult Trials independent average boundedDraws commit)
 open Sender (unique trials TableAt Stage EndOracle Split)
@@ -134,7 +134,7 @@ private theorem recorded {U : Type} (key : Request → Option U) (h : Online.Log
 
 omit ok in
 private theorem tagChance {U : Type} [Fintype U] (key : Request → Option U) (h : Online.Log) :
-    DriftLab.Coding.chance (usedTag key h) ≤
+    Drift.Coding.chance (usedTag key h) ≤
       (h.length : ℝ) / Fintype.card U := by
   let seen := (h.map fun e => key e.input).toFinset
   let bad := usedTag key h
@@ -145,7 +145,7 @@ private theorem tagChance {U : Type} [Fintype U] (key : Request → Option U) (h
       change d ∈ Finset.univ.filter bad at hd
       exact (Finset.mem_filter.mp hd).2
     · exact fun _ _ _ _ eq => Option.some.inj eq
-  rw [DriftLab.Coding.chance_eq]
+  rw [Drift.Coding.chance_eq]
   exact div_le_div_of_nonneg_right (Nat.cast_le.mpr size) (by positivity)
 
 omit ok in
@@ -158,7 +158,7 @@ theorem freshBound {A : Type} (p : Digest → Algo Online.Oracle A)
   have hit := tagChance tag h
   rw [FiatShamir.Blake3.stateSize,Nat.cast_pow,Nat.cast_ofNat] at hit
   refine le_trans ?_ hit
-  unfold DriftLab.Coding.chance
+  unfold Drift.Coding.chance
   apply average
   intro d
   by_cases old : usedTag tag h d
@@ -169,7 +169,7 @@ theorem freshBound {A : Type} (p : Digest → Algo Online.Oracle A)
   intro k used _
   cases e : h.lookup k with
   | none => rfl
-  | some y => exact (old (recorded tag h d _ (DriftLab.Log.mem_of_lookup e) used)).elim
+  | some y => exact (old (recorded tag h d _ (Drift.Log.mem_of_lookup e) used)).elim
 
 theorem draws (x : Security.Public) (h : Online.Log)
     (pay : Digest → Online.Log → Option (OuterProof.Statement × OuterProof.Proof) → ℝ)

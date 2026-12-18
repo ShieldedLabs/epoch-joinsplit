@@ -7,7 +7,7 @@ structured query. The second entry does not incur another compression
 collision charge, nor is the residual answer a second structured trial. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Outer.Family Online
+open Drift Outer.Family Online
 open scoped Classical
 
 /-- Count all ideal entries, including those used for simulator entropy.
@@ -22,11 +22,11 @@ namespace Tally
 variable {h : Online.Log} {r s : ℕ}
 
 theorem empty : Tally [] 0 0 := by
-  constructor <;> simp [raw,slice,exposed,exposure,DriftLab.Log.sumFresh]
+  constructor <;> simp [raw,slice,exposed,exposure,Drift.Log.sumFresh]
 
-private theorem fee (h : Online.Log) (e : DriftLab.Entry Online.Oracle) :
+private theorem fee (h : Online.Log) (e : Drift.Entry Online.Oracle) :
     exposure (h ++ [e]) = exposure h + Online.fee h e := by
-  simp [exposure,DriftLab.Log.sumFresh]
+  simp [exposure,Drift.Log.sumFresh]
 
 theorem compression (paid : Tally h r s) (order : s ≤ r+1)
     (k : Security.Key) (a : Security.Answer) :

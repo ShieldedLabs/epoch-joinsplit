@@ -6,7 +6,7 @@ family. Every completed squeeze uses the private draw made at its first
 counter. Rewinding never performs a new oracle query. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 1050000
 set_option maxRecDepth 5500

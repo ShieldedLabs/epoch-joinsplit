@@ -5,7 +5,7 @@ import Boundary.Compression.InnerGame
 the input chaining value and the packet challenge. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Forward
-open DriftLab Security FieldStream Speculation Ironwood.Inner
+open Drift Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Composition (InnerTape)
 open Tagged (Nonces Values)
 open Sequence (Msg)
@@ -98,14 +98,14 @@ theorem body_read : Reads f (Tagged.body a cv high) (body f a cv high) := by
 attribute [local irreducible] Tagged.body body
 theorem both {g : Context} {m : RawLog} {a : Verifier.Recovery.Frame}
     {b : Block} {high : Entry.High} {next : Tagged.Resume} (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (Tagged.body a (Bridge.resume g.table b) high next)) m =
+    (run : Drift.Table.play g.table (Raw.program (Tagged.body a (Bridge.resume g.table b) high next)) m =
       (g.raw,true)) :
     ∃ (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog),
       bs.initial = b ∧ t.high = high ∧ t.origin = label (Bridge.respond (finalCV g.table bs)) ∧
       Flow.Reads g t bs (Tagged.pads a) ∧
       body g.table a (Bridge.resume g.table b) high = some (finalCV g.table bs,t) ∧
       Sampling.Consistent g.table p ∧
-      Table.play g.table (Raw.program (next (finalCV g.table bs) t)) p = (g.raw,true) := by
+      Drift.Table.play g.table (Raw.program (next (finalCV g.table bs) t)) p = (g.raw,true) := by
   let cv := Bridge.resume g.table b
   let guard : Tagged.Resume := fun d t =>
     if body g.table a cv high = some (d,t) then next d t else .done false

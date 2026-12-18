@@ -10,7 +10,7 @@ namespace Ironwood.Verifier.Rust.Stage
 variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key Game)
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
@@ -76,10 +76,10 @@ theorem Opened.play (f : Channel.Table) (path : Path F128 s.shape.depth 0)
     ∃ u t, Wire.Aligned origin last u ∧ First.Tracks t out ∧
       ∀ {X : Type} (go : WireIn → Channel.State → Game (Option X)),
         (∀ v z cs, go v {z with calls := cs} = go v z) →
-        Table.play f (Raw.program
+        Drift.Table.play f (Raw.program
           (Opening.authenticate (layout p) (toDigest root) path pos y state w (OuterMerkle.resume go)))
           (Channel.log f (Channel.log f l prior) state.calls) =
-          Table.play f (Raw.program (go u t)) (Channel.log f l out.oracle) := by
+          Drift.Table.play f (Raw.program (go u t)) (Channel.log f l out.oracle) := by
   obtain ⟨width,stride,k,lanes,mid,after,ss,calls,hw,hs,hk,read,auth,observe⟩ := opened
   have size := lane_count p hw hs hk
   have room : k.val < Usize.max := size.trans_lt p.room

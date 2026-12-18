@@ -4,7 +4,7 @@ import Boundary.MaskedPath
 work tag and challenge are drawn. Each pad reads the same answer. -/
 noncomputable section
 namespace Ironwood.Boundary.InnerCheck
-open DriftLab Ironwood.Inner Ironwood.Composition Check
+open Drift Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000
@@ -134,7 +134,7 @@ def step {n : ℕ} (x : Pads → State (n+1)) (m : Pads → Msg (n+1))
   key w := .step n (x w) (m w).1
   answer w := congrArg (fun f => Step (f 0)) (same w).symm
 
-def mix (x : Pads → State 0) (c : Pads) : Ticket (R1CS.Mix GF128) where
+def mix (x : Pads → State 0) (c : Pads) : Ticket (Ironwood.BinaryR1CS.Mix GF128) where
   key w := .mix (x w) ((c.unmask w).a,(c.unmask w).b)
 
 def frob {n : ℕ} (x : Pads → FState (n+1)) (m : Pads → Messages GF128 (n+1)) : Ticket GF128 where

@@ -277,7 +277,7 @@ Changes to the encoding require review of the image pin.
 ## Reproduction
 
 Run from the root with Lean 4.36.0 and Rust 1.97.1. The root Lake package
-uses mathlib. It has no Epoch or DriftLab dependency.
+uses mathlib. It has no Epoch or Drift dependency.
 
 Generate the tables and kernel once with `./check prepare`. Run
 `./check circuit` to check the tracked fixtures in isolation, build all circuit

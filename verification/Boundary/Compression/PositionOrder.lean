@@ -5,7 +5,7 @@ Relabel the slots of the sparse tree and the link weights by the same
 permutation. This preserves the actual sequence of tree hash queries. -/
 noncomputable section
 namespace Ironwood.Boundary.PositionSwap
-open DriftLab Ironwood.Commitment Projection Outer Binary Finset
+open Drift Ironwood.Commitment Projection Outer Binary Finset
 open scoped Classical
 set_option maxHeartbeats 800000
 set_option maxRecDepth 4000

@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Schedule
 public import Ironwood.Outer.Composition
-public import library.Coding.Interleaving
+public import Drift.Coding.Proofs.Interleaving
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Linarith
 
@@ -11,7 +11,7 @@ The final results are `Schedule.honest` and `Schedule.sound`. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Schedule
-open DriftLab Binary Folding Coding Finset
+open Drift Binary Folding Coding Finset
 open scoped Classical BigOperators
 
 variable (s : Schedule) {F D : Type} [Field F] [Fintype F]
@@ -117,7 +117,7 @@ theorem entry_bound (cap : ∀ n, ∀ p : Path F s.shape.depth n,
   exact mul_le_mul_of_nonneg_right (by exact_mod_cast ok.levels) (by positivity)
 
 /-- Simultaneous entry bounds apply to every packet, including one chosen
-after seeing the pins. The quadratic estimate is supplied by DriftLab. -/
+after seeing the pins. The quadratic estimate is supplied by Drift. -/
 theorem probe_bound (cap : ∀ n, ∀ p : Path F s.shape.depth n,
     ((s.view encode word).candidates p).card ≤ s.lifted)
     {n : ℕ} (x : State F s.shape (n+1)) (a : Packet F s.shape)

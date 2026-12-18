@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128
-open DriftLab Binary Folding
+open Drift Binary Folding
 open Native (xor_eq mul_ok)
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5000

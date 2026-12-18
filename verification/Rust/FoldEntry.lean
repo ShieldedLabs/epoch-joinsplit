@@ -11,7 +11,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Composition Ironwood.Inner
 open Ironwood.Boundary Simulator Simulator.Flow
-open DriftLab Folding
+open Drift Folding
 open EntryCodec (Live)
 set_option maxHeartbeats 1050000
 set_option maxRecDepth 6900
@@ -66,8 +66,8 @@ theorem successor {s : Outer.Schedule} {code : outer.encoder.Encoder} {k fmt}
       Wire.Following prior (Channel.absorb f (Channel.empty d) (Entry.fields (List.ofFn y))) after ∧
       ∀ {X : Type} (go : Security.Digest → Security.Digest → WireIn → Outer.Pins F128 s.shape →
           Security.Game (Option X)) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Successor.game s.shape cv w go)) (Channel.log f l c.oracle) =
-        Table.play f (Raw.program (go (OuterMerkle.toDigest e.root) d v p)) (Channel.log f l prior) := by
+        Drift.Table.play f (Raw.program (Successor.game s.shape cv w go)) (Channel.log f l c.oracle) =
+        Drift.Table.play f (Raw.program (go (OuterMerkle.toDigest e.root) d v p)) (Channel.log f l prior) := by
   obtain ⟨a,v,wire,bytes,move⟩ := Wire.digest aligned read
   have fields := Wire.take_fields move _ take
   rw [param.anchors] at fields

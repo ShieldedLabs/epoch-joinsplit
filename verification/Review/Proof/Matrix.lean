@@ -1,19 +1,19 @@
 import Review.Proof.Coefficients
-import Ironwood.Coding.Decode.Rational
+import Drift.Decoding.Proofs.Rational
 
 noncomputable section
 namespace Review.Solver
-open Ironwood Ironwood.Coding.Decode Polynomial
+open Ironwood Drift.Coding.Decode Polynomial
 open scoped Classical
 variable {U : Type} {l : U → Commitment.History} {g : Bank U} {n m d : ℕ}
 
-abbrev Mat := Ironwood.Coding.Decode.Matrix F
+abbrev Mat := Drift.Coding.Decode.Matrix F
 abbrev box (a : Mat) := ((a.a,a.b),(a.c,a.d))
 abbrev output (c : Change F) := (box c.mat,c.weights)
 abbrev Small (d : ℕ) (a : U → Mat) := ∀ x, (a x).Bounded 0 (d,d)
 
 theorem fit {p : U → Poly}
-    (h : ∀ x, Ironwood.Coding.Decode.Matrix.Fits (p x) 0 d) : Fits d p := by
+    (h : ∀ x, Drift.Coding.Decode.Matrix.Fits (p x) 0 d) : Fits d p := by
   intro x
   rcases h x with e|e
   · simp [e]
@@ -54,7 +54,7 @@ theorem reduce (q : Poly) (hq : q.natDegree ≤ d) {a : U → Mat}
     (ha : Small d a) (wa : Cost l g (fun x => box (a x)) 0) :
     Cost l g (fun x => box ((a x).reduce q)) (4 * (d+1)^2) := by
   have entry {p : U → Poly} (wp : Cost l g p 0)
-      (hp : ∀ x, Ironwood.Coding.Decode.Matrix.Fits (p x) 0 d) :=
+      (hp : ∀ x, Drift.Coding.Decode.Matrix.Fits (p x) 0 d) :=
     wp.remainder (fit hp) q hq
   exact ((Cost.pair
     ((entry wa.fst.fst (fun x => (ha x).1)).pair (entry wa.fst.snd (fun x => (ha x).2.1)))

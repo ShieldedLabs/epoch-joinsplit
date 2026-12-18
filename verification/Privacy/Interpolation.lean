@@ -5,7 +5,7 @@ the high monomial coefficients. Equal outputs force the difference to
 have too many roots. Counting gives existence as well as uniqueness. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Concrete Ironwood.Coding Polynomial
+open Concrete Drift.Coding Polynomial
 open scoped Classical
 structure Sites (s : Ironwood.Outer.Schedule) where
   code : Ironwood.Outer.RS.Code s F
@@ -50,7 +50,7 @@ theorem interpolate (order : Ordered c.code) (pos : 0 < s.queries)
   have zero : p = 0 := by
     apply eq_of_natDegree_lt_card_of_eval_eq _ _ (c.code.points.injective.comp c.sample.injective)
     · intro j
-      rw [eval_zero]
+      rw [Polynomial.eval_zero]
       change c.code.encode (a-b) (c.sample j) = 0
       rw [map_sub,Pi.sub_apply,sub_eq_zero]
       exact congrFun opens j

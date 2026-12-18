@@ -4,10 +4,10 @@ import RankFree.Send
 arguments work for every RS code. Only the verifier needs regularity. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Binary Folding Ironwood Boundary Online Outer Inner Check
+open Drift Binary Folding Ironwood Boundary Online Outer Inner Check
 open OuterProof (Tree FirstTree Trials Statement Proof FirstResult commit)
 open Sender (TableAt Stage Split Next Faithful Sample)
-open Commitment.Projection
+open Drift.Projection
 open FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6500
@@ -51,7 +51,7 @@ theorem carryTrue (valid : Faithful s u r) (pos : Sample s) (w : Link.Index r.ex
 variable (ids : List Link.Trial) (nonces : List (Nonce b))
 theorem nextCorrect
     (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracle A)
-    (h : Online.Log) (l : DriftLab.Log (transition s b))
+    (h : Online.Log) (l : Drift.Log (transition s b))
     (read : ∀ {A} (p : Check (transition s b) A) y, Pass h (port p) y ↔ Pass l p y)
     (bits : ℕ) (coeff : coefficient r.exit.path ≠ 0)
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4)

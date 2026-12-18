@@ -7,7 +7,7 @@ The shear does not touch any of the short local mask polynomials. -/
 noncomputable section
 namespace Review.LinkShear
 open Ironwood Privacy.RS Privacy.RS.Offline Privacy.RS.Concrete Query Query.Fold
-open Ironwood.Coding Outer
+open Drift.Coding Outer
 open scoped Classical
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

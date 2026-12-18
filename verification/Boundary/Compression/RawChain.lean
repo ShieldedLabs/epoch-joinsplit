@@ -3,7 +3,7 @@ import Boundary.Compression.Burst
 /-! Compose raw games, retaining the ordered first-answer history. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Front
-open DriftLab Security Speculation
+open Drift Security Speculation
 open scoped Classical
 
 variable {X Y : Type}
@@ -34,12 +34,12 @@ theorem chain_cost {m q : ℕ} {p : Game X} {k : X → Game Y}
       exact fun y => ih y (hp y)
 
 theorem chain_play (f : Channel.Table) (p : Game X) (k : X → Game Y) (m : RawLog) :
-    let z := Table.play f (Raw.program p) m
-    Table.play f (Raw.program (chain k p)) m = Table.play f (Raw.program (k z.2)) z.1 := by
+    let z := Drift.Table.play f (Raw.program p) m
+    Drift.Table.play f (Raw.program (chain k p)) m = Drift.Table.play f (Raw.program (k z.2)) z.1 := by
   induction p generalizing m with
   | done x => rfl
   | ask i next ih =>
-    simp only [chain,Raw.program,Table.play]
+    simp only [chain,Raw.program,Drift.Table.play]
     split <;> apply ih
 
 end Ironwood.Boundary.Simulator.Flow.Front

@@ -7,7 +7,7 @@ import Mathlib.Tactic.LinearCombination
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner.SC
-open DriftLab Sumcheck Polynomial
+open Drift Sumcheck Polynomial
 open scoped Classical
 
 variable {H W E F : Type} [Field F] [CharP F 2] {b n : ℕ}

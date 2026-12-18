@@ -6,7 +6,7 @@ supplies the claim and handles its mask multiplier. Neither a rank test
 nor terminal reconstruction is part of the sender. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Binary Folding Ironwood Boundary Online Outer Inner Check
+open Drift Binary Folding Ironwood Boundary Online Outer Inner Check
 open OuterProof (Tree FirstTree Trials Statement Proof FirstResult commit)
 open Sender (TableAt Stage Split Next)
 open FiatShamir.Blake3 (Digest)

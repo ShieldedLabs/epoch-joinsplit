@@ -106,7 +106,7 @@ That is 340 comparisons across 1,041 uniform OOD draws.
 
 The first four events give a [refusal bound](../../verification/RankFree/Availability.lean)
 of `415/2^128`. Both experiments return the same refusal on these
-draws. Only [48 of the 248 probes](../../verification/Review/PointLoss.lean)
+draws. Only [48 of the 248 probes](../../verification/Review/Rank/PointLoss.lean)
 come from a preceding fold. The terminal charge covers all singular
 draws, including any already counted among refusals.
 The remaining leaf and local algebraic terms appear only in simulation.

@@ -7,7 +7,7 @@ of its output there. On a fixed-exit difference this second reading
 isolates the odd endpoint whenever the head differs from the fold. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Concrete DriftLab.Binary Ironwood.Commitment.Address Ironwood.Coding
+open Concrete Drift.Binary Drift.Address Drift.Coding
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -28,7 +28,7 @@ theorem Asked.both (ask : Asked p d x) (view : p.view (scatter w) = 0) (b : Bool
   | @point s d c t a k q sent =>
     refine Eq.trans (Evaluation.table q _ _ ?_).symm (a.endpoints view sent b)
     intro i j
-    rw [side,current a w k,Ironwood.Commitment.Address.pair]
+    rw [side,current a w k,Drift.Address.pair]
 
 theorem Asked.next (ask : Asked p d x) (view : p.view (scatter w) = 0) :
     Evaluation.value x (state p w (d+1)) = 0 := by
@@ -48,7 +48,7 @@ private theorem incoming {x : Fin (n+1) → F}
     (exit : state p w (i.val+1) = 0) :
     Evaluation.value (Fin.tail x) (fun a => state p w i.val (2*a+1)) = 0 := by
   have h : Evaluation.value (Fin.tail x) (state p w (i.val+1)) = 0 := by
-    simp [exit,Evaluation.value,DriftLab.Coding.mle]
+    simp [exit,Evaluation.value,Drift.Coding.mle]
   rw [state,Evaluation.combine,challenge,dite_eq_left i.isLt,Fin.eta] at h
   rw [Evaluation.head] at atPoint
   suffices h : (x 0 - (round i p).1) * Evaluation.value (Fin.tail x) (fun a => state p w i.val (2*a+1)) = 0 from

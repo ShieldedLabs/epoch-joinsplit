@@ -102,7 +102,7 @@ case "${1:-}" in
         ;;
     privacy)
         python3 benchmarks/offline-privacy/check.py
-        cargo test --release --locked --lib outer::query
+        cargo test --release --locked --lib outer::shear
         cargo test --release --locked --lib outer::privacy_mask_prefixes
         cargo test --release --locked --lib recovery_vector -- --ignored --nocapture
         cd verification
@@ -118,7 +118,7 @@ case "${1:-}" in
         lake --wfail build Proofs.Recovery.Check Security.Recovery
         cd verification
         lake --wfail build
-        for name in AuditCircuit AuditInner AuditRS AuditTyped AuditCompression AuditPrivacy; do
+        for name in AuditCircuit AuditContract AuditInner AuditRS AuditTyped AuditCompression AuditPrivacy AuditDependencies; do
             lake env lean -DwarningAsError=true "$name.lean"
         done
         cd ..

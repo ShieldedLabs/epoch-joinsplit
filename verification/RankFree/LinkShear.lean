@@ -1,4 +1,4 @@
-import Review.PositionColumn
+import Review.Rank.PositionColumn
 import Privacy.Sender
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 
@@ -191,7 +191,7 @@ theorem recovery_links (x : Query.Sample S₁) (y : Query.Sample S₂) (w : Quer
     v z (fun e => hz (Finset.mem_union.mpr (.inr e)))⟩
 
 
-open Ironwood.Coding Review.Fields.Tests
+open Drift.Coding Review.Fields.Tests
 
 /-- In the old column the new grid occupies the odd member of each pair. -/
 def source (j : Fin s.queries) := 2 * (peak (t j)).val + 1

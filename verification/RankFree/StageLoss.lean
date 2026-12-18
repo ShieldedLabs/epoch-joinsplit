@@ -5,7 +5,7 @@ import RankFree.Send
 The final stage has a separate work search for its opening. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Binary Folding Ironwood Outer Inner Online Boundary Finset
+open Drift Binary Folding Ironwood Outer Inner Online Boundary Finset
 open Sender (Test unitLoss unitPos searchLoss Stage TableAt Next Split Sample)
 open OuterProof (Tree FirstResult)
 open scoped Classical BigOperators

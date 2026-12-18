@@ -7,7 +7,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.encoder.domain
-open Ironwood.Inner Ironwood.Verifier.Arithmetic DriftLab.Binary
+open Ironwood.Inner Ironwood.Verifier.Arithmetic Drift.Binary
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 6500
 
@@ -19,7 +19,7 @@ def atPosition (i : Fin (2^b)) (j : ℕ) : F128 :=
 theorem folded_sum {d : Domain} (table : Table (n+m) b d)
     (small : b < 32) (fits : n+m ≤ b)
     (v : Slice F128) (a : Cube m F128)
-    (data : v.val = List.ofFn (a ∘ (Coding.index m).symm))
+    (data : v.val = List.ofFn (a ∘ (Drift.Coding.index m).symm))
     (folds : Slice F128) (r : Fin n → F128) (rs : folds.val = List.ofFn r)
     (ids : Slice Usize) (p : Fin k → Fin (2^b))
     (order : ids.val = List.ofFn fun j => Positions.index small (p j))
@@ -62,7 +62,7 @@ theorem folded_sum {d : Domain} (table : Table (n+m) b d)
 theorem link_value {code : outer.encoder.Encoder} (table : Table (n+m) b code.domain)
     (small : b < 32) (fits : n+m ≤ b)
     (v : Slice F128) (a : Cube m F128)
-    (data : v.val = List.ofFn (a ∘ (Coding.index m).symm))
+    (data : v.val = List.ofFn (a ∘ (Drift.Coding.index m).symm))
     (l : outer.claim.Link) (folds : Slice F128) (r : Fin n → F128)
     (depth : l.depth.val ≤ folds.val.length)
     (rs : folds.val.drop l.depth.val = List.ofFn r)

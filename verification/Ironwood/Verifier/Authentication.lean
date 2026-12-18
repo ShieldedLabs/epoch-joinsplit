@@ -1,5 +1,5 @@
 module
-public import Ironwood.Verifier.Frontier
+public import Drift.Merkle.Proofs.Frontier
 public import Ironwood.Commitment.Opening
 import Mathlib.Tactic.Ring
 
@@ -7,8 +7,9 @@ import Mathlib.Tactic.Ring
 tree. Query labels keep the original sample order independent of wire order. -/
 @[expose] public section
 noncomputable section
-namespace Ironwood.Verifier.Frontier
-open DriftLab Binary Folding FiatShamir.Blake3 Ironwood.Commitment Ironwood.Outer Projection
+namespace Ironwood.Verifier.Authentication
+open Drift.Frontier
+open Drift Binary Folding FiatShamir.Blake3 Ironwood.Commitment Ironwood.Outer Projection
 
 variable {J A : Type} (fmt : Layout A) (l : History) (pos : J → ℕ) (value : J → A)
   (hash : Digest → Digest → Digest)
@@ -123,7 +124,7 @@ private theorem build {n h : ℕ} {xs : List (Node Digest)} {ss : List Digest}
     Represents fmt l pos value (h+n) (0,d) P := by
   induction n generalizing h xs ss with
   | zero =>
-    rw [root.eq_def] at run
+    rw [Drift.Frontier.root.eq_def] at run
     split at run
     · cases run
       obtain ⟨Q,R,node,empty,cover⟩ := forest
@@ -131,7 +132,7 @@ private theorem build {n h : ℕ} {xs : List (Node Digest)} {ss : List Digest}
       exact ⟨t,ht,fun j hj => opened j ((cover j hj).resolve_right (empty j))⟩
     all_goals contradiction
   | succ n ih =>
-    rw [root.eq_def] at run
+    rw [Drift.Frontier.root.eq_def] at run
     simp only [bind,Option.bind_eq_some_iff,Prod.exists] at run
     obtain ⟨ps,tail,pass,next⟩ := run
     obtain ⟨records,more⟩ := logged ps tail pass
@@ -171,4 +172,4 @@ theorem opening (layout : Layout (Cube s.shape.depth F)) (d : Digest)
   refine ⟨⟨sent,t⟩,rfl,?_⟩
   simp [Opening.check,Algo.replay_bind,ht,Algo.replay,nz,fun j => (opened j (complete j)).2.2]
 
-end Ironwood.Verifier.Frontier
+end Ironwood.Verifier.Authentication

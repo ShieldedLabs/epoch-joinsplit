@@ -8,7 +8,7 @@ import Mathlib.LinearAlgebra.Matrix.Adjugate
 /-! The one-polynomial bound used twice in the crossing argument. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Drift.Core Ironwood.Inner
+open Drift.Probability Ironwood.Inner
 open scoped Classical
 
 variable {K : Type} [Field K] [Fintype K] {n : ℕ}

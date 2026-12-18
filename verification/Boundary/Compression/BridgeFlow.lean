@@ -5,7 +5,7 @@ two mixing coefficients, the complete weight vector and each mask trial
 are sampled by their own ideal key with unused bits from the raw tape. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5500

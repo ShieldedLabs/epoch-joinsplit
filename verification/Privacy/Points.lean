@@ -5,7 +5,7 @@ the same tape. Projecting drops a coordinate at the front, so the end
 of the interval is unchanged across folds and stage boundaries. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.OOD
-open Fold Concrete DriftLab.Binary
+open Fold Concrete Drift.Binary
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 

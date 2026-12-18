@@ -10,7 +10,7 @@ constructs the OOD and sumcheck rank matrices.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Drift.Core Concrete Offline Polynomial
+open Drift.Probability Drift.Data IdealLeaf Concrete Offline Polynomial
 open Ironwood.Composition (Word)
 open scoped Classical
 set_option synthInstance.maxSize 4096
@@ -29,7 +29,10 @@ theorem Sender.solve (o : Sender) (c : Claim)
   exact good i
 
 /-!
-## Matching inherited readings to src/outer/query.rs
+## Inherited readings in the RSM3 position guard
+
+This is the historical RSM3 test. The RSM4 sender uses the public shear
+and has no position guard.
 
 At fixed exit E = (1+r)U + rV, an inherited reading U + sV has
 coefficient s + r/(1+r) on V. The subfield check excludes zero.
@@ -46,7 +49,7 @@ Here X is the next normalized coordinate and k runs over the spare
 low degrees. For weights v at x choose a nonzero pivot p of greatest
 remaining dimension. Replace e_p by (X+X(x))e_p and each other e_k
 by v_p e_k + v_k e_p. These span the kernel of the reading within
-the new degree limits. The Rust updates evaluate them at later points.
+the new degree limits. The RSM3 test evaluated these updates at later points.
 -/
 
 /-- Share three leading coefficients across all stages and clear the higher ones. -/
@@ -95,7 +98,7 @@ private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.
           exact (stage.disclosed _ (fixed a) _ (opened q)).trans
             (stage.disclosed _ (fixed b) _ (opened q)).symm
       rw [enc] at e
-      exact congrFun e ((Ironwood.Coding.index _).symm (L j))
+      exact congrFun e ((Drift.Coding.index _).symm (L j))
     · simpa using Nat.lt_succ_of_le (max_le (deg a) (deg b))
   have head (x) : (f x).coeff s.queries = x j := by simpa [f] using coeff x ⟨0,hk⟩
   rw [← head a,← head b,zero]

@@ -6,7 +6,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.PadSum
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 composition.bridge
-open Ironwood.Commitment.Address Ironwood.Composition
+open Drift.Address Ironwood.Composition
 open Native (Represents mac)
 set_option maxHeartbeats 950000
 set_option maxRecDepth 6400

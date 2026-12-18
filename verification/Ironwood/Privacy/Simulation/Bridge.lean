@@ -7,7 +7,7 @@ function of the inverse. It never contributes a random dimension. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Privacy.Bridge
-open DriftLab Ironwood.Inner Ironwood.Composition
+open Drift Ironwood.Inner Ironwood.Composition
 open scoped Classical
 
 variable {F : Type} [Field F] [CharP F 2]

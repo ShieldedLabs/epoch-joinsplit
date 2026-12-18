@@ -7,7 +7,7 @@ The final stage reconstructs one column of 128 elements. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 /-- All data used in the forward reductions and backward extraction.

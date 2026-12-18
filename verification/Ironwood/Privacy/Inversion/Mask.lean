@@ -1,10 +1,10 @@
 module
-public import Ironwood.Commitment.Address
+public import Drift.Binary.Proofs.Address
 public import Ironwood.Outer.Block
 
 @[expose] public section
 namespace Ironwood.Privacy.Mask
-open DriftLab.Binary Ironwood.Commitment.Address
+open Drift.Binary Drift.Address
 
 /-- Free pairs in forward fold order. The terminal column adds 128 masks. -/
 def counts : List ℕ := [520,260,130,69,520,260,130,65,272,144,88,60,50]

@@ -5,14 +5,14 @@ import Mathlib.Algebra.Module.Submodule.LinearMap
 import Mathlib.Algebra.Module.BigOperators
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Positivity
-import library.Coding.Projection
+import Drift.Coding.Proofs.Projection
 
 /-! A batch keeps coefficient one on the running equation. The linear map
 is evaluated on basis vectors only to describe the mathematical transpose. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Finset
+open Drift Binary Finset
 open scoped Classical BigOperators
 
 variable {F J : Type} [Field F] {m n : ℕ}

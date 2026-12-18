@@ -1,5 +1,5 @@
 import RankFree.Privacy
-import Review.RoundLoss
+import Review.Rank.RoundLoss
 
 /-! For every choice of positions, basis scalar and mixing weights,
 bound field refusal or singular terminal reconstruction on the independent field tape. This
@@ -12,7 +12,7 @@ set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000
 set_option maxHeartbeats 500000
 
-open DriftLab.Folding
+open Drift.Folding
 attribute [local irreducible] Finset.expect
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance

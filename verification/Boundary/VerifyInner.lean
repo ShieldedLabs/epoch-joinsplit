@@ -4,7 +4,7 @@ import Boundary.InnerRounds
 Neither the coefficients nor any challenge is supplied. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Ironwood.Inner Ironwood.Composition Check InnerCheck
+open Drift Ironwood.Inner Ironwood.Composition Check InnerCheck
 open scoped Classical
 set_option maxHeartbeats 650000
 set_option maxRecDepth 6500
@@ -49,8 +49,8 @@ theorem start_point (h : High GF128 10 4) (z : Skip) (c d : Pads) :
     (startSum h z c).y = (startSum h z d).y := by
   simp only [startSum,Sumcheck.start]
 
-def startSwitch (I : Circuit) (x : State 0) (c : Pads) (r : R1CS.Mix GF128) :=
-  Frobenius.start gf128TraceBasis (R1CS.transpose I skipNodes x (c.a,c.b) r)
+def startSwitch (I : Circuit) (x : State 0) (c : Pads) (r : Ironwood.BinaryR1CS.Mix GF128) :=
+  Frobenius.start gf128TraceBasis (Ironwood.BinaryR1CS.transpose I skipNodes x (c.a,c.b) r)
 
 def verifyInner (I : Circuit) (m : InnerProof) : Check Draw Plan := do
   let c := m.cipher
@@ -68,10 +68,10 @@ def verifyInner (I : Circuit) (m : InnerProof) : Check Draw Plan := do
 
 section Proofs
 variable (I : Circuit)
-private abbrev skipPart := R1CS.skip I InnerTape.fixed gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
-private abbrev mixPart := R1CS.batch I InnerTape.fixed gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
+private abbrev skipPart := Ironwood.BinaryR1CS.skip I InnerTape.fixed gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
+private abbrev mixPart := Ironwood.BinaryR1CS.batch I InnerTape.fixed gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
 private abbrev sumPart := (Sumcheck.plain (InnerTape.src I) InnerTape.replies).compose (mixPart I)
-private abbrev lastPart := Frobenius.protocol gf128TraceBasis InnerTape.fixed (R1CS.publicHolds I)
+private abbrev lastPart := Frobenius.protocol gf128TraceBasis InnerTape.fixed (Ironwood.BinaryR1CS.publicHolds I)
   InnerTape.switchOracle
 
 /-- The same sublog works for every pad, including the one recovered
@@ -87,11 +87,11 @@ theorem inner_ok {l : History} {m : InnerProof} {plan : Plan}
   have high := Ticket.follows _ _ hh t (fun _ => rfl)
     (fun _ y => ((),full gf128FriendlyPrefix (s := 10) (t := 4) y))
   have skipRun := Ticket.follows _ _ hz t (fun _ => rfl) (fun w u =>
-    R1CS.advance (p := 17) (t := 4) gf128Grid.nodes
+    Ironwood.BinaryR1CS.advance (p := 17) (t := 4) gf128Grid.nodes
       (((),full gf128FriendlyPrefix h),(c.unmask w).skip) u.val)
   have introPart := high.bind (fun w x => (skipPart I).reduce x (c.unmask w).skip) skipRun
   obtain ⟨steps,last⟩ := sumcheck_ok I t _ _ _ _ hs (fun _ _ => rfl)
-  have mixRun := Ticket.follows _ _ hr t (fun _ => rfl) (fun w y => R1CS.transpose I gf128Grid.nodes
+  have mixRun := Ticket.follows _ _ hr t (fun _ => rfl) (fun w y => Ironwood.BinaryR1CS.transpose I gf128Grid.nodes
     (sc.1 w) ((c.unmask w).a,(c.unmask w).b) y)
   have sw := switch_ok I t _ _ _ hρ (fun _ _ => rfl)
   rw [last] at mixRun sw

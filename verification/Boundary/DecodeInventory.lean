@@ -4,7 +4,7 @@ import Ironwood.Online.Backward
 whole-column request. The output vector is indexed by the actual lanes. -/
 noncomputable section
 namespace Ironwood.Boundary.Inventory
-open DriftLab Binary Ironwood.Outer Inner Online
+open Drift Binary Ironwood.Outer Inner Online
 open scoped Classical
 set_option maxRecDepth 4096
 
@@ -17,15 +17,15 @@ structure Batch where
 def stage {s : Schedule} (c : RS.Code s GF128) (w : s.Word GF128)
     (p : Path GF128 s.shape.depth 0) (h : Table GF128 s.shape.m 0) :=
   let v := s.view c.encode w
-  let solve := Coding.Decode.batch (s := s.shape) v c.read p h
-  let columns := Vector.ofFn fun i => solve ((Coding.index s.shape.depth).symm i)
-  ((fun j => columns[(Coding.index s.shape.depth j).val]),
+  let solve := Drift.Coding.Decode.batch (s := s.shape) v c.read p h
+  let columns := Vector.ofFn fun i => solve ((Drift.Coding.index s.shape.depth).symm i)
+  ((fun j => columns[(Drift.Coding.index s.shape.depth j).val]),
     Batch.mk columns.size s.positions (2^s.shape.m))
 
 theorem stage_eq {s : Schedule} (c : RS.Code s GF128) (w : s.Word GF128)
     (p : Path GF128 s.shape.depth 0) (h : Table GF128 s.shape.m 0) :
     (stage c w p h).1 =
-      Coding.Decode.batch (s := s.shape) (s.view c.encode w) c.read p h := by
+      Drift.Coding.Decode.batch (s := s.shape) (s.view c.encode w) c.read p h := by
   funext j
   simp only [stage, Vector.getElem_ofFn, Fin.eta, Equiv.symm_apply_apply]
 

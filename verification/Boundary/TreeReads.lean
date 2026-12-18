@@ -6,7 +6,7 @@ is one reverse lookup at a time. Missing or malformed nodes erase their
 entire subtree. The path specification remains convenient for soundness. -/
 noncomputable section
 namespace Ironwood.Boundary.Index
-open Commitment Outer DriftLab.FiatShamir.Blake3
+open Commitment Outer Drift.FiatShamir.Blake3
 
 inductive Plan (α : Type) where
   | done (value : α)

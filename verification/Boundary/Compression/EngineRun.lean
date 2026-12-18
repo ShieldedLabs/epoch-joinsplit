@@ -4,7 +4,7 @@ import Boundary.Compression.Engine
 unconsumed proof tail. The last transition checks exact consumption. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Machine
-open DriftLab Security FieldStream Speculation Ironwood.Inner
+open Drift Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Composition (InnerTape)
 open Verifier.Recovery (Frame Engine Trace)
 open Ironwood.Commitment
@@ -82,7 +82,7 @@ theorem verified {π : Proof} {finish : Tail} {u : Security.Setup} {z : Online.E
     (read : Forward.body f a (Bridge.resume f (Front.child d x a f)) (Front.high d x a f) =
       some (cv,t))
     (valid : Valid (Front.input a (circ x) cv t) f)
-    (last : (Table.play f (Raw.program (finish u (data d x a f circ cv t))) []).2 =
+    (last : (Drift.Table.play f (Raw.program (finish u (data d x a f circ cv t))) []).2 =
       some (a.tailBytes.size,z)) :
     Verifier.Recovery.verify (engine d circ f finish u) (Entry.words x) π =
       some (record d x a f circ cv t z) := by
@@ -111,7 +111,7 @@ theorem verified {π : Proof} {finish : Tail} {u : Security.Setup} {z : Online.E
       rfl
     rw [← val]
     rfl
-  · change (Table.play f (Raw.program (finish u (data d x a f circ cv t))) []).2.map
+  · change (Drift.Table.play f (Raw.program (finish u (data d x a f circ cv t))) []).2.map
       (fun p => (p.1,State.done p.2)) = _
     rw [last]
     rfl

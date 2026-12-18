@@ -1,5 +1,5 @@
 import RankFree.Decode
-import Review.Outer
+import Review.Outer.Knowledge
 
 /-! Typed outer knowledge for any public basis rule fixed by the first
 stamp. Even a malicious choice must give the extractor a word satisfying

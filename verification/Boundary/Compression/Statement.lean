@@ -5,7 +5,7 @@ answers strictly before that key. Even changes to other compression
 answers cannot affect this policy. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment Composition.Adaptive
+open Drift FiatShamir.Blake3 Ironwood.Commitment Composition.Adaptive
 open scoped Classical
 set_option maxHeartbeats 750000
 set_option maxRecDepth 4000
@@ -45,7 +45,7 @@ def identify (d : Digest) (l : History) (i : ℕ) := do
   let e ← l[i]?
   Header.atKey d (absorbed (l.take i)) e.input
 
-theorem identify_cut {m t : History} {e : DriftLab.Entry Answer} (ok : Safe LaneCodec.iv m) :
+theorem identify_cut {m t : History} {e : Drift.Entry Answer} (ok : Safe LaneCodec.iv m) :
     identify d (m ++ [e] ++ t) m.length = Header.atKey d m e.input := by
   rw [identify,List.append_assoc,List.getElem?_append_right le_rfl,
       List.take_append_of_le_length le_rfl]

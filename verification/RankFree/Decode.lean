@@ -6,7 +6,7 @@ and the decoded lanes need to change basis. The scalar is a circuit
 input, so the same extractor works for every adversarial choice. -/
 noncomputable section
 namespace Review.LinkShear
-open Ironwood Outer DriftLab Binary Privacy.RS.Query.Fold Privacy.RS.Offline
+open Ironwood Outer Drift Binary Privacy.RS.Query.Fold Privacy.RS.Offline
 open scoped Classical
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

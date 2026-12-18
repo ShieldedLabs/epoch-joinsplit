@@ -5,7 +5,7 @@ Each opening is priced for an entirely unshared path at every leaf.
 The raw verifier still issues only the actual occupied hashes. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Pipe
-open DriftLab Folding Security Speculation Ironwood.Inner Outer Binary
+open Drift Folding Security Speculation Ironwood.Inner Outer Binary
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 6800

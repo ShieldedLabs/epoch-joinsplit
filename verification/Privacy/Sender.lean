@@ -71,7 +71,7 @@ this reads the suffix with the low bit removed. -/
 def embed (i : Fin 13) (s : Ironwood.Outer.Schedule) :
     Fold.Grid i →ₗ[F] s.Column F :=
   LinearMap.pi fun j =>
-    let b := (Ironwood.Coding.index _ j).val
+    let b := (Drift.Coding.index _ j).val
     if h : b % 2 = 0 ∧ b / 2 < (Fold.recovery i).prefixSize then
       let address := (Fold.addressOf i).symm ⟨b / 2,h.2⟩
       (LinearMap.proj address.1 : (Fin (Fold.Height i) → F) →ₗ[F] F).comp (LinearMap.proj address.2)

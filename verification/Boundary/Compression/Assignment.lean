@@ -5,7 +5,7 @@ its family. All observed raw replies then agree with a single assignment,
 without adding an unread key to the visible log. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 900000
 
@@ -62,7 +62,7 @@ theorem Walk.free (walk : Walk (dispatch d select) m u c)
 
 def Recognized (d : Digest) (select : Select) (l : RawLog) (h : Online.Log)
     (b : Block) (t : Ticket b) :=
-  ∀ (m : RawLog) (e : DriftLab.Entry Raw.O) (rest : RawLog) (u : Online.Log) (a : Codec),
+  ∀ (m : RawLog) (e : Drift.Entry Raw.O) (rest : RawLog) (u : Online.Log) (a : Codec),
     l = m ++ [e] ++ rest → Walk (dispatch d select) m u a → family e.input = some b →
     index m b = m.length → u <+: h →
     4 < (ancestry m e.input.1).2.length ∧ select m u b = some t ∧ t.ready u

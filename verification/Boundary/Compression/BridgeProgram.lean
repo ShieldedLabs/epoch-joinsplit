@@ -5,7 +5,7 @@ import Ironwood.Privacy.Algebra.Order
 statement-to-circuit map and the continuation after the mask trial. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner
+open Drift Security FieldStream Ironwood.Inner
 open Ironwood.Composition (Plan Response Circuit)
 open scoped Classical
 set_option maxHeartbeats 1000000

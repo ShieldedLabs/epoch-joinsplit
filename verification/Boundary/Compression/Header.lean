@@ -9,7 +9,7 @@ value. The same raw-log safety event and backwards block reader protect
 both a Merkle opening and this header. No second collision charge. -/
 noncomputable section
 namespace Ironwood.Boundary.Header
-open DriftLab FiatShamir.Blake3 Commitment R1CS.Circuit.JoinSplit
+open Drift FiatShamir.Blake3 Commitment R1CS.Circuit.JoinSplit
 
 -- The first entry squeeze joins the final two public words and the root.
 def padded (x : Security.Public) (i : ℕ) : BitVec 64 :=

@@ -6,7 +6,7 @@ every limb, including unused suffixes. The reserved work limb never
 enters a field, even when the next field crosses a counter boundary. -/
 noncomputable section
 namespace Ironwood.Boundary.FieldStream
-open DriftLab Ironwood.Security Ironwood.Verifier.Query
+open Drift Ironwood.Security Ironwood.Verifier.Query
 open Ironwood.Commitment
 open Ironwood.Inner
 open scoped Classical BigOperators
@@ -109,9 +109,9 @@ set_option synthInstance.maxSize 2048
 theorem law {X : Type} {n : ℕ} (h : n < 2^64) (p : Algo Raw.O X)
     (pay : Log Raw.O → X → ℝ) :
     p.expect [] pay = 𝔼 s : Block → Batch n, 𝔼 r : Other n → Answer,
-      Function.uncurry pay (Table.play ((group h).symm (s,r)) p []) := by
-  rw [Table.law]
-  let f := fun t => Function.uncurry pay (Table.play t p [])
+      Function.uncurry pay (Drift.Table.play ((group h).symm (s,r)) p []) := by
+  rw [Drift.Table.law]
+  let f := fun t => Function.uncurry pay (Drift.Table.play t p [])
   refine (Fintype.expect_equiv (group h) f (fun x => f ((group h).symm x)) (by simp)).trans ?_
   rw [← Finset.univ_product_univ,Finset.expect_product]
 
@@ -136,8 +136,8 @@ variable (f : Channel.Table)
 
 theorem read_eq (b : Block) (i m : ℕ) (next : (Fin m → Answer) → Game X)
     {l : Log Raw.O} (ok : Sampling.Consistent f l) :
-    Table.play f (Raw.program (read b i m next)) l =
-      Table.play f (Raw.program (next fun j => f (key b (i+j.val))))
+    Drift.Table.play f (Raw.program (read b i m next)) l =
+      Drift.Table.play f (Raw.program (next fun j => f (key b (i+j.val))))
         (Sampling.trace b f l i m) := by
   induction m generalizing i l with
   | zero =>

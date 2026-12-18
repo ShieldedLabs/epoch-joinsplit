@@ -15,7 +15,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 CHAPTERS = {
     "Guarantees": "Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
     "Knowledge": "Review.Knowledge Ironwood.Composition.Budget Boundary.Ideal Ironwood.Online.Backward",
-    "Verifier": """Review.Verifier Boundary.Reference Review.Inner Boundary.VerifyInner
+    "Verifier": """Review.Verifier Boundary.Reference Review.Inner Ironwood.BinaryR1CS.Constraints Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
     "Requests": """Ironwood.Online.Log Ironwood.Composition.Requests Ironwood.Outer.Oracle
         Ironwood.Outer.Link Ironwood.Outer.Terminal Ironwood.Outer.Routes""",
@@ -24,7 +24,7 @@ CHAPTERS = {
     "Bridge": """Ironwood.Composition.Layout Ironwood.Composition.Bridge
         Ironwood.Inner.Replay Ironwood.Inner.Sumcheck Ironwood.Inner.Switch""",
     "Weights": """Ironwood.Privacy.Inversion.Mask Ironwood.Privacy.Algebra.Coordinates
-        Ironwood.Privacy.Algebra.Order Ironwood.Commitment.Address""",
+        Ironwood.Privacy.Algebra.Order Drift.Binary.Address""",
     "Folds": """Ironwood.Outer.Wire Ironwood.Outer.Disclosure Ironwood.Outer.Opening
         Ironwood.Outer.Pin Ironwood.Outer.Reconstruct""",
     "Encoding": "Boundary.Equations Ironwood.Outer.Certified Ironwood.Outer.Batch",
@@ -33,41 +33,47 @@ CHAPTERS = {
     "Release": """Privacy.Positions Privacy.Folds Privacy.Interpolation
         Privacy.Local Privacy.Crossing Privacy.Replay Privacy.Current
         Privacy.Install Privacy.Propagation""",
-    "Trees": """Privacy.Forest Privacy.Leaves Drift.Core.LeafTree Drift.Core.Spec.Merkle
-        Drift.Core.Spec.ROM""",
+    "Trees": """Privacy.Forest Privacy.Leaves Privacy.Ideal.Tree Privacy.Ideal.Oracle
+        Drift.Data.BitPath Drift.Probability.Draw""",
     "Placement": """Boundary.Placement Proofs.Recovery.Coverage Boundary.Layout
         Boundary.PrivacyPlacement Privacy.Placement Boundary.Witness""",
     "Sender": """Ironwood.Privacy.Simulation.Inner Ironwood.Privacy.Simulation.Bridge
         Ironwood.Privacy.Simulation.Plain Ironwood.Privacy.Algebra.Folded
         Ironwood.Composition.Claim Ironwood.Composition.Form Ironwood.Inner.Completeness
-        Ironwood.Inner.Reduction Ironwood.Linear examples.BoundIdentity examples.Inner""",
+        Ironwood.Inner.Reduction Ironwood.Linear Drift.Sumcheck.BoundIdentity Ironwood.BinaryR1CS.ToPacked
+        Ironwood.BinaryR1CS.Protocol""",
     "Circuit": "Boundary.Circuit Proofs.Recovery.Dimensions Circuit.PublicInput Model",
-    "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon library.Coding.Probes",
+    "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon Drift.Coding.Probes",
     "Schedule": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
         Ironwood.Outer.Profile Ironwood.Inner.Friendly Ironwood.Inner.Concrete Ironwood.Inner.Skip""",
-    "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Ironwood.Commitment.Projection Ironwood.Commitment.Layout
+    "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Drift.Folding.Projection Ironwood.Commitment.Layout
         Ironwood.Commitment.Leaf Ironwood.Commitment.Tree Ironwood.Commitment.TreeLog Ironwood.Commitment.History""",
     "Computation": "Review.Cost",
-    "Probability": "library.Core Boundary.Program Ironwood.Outer.Family Ironwood.Outer.Join library.FiatShamir.Blake3",
-    "Tables": "library.Binary library.Agreement Ironwood.Coding.Index",
-    "Drift": "examples.LaneSkip examples.Sumcheck examples.R1CS examples.Frobenius examples.Folding",
+    "Probability": "Drift.Core.Oracle Drift.FiatShamir.Compression Drift.Core.Reduction Boundary.Program Ironwood.Outer.Family Drift.Oracle.Join",
+    "Tables": "Drift.Binary.Tables Drift.Binary.Functional Drift.Binary.Index",
+    "Drift": """Drift.LaneSkip.Interpolation Drift.Sumcheck.Round Drift.Frobenius.Switch Drift.Folding.Claims
+        Drift.LaneSkip.Protocol Drift.Sumcheck.Protocol Drift.Frobenius.Protocol""",
     "Field": "Ironwood.Inner.Tower",
-    "Interface": "Security.Opening Review.Payload Spec.Bytes",
+    "Interface": "Security.Opening Review.Payload Drift.Data.Bits Drift.Data.Bytes Spec.Bytes",
     "Transfer": "Spec.RecoveryJoinSplit Spec.Recovery.Primitives Spec.Recovery.Orchard",
     "Hashes": "Spec.Blake3 Spec.Recovery.Blake2b",
     "Parameters": "",
 }
 
 
-# Preserve exact chapter membership for the pinned package and the split modules.
-DRIFT_REVIEW = DRIFT / "library/Review"
-if DRIFT_REVIEW.is_dir():
-    CHAPTERS["Probability"] = """library.Review.Oracle library.Review.Compression
-        library.Core Boundary.Program Ironwood.Outer.Family Ironwood.Outer.Join"""
-    CHAPTERS["Tables"] = "library.Review.Binary Ironwood.Coding.Index"
-    CHAPTERS["Drift"] = """library.Review.Constraints library.Review.Sumcheck
-        library.Review.Frobenius library.Review.Folding examples.LaneSkip
-        examples.Sumcheck examples.R1CS examples.Frobenius"""
+# The consumer constrains only its own verifier's definition dependencies.
+# Unrelated protocols and proofs can be added to Drift independently.
+REVIEW_INTERFACES = (
+    "Review.Contract", "Review.Observation", "Review.Cost", "Review.Knowledge",
+    "Review.Payload", "Review.Verifier", "Review.Inner", "Review.System",
+)
+VERIFIER_INTERFACES = {
+    "Drift.Core.Oracle", "Drift.Oracle.Join", "Drift.FiatShamir.Compression",
+    "Drift.Data.Bits", "Drift.Data.Bytes",
+    "Drift.Binary.Tables", "Drift.Binary.Functional", "Drift.Binary.Index", "Drift.Binary.Address",
+    "Drift.LaneSkip.Interpolation", "Drift.Sumcheck.Round", "Drift.Frobenius.Switch",
+    "Drift.Folding.Claims", "Drift.Folding.Projection",
+}
 
 
 def chapter(module, name, chapters=CHAPTERS):
@@ -82,7 +88,7 @@ def chapter(module, name, chapters=CHAPTERS):
 def source(module):
     base = module.split(".")[0]
     project = {"Review", "Boundary", "Ironwood", "Privacy", "RankFree"}
-    if base in {"examples", "library", "Drift"}:
+    if base == "Drift":
         folder = DRIFT
     else:
         folder = ROOT / ("verification" if base in project else "lean")
@@ -278,13 +284,13 @@ def system_chapters():
     """Partition the elaborated type of loadVerifier, down to source lines."""
     spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
     games, checked, verifier = spans("games"), spans("recovery-system"), spans("system-verifier")
-    # When Drift provides a review folder, the verifier may reach exactly
-    # those Drift modules, with no excursions into reductions or proofs.
-    if DRIFT_REVIEW.is_dir():
-        expected = {f"library.Review.{p.stem}" for p in DRIFT_REVIEW.glob("*.lean")}
-        reached = {m for m, _ in verifier if from_drift(m)}
-        if reached != expected:
-            raise ValueError(f"Drift review boundary changed: {sorted(reached ^ expected)}")
+    support = {m for m, _ in verifier if m.startswith("Review.")} - set(REVIEW_INTERFACES)
+    if support:
+        raise ValueError(f"Verifier reached supporting review modules: {sorted(support)}")
+    reached = {m for m, _ in verifier if from_drift(m)}
+    unexpected = reached - VERIFIER_INTERFACES
+    if unexpected:
+        raise ValueError(f"Unexpected Drift dependencies in verifier: {sorted(unexpected)}")
     if not (spec | cost | equations) < games < checked <= verifier:
         raise ValueError("Missing Recovery statement dependencies")
     arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
@@ -307,45 +313,44 @@ def sections(reader, roots):
     types = context(reader, roots)
     order_by_chapter = CHAPTERS
     if reader in {"outer", "guarded", "recovery"}:
-        order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
-                                Freshness="Review.Observer Review.Fresh",
-                                Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
-                                Prover="""Review.Prove Review.First Review.Trial Review.Commit
-                                    Review.Link Review.Terminal Review.Folds Review.Search""")
-        if DRIFT_REVIEW.is_dir():
-            # Only the concrete senders need the honest cubic and packet.
-            order_by_chapter["Sender"] += " library.Binary examples.Folding"
+        order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer.Knowledge " + CHAPTERS["Knowledge"],
+                                Freshness="Review.Outer.Observer Review.Outer.Fresh",
+                                Simulation="Review.Commitment.RawPrivacy Review.Commitment.Masking Review.Commitment.Forest Review.Commitment.ForestBudget",
+                                Prover="""Review.Outer.Prove Review.Outer.First Review.Outer.Trial Review.Outer.Commit
+                                    Review.Outer.Link Review.Outer.Terminal Review.Outer.Folds Review.Outer.Search""")
+        # Only the concrete senders need the honest cubic and packet.
+        order_by_chapter["Sender"] += " Drift.Binary.Prover Drift.Folding.Stage"
     if reader == "recovery":
         order_by_chapter = {
             "Guarantees": order_by_chapter.pop("Guarantees"),
             "Knowledge": order_by_chapter.pop("Knowledge"),
-            "Contract": """Review.RankSession Review.Guard Review.RecoveryComplete Review.RecoveryPrivacy
-                Review.RecoveryObserver Review.RecoveryHybrid Review.Attempt""",
-            "Searches": """Review.PrefixObserver Review.InnerPublic Review.BridgeLaw Review.Logged
-                Review.PathDraw Review.PathMean Review.PrefixTape Review.BridgeTape Review.SearchDraw""",
-            "Disclosure": """Review.PrefixField Review.PrefixScore Review.RandomObserver Review.FieldGame
-                Review.PublicWork Review.FieldTrace Review.CacheDraw Review.FirstDraw""",
+            "Contract": """Review.Rank.Session Review.Rank.Guard Review.Sender.RecoveryComplete Review.Simulation.RecoveryPrivacy
+                Review.Simulation.RecoveryObserver Review.Simulation.RecoveryHybrid Review.Observation Review.Sender.Attempt""",
+            "Searches": """Review.Simulation.PrefixObserver Review.Sender.InnerPublic Review.Sender.BridgeLaw Review.Challenges.Logged
+                Review.Simulation.PathDraw Review.Simulation.PathMean Review.Simulation.PrefixTape Review.Sender.BridgeTape Review.Challenges.SearchDraw""",
+            "Disclosure": """Review.Simulation.PrefixField Review.Simulation.PrefixScore Review.Challenges.RandomObserver Review.Challenges.FieldGame
+                Review.Challenges.PublicWork Review.Challenges.FieldTrace Review.Challenges.CacheDraw Review.Challenges.FirstDraw""",
             "Simulation": order_by_chapter.pop("Simulation"),
-            "Planning": """Review.AllDraws Review.JointPrivacy Review.RecoveryDraw Review.ChallengePlan
-                Review.FieldPlan Review.Fields Review.Carry Review.FoldDraw Review.LinkDraw
-                Review.FieldLinks Review.Transcript Privacy.Endpoints Privacy.Wire""",
-            "Inner": "Review.InnerProgram Review.InnerSearch Review.Batching Boundary.InnerRounds",
+            "Planning": """Review.Challenges.AllDraws Review.Challenges.JointPrivacy Review.Challenges.RecoveryDraw Review.Challenges.ChallengePlan
+                Review.Challenges.FieldPlan Review.Challenges.Fields Review.Challenges.Carry Review.Challenges.FoldDraw Review.Challenges.LinkDraw
+                Review.Challenges.FieldLinks Review.Challenges.Transcript Privacy.Endpoints Privacy.Wire""",
+            "Inner": "Review.Sender.InnerProgram Review.Sender.InnerSearch Review.Sender.Batching Boundary.InnerRounds",
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
         }
     if reader == "guarded":
         observer = order_by_chapter.pop("Freshness")
         order_by_chapter = {
-            "Contract": "Review.GuardedJoint Review.JointPrivacy Review.JointComplete",
-            "Attempt": """Review.Centered Review.Guard Review.AttemptPrivacy Review.RecoveryDraw
-                Review.CacheDraw""" + " " + observer,
+            "Contract": "Review.Rank.GuardedJoint Review.Challenges.JointPrivacy Review.Challenges.JointComplete",
+            "Attempt": """Review.Rank.Centered Review.Rank.Guard Review.Challenges.AttemptPrivacy Review.Challenges.RecoveryDraw
+                Review.Challenges.CacheDraw""" + " " + observer,
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
         }
     if reader == "system":
         groups = {title: modules(lines) for title, lines in system_chapters().items()
                   if title != "Verifier"}
-        first = ["Review.System", "Review.Sampler", "Review.RecoveryHybrid", "Review.Cost"]
+        first = list(REVIEW_INTERFACES)
         order = dict.fromkeys(first + " ".join(CHAPTERS.values()).split())
         order_by_chapter = dict.fromkeys(groups, " ".join(order))
     else:
@@ -559,8 +564,8 @@ def render():
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 259,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
-                     first=("Review.JointComplete", "Review.JointPrivacy", "Review.AttemptPrivacy",
-                            "Review.Simulation", "Review.RandomObserver"))
+                     first=("Review.Challenges.JointComplete", "Review.Challenges.JointPrivacy", "Review.Challenges.AttemptPrivacy",
+                            "Review.Challenges.Simulation", "Review.Challenges.RandomObserver"))
     recovery = f"""| Recovery knowledge through Encoding | {core:,} |
 | Recovery knowledge outside the application specification | {review:,} |
 | **Both Recovery guarantees including the specification** | **{full:,}** |

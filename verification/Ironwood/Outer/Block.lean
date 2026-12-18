@@ -11,7 +11,7 @@ Links decode the old word on the support of the newly recovered column. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding EntryPoint
+open Drift Binary Folding EntryPoint
 open scoped Classical
 
 namespace Link

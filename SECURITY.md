@@ -56,7 +56,7 @@ units under the [circuit model](verification/Review/Cost.lean), including
 decoder arithmetic. Verification and the one-time scan to index the
 compression log are separate. Each retained entry takes 256 trie edges.
 
-The [honest Recovery prover](verification/Review/RecoveryComplete.lean)
+The [honest Recovery prover](verification/Review/Sender/RecoveryComplete.lean)
 uses this same typed verifier. Start with a satisfying circuit witness,
 a covering placement and any fixed private pads, helpers and mask.
 For a uniform session identifier and n prior calls, refusal or rejection
@@ -64,13 +64,13 @@ costs at most 289 / 2¹²⁸ + n / 2²⁵⁶. The [proof](review/Recovery.md)
 includes the inner and bridge searches and all outer stages. This sender
 has no rank guard.
 
-The [adaptive comparison](verification/Review/RecoveryObserver.lean)
+The [adaptive comparison](verification/Review/Simulation/RecoveryObserver.lean)
 allows prior responses to determine the statement, witness and placement.
 The observer can query again after seeing the session identifier and
 either the proof or refusal. Replacing structured sender draws with
 independent samples costs at most the prior call bound divided by 2²⁵⁶.
 Both experiments retain cached compression and use the witness.
-[Simulating both searches](verification/Review/RecoveryHybrid.lean)
+[Simulating both searches](verification/Review/Simulation/RecoveryHybrid.lean)
 while keeping the real outer word costs at most twice that bound in total.
 
 The [checked system](review/System.md) gives all three guarantees for one
@@ -82,10 +82,10 @@ The loader checks one public placement for the whole circuit.
 placement with failure probability at most 9.216% on a fresh attempt.
 [Lean also proves](verification/Review/System.lean) that the
 returned verifier equals the high-level algorithm on the returned key.
-The [simulator](verification/Review/Sampler.lean) draws a finite outcome
+The [simulator](verification/Review/Observation.lean) draws a finite outcome
 before the observer resumes. Its running time is unbounded by the theorem.
 
-The [guarded Recovery algorithms](verification/Review/RankSession.lean)
+The [guarded Recovery algorithms](verification/Review/Rank/Session.lean)
 cover the full attempt on the shared typed oracle. The sender samples all
 inner and bridge challenges and withholds proofs that fail the public rank
 check. With a covering placement and satisfying witness, a fresh attempt
@@ -95,12 +95,12 @@ placement and witness. Every possible first-phase state must select a
 covering placement and satisfying witness. The observer keeps that state
 and receives the identifier and either a proof or a refusal. The prior
 call bound plus a uniform bound on later calls may total up to 2⁶³.
-The [witness-free simulator](verification/Review/RankSimulation.lean)
+The [witness-free simulator](verification/Review/Rank/Simulation.lean)
 preserves the prior history even on refusal. The difference in positive
 response probabilities is at most 3561 / 2¹²⁸, or 3560 / 2¹²⁸ for fixed
 sender inputs. Neither side conditions on release.
 
-The [unguarded Recovery comparison](verification/Review/RecoveryPrivacy.lean)
+The [unguarded Recovery comparison](verification/Review/Simulation/RecoveryPrivacy.lean)
 starts with an empty history. The simulator takes no witness and samples
 the inner and bridge searches. It reconstructs the full proof and oracle
 history from the field disclosure and three commitment trees. The real
@@ -109,7 +109,7 @@ release. The simulated score counts only releases. The difference is
 bounded by 9.216%, including all real refusals and the conservative rank
 estimate. This does not establish negligible distinguishing advantage.
 With the stamp, entry evaluations and mask fixed before sampling private
-seeds, the [searches alone](verification/Review/PrefixObserver.lean)
+seeds, the [searches alone](verification/Review/Simulation/PrefixObserver.lean)
 admit exact simulation on any prior oracle cache.
 
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
@@ -128,29 +128,29 @@ The [review guide](docs/verification/compression.md) lists the precise hypothese
 and representation assumptions. Concrete BLAKE3 and compiled machine code
 remain outside this result.
 
-For the [standalone outer prover](verification/Review/Prove.lean), Lean
+For the [standalone outer prover](verification/Review/Outer/Prove.lean), Lean
 proves acceptance on release for a true linear claim. One uniformly
 sampled 256-bit public state names the attempt. Each stage uses its own
-typed context and commitment root. [Challenge replacement](verification/Review/Games.lean)
+typed context and commitment root. [Challenge replacement](verification/Review/Outer/Games.lean)
 changes the expectation of any observation in [0,1] by at most the
 prior query count divided by 2²⁵⁶. Both games use the witness and retain
 the compression oracle.
 
 For a checked covering placement and satisfying witness,
-[honest outer acceptance](verification/Review/JointComplete.lean) allows
+[honest outer acceptance](verification/Review/Challenges/JointComplete.lean) allows
 the inner and bridge challenges to depend on the first stamp and entry
 evaluations. From a prior history of length n, refusal or rejection costs
 at most 255 / 2¹²⁸ + n / 2²⁵⁶. This covers the outer verifier only.
 
-The [joint simulation](verification/Review/JointPrivacy.lean) starts with
+The [joint simulation](verification/Review/Challenges/JointPrivacy.lean) starts with
 an empty history. The observer sees the inner ciphertext and responses
 and may query the typed oracle adaptively after the attempt. For at most
 2⁶³ calls on release, the comparison costs at most 9.216%. This loose
-bound charges [rank failure](verification/Review/PositionLoss.lean) for
+bound charges [rank failure](verification/Review/Rank/PositionLoss.lean) for
 uniform distinct positions to privacy. The real observation includes refusals and
 the simulated score counts only releases.
 
-The [guarded variant](verification/Review/GuardedJoint.lean) withholds
+The [guarded variant](verification/Review/Rank/GuardedJoint.lean) withholds
 the proof on rank failure. Both sides include refusals and allow up to
 2⁶³ adaptive calls in total before commitment and after either outcome.
 The observer may retain its state across the attempt. Sender inputs are

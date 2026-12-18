@@ -8,7 +8,7 @@ namespace Ironwood.Verifier.Rust.OuterMerkle
 variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.opening
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key Digest)
 open Ironwood.Boundary Simulator Simulator.Flow
 set_option maxHeartbeats 1500000
@@ -48,7 +48,7 @@ theorem authenticate_eq (f : Channel.Table) {s : Outer.Schedule}
       ∀ result, z.1 = some result →
         result.val.map toDigest = ss ∧ ss.length = Opening.siblings pos ∧
         Wire.Aligned origin z.2.1 (w.advance ss) ∧
-        Table.play f (Raw.program (Tree.batch fmt path pos y (Opening.sent f_fronts) ss))
+        Drift.Table.play f (Raw.program (Tree.batch fmt path pos y (Opening.sent f_fronts) ss))
           (Channel.log f l prior) = (Channel.log f l z.2.2,some (toDigest root)) ⦄ := by
   intro fmt ss
   unfold authenticate

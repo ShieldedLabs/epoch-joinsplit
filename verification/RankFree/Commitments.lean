@@ -1,12 +1,12 @@
 import RankFree.Send
 import RankFree.Privacy
-import Review.RawPrivacy
+import Review.Commitment.RawPrivacy
 
 /-! The forest observer uses precisely the leaves, lane order and
 compression queries of the typed sender, including unopened positions. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Ironwood Commitment Privacy.RS Privacy.RS.Concrete
+open Drift Ironwood Commitment Privacy.RS Privacy.RS.Concrete
 open OuterProof (commit)
 open scoped Classical
 set_option maxRecDepth 6000

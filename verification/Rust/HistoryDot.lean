@@ -5,9 +5,9 @@ reconstructed word. All contributions use the same 13 challenges. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab Folding Binary
+open Drift Folding Binary
 open Ironwood.Boundary Simulator.Flow
-open Ironwood.Commitment.Address Ironwood.Composition
+open Drift.Address Ironwood.Composition
 set_option maxHeartbeats 2400000
 set_option maxRecDepth 8400
 set_option synthInstance.maxSize 7000
@@ -33,7 +33,7 @@ private theorem combine_dot {a b c d e f p i j : F128} (last : f-p = e)
 theorem History.dot {off start out z} (hist : History Online.Setup.standard off start out z)
     {l r : Link} (links : out.links.val = [l,r])
     {v : List F128} {h : Outer.Terminal.Column F128}
-    (word : v = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm)) :
+    (word : v = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm)) :
     Outer.Equation.dot z.ordinary.linear h =
       Outer.Equation.dot (current start) (pulledTable v out.folds.val) +
         extras out (h Fin.elim0) l r := by

@@ -5,7 +5,7 @@ import Boundary.Compression.EngineRun
 engine replay and the ordered entry trace, with no ideal-log premise. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Machine
-open DriftLab Security FieldStream Speculation Ironwood.Inner
+open Drift Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Composition (InnerTape)
 open Verifier.Recovery (Frame)
 open scoped Classical
@@ -21,9 +21,9 @@ theorem limits (cap : Tail.Bounded finish u) :
 
 attribute [local irreducible] Forward.Reads Front.game Tagged.body Crossing.game
 theorem parsed {m l : RawLog} {π : Proof}
-    (play : Table.play f (Raw.program (Tail.raw finish u x d circ π)) m = (l,true)) :
+    (play : Drift.Table.play f (Raw.program (Tail.raw finish u x d circ π)) m = (l,true)) :
     ∃ a, Verifier.Recovery.parse (Entry.words x) π = some a ∧
-      Table.play f (Raw.program (Front.game d x a (circ x) (Tail.invoke finish u x a))) m =
+      Drift.Table.play f (Raw.program (Front.game d x a (circ x) (Tail.invoke finish u x a))) m =
         (l,true) := by
   unfold Tail.raw at play
   split at play
@@ -55,7 +55,7 @@ end Ironwood.Boundary.Simulator.Flow.Machine
 /-! The remaining callback starts after alpha. All entry, inner,
 response, mixing and mask lookups are already determined. -/
 namespace Ironwood.Boundary.Simulator.Flow.Machine
-open DriftLab Security FieldStream Speculation Ironwood.Inner
+open Drift Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Composition (InnerTape)
 open Verifier.Recovery (Frame Interpretation Trace familyStamp)
 open scoped Classical
@@ -79,7 +79,7 @@ def Sound :=
     (Ironwood.Outer.Family.slice g.ideal (.first g.stamp)).lookup .entry = some g.pin.points →
     Live g input.cv (cont input.statement g.stamp g.pin input.batch input.alpha) →
     Sampling.Consistent g.table p →
-    Table.play g.table (Raw.program (finish u input)) p =
+    Drift.Table.play g.table (Raw.program (finish u input)) p =
       (g.raw,some (input.remaining.size,z)) →
     ∃ o, Close circ layout u g input z o
 

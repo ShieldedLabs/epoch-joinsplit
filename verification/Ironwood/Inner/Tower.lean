@@ -1,5 +1,5 @@
 module
-public import examples.Frobenius
+public import Drift.Frobenius.Protocol
 public import Mathlib.FieldTheory.Finite.Trace
 public import Mathlib.LinearAlgebra.BilinearForm.DualLattice
 public import Mathlib.RingTheory.AdjoinRoot
@@ -10,11 +10,11 @@ import Mathlib.Tactic.Ring
 import Mathlib.Algebra.CharP.Two
 
 /-! Binary polynomial certificates and the Monbijou tower, adapted from
-Ironwood Protocols/Field. The dual basis directly implements DriftLab's interface. -/
+Ironwood Protocols/Field. The dual basis directly implements Drift's interface. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Finset DriftLab
+open Finset Drift
 open scoped Classical
 set_option maxHeartbeats 4000000
 /-- `r`-fold Frobenius endomorphism `x ↦ x ^ (2 ^ r)` in characteristic 2. -/
@@ -895,7 +895,7 @@ theorem traceDual_pairing (j ℓ : Fin 128) :
   rw [happ]
   by_cases h : j = ℓ <;> simp [h]
 
-/-- DriftLab trace pairing for the word basis. -/
+/-- Drift trace pairing for the word basis. -/
 def gf128TraceBasis : Frobenius.Basis GF128 :=
   ⟨card_gf128,monbijouBasis,traceDual,traceDual_pairing⟩
 

@@ -6,7 +6,7 @@ The injection and auxiliary tape remain in the analysis. Only the
 set of positions and the committed CV are passed to the verifier. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation PositionSwap Verifier.Query Outer.Link
+open Drift Security FieldStream Speculation PositionSwap Verifier.Query Outer.Link
 open scoped Classical
 set_option maxHeartbeats 870000
 set_option maxRecDepth 5500

@@ -7,7 +7,7 @@ order. Executions here track exactly the fresh entries made by the
 program, so a cost proof never has to pay for arbitrary extra keys. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 open scoped Classical BigOperators
 
 section

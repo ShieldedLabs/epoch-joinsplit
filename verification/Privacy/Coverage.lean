@@ -22,7 +22,7 @@ odd_endpoint_coverage test in src/outer/probes.rs.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.Plan
-open Drift.Core
+open Drift.Probability IdealLeaf
 open Ironwood.Composition (Word)
 open scoped Classical
 set_option synthInstance.maxSize 4096

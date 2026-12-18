@@ -20,9 +20,9 @@ work after acceptance.
 -/
 noncomputable section
 namespace Ironwood.Boundary.Reference
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Security
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Security
 open RecoveryJoinSplit Online Check
-open DriftLab.FiatShamir.Blake3 (Digest)
+open Drift.FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6000
 set_option maxHeartbeats 350000
@@ -87,7 +87,7 @@ def verify (x : Public) (proof : Proof) : Check Online.Oracle Exits := do
 positions support every lane decoded in this stage. -/
 def decodeStage {s : Outer.Schedule} (code : Outer.RS.Code s GF128) (word : s.Word GF128)
     (path : Binary.Path GF128 s.shape.depth 0) (child : Binary.Table GF128 s.shape.m 0) :=
-  Coding.Decode.batch (s := s.shape) (s.view code.encode word) code.read path child
+  Drift.Coding.Decode.batch (s := s.shape) (s.view code.encode word) code.read path child
 
 /-- No oracle access, prover state or rewind. Read the trees from the
 completed compression log and decode in reverse stage order. -/

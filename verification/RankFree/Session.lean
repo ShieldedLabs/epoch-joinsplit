@@ -1,13 +1,13 @@
 import RankFree.Acceptance
 import RankFree.Extract
-import Review.RecoveryComplete
+import Review.Sender.RecoveryComplete
 
 /-! Run the inner program and bridge between the first commitment and
 the first fold. The prover and verifier use the same typed history.
 Only the analysis retains the exit alongside the transmitted proof. -/
 noncomputable section
 namespace Review.LinkShear.Recovery
-open DriftLab Ironwood Boundary Check Composition Outer Online
+open Drift Ironwood Boundary Check Composition Outer Online
 open OuterProof (Tree FirstTree FirstResult full fullDistinct fullEnough entry)
 open Reference (CommitmentId stamp)
 open FiatShamir.Blake3 (Digest)

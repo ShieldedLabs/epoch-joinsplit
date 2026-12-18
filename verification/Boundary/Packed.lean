@@ -7,7 +7,7 @@ little endian. No evaluation of a trace or basis change is required
 to recover these values. -/
 noncomputable section
 namespace Ironwood.Boundary
-open Inner Ironwood.Composition Commitment Verifier.Arithmetic DriftLab Polynomial Finset
+open Inner Ironwood.Composition Commitment Verifier.Arithmetic Drift Polynomial Finset
 open scoped Classical
 
 private theorem as_sum (x : BitVec 64) :
@@ -38,14 +38,14 @@ theorem packed_bits (w : Flat) (u : Fin N) :
     intro i _
     rw [basis_low,gf64FromU64_shiftLeft_one,Ironwood.R1CS.getLsbD_pack64]
     cases w (finProdFinEquiv (u,i.castAdd 64)) <;>
-      simp only [Inner.pair,DriftLab.R1CS.bit,Bool.false_eq_true,ite_false,ite_true,
+      simp only [Inner.pair,Drift.Binary.bit,Bool.false_eq_true,ite_false,ite_true,
         map_zero,zero_mul,add_zero,mul_zero,mul_one]
     rfl
   · apply sum_congr rfl
     intro i _
     rw [basis_high,gf64FromU64_shiftLeft_one,Ironwood.R1CS.getLsbD_pack64]
     cases w (finProdFinEquiv (u,Fin.natAdd 64 i)) <;>
-      simp only [Inner.pair,DriftLab.R1CS.bit,Bool.false_eq_true,ite_false,ite_true,
+      simp only [Inner.pair,Drift.Binary.bit,Bool.false_eq_true,ite_false,ite_true,
         map_zero,zero_mul,zero_add,mul_zero,mul_one]
     rfl
 

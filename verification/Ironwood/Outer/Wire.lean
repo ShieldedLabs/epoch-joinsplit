@@ -1,6 +1,6 @@
 module
 public import Mathlib.Algebra.CharP.Basic
-public import examples.Proofs.Folding
+public import Drift.Folding.Proofs.Stage
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.LinearCombination
 
@@ -10,7 +10,7 @@ sides of the probe draw. The bounded nonce closes the round. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Wire
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 variable {F I : Type} [Field F] {s : Shape} {n : ℕ}

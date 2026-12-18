@@ -7,7 +7,7 @@ bits and all field values are sampled before applying the filters.
 Changing pads relabels the clear request but preserves those raw values. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner FieldStream
+open Drift Ironwood.Inner FieldStream
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4500
@@ -50,9 +50,9 @@ theorem Stage.limit (s : Stage) : s.more < 2^64 := by cases s <;> norm_num [more
 inductive Round : Stage → Type
   | init : Round .init
   | skip (k : LaneSkip.Request Unit GF128 21) : Round .skip
-  | step (n : ℕ) (k : Sumcheck.Request (R1CS.Input Unit GF128 21 × GF128) GF128 21 n) :
+  | step (n : ℕ) (k : Sumcheck.Request (Ironwood.BinaryR1CS.Input Unit GF128 21 × GF128) GF128 21 n) :
       Round (.step n)
-  | mix (t : R1CS.Terminal Unit GF128 21) (m : GF128 × GF128) : Round .mix
+  | mix (t : Ironwood.BinaryR1CS.Terminal Unit GF128 21) (m : GF128 × GF128) : Round .mix
   | frob (n : ℕ) (t : Frobenius.State Unit GF128 Composition.N (n+1)) (m : GF128) :
       Round (.frob n)
 

@@ -9,7 +9,7 @@ pin, even for a speculative query. Both accounts use the very same table. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner Outer Outer.Family Online
+open Drift Ironwood.Inner Outer Outer.Family Online
 open scoped Classical
 
 namespace Adaptive
@@ -52,9 +52,9 @@ A successful extraction proves that the option was populated. -/
 def candidate (a : Stamp) (p : EntryPin) : Word :=
   (p.candidate (RS.entryView (one l a) s.first)).getD 0
 
-def charge : (i : Context) → DriftLab.Log (Reply i) → ℝ
-  | .inner .. => DriftLab.Log.weightedCount rate
-  | .bridge .. => DriftLab.Log.weightedCount price
+def charge : (i : Context) → Drift.Log (Reply i) → ℝ
+  | .inner .. => Drift.Log.weightedCount rate
+  | .bridge .. => Drift.Log.weightedCount price
   | _ => fun _ => 0
 
 def localAt : (i : Context) → Allowance (charge i)

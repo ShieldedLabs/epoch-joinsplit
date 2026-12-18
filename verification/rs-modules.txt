@@ -1,9 +1,3 @@
-Ironwood/Accounting.lean
-Ironwood/Coding/Decode/Matrix.lean
-Ironwood/Coding/Decode/Rational.lean
-Ironwood/Coding/Decode/Reader.lean
-Ironwood/Coding/Decode/Tree.lean
-Ironwood/Coding/Index.lean
 Ironwood/Outer/Adaptive.lean
 Ironwood/Outer/Backward.lean
 Ironwood/Outer/Batch.lean
@@ -18,7 +12,6 @@ Ironwood/Outer/Execution.lean
 Ironwood/Outer/Extract.lean
 Ironwood/Outer/Fold.lean
 Ironwood/Outer/Honest.lean
-Ironwood/Outer/Join.lean
 Ironwood/Outer/Link.lean
 Ironwood/Outer/LinkHonest.lean
 Ironwood/Outer/LinkSound.lean
@@ -27,7 +20,6 @@ Ironwood/Outer/Oracle.lean
 Ironwood/Outer/Pin.lean
 Ironwood/Outer/Reconstruct.lean
 Ironwood/Outer/ReedSolomon.lean
-Ironwood/Outer/Rename.lean
 Ironwood/Outer/Routes.lean
 Ironwood/Outer/Sampling.lean
 Ironwood/Outer/Schedule.lean

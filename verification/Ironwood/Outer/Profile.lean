@@ -7,7 +7,7 @@ over the challenge field. No setup sampling is needed. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood
-open DriftLab Binary Folding Inner
+open Drift Binary Folding Inner
 open scoped Classical
 set_option synthInstance.maxSize 2048
 

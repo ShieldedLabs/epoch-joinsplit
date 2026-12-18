@@ -5,7 +5,7 @@ it asks for. The table interpretation below proves agreement for every
 consistent history, including speculative and repeated calls. -/
 noncomputable section
 namespace Ironwood.Boundary.Channel
-open DriftLab Ironwood.Security Ironwood.Verifier.Query
+open Drift Ironwood.Security Ironwood.Verifier.Query
 open Sampling (Consistent record)
 variable {X : Type}
 
@@ -33,8 +33,8 @@ theorem resume_log (l : Log Raw.O) (s : State) (a : Answer) :
 theorem receive_eq (next : State → Game X) (s : State) (xs : Bytes)
     {l : Log Raw.O} (ok : Consistent f l) :
     let r := absorb f s xs
-    Table.play f (Raw.program (receive next s xs)) (log f l s.calls) =
-      Table.play f (Raw.program (next r)) (log f l r.calls) := by
+    Drift.Table.play f (Raw.program (receive next s xs)) (log f l s.calls) =
+      Drift.Table.play f (Raw.program (next r)) (log f l r.calls) := by
   induction xs generalizing s with
   | nil => rfl
   | cons x xs ih =>
@@ -112,12 +112,12 @@ def positionKeys (x : Counters.Block) :=
 theorem position_eq (s : State) {l : Log Raw.O} (ok : Consistent f l) :
     let t := prepare f s 18
     let x := block t 18 nonce
-    Table.play f (Raw.program (positionGame h k nonce s)) (log f l s.calls) =
+    Drift.Table.play f (Raw.program (positionGame h k nonce s)) (log f l s.calls) =
       if nonce.toNat ≥ 2^32 then (log f l s.calls,none)
       else (log f l (t.calls ++ positionKeys f h k x),draw h k ((Counters.group f).1 x)) := by
   have trial (r : State) :
       let x := block r 18 nonce
-      Table.play f (Raw.program (Sampling.game h k x)) (log f l r.calls) =
+      Drift.Table.play f (Raw.program (Sampling.game h k x)) (log f l r.calls) =
         (log f l (r.calls ++ positionKeys f h k x),draw h k ((Counters.group f).1 x)) := by
     intro x
     rw [Sampling.play h k x f _ (consistent f ok _),trace_log]

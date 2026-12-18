@@ -5,7 +5,7 @@ the answer pair is absorbed. A failed work tag reads just the head.
 The wire nonce is two bytes. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Ironwood.Composition (Plan)
 open scoped Classical
 set_option maxHeartbeats 350000
@@ -46,9 +46,9 @@ private theorem guard_cost {p : Prop} [Decidable p] {x y : Game Bool} {q : ℕ}
   split <;> assumption
 
 private theorem guard_play {p : Prop} [Decidable p] {x y : Game Bool} {f : Channel.Table}
-    {m l : RawLog} {r : RawLog × Bool} (a : Table.play f (Raw.program x) m = (l,false))
-    (b : Table.play f (Raw.program y) m = r) :
-    Table.play f (Raw.program (if p then x else y)) m = if p then (l,false) else r := by
+    {m l : RawLog} {r : RawLog × Bool} (a : Drift.Table.play f (Raw.program x) m = (l,false))
+    (b : Drift.Table.play f (Raw.program y) m = r) :
+    Drift.Table.play f (Raw.program (if p then x else y)) m = if p then (l,false) else r := by
   split <;> assumption
 
 attribute [local irreducible] burst
@@ -92,11 +92,11 @@ def play (k : Next) :=
   if u a f = 0 then (first a f m,false) else
   if a.i.toNat ≥ 2^16 then (third a f m,false) else
   if (result a f).1 = 0 ∧ (result a f).2 ≠ 0 then
-    Table.play f (Raw.program (k (Bridge.resume f (trial a f)) (v a f) (result a f).2)) (fourth a f m)
+    Drift.Table.play f (Raw.program (k (Bridge.resume f (trial a f)) (v a f) (result a f).2)) (fourth a f m)
   else (fourth a f m,false)
 
 theorem play_eq (k : Next) (ok : Sampling.Consistent f m) :
-    Table.play f (Raw.program (game a k)) m = play a f m k := by
+    Drift.Table.play f (Raw.program (game a k)) m = play a f m k := by
   unfold game play u
   rw [burst_play _ _ _ _ _ f (by decide) (b := start a) rfl ok]
   refine guard_play rfl ?_
@@ -122,9 +122,9 @@ theorem play_eq (k : Next) (ok : Sampling.Consistent f m) :
 variable {f m a}
 
 theorem accepted {k : Next} {l : RawLog} (ok : Sampling.Consistent f m)
-    (run : Table.play f (Raw.program (game a k)) m = (l,true)) :
+    (run : Drift.Table.play f (Raw.program (game a k)) m = (l,true)) :
     u a f ≠ 0 ∧ a.i.toNat < 2^16 ∧ (result a f).1 = 0 ∧ (result a f).2 ≠ 0 ∧
-    Table.play f (Raw.program (k (Bridge.resume f (trial a f)) (v a f) (result a f).2))
+    Drift.Table.play f (Raw.program (k (Bridge.resume f (trial a f)) (v a f) (result a f).2))
       (fourth a f m) = (l,true) := by
   rw [play_eq _ _ _ _ ok,play] at run
   split at run
@@ -140,12 +140,12 @@ theorem accepted {k : Next} {l : RawLog} (ok : Sampling.Consistent f m)
 
 theorem replays {g : Context} {k : Next} {d : Draft} {next : Continue}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game a k)) m = (g.raw,true))
+    (run : Drift.Table.play g.table (Raw.program (game a k)) m = (g.raw,true))
     (pos : Live g a.cv (bridge g.stamp g.pin next d))
     (plan : d (label (start a)) = a.plan) (origin : a.plan.origin = label (start a)) :
     BridgePlayed g (start a) (v a g.table) a.i (result a g.table).2 ∧
     Live g (Bridge.resume g.table (trial a g.table)) (next (v a g.table) (result a g.table).2) ∧
-    Table.play g.table (Raw.program (k (Bridge.resume g.table (trial a g.table))
+    Drift.Table.play g.table (Raw.program (k (Bridge.resume g.table (trial a g.table))
       (v a g.table) (result a g.table).2)) (fourth a g.table m) = (g.raw,true) := by
   obtain ⟨nz,_,pass,active,after⟩ := accepted ok run
   have last : fourth a g.table m <+: g.raw := by

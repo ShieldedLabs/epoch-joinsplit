@@ -10,7 +10,7 @@ bit i to zero preserves one leading term and removes the other.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Crossing
-open Polynomial DriftLab.Binary Ironwood.Coding Ironwood.Inner
+open Polynomial Drift.Binary Drift.Coding Ironwood.Inner
 open scoped Classical
 
 variable {b : ℕ}

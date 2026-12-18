@@ -7,7 +7,7 @@ broke it. This accounts for speculative transcripts in any order. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner
+open Drift Ironwood.Inner
 open scoped Classical
 
 def price : Key → ℝ
@@ -18,11 +18,11 @@ def price : Key → ℝ
 variable (w : Opening)
 
 private theorem impossible {A : Type} [Fintype A] [Nonempty A] :
-    DriftLab.Coding.chance (fun _ : A => False) ≤ 0 := by
-  simp [DriftLab.Coding.chance]
+    Drift.Coding.chance (fun _ : A => False) ≤ 0 := by
+  simp [Drift.Coding.chance]
 
-theorem mean (k : Key) : DriftLab.Coding.chance (w.exceptional k) ≤ price k := by
-  rw [DriftLab.Coding.chance_eq]
+theorem mean (k : Key) : Drift.Coding.chance (w.exceptional k) ≤ price k := by
+  rw [Drift.Coding.chance_eq]
   cases k with
   | respond z =>
     change (↑(Finset.univ.filter (w.badResponse z)).card : ℝ) / Fintype.card GF128 ≤ 1 / 2^128
@@ -39,7 +39,7 @@ theorem mean (k : Key) : DriftLab.Coding.chance (w.exceptional k) ≤ price k :=
         div_le_div_of_nonneg_right (by exact_mod_cast le) (by positivity)
       _ = _ := by rw [← div_div,div_self (by positivity)]
   | weights i =>
-    rw [← DriftLab.Coding.chance_eq]
+    rw [← Drift.Coding.chance_eq]
     exact impossible (A := Answer (.weights i))
   | mask b _ =>
     change (↑(Finset.univ.filter (w.badMask b)).card : ℝ) /

@@ -5,7 +5,7 @@ import Privacy.Endpoints
 Zero in the chosen coordinates must imply zero in the whole view. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Drift.Core DriftLab.Binary Concrete Ironwood.Coding
+open Drift.Probability Drift.Binary Concrete Drift.Coding
 open Ironwood.Composition (Word)
 open Ironwood.Outer (Equation)
 open scoped Classical

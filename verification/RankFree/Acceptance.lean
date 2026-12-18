@@ -1,14 +1,14 @@
 import RankFree.Replay
 import RankFree.Fresh
 import RankFree.StageLoss
-import Review.Refusal
+import Review.Outer.Refusal
 
 /-! Refusal and rejection for one typed outer attempt. A single calculation
 handles both events by changing only the observer of the private exit.
 Publication never depends on that observer. -/
 noncomputable section
 namespace Review.LinkShear.Honest
-open DriftLab Binary Folding Ironwood Outer Inner Online Boundary Check Finset
+open Drift Binary Folding Ironwood Outer Inner Online Boundary Check Finset
 open Sender (Test unitLoss unitPos plain plainBound)
 open OuterProof (commit Tree FirstTree FirstResult Trials full fullDistinct fullEnough Enough
   independent stageLoss rawLoss scopedLoss loss refused)

@@ -6,7 +6,7 @@ of its draw. Only the CV-producing calls belong to the inherited
 path. Later counters of the parent are deliberately absent. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open scoped Classical
 set_option maxHeartbeats 720000
 set_option maxRecDepth 5800

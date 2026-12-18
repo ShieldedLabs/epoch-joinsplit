@@ -5,7 +5,7 @@ logs containing the CV chain. The first occurrence of the next family
 is one such cut, even if that occurrence was a continuation counter. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 5000
@@ -17,7 +17,7 @@ structure Prior (d : Digest) (start : Start) (l : RawLog) (h : Online.Log)
   walk : ∃ a, Walk (follow d start) m u a
   pre : m <+: l
   sub : u <+: h
-  keys : ks.Sublist (m.map DriftLab.Entry.input)
+  keys : ks.Sublist (m.map Drift.Entry.input)
 
 structure At (d : Digest) (start : Start) (l : RawLog) (h : Online.Log)
     (cv : Digest) (ks : List Key) (z : Flow) : Prop where

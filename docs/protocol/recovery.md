@@ -1,12 +1,12 @@
 # Recovery with ordinary Reed–Solomon
 
-Recovery uses ordinary Reed–Solomon codes in all three stages.
+Recovery uses one Reed–Solomon construction at three sizes.
 Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
 and public statement encoding.
 
-The verifier accepts one wire tag, `RSM4`. It identifies this proof
-format and binds the transcript to it. See the [RSM4 proof status](../verification/rank-free.md)
+The verifier accepts one proof format, `RSM4`. The digit identifies the
+protocol revision. The transcript binds this tag. See the [RSM4 proof status](../verification/rank-free.md)
 before applying any earlier security claim to this version.
 
 ## Encoding and schedule
@@ -66,7 +66,7 @@ reproduce this vector. These tests cover execution and rejection cases.
 ## Why these agreement thresholds?
 
 The [fixed-word proof](../../verification/Ironwood/Outer/ReedSolomon.lean)
-reduces all three stages to the same [agreement-set bound](https://github.com/ShieldedLabs/drift/blob/8d8751d017a6933429ff3126f40306d7185a0b25/Drift/Coding/ListBounds.lean).
+reduces all three stages to the same [agreement-set bound](https://github.com/ShieldedLabs/drift/blob/48de97a207ba9d7ada3ec2e9745b6f1b57c28de5/Drift/Coding/ListBounds.lean).
 Two distinct candidates share fewer than the code dimension in agreeing
 positions. The first two stages use Johnson counting. At the exit, each
 candidate owns a disjoint family of 128-subsets of its 134 or more hits.
@@ -74,8 +74,9 @@ Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
 The [knowledge theorem](../verification/knowledge.md) uses the RSM3 bases.
 The [RSM4 outer extractor](../../verification/RankFree/Knowledge.lean)
-allows any public scalar fixed by the first stamp. Extending it through
-the bridge to the original statement remains open.
+allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/RankFree/Extract.lean)
+uses the low 128 state bits and proves extraction through the bridge
+to the original opening predicate.
 
 ## Proof release
 

@@ -7,7 +7,7 @@ The public coefficients can therefore be calculated on ciphertext. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner Ironwood.Composition R1CS
+open Drift Ironwood.Inner Ironwood.Composition BinaryR1CS
 open scoped Classical
 
 structure InnerTape where
@@ -32,10 +32,10 @@ def oracle : (q : Request) → Reply q
   | .step n k => t.step n (k.1.y 0)
   | .prior (.mix ..) => t.mix
 
-abbrev State := Sumcheck.State (R1CS.Input Unit GF128 21 × GF128) GF128 21
-abbrev replies := R1CS.Replies (H := Unit) (b := 21) gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
+abbrev State := Sumcheck.State (BinaryR1CS.Input Unit GF128 21 × GF128) GF128 21
+abbrev replies := BinaryR1CS.Replies (H := Unit) (b := 21) gf128Grid.nodes (reply Unit GF128 N 10 4 closed)
 abbrev fixed : Unit → Binary.Bits (N*128) := fun _ _ => false
-abbrev src := R1CS.source I fixed gf128Grid.nodes
+abbrev src := BinaryR1CS.source I fixed gf128Grid.nodes
 
 def last (n : ℕ) (x : State n) (m : SC.Coins GF128 n) :=
   run t.oracle ((Sumcheck.rounds (src I) replies n).reduce x m)
@@ -67,7 +67,7 @@ theorem invariant (n : ℕ) (x y : State n) (m k : SC.Coins GF128 n) (h : Same x
       ((y.y 0,(t.step n (y.y 0)).val),t.sc n r k)
     exact Prod.ext (congrArg (fun z => (z 0,(t.step n (z 0)).val)) h.point) next.1
 
-abbrev switchOracle := DriftLab.Inner.oracle (H := Unit) (N := N) (b := 21)
+abbrev switchOracle := BinaryR1CS.ToPacked.oracle (H := Unit) (N := N) (b := 21)
   gf128Grid.nodes (extra (H := Unit) GF128 10 4 closed)
 
 def rho : (k : ℕ) → Messages GF128 k

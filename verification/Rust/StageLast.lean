@@ -9,7 +9,7 @@ namespace Ironwood.Verifier.Rust.Stage
 variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128
-open DriftLab Folding Binary Ironwood.Outer
+open Drift Folding Binary Ironwood.Outer
 open Ironwood.Security (Key Game Digest)
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
@@ -21,7 +21,7 @@ set_option synthInstance.maxSize 6400
 variable {code : outer.encoder.Encoder} (p : Parameters code Third.schedule 8)
     {word : Slice F128} {h : Last.Column}
     (table : Native.Table Third.shape.m Third.schedule.logN code.domain)
-    (packed : word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm))
+    (packed : word.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm))
 
 include p table packed in
 private theorem computed {ids : Indices} {ys : Values} (pos : Last.Pos)
@@ -56,7 +56,7 @@ theorem last (fmtEq : layout p = Commitment.LaneCodec.third) (f : Channel.Table)
     ∃ u t, Wire.Aligned origin last u ∧ First.Tracks t out ∧
       ∀ {X : Type} (finish : Last.End X),
         let trial := w.nonce (2^32)
-        Table.play f (Raw.program (Flow.Query.game fmt Last.width
+        Drift.Table.play f (Raw.program (Flow.Query.game fmt Last.width
           (fun d => Flow.ordered Third.schedule.queries (Last.authenticate x (OuterMerkle.toDigest root)
             h finish d ((trial.map Prod.snd).getD w))) Third.schedule.queries cv tail (trial.map Prod.fst)))
           (Channel.log f l prior) =

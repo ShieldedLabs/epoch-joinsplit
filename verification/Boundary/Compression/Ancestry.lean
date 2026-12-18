@@ -5,7 +5,7 @@ mixed flags and variable-length messages. It follows only CV dependencies,
 never a continuation counter whose reply is used as field data. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 set_option maxHeartbeats 550000
 
 inductive Path (d : Digest) (l : History) : Digest → List Key → Prop
@@ -24,10 +24,10 @@ def ancestry (h : History) : Digest → Digest × List Key :=
         (d,keys ++ [e.input])
       else prev cv) h
 
-variable {iv d cv : Digest} {h l t : History} {keys : List Key} {e : DriftLab.Entry Answer}
+variable {iv d cv : Digest} {h l t : History} {keys : List Key} {e : Drift.Entry Answer}
 
 theorem ordered (h : History) (cv : Digest) :
-    (ancestry h cv).2.Sublist (h.map DriftLab.Entry.input) := by
+    (ancestry h cv).2.Sublist (h.map Drift.Entry.input) := by
   induction h using List.reverseRecOn generalizing cv with
   | nil => simp [ancestry]
   | append_singleton h e ih =>
@@ -67,7 +67,7 @@ theorem Path.recover (path : Path d l cv keys)
 
 theorem Path.before (path : Path d (h ++ [e] ++ t) e.input.1 keys)
     (good : ¬Entry.Bad d (h ++ [e] ++ t)) :
-    ancestry h e.input.1 = (d,keys) ∧ keys.Sublist (h.map DriftLab.Entry.input) := by
+    ancestry h e.input.1 = (d,keys) ∧ keys.Sublist (h.map Drift.Entry.input) := by
   have ok := not_not.mp (not_or.mp good).1
   have back := path.recover ok (fun _ => avoids good)
     (h := h) ⟨[e] ++ t,by simp⟩ (ok.pin (.inl rfl))

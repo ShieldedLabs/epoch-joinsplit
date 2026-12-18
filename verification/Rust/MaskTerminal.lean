@@ -9,7 +9,7 @@ namespace Ironwood.Verifier.Rust.MaskRuns
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.outer.layout epoch_joinsplit.field.gf128
 open MaskWeights.terminal.closure.Insts
-open Ironwood.Inner Ironwood.Boundary.Simulator.Flow Ironwood.Commitment.Address
+open Ironwood.Inner Ironwood.Boundary.Simulator.Flow Drift.Address
 set_option maxHeartbeats 800000
 set_option maxRecDepth 5000
 

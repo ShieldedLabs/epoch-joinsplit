@@ -4,7 +4,7 @@ import Boundary.Compression.TaggedGame
 Loop indices count down, while messages and nonce arrays advance. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tagged
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Ironwood.Composition (InnerTape)
 open Sequence (Msg)
 open scoped Classical
@@ -61,13 +61,13 @@ theorem fb_cost (msg : Messages GF128 n) (bound : ∀ d zs, (k d zs).within q) :
 variable {g : Context} {m : RawLog} {ns cv}
 
 def After (g : Context) (k : Then) (d : Digest) (ys : Values) :=
-  ∃ p, Sampling.Consistent g.table p ∧ Table.play g.table (Raw.program (k d ys)) p = (g.raw,true)
+  ∃ p, Sampling.Consistent g.table p ∧ Drift.Table.play g.table (Raw.program (k d ys)) p = (g.raw,true)
 
 def Extend (n : ℕ) (pre bs : ℕ → Block) := ∀ j, n ≤ j → bs j = pre j
 
 theorem sc_run {msg : Msg n} {y : Fin n → GF128}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (sc ns n cv msg y k)) m = (g.raw,true))
+    (run : Drift.Table.play g.table (Raw.program (sc ns n cv msg y k)) m = (g.raw,true))
     (pre : ℕ → Block) :
     ∃ bs ys, Extend n pre bs ∧ After g k (tail g.table bs n cv) ys ∧
       ∀ t : InnerTape, (∀ j, j < n → t.step j = step ys j) → StepReads g t bs n cv msg y := by
@@ -106,7 +106,7 @@ theorem sc_run {msg : Msg n} {y : Fin n → GF128}
 
 theorem fb_run {msg : Messages GF128 n}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (fb ns n cv msg k)) m = (g.raw,true))
+    (run : Drift.Table.play g.table (Raw.program (fb ns n cv msg k)) m = (g.raw,true))
     (pre : ℕ → Block) :
     ∃ bs ys, Extend n pre bs ∧ After g k (tail g.table bs n cv) ys ∧
       ∀ t : InnerTape, (∀ j, j < n → t.frob j = ys j) → SwitchReads g t bs n cv msg := by

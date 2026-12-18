@@ -6,7 +6,7 @@ against that table. Entries used in the run cannot depend on the default
 value, including when verifier calls repeat earlier adversary calls. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 open scoped Classical
 
 theorem Executes.prefix {Q X : Type} {O : Q → Type} [DecidableEq Q] {h l : Log O}
@@ -28,15 +28,15 @@ theorem Sampling.Consistent.before (ok : Sampling.Consistent f l) (pre : m <+: l
 
 theorem Executes.play {X : Type} {x : X} {g : Algo Raw.O X}
     (path : Executes g m l x) (ok : Sampling.Consistent f l) :
-    Table.play f g m = (l,x) := by
+    Drift.Table.play f g m = (l,x) := by
   induction path with
   | done => rfl
-  | hit seen _ ih => rw [Table.play,seen]; exact ih ok
+  | hit seen _ ih => rw [Drift.Table.play,seen]; exact ih ok
   | @miss k next h l a x fresh rest ih =>
     have eq : a = f k := ok.before rest.prefix k a (by
       rw [Log.lookup_append,fresh]; simp [Log.lookup])
     subst a
-    rw [Table.play,fresh]
+    rw [Drift.Table.play,fresh]
     exact ih ok
 
 theorem Entry.completion (l : Speculation.RawLog) :
@@ -68,8 +68,8 @@ theorem played (limits : Security.VerifierLimits v u) (cap : a.within q)
     l.length < 2^128 ∧ ¬Entry.Bad domain l ∧ (∃ c, Walk plan.rule l h c) ∧
       ∃ m : Speculation.RawLog, m <+: l ∧ m.length ≤ q ∧
         ∀ f : Channel.Table, Sampling.Consistent f l →
-          Table.play f (Raw.program a) [] = (m,z.x,z.proof) ∧
-          Table.play f (Raw.program (v u z.x z.proof)) m = (l,z.accepted) := by
+          Drift.Table.play f (Raw.program a) [] = (m,z.x,z.proof) ∧
+          Drift.Table.play f (Raw.program (v u z.x z.proof)) m = (l,z.accepted) := by
   obtain ⟨run,len,good,walk⟩ := from_program limits cap small real
   obtain ⟨m,⟨x,π⟩,pre,post⟩ := run.bind
   obtain ⟨w,b,check,out⟩ := post.bind

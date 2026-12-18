@@ -7,7 +7,7 @@ the public basis scalar is charged to privacy, including on publication. -/
 noncomputable section
 namespace Review.LinkShear
 open Ironwood Ironwood.Privacy Privacy.RS Privacy.RS.Offline Privacy.RS.Concrete Query
-open Drift.Core Finset
+open Drift.Probability Drift.Data IdealLeaf Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000
@@ -68,7 +68,11 @@ theorem exceptionalTape (free : ∀ r, c.lhs (scatter r) = 0) :
   by_cases ok : covers o a
   swap
   · rw [ite_eq_right ok]
-    exact (d.prob_le_one _).trans (le_add_of_nonneg_left (by positivity))
+    refine le_trans ?_ (le_add_of_nonneg_left (by positivity))
+    unfold Draw.prob
+    refine le_trans (d.mean_mono ?_) (d.mean_const 1).le
+    intro z _
+    split <;> simp
   rw [ite_eq_left ok,add_zero]
   let fails := fun i z => (blocks o a ok i).bad ((blocks o a ok i).inputs (plan o a c) z)
   have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=

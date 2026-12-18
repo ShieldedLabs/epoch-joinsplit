@@ -4,7 +4,7 @@ import RankFree.Session
 One initial state pays for freshness across the entire computation. -/
 noncomputable section
 namespace Review.LinkShear.Recovery
-open DriftLab Ironwood Boundary Check Composition Outer Online Finset
+open Drift Ironwood Boundary Check Composition Outer Online Finset
 open OuterProof (full fullEnough fullDistinct Enough FirstTree entry loss stageLoss rawLoss
   refused independent boundedDraws)
 open Sender (Test unitLoss unitPos plain)
