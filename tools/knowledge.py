@@ -139,6 +139,29 @@ def orchard_arrays():
             re.fullmatch(r"s\d+|rounds|matrix", name.split(".")[-1]) for i in lines}
 
 
+def check_circuit_counts(contract, arrays):
+    """Keep the review figures in Circuit.lean in sync with Lean's source ranges."""
+    local = {(m, i) for m, i in contract if m == "Review.Circuit"}
+    definitions = contract - arrays
+    sound = spans("circuit-sound") - arrays
+    key = {(m, i) for m, i in sound if m == "Review.Key"}
+    loader = spans("circuit-loader")
+    if set(modules(loader)) != {"Proofs.Recovery.Check"}:
+        raise ValueError("Update the loader location in Section 4 of Review/Circuit.lean")
+    expected = [
+        f"| This file | {count(local):,} | 0 |",
+        f"| Specification | {count(definitions - local):,} | {count(arrays):,} |",
+        f"| Total | {count(definitions):,} | {count(arrays):,} |",
+        f"`Review.Key` ({count(key):,} lines)",
+        f"`Proofs.Recovery.Check` ({count(loader):,} lines)",
+        f"{count(sound):,} definition lines in total",
+    ]
+    text = source("Review.Circuit").read_text()
+    for figure in expected:
+        if figure not in text:
+            raise ValueError(f"Update the review counts in Review/Circuit.lean. Expected {figure}")
+
+
 RECOVERY = ("session", "recovery")
 RECOVERY_COMPONENTS = {
     "knowledge": "Outer word extraction",
@@ -213,6 +236,7 @@ def review_reader(reader, roots):
     if reader == "circuit":
         if seen != spans("circuit"):
             raise ValueError("Unexpected circuit dependencies")
+        check_circuit_counts(seen, orchard_arrays())
         intro = f"""# From a circuit witness to a transfer
 
 For the same 200 public bytes, which private transfers can the circuit represent?

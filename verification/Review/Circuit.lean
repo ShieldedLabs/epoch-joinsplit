@@ -5,7 +5,19 @@ import Review.Key
 /-! # Recovery JoinSplit
 
 For the same 200 public bytes, do satisfying bit assignments decode to
-exactly the transfers allowed by the specification? -/
+exactly the transfers allowed by the specification?
+
+The only upstream project dependency of Sections 1–3 is the IronwoodJoinSplit
+specification via `Security.Opening`. `./check security` counts definition
+lines, excluding theorem proofs, comments, blank lines and standard libraries.
+
+| Sections 1–3 | Definition lines | Parameter lines |
+| --- | ---: | ---: |
+| This file | 28 | 0 |
+| Specification | 317 | 1,125 |
+| Total | 345 | 1,125 |
+
+Run `./check parameters` to compare the Orchard tables with the pinned data. -/
 namespace Review
 open Ironwood.Security RecoveryJoinSplit
 
@@ -85,8 +97,27 @@ Yes. For the certified Recovery matrices, `circuit_sound` and `circuit_complete`
 prove both directions in `verification/Review/Proof/Circuit.lean`.
 `circuit_iff` states the result in terms of witness existence.
 
-At runtime, `loadRecovery` certifies the compiled circuit and checks that
-its encoding matches `circuits/recovery.iwk` byte for byte. -/
+`decode` unpacks a transfer already present in the witness. The certified
+layout fixes where to read the spending key, two input notes and two output
+notes. For each input, the decoder assembles its position from 32 direction
+bits and copies the 32 sibling hashes. It performs no search or hashing.
+See `TransferProof.transfer` in `lean/Proofs/Transaction/Transfer.lean`.
+
+342 fixed 64-bit words suffice. Four hold the key. Each input uses 18 for
+the note and 130 for its path, and each output uses 21. `decode_from_words`
+proves that assignments agreeing on these words decode identically.
+This bounds the witness data needed. It gives no runtime bound.
+
+Two more imports identify the circuit. Counts here cover the functions
+and types used directly in each file.
+
+* `Review.Key` (11 lines) supplies the matrices and their indexing.
+* `Proofs.Recovery.Check` (21 lines) loads the certified layout and checks
+  its encoding against `circuits/recovery.iwk` byte for byte at runtime.
+
+Following `circuit_sound` through the certificate, matrices and decoder
+reaches 4,028 definition lines in total, including the specification.
+This separate count excludes the parameter tables and runtime file check. -/
 
 def loadRecovery := checkedDimensions "circuits/recovery.iwk"
 

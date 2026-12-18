@@ -21,7 +21,8 @@ example (w : Fin 2 → Bool) :
     k.Satisfies Fin.elim0 w ↔ w 0 = w 1 := by
   simp [Review.R1CS.Satisfies, List.foldr]
 
-run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
+run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.loadCircuit,
+  ``Review.decode_from_words, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 
@@ -39,6 +40,15 @@ run_cmd do
     for dependency in required do
       unless decl.getUsedConstantsAsSet.contains dependency do
         throwError "{name} lost {dependency}"
+  -- Section 4 counts the loader functions in Check.lean separately from
+  -- the definitions in the mathematical statement of circuit_sound.
+  let mut ranges := #[]
+  for name in [``checkedDimensions, ``checkedRecovery, ``matchesArtifact] do
+    let some pos ← findDeclarationRanges? name | throwError "Missing source range for {name}"
+    let some idx := env.getModuleIdxFor? name | throwError "Missing module for {name}"
+    let mod := env.header.moduleNames[idx]!
+    ranges := ranges.push s!"{mod} {pos.range.pos.line} {pos.range.endPos.line} {name}"
+  IO.FS.writeFile "../target/circuit-loader-deps.txt" (String.intercalate "\n" ranges.toList ++ "\n")
 
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
@@ -168,6 +178,7 @@ run_cmd do
   traceReview "r1cs" ``Review.R1CS.Satisfies
   traceReview "opening" ``Review.IronwoodJoinSplit.Satisfies
   traceReview "circuit" ``Review.loadCircuit
+  traceReview "circuit-sound" ``Review.circuit_sound
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession
   -- Trace each conclusion independently, then check the union against loadSession.

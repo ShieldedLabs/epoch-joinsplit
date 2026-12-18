@@ -85,8 +85,20 @@ theorem satisfies_iff (width : C.publicWords = 26) :
 
 variable (cert : Certified C)
 
+/-- Group the bits into 64-bit words. `TransferProof.transfer` reads the
+private fields at offsets fixed by the certificate. -/
 def decode (w : Flat) : IronwoodJoinSplit.AuxiliaryInput :=
   Recovery.transferOfWitness cert.certificate (Boundary.words cert.dimensions w)
+
+/-- The layout alone fixes a list of 342 word positions sufficient to decode
+any assignment, even one that fails the circuit constraints. -/
+theorem decode_from_words :
+    ∃ indices : List Nat, indices.length = 342 ∧
+      ∀ w z : Flat, TransferWords.Same
+        (Boundary.words cert.dimensions w) (Boundary.words cert.dimensions z) indices →
+        decode cert w = decode cert z :=
+  ⟨_, TransferWords.length cert.certificate.root.groups,
+    fun _ _ h => TransferWords.transfer cert.certificate.root.groups h⟩
 
 theorem circuit_sound (sat : (key cert.dimensions).r1cs.Satisfies (publicInput x) w) :
     IronwoodJoinSplit.Satisfies x (decode cert w) := by
