@@ -78,52 +78,97 @@ pub fn apply_byte_table(tbl: &[[F128; 256]; 16], x: F128) -> F128 {
     apply_limb(tbl, 0, x.lo()).xor(apply_limb(tbl, 8, x.hi()))
 }
 
+/// Transpose a packed binary matrix in place. Bit j of word i becomes bit i of word j.
+pub(crate) fn transpose_64x64(a: &mut [u64; 64]) {
+    let mut j = 32;
+    let mut m: u64 = 0x0000_0000_FFFF_FFFF;
+    while j != 0 {
+        let mut k = 0;
+        while k < 64 {
+            let t = ((a[k] >> j) ^ a[k + j]) & m;
+            a[k] ^= t << j;
+            a[k + j] ^= t;
+            k = (k + j + 1) & !j;
+        }
+        j >>= 1;
+        m ^= m << j;
+    }
+}
+
+/// Split groups of eight input words into bit planes within each byte.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-pub unsafe fn transpose_128x128(inp: &[F128; 128], out: &mut [F128; 128]) {
+pub(crate) unsafe fn transpose_bits<const N: usize>(
+    input: impl Fn(usize) -> uint64x2_t,
+) -> [[uint64x2_t; N]; 8] {
     unsafe {
-        let mut temp = [[vdupq_n_u64(0); 16]; 8];
-        macro_rules! swap_bits {
-            ($a:expr, $b:expr, $s:literal, $mask:expr) => {{
-                let m = vdupq_n_u64($mask);
-                let t = vandq_u64(veorq_u64(vshrq_n_u64::<$s>($a), $b), m);
-                ($a, $b) = (veorq_u64($a, vshlq_n_u64::<$s>(t)), veorq_u64($b, t));
-            }};
-        }
-        for g in 0..16 {
-            let mut v: [uint64x2_t; 8] = std::array::from_fn(|r| inp[8 * g + r].0);
-            for start in (0..8).step_by(2) {
-                swap_bits!(v[start], v[start + 1], 1, 0x5555_5555_5555_5555);
+        let mut temp = [[vdupq_n_u64(0); N]; 8];
+        for (g, base) in (0..8 * N).step_by(8).enumerate() {
+            let mut v: [uint64x2_t; 8] = std::array::from_fn(|i| input(base + i));
+            // The immediate shift is part of the NEON instruction.
+            macro_rules! swap_bits {
+                ($s:literal, $mask:expr) => {{
+                    let mask = vdupq_n_u64($mask);
+                    for pair in v.chunks_exact_mut(2 * $s) {
+                        for i in 0..$s {
+                            let (a, b) = (pair[i], pair[i + $s]);
+                            let t = vandq_u64(veorq_u64(vshrq_n_u64::<$s>(a), b), mask);
+                            pair[i] = veorq_u64(a, vshlq_n_u64::<$s>(t));
+                            pair[i + $s] = veorq_u64(b, t);
+                        }
+                    }
+                }};
             }
-            for start in (0..8).step_by(4) {
-                for j in 0..2 {
-                    swap_bits!(v[start + j], v[start + j + 2], 2, 0x3333_3333_3333_3333);
-                }
-            }
-            for j in 0..4 {
-                swap_bits!(v[j], v[j + 4], 4, 0x0f0f_0f0f_0f0f_0f0f);
-            }
+            swap_bits!(1, 0x5555_5555_5555_5555);
+            swap_bits!(2, 0x3333_3333_3333_3333);
+            swap_bits!(4, 0x0f0f_0f0f_0f0f_0f0f);
             for b in 0..8 {
                 temp[b][g] = v[b];
             }
         }
-        macro_rules! trn_stage {
-            ($r:ident, $s:literal, $ty:ty, $trn1:ident, $trn2:ident) => {
-                for base in (0..16).step_by(2 * $s) {
-                    for j in 0..$s {
-                        let x: $ty = std::mem::transmute($r[base + j]);
-                        let y: $ty = std::mem::transmute($r[base + j + $s]);
-                        $r[base + j] = std::mem::transmute($trn1(x, y));
-                        $r[base + j + $s] = std::mem::transmute($trn2(x, y));
+        temp
+    }
+}
+
+/// Transpose bytes across either eight or sixteen NEON registers. For
+/// eight registers the two 64-bit halves are independent transposes.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub(crate) unsafe fn transpose_bytes<const N: usize>(mut r: [uint64x2_t; N]) -> [uint64x2_t; N] {
+    assert!(N == 8 || N == 16);
+    unsafe {
+        macro_rules! stage {
+            ($step:literal, $read:ident, $trn:ident, $write:ident) => {
+                for group in r.chunks_exact_mut(2 * $step) {
+                    for i in 0..$step {
+                        let pair = $trn($read(group[i]), $read(group[i + $step]));
+                        group[i] = $write(pair.0);
+                        group[i + $step] = $write(pair.1);
                     }
                 }
             };
         }
-        for (b, mut r) in temp.into_iter().enumerate() {
-            trn_stage!(r, 1, uint8x16_t, vtrn1q_u8, vtrn2q_u8);
-            trn_stage!(r, 2, uint16x8_t, vtrn1q_u16, vtrn2q_u16);
-            trn_stage!(r, 4, uint32x4_t, vtrn1q_u32, vtrn2q_u32);
-            trn_stage!(r, 8, uint64x2_t, vtrn1q_u64, vtrn2q_u64);
+        stage!(1, vreinterpretq_u8_u64, vtrnq_u8, vreinterpretq_u64_u8);
+        stage!(2, vreinterpretq_u16_u64, vtrnq_u16, vreinterpretq_u64_u16);
+        stage!(4, vreinterpretq_u32_u64, vtrnq_u32, vreinterpretq_u64_u32);
+        if N == 16 {
+            for i in 0..8 {
+                let (a, b) = (r[i], r[i + 8]);
+                r[i] = vtrn1q_u64(a, b);
+                r[i + 8] = vtrn2q_u64(a, b);
+            }
+        }
+        r
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+pub unsafe fn transpose_128x128(inp: &[F128; 128], out: &mut [F128; 128]) {
+    unsafe {
+        let temp = transpose_bits::<16>(|i| inp[i].0);
+        for (b, group) in temp.into_iter().enumerate() {
+            let r = transpose_bytes(group);
             for byte_idx in 0..16 {
                 out[8 * byte_idx + b] = F128(r[byte_idx]);
             }

@@ -139,7 +139,7 @@ pub fn coset63_weights_and_lanes(z: F128) -> ([F128; SKIP_LANES - 1], [F128; SKI
 
 /// Build `D_friendly * EQ(y_outer, blk)` for `blk in 0 .. (1 << y_outer.len())` at zero extra mul cost.
 pub fn scaled_outer_eq_table(y_outer: &[F128]) -> Vec<F128> {
-    crate::eq::eq_table_scaled(y_outer, SkipTables::global().d_friendly)
+    crate::eq::eq_table_scaled(y_outer, SkipTables::global().tower.d_friendly)
 }
 
 #[cfg(test)]

@@ -23,7 +23,7 @@ fn test_tower_embedding_and_friendly_eq_alignment() {
     let st = SkipTables::global();
 
     // 1. Canonical root `alpha_8` satisfies `T^8 + T^4 + T^3 + T + 1 = 0` in `GF(2^64)`:
-    let r = st.phi8[0x02];
+    let r = st.tower.phi8[0x02];
     let r2 = gf64_mul(r, r);
     let r3 = gf64_mul(r2, r);
     let r4 = gf64_mul(r2, r2);
@@ -34,11 +34,11 @@ fn test_tower_embedding_and_friendly_eq_alignment() {
     for a in 0..=255u8 {
         for b in (0..=255u8).step_by(7) {
             assert_eq!(
-                st.phi8[gf8_mul(a, b) as usize],
-                gf64_mul(st.phi8[a as usize], st.phi8[b as usize])
+                st.tower.phi8[gf8_mul(a, b) as usize],
+                gf64_mul(st.tower.phi8[a as usize], st.tower.phi8[b as usize])
             );
         }
-        assert_eq!(st.phi8[a as usize], st.conv64[0][a as usize]);
+        assert_eq!(st.tower.phi8[a as usize], st.tower.conv64[0][a as usize]);
     }
 
     // 3. `EQ(y_friendly, inner) == d_friendly * alpha_8^a * X^b * Y^t` for all 128 inner indices:
@@ -48,13 +48,13 @@ fn test_tower_embedding_and_friendly_eq_alignment() {
         let a = inner & 7;
         let b = (inner >> 3) & 7;
         let t = inner >> 6;
-        let gf64_part = st.conv64[b][1usize << a];
+        let gf64_part = st.tower.conv64[b][1usize << a];
         let basis_elem = if t == 0 {
             F128::new(gf64_part, 0)
         } else {
             F128::new(0, gf64_part)
         };
-        assert_eq!(eq_fr[inner], st.d_friendly.mul(basis_elem));
+        assert_eq!(eq_fr[inner], st.tower.d_friendly.mul(basis_elem));
     }
 }
 
@@ -81,7 +81,14 @@ fn packed_skip_matches_direct_abc_evaluation() {
             coset.iter().copied().fold(F128::ZERO, F128::xor),
             F128::ZERO
         );
-        let (ab, c_s) = kernel::run_abc_blocks_portable(&a, &b, &c, &weights, 0..blocks);
+        let (ab, c_s) = kernel::run_blocks(
+            st,
+            [&a, &b, &c],
+            &weights,
+            0..blocks,
+            kernel::eval_half_portable,
+            SkipTables::accumulate_c_portable,
+        );
         let lifted = st.lde_s_to_coset_f128(&c_s);
         assert_eq!(coset, std::array::from_fn(|i| ab[i].xor(lifted[i])));
 
@@ -123,7 +130,7 @@ fn test_coset63_weights_match_lean_lane_skip_spec() {
     let st = SkipTables::global();
 
     // 1. Verify LSB bit-decomposition of `S[k] = pts_u7[k]` and `\Lambda[u] = pts_u7[65 + u]`:
-    let alpha8_pows: [u64; 7] = std::array::from_fn(|j| st.phi8[1usize << j]);
+    let alpha8_pows: [u64; 7] = std::array::from_fn(|j| st.tower.phi8[1usize << j]);
     for k in 0..SKIP_LANES {
         let mut s_lsb = 0u64;
         for j in 0..SKIP_BITS {

@@ -11,28 +11,11 @@
 
 use super::circuit::{Bus, ChipDef, Step};
 use super::limbs::{self, Digits};
+use crate::field::linear::transpose_64x64 as transpose;
 use crate::phase_buffer::PhaseBuffer;
 
 /// Invocations run together.
 pub const BATCH: usize = 64;
-
-/// Exchanges rows and columns of a 64 by 64 bit matrix: bit `j` of row `i` becomes bit `i`
-/// of row `j`.
-fn transpose(a: &mut [u64; 64]) {
-    let mut j = 32;
-    let mut m: u64 = 0x0000_0000_FFFF_FFFF;
-    while j != 0 {
-        let mut k = 0;
-        while k < 64 {
-            let t = ((a[k] >> j) ^ a[k + j]) & m;
-            a[k] ^= t << j;
-            a[k + j] ^= t;
-            k = (k + j + 1) & !j;
-        }
-        j >>= 1;
-        m ^= m << j;
-    }
-}
 
 /// Whether this module runs `step`.
 fn runs(step: &Step) -> bool {
