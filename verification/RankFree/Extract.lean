@@ -24,14 +24,9 @@ structure Proof where
   stages : Stages
 
 /-- The first commitment fixes the basis for both transitions. -/
-def verify (k : Key) (layout : Layout) (x : Statement) (p : Proof) : Check Online.Oracle Exits := do
+def verify (k : Key) (layout : Layout) (x : Statement) (p : Proof) : Check Online.Oracle Exits :=
   let a := stamp x.1 x.2
-  let points ← atKey (.first a) (ask (O := Online.Reply (.first a)) .entry)
-  let pin : EntryPin := ⟨points,p.stages.entryValues⟩
-  let z ← atKey (.inner a pin) (inner k p.inner)
-  let (batch,alpha) ← atKey (.bridge a pin) (bridge z.plan p.bridge)
-  let claim := affine (equation layout x.1 z batch.val alpha)
-  verifyStages a (stamp x.1 p.second) (stamp x.1 p.third) points claim p.stages
+  Review.check k layout x.1 ⟨x.2,p.second,p.third,p.inner,p.bridge,p.stages⟩
     (primary basis a) (secondary basis a)
 
 structure View where
@@ -76,7 +71,7 @@ private theorem accepted {x : Statement} {p : Proof} {h : Online.Log} {z : Exits
       t.Accepts (setup (basis t.outer.a)) (binary dims x.1) layout h ∧
       (Outer.Terminal.reconstruct t.outer.z t.outer.last.1).map t.outer.exits = some z := by
   have k : key dims = matrices (binary dims x.1) := rfl
-  simp only [verify,k,inner_eq,pass_bind,pass_key,pass_ask,pass_pure] at ok
+  simp only [verify,Review.check,k,inner_eq,pass_bind,pass_key,pass_ask,pass_pure] at ok
   obtain ⟨points,entry,_,⟨plan,hi,rfl⟩,⟨b,alpha⟩,hb,outer⟩ := ok
   have replay := inner_ok _ hi
   have passed := Reference.bridge_ok hb

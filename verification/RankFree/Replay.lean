@@ -149,7 +149,7 @@ theorem replay (x : Security.Public) (d : Digest) (h : Online.Log) (s : Statemen
   erw [← terminal_eq (Link.splitColumn F 5 7 y.result.column) last z.result trials.link reg nz₃] at finish
   have done := Sender.terminalCorrect _ last z.result trials.link a b c h rfl lastBuilt thirdOK
     lastMsg finish
-  simp only [verifier,OuterProof.verifyWith,primary_eq,secondary_eq,verifyStages,pass_bind,pass_pure]
+  simp only [verifier,OuterProof.verifier,primary_eq,secondary_eq,verifyStages,pass_bind,pass_pure]
   exact ⟨_,r.1.points,entryHit,r.2.exit,fold₁,u,link₁,y.result.exit,fold₂,
     v,link₂,z.result.exit,fold₃,z.result.column,done,rfl⟩
 

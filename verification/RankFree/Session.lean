@@ -79,13 +79,13 @@ theorem replay (ok : Attempt.Correct L (binary dims x) w make) (d : Digest)
     exact ⟨points,entryOk,(),guard,y,folded,rfl⟩
   obtain ⟨out,outer⟩ := Honest.replay full w (fun _ _ => c) x d h _ _ _ played yes rfl reg
   obtain ⟨second,third,values⟩ := shape w tree a (pin,y) h q last
-  simp only [LinkShear.verifier,OuterProof.verifyWith,pass_bind,pass_key,pass_ask] at outer
+  simp only [LinkShear.verifier,OuterProof.verifier,pass_bind,pass_key,pass_ask] at outer
   obtain ⟨points,hp,stages⟩ := outer
   have same : points = pin.points := Option.some.inj (hp.symm.trans entryOk)
   subst points
   refine ⟨out,?_⟩
   have k : key dims = matrices (binary dims x) := rfl
-  simp only [verify,k,inner_eq,pass_bind,pass_key,pass_ask,pass_pure]
+  simp only [verify,Review.check,k,inner_eq,pass_bind,pass_key,pass_ask,pass_pure]
   refine ⟨pin.points,entryOk,?_⟩
   dsimp only at values
   rw [values]

@@ -22,7 +22,7 @@ def secondary : Encoding Second.schedule :=
   fun a t i => Boundary.encode (Shear.shear secondaryTaps (basis a) t) i.val
 
 def verifier (x : Statement) (p : Proof) :=
-  OuterProof.verifyWith (primary basis) (secondary basis) x p
+  OuterProof.verifier x p (primary basis) (secondary basis)
 
 structure Observation where
   scalar : F

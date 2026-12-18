@@ -44,7 +44,11 @@ def equation (L : Layout) (x : Public) (z : Result) (b : Batch) (alpha : F) (t :
   -- Expanding cancels the nonlinear terms. What remains is one affine equation.
   inner + v.u^2 * helper + dx^2 + p.b * dy + b.a * dx + b.d * dy + alpha * mask
 
-def check (k : Key) (layout : Layout) (x : Public) (p : Proof) : Check Online.Oracle Exits := do
+open Outer in
+def check (k : Key) (layout : Layout) (x : Public) (p : Proof)
+    (enc₁ : Binary.Cube First.shape.m F → First.schedule.Position → F := fun t i => encode t i.val)
+    (enc₂ : Binary.Cube Second.shape.m F → Second.schedule.Position → F := fun t i => encode t i.val) :
+    Check Online.Oracle Exits := do
   -- Bind the first commitment to the submitted bytes x before asking for points.
   let a := stamp x p.first
   let points ← atKey (.first a) (Check.ask (O := Online.Reply (.first a)) .entry)
@@ -55,7 +59,7 @@ def check (k : Key) (layout : Layout) (x : Public) (p : Proof) : Check Online.Or
   let (batch,alpha) ← atKey (.bridge a pin) (bridge z.plan p.bridge)
   -- Turn the combined equation into the starting claim for the three folding stages.
   let claim := affine (equation layout x z batch.val alpha)
-  verifyStages a (stamp x p.second) (stamp x p.third) points claim p.stages
+  verifyStages a (stamp x p.second) (stamp x p.third) points claim p.stages enc₁ enc₂
 
 def verify (k : Key) (layout : Layout) : Verifier Online.Oracle Proof := fun x p => (check k layout x p).run
 

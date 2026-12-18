@@ -22,14 +22,11 @@ structure Proof where
   third : Stamp
   stages : Stages
 
-def verifier (x : Statement) (p : Proof) : Check Online.Oracle Exits := do
-  let points ← atKey (.first x.first) (ask (O := Online.Reply (.first x.first)) .entry)
-  verifyStages x.first p.second p.third points x.claim p.stages
-
 abbrev Encoding (s : Schedule) := Stamp → Binary.Cube s.shape.m Inner.GF128 → s.Position → Inner.GF128
 
-def verifyWith (enc₁ : Encoding First.schedule) (enc₂ : Encoding Second.schedule)
-    (x : Statement) (p : Proof) : Check Online.Oracle Exits := do
+def verifier (x : Statement) (p : Proof)
+    (enc₁ : Encoding First.schedule := fun _ t i => encode t i.val)
+    (enc₂ : Encoding Second.schedule := fun _ t i => encode t i.val) : Check Online.Oracle Exits := do
   let points ← atKey (.first x.first) (ask (O := Online.Reply (.first x.first)) .entry)
   verifyStages x.first p.second p.third points x.claim p.stages (enc₁ x.first) (enc₂ x.first)
 
@@ -91,7 +88,7 @@ prover may explore many encodings before choosing a statement. -/
 theorem recovers (ok : ∀ a, Online.Valid (codes a))
     (first : ∀ a, enc₁ a = (codes a).first.encode)
     (second : ∀ a, enc₂ a = (codes a).second.encode) :
-    FailureBound (fun x p => (verifyWith enc₁ enc₂ x p).run) fun x z h =>
+    FailureBound (fun x p => (verifier x p enc₁ enc₂).run) fun x z h =>
       valid x h (Online.backward (codes x.first) z
         (z.trees (Commitment.treeLog (raw h)))) enc₁ := by
   intro adversary run failure
@@ -105,8 +102,8 @@ theorem recovers (ok : ∀ a, Online.Valid (codes a))
   · cases eq
     exact False.elim miss
   cases eq
-  change Pass h (verifyWith enc₁ enc₂ x p) z at ok
-  simp only [verifyWith,pass_bind,pass_key,pass_ask] at ok
+  change Pass h (verifier x p enc₁ enc₂) z at ok
+  simp only [verifier,pass_bind,pass_key,pass_ask] at ok
   obtain ⟨points,entry,played⟩ := ok
   obtain ⟨i,j,k,accepted,saved⟩ := stages_ok_for _ (first x.first) (second x.first) entry played
   let t := p.stages.transcript x.first p.second p.third x.claim i j k
