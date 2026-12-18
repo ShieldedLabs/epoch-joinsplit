@@ -64,7 +64,7 @@ theorem budget (p : Algo Online.Oracle A) (u : (coins p).carrier) (l : Online.Lo
 
 /-- A uniform family of continuation tapes has a uniform tape at the
 branch chosen by the current answer. -/
-private theorem marginal {I : Type} [Fintype I] {B : I → Type} [∀ i, Fintype (B i)]
+theorem marginal {I : Type} [Fintype I] {B : I → Type} [∀ i, Fintype (B i)]
     [∀ i, Nonempty (B i)] (i : I) (g : B i → ℝ) :
     (𝔼 t : ∀ i, B i, g (t i)) = 𝔼 y, g y := by
   let swap := fun p : (∀ i, B i) × B i => (Function.update p.1 i p.2,p.1 i)
