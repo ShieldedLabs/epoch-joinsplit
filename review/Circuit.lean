@@ -15,7 +15,7 @@ example {C : ChipCircuit} (cert : Certificate C) (s : Statement) (W : Witness C.
 run_cmd do
   for name in [``checkedRecovery, ``Ironwood.Recovery.sound, ``transferOfWitness_opens,
       ``valid_of_satisfies, ``packedSound, ``Batched.holds_iff, ``Batched.sound,
-      ``Batched.tiled_sound] do
+      ``Batched.tiled_sound, ``openingComplete, ``transferHashesComplete] do
     let deps ← Lean.collectAxioms name
     for ax in deps do
       unless ax ∈ [``propext, ``Classical.choice, ``Quot.sound] do

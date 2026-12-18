@@ -1,3 +1,4 @@
+import Proofs.Recovery.Opening
 import Proofs.Compiler.Wiring.PackedPorts
 import Proofs.Transaction.Root.HashDomains
 import Proofs.Curve.VariableBase.Loop.Placement
@@ -98,12 +99,38 @@ private def checkedVariableSteps (l : CircuitLayout) (ports : RecoveryBlake2.Por
   let some glv := VariableBase.GLV.load? g ops | throw (IO.userError "incorrect GLV digit placements or copies")
   return (proofs,glv)
 
+open Ironwood.Recovery
+
+private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
+    (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
+    (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex) :
+    IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies))) := do
+  let g := m.groups
+  let ports := ix.find
+  let some paths := Path.certifyPaths m.toMembers hash treeDef ports ix.constants
+    | throw (IO.userError "cannot construct the paths and signed balance")
+  let some joint := TransferPrf.certify m.toMembers paths prf
+    | throw (IO.userError "cannot place the key and note expansions with both paths")
+  let some notes := NoteParent.certify m.toMembers paths prf joint.down note nd cm ports
+    | throw (IO.userError "cannot place the four note frames")
+  let some keys := KeyParent.certify m.toMembers paths prf note ⟨g.keys,m.keyMember⟩ nd kd cm
+    (keyLayout g) ports notes.down
+    | throw (IO.userError "cannot place the key frame with the notes and expansions")
+  if ok : TransferInputs.rootABI g kd ∧ TransferInputs.copyChecks C g note.group nd ports ∧
+      Tuned.extra C g kd root.copies 1024 then
+    let some parents := TransferInputs.certifyParents m paths prf note nd kd cm (keyLayout g) ports
+      keys.down ok.1 root.copies root.flows root.published
+      | throw (IO.userError "cannot construct the root and four note callers")
+    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm⟩
+    return ⟨⟨⟨plan,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid⟩⟩⟩
+  else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
+
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 8192 in
 def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     (paramCert : ParameterCheck.check params 8 true) (ix : RecoveryLayout.CopyIndex)
     (hashes : Array (NoteInput.Hash l.circuit)) :
-    IO (Tuned.Checked l.circuit) := do
+    IO {r : Tuned.Checked l.circuit // Nonempty (OpeningConstruction l.circuit r.groups r.root.copies)} := do
   let C := l.circuit
   let width := 8
   let tuned := true
@@ -380,13 +407,16 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "incorrect root copy lanes")
   unless checkBalancePadding g.balance.body && 320≤64*g.balance.body.usedWords do
     throw (IO.userError "invalid packed balance-frame private span or padding gates")
-  unless checkPublished C rootLinks g do throw (IO.userError "root publication certificate failed")
-  unless checkBalanceBody g.balance.body && checkFramePlacement C.numPackets 0 C.groups.toList do
-    throw (IO.userError "root wiring certificate failed")
+  let some hash := PoseidonProof.groupByName C Blake3.compressName
+    | throw (IO.userError "missing Recovery tree compression group")
+  let constants := ix.constants
+  let some root := TransferProof.verifyRoot members hash rootLinks flows.down constants
+      ports
+    | throw (IO.userError "incorrect root publication, balance or 32-level membership path")
   unless g.balance.invocations == 1 && g.input.invocations == 2 && g.output.invocations == 2 &&
       g.keys.invocations == 1 && g.path.invocations == 2 && g.root.invocations == 1 &&
       C.publicWords == 26 do throw (IO.userError "unexpected Recovery frame counts or public prefix")
-  IO.println "Verified all root connections, four published coordinates and signed balance."
+  IO.println "Certified the root publication, integer balance, and both 32-level paths."
 
   -- Check the personalized PRF and both field reductions before deriving keys.
   let some blake2 := getGroup (Blake2.compressName 64) | throw (IO.userError "missing BLAKE2b group")
@@ -463,13 +493,16 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   IO.println "Certified both openInput results from the private note openings and derived keys."
   IO.println "Certified all 765 return bits of each of the four note invocations against the Orchard openNote specification."
   IO.println "Certified both decoded output notes against the published commitments, with the corresponding public nullifiers as rho."
-  let some hash := PoseidonProof.groupByName C Blake3.compressName
-    | throw (IO.userError "missing Recovery tree compression group")
-  let constants := ix.constants
-  let some root := TransferProof.verifyRoot members hash rootLinks flows.down constants
-      ports
-    | throw (IO.userError "incorrect root publication, balance or 32-level membership path")
-  IO.println "Certified the root publication, integer balance, and both 32-level paths."
   let some old := TransferProof.both inputProofs | throw (IO.userError "missing input certificate")
   let some fresh := TransferProof.both outputProofs | throw (IO.userError "missing output certificate")
-  return ⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩
+  let some treeDef := l.defs.find? (fun d => d.body.name == Blake3.compressName)
+    | throw (IO.userError "missing tree compression definition")
+  let some keyDef := l.defs.find? (fun d => d.body.name == "jsKeys")
+    | throw (IO.userError "missing key definition")
+  let some cm := resultStart l.defs "jsNote" 0 510
+    | throw (IO.userError "missing note commitment coordinates")
+  let prf : TransferPrf.Groups C :=
+    ⟨comp.group,baseRed.group,scalarRed.group,comp.defn,baseRed.defn,scalarRed.defn⟩
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix
+  IO.println "Certified the transaction, key, note, balance, path and expansion frames on one packed witness."
+  return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩

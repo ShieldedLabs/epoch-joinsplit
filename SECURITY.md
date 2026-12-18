@@ -16,7 +16,9 @@ before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
-The five local Sinsemilla computations have [completeness proofs](lean/Proofs/Recovery/Completeness.lean).
+Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
+for the transaction, keys, notes, expansions, balance and paths. The five
+Sinsemilla hashes have separate local witness constructions.
 Constructing a single satisfying packed witness for every valid opening
 remains open. The loader, serializer, allocator and witness generator are
 outside the circuit theorem.

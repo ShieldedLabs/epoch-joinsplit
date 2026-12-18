@@ -18,13 +18,19 @@ copy equations are evaluated with [whole-word operations](../../lean/Proofs/Comp
 Neither theorem assumes honest witness generation or the improbability of
 exceptional points.
 
-**Completeness is proved for the five Sinsemilla hash computations.**
-For a valid opening, Lean constructs their local witness values, including
-the equal-point case, without extra hash restrictions. **Full packed
-completeness remains open.** A single assignment must jointly satisfy the
-parent frames, all other frame invocations, all physical copy lanes and the
-public encoding. Individual constructions and the Rust fixture audit do
-not discharge those premises of [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
+**Partial completeness.** For every valid opening,
+[`openingComplete`](../../lean/Proofs/Recovery/Completeness.lean) gives one
+packed assignment. Its public prefix matches the statement and decoding
+recovers the original transfer. The same assignment handles the transaction
+root, keys, four note frames and their callers, signed balance, both paths,
+66 tree compressions and all twelve key and note expansions. The checker
+binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
+groups and root copy addresses used in extraction.
+
+Lean also constructs local witnesses for the five Sinsemilla hashes,
+including the equal-point case. **Full packed completeness remains open.**
+All remaining child invocations and physical copy lanes must hold on that
+same assignment to apply [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
 
 ## Artifact and scope
 

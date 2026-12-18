@@ -1,16 +1,33 @@
-import Proofs.Recovery.Certificate
+import Proofs.Recovery.Soundness
 import Proofs.Transaction.Assembly.Root
 import Proofs.Hash.Sinsemilla.Sequential.Construction
 import Proofs.Hash.Sinsemilla.Sequential.Transfer
 
-/-! Local completeness for the five Sinsemilla hashes. Combining all frame
-invocations into one satisfying R1CS witness remains open. -/
+/-! Joint construction of the transaction frames and local completeness
+of the five Sinsemilla hashes. Full circuit satisfaction remains open. -/
 namespace Ironwood.Recovery
 open R1CS R1CS.Circuit R1CS.Circuit.JoinSplit
 open RecoveryJoinSplit
 open PositionalPorts PositionalPorts.CachedDouble PositionalPorts.TransferHash
 open RecoveryJoinSplit.Orchard PoseidonProof
 attribute [local irreducible] parameters keys expandSeed sinsemillaHash Statement.encode
+
+/-- A single packed assignment contains the original transfer, its public
+prefix, the root and note calls, both paths and all key and note expansions.
+The remaining arithmetic and curve children still need to be installed. -/
+theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit.opens parameters s t) :
+    ∃ (W : Witness C.numWords) (p : OpeningPlan C c.root.groups),
+      C.toInstance.PublicHolds (Public.packFor c.publicSize s.encode) W ∧
+      extract c s.encode W = some (s,t) ∧
+      Tuned.Root c.root.groups c.root.root.copies 1024 s t W ∧
+      p.Installed c.root.root.copies s t W ∧
+      Path.Wired c.root.groups.path p.hash p.ports p.constants W := by
+  obtain ⟨a⟩ := c.opening
+  obtain ⟨W,installed⟩ := a.build valid.1
+  have root := Tuned.rootOfOpening a.extra installed
+  have frames := installed.1.rest
+  exact ⟨W,a.plan,frames.publicBytes,root.decoded,root,installed,
+    a.plan.paths.copies frames.membership frames.publicBytes.2.2.1⟩
 
 /-- Populate all five hash chains and their actual caller input and result
 spans. This does not place the local functions in a single packed witness. -/

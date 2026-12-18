@@ -31,4 +31,5 @@ run_cmd auditAxioms [
   ``frameComplete,
   ``valid_iff,
   ``hashComplete,
+  ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]

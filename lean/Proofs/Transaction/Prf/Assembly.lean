@@ -52,7 +52,7 @@ theorem joint {C : ChipCircuit} (root : TransferProof.Members C) {hash ports con
     (bounded : root.groups.balance.body.checkPinBounds) (space : 320≤64*root.groups.balance.body.usedWords)
     (active : 0<root.groups.balance.invocations) {s : Statement} {t : Transfer} (opening : transferRules Orchard.parameters s t) :
     ∃ W : Witness C.numWords, Joint prf path s t W := by
-  obtain ⟨old,pub,trees,bal,amounts,net,_,_⟩ := path.build opening
+  obtain ⟨old,pub,trees,bal,amounts,net⟩ := path.build opening
   obtain ⟨W,pub,expansions,unchanged⟩ := install checked path.size words s t old pub
   have keep {g : ChipGroup} (hm : g∈C.groups.toList) {i} (hi : i<g.invocations) (sep : unrelated prf g) :=
     unchanged _ hm _ hi sep.1 sep.2.1 sep.2.2

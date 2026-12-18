@@ -1,0 +1,36 @@
+import Proofs.Transaction.Assembly.Root
+
+/-! The public prefix, transaction frames and their callees must be
+constructed on one assignment. These addresses refer to the same
+compiled circuit as the transfer reader. -/
+namespace Ironwood.Recovery
+open R1CS R1CS.Circuit R1CS.Circuit.JoinSplit RecoveryJoinSplit
+open PoseidonProof TransferInputs
+
+structure OpeningPlan (C : ChipCircuit) (g : RootGroups) where
+  hash : ChipGroup
+  ports : RecoveryBlake2.PortIndex
+  constants : ConstantPorts
+  paths : Path.CertifiedPaths C g hash ports constants
+  prf : TransferPrf.Groups C
+  note : GroupMember C
+  noteDef : ChipDef
+  keyDef : ChipDef
+  cm : Nat
+
+variable {C : ChipCircuit} {g : RootGroups}
+
+def keyLayout (g : RootGroups) : KeyParent.Layout := ⟨g.pins.externalIvk,g.pins.internalIvk⟩
+
+def OpeningPlan.Installed (p : OpeningPlan C g) (slots : Copies) (s : Statement) (t : Transfer)
+    (W : Witness C.numWords) :=
+  OpeningWitness p.paths p.prf p.note.group p.noteDef p.keyDef p.cm (keyLayout g)
+    p.ports slots p.ports s t W
+
+structure OpeningConstruction (C : ChipCircuit) (g : RootGroups) (slots : Copies) where
+  plan : OpeningPlan C g
+  extra : Tuned.extra C g plan.keyDef slots 1024
+  build : ∀ {s t}, transferRules Orchard.parameters s t →
+    ∃ W, plan.Installed slots s t W
+
+end Ironwood.Recovery

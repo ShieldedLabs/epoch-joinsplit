@@ -112,6 +112,6 @@ def certify (l : CircuitLayout) : IO (Certificate l.circuit) := do
   let receipts := (TransferHash.all.map fun q => (results q).asHash).toArray
   let root ← RecoveryLayout.verify l params ok.down ports receipts
   IO.println "Certified extraction from every satisfying witness against RecoveryJoinSplit.opens."
-  return ⟨root,ranges.down,family⟩
+  return ⟨root.val,ranges.down,family,root.property⟩
 
 end Ironwood.Recovery
