@@ -40,6 +40,39 @@ The CSV on stdout breaks down proving time and reports proof size.
 **Experimental.** The Lean results cover specific mathematical statements.
 There is no end-to-end security or zero-knowledge theorem for the Rust system.
 
+Start with [the checked system](review/System.md). A successful
+[`loadVerifier`](verification/Review/System.lean) returns a sender and the
+[high-level verifier](verification/Review/Verifier.lean) on one key.
+Lean proves three guarantees on their shared typed Fiat–Shamir oracle.
+
+* **Extraction.** For any adaptive prover, the probability of acceptance
+  without extracting an opening of the submitted 200 bytes is at most
+  `q / 2^128 + 4q(q + 1) / 2^256`. Count prover and verifier calls together.
+* **Honest acceptance.** If the witness bits retained by the placement
+  satisfy the key’s equations, a fresh attempt succeeds with probability
+  at least 90.784%. This includes refusals in the failure budget.
+* **Zero knowledge.** An observer can use prior answers to choose valid
+  inputs, then query again after seeing the identifier and a proof or
+  refusal. With at most 2⁶³ calls in total, the advantage over a public
+  simulator is at most 3561 / 2¹²⁸. Lean gives no simulator runtime bound.
+
+**The open step** is [constructing a satisfying assignment](docs/verification/circuit.md)
+for every valid transfer. The reverse direction, from satisfaction to the
+[transaction specification](lean/Spec/RecoveryJoinSplit.lean), is proved.
+
+Run `./check security` to generate the review in `target/`.
+
+| Read | What it adds |
+| --- | --- |
+| `system.md` | The four clauses of `System.Secure` and their recursive definitions, including the transaction relation. |
+| `system-verifier.md` | The equality to the high-level verifier and the extra definitions it uses. |
+| `system-paths.md` | The longest dependency chain for each statement, with source links. |
+
+See [the verification boundary](SECURITY.md) for assumptions and open questions.
+
+<details>
+<summary>Other theorems and implementation guides</summary>
+
 | Component | What is established |
 | --- | --- |
 | [Circuit](lean/Proofs/Recovery/Soundness.lean) | Every satisfying witness for the certified circuit yields a transfer that opens the same public statement. Full circuit completeness remains open. |
@@ -47,7 +80,6 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
 | [Typed honest acceptance](verification/Review/RecoveryComplete.lean) | Given a satisfying assignment and covering placement, the unguarded prover refuses or the Recovery verifier rejects with probability at most 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior queries. This includes the inner and bridge searches. |
-| [Guarded Recovery](review/System.md) | On the shared typed oracle, `loadSystem` gives extraction, honest acceptance of at least 90.784% and witness-free simulation within 3561 / 2¹²⁸. The observer can use prior answers to choose the statement, covering placement and satisfying witness. Its 2⁶³ calls span both input selection and queries after release or refusal. |
 | [Unguarded Recovery](verification/Review/RecoveryPrivacy.lean) | The original sender has a much looser 9.216% comparison to a public release simulator. It charges all real refusals and position rank failure. |
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
@@ -55,38 +87,21 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Certified outer attempt](verification/Review/Load.lean) | For a satisfying witness and covering placement, Lean bounds refusal or rejection by the typed outer verifier. With the [public rank check](review/Guarded.md), the simulation bound is below 2⁻¹¹⁵ for up to 2⁶³ adaptive observer calls before and after commitment. Sender inputs, inner tape and bridge scalars are fixed with a nonzero response challenge. With uniform mask weights and multiplier and an empty prior log, honest acceptance is at least 90.784%. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
-Run `./check security` and start with `target/system.md` for
-[extraction, honest acceptance and simulation](review/System.md).
-The reader follows every definition reached from the checked result type.
-`target/system-verifier.md` adds the equality with the
-[high-level verifier](verification/Review/Verifier.lean).
-`target/recovery.md` expands the [sender and simulator](review/Recovery.md).
+For the concrete sender and simulator, read [the algorithm guide](review/Recovery.md)
+and `target/recovery.md`. The [outer experiment](review/Guarded.md) and
+[outer prover](review/Outer.md) have their own readers in `target/guarded.md`
+and `target/outer.md`. The [ideal privacy comparison](review/Knowledge.md)
+is in `target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
+these readers and `system.md` also have HTML versions with expandable signatures.
 
-Open `target/guarded.md` for
-the [outer-only experiment](review/Guarded.md) and both extraction claims.
-The [outer reader](review/Outer.md) in `target/outer.md` explains the
-[sender](verification/Review/Prove.lean) and its
-[challenge replacement theorem](verification/Review/Games.lean).
-Open `target/knowledge.md` for the [Recovery guarantees](verification/Review/Load.lean)
-with ideal privacy. See `target/outer-joint.md` for the remaining definitions
-used by the original typed sender.
-With `markdown-it-py` and `Pygments` installed, all five readers have HTML
-versions with links between calls and expandable Lean signatures.
-
-For the shared compression function
-and the production correspondence, see the [single-oracle guide](docs/verification/compression.md).
-
-The [privacy audit](verification/AuditPrivacy.lean) shows the real
-experiment and simulator. Lean proves a per-attempt advantage below
-2⁻²³³ for up to 2¹²⁸ leaf queries. The prover uses 2,696 masks and
-checks two [position matrices](src/outer/query.rs). Lean derives the
-remaining rank bounds across all thirteen folds. Rust correspondence,
-seed expansion, Fiat–Shamir and BLAKE3 security are outside this
-privacy theorem. The optional [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
+See the [single-oracle guide](docs/verification/compression.md) for shared
+compression and production correspondence. The [ideal privacy audit](verification/AuditPrivacy.lean)
+bounds advantage below 2⁻²³³ for up to 2¹²⁸ leaf queries with ideal challenges
+and indexed leaf hashing. Its prover uses 2,696 masks and two
+[position matrices](src/outer/query.rs). The [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
 checks field disclosures and hidden leaves on individual challenge tapes.
-Knowledge and privacy use the same placement.
 
-See [the verification boundary](SECURITY.md) for assumptions and open questions.
+</details>
 
 ## Reproduce the checks
 
