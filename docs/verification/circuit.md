@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 21,872,475 bytes |
+| Rust deployment image | 20,614,680 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -165,9 +165,17 @@ LZ4 blocks allow parallel decoding of the wiring and chip data.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table
-positions share a 6,646-byte template. Their B programs take 7,668,055 bytes
+positions share a 6,529-byte template. Their B programs take 7,626,978 bytes
 in total. The loader shares the entire immutable frame program as well as
 the A and C programs across chips that use one template.
+
+The forward evaluator and the Frobenius transpose read the same matrix
+instructions. A sparse term normally fits in one 32-bit word. The low 18
+bits encode the input word and the rotation, source bit or output lane.
+The remaining 14 bits select a mask from a dictionary shared across packets.
+A new dictionary can start between packets. If either operand is too large,
+an all-ones escape word precedes the two full-width operands. Dense blocks
+store all 64 column masks directly.
 
 The IWK1 reader checks each affine instruction against consecutive gates
 in B. Every gate must contain the original inputs in order followed by the
