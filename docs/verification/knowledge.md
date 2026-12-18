@@ -3,13 +3,13 @@
 For proof bytes and a single compression oracle, start with the
 [compression theorem](compression.md). The query units and bounds differ.
 
-For the application claim, run `./check review` after preparation and read
-`target/knowledge.md`. The [knowledge experiment](../../verification/Review/Knowledge.lean)
+For the full application claim, run `./check security` and read
+`target/system.md` and `target/system-verifier.md`. The [knowledge experiment](../../verification/Review/Knowledge.lean)
 requires a single bounded circuit for every adversary. Its output is a
 [bit representation](../../verification/Review/Payload.lean) of the transfer.
 The [verifier](../../verification/Review/Verifier.lean) computes the same query
 tree as the reference, including rejection. The
-[guide](../../review/Knowledge.md) explains the scope and trust boundary.
+[verification guide](../../verification/README.md) explains the scope and trust boundary.
 
 The [equality theorem](../../verification/Review/Proof/Verifier.lean)
 compares `Review.check` with `Reference.verify` in the typed oracle model.

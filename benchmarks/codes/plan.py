@@ -10,7 +10,7 @@ Q = 1 << 128
 
 @cache
 def probes(m, b, L, B_num, B_den, tag, terminal_discount=False):
-    """Integer form of Carbon pair and weighted triple budgets with DriftLab's
+    """Integer form of Carbon pair and weighted triple budgets with Drift's
     full-stage anchors and no interior promotion (FoldingPlan pp. 4-6).
     """
     assert (

@@ -52,7 +52,7 @@ locations in `W`. It needs no statement or honest witness generator.
 
 For an arbitrary 200-byte input, `Ironwood.Recovery.sound` also proves that
 decoding succeeds and re-encoding the recovered statement gives those exact
-bytes. [The circuit review](../review/Circuit.lean) checks the implication
+bytes. [The circuit review](Tests/Circuit.lean) checks the implication
 against the concrete reader and audits the axioms independently of the proof
 protocol.
 

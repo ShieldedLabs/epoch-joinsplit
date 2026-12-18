@@ -29,7 +29,7 @@ binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
 groups and root copy addresses used in extraction.
 
 Run `./check fit` to check the [public placement](../../verification/Boundary/Fit.lean)
-used by [the high-level verifier](../../review/System.md). It assigns live
+used by [the high-level verifier](../readers/System.md). It assigns live
 private pairs in order to free slots, skipping reserved positions, then
 places the pads and helpers. Lean checks that every referenced private pair
 survives and that all occupied slots are distinct and allowed. This supplies
@@ -83,7 +83,7 @@ the [variable-base loop and field calls](../../lean/Proofs/Curve/VariableBase/Co
 A repeated connection sets the same bit again. The [coverage proof](../../lean/Proofs/Compiler/Wiring/Sweep.lean)
 requires every unmarked lane in the 70,578 stored ports to have an empty
 bit form. Ports beyond the stored array evaluate to zero by construction.
-The [circuit review](../../review/Circuit.lean) states both directions
+The [circuit review](../../lean/Tests/Circuit.lean) states both directions
 without mentioning a frame schedule or copy index.
 
 ## Artifact and scope
@@ -122,8 +122,7 @@ a minimum, peak prover memory or proof size.
 
 The [residue builder](../../lean/Circuit/PastaResidues.lean) processes the
 first triple in each column before moving to the next triple. Carries enter
-the next layer. This changes the physical gate and witness order, so a proof
-for the previous kernel must be regenerated. The [certificate generator](../../lean/Proofs/Arithmetic/Residues/Leaf/Accumulator.lean)
+the next layer. The [certificate generator](../../lean/Proofs/Arithmetic/Residues/Leaf/Accumulator.lean)
 replays the same schedule. The checker independently validates the physical
 gate identities and their weighted sum coefficient by coefficient.
 
@@ -277,7 +276,7 @@ Changes to the encoding require review of the image pin.
 ## Reproduction
 
 Run from the root with Lean 4.36.0 and Rust 1.97.1. The root Lake package
-uses mathlib. It has no Epoch or Drift dependency.
+uses mathlib and builds independently of Drift.
 
 Generate the tables and kernel once with `./check prepare`. Run
 `./check circuit` to check the tracked fixtures in isolation, build all circuit

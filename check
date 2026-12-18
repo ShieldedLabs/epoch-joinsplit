@@ -41,7 +41,7 @@ case "${1:-}" in
         ;;
     circuit)
         lake --wfail build Proofs check_recovery export_fixture
-        lake env lean -DwarningAsError=true review/Circuit.lean
+        lake env lean -DwarningAsError=true lean/Tests/Circuit.lean
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/fixtures.XXXXXXXX")
         trap 'rm -rf "$tmp"' EXIT
@@ -132,7 +132,8 @@ case "${1:-}" in
         python3 benchmarks/codes/recovery.py
         ;;
     parameters)
-        lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
+        lake --wfail build Spec.Recovery.Orchard
+        lake env lean -DwarningAsError=true --run lean/Tests/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
         echo "Usage: ./check {docs|prepare|security|review|circuit|inner|outer|reference|compression|rust|fit|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
