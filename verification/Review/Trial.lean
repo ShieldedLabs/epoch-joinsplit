@@ -103,19 +103,19 @@ private theorem boundedDraws (p : Algo Online.Oracle A) (l : Online.Log)
 /-- The continuation can retain the cached tree, inspect the trial state
 and continue on the populated oracle. A refusal can also be observed. -/
 def trial (x : Security.Public) (w : Composition.Word) (h : Online.Log)
-    (send : Stamp → Algo Online.Oracle A)
+    (send : FirstTree → Stamp → Algo Online.Oracle A)
     (run : Algo Online.Oracle A → Online.Log → (Online.Log → A → ℝ) → ℝ)
     (pay : FirstTree → Stamp → Online.Log → A → ℝ) :=
   (firstTree w).expect h fun l t => 𝔼 d : Digest,
     let a := Reference.stamp x ⟨d,t.digest⟩
-    run (send a) l (pay t a)
+    run (send t a) l (pay t a)
 
 theorem trialBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
-    (send : Stamp → Algo Online.Oracle A)
+    (send : FirstTree → Stamp → Algo Online.Oracle A)
     (pay : FirstTree → Stamp → Online.Log → A → ℝ)
     (bounded : ∀ t a l y, pay t a l y ∈ Set.Icc 0 1)
     (replace : ∀ t a l, Fresh l a →
-      (send a).expect l (pay t a) = independent (send a) l (pay t a)) :
+      (send t a).expect l (pay t a) = independent (send t a) l (pay t a)) :
     |trial x w h send Algo.expect pay - trial x w h send independent pay| ≤
       (h.length : ℝ) / 2^256 := by
   unfold trial firstTree commit
@@ -132,13 +132,13 @@ theorem trialBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
   by_cases good : Fresh h (stamp d)
   · rw [ite_eq_right (not_not.mpr good),replace _ _ _ (fresh _ good),sub_self,abs_zero]
   · rw [ite_eq_left good,abs_sub_le_iff]
-    obtain ⟨u,v⟩ := boundedDraws (send (stamp d)) l _ (bounded t (stamp d))
+    obtain ⟨u,v⟩ := boundedDraws (send t (stamp d)) l _ (bounded t (stamp d))
     exact ⟨(sub_le_self _ v.1).trans u.2,(sub_le_self _ u.1).trans v.2⟩
 
 theorem entryBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
     (pay : FirstTree → Stamp → Online.Log → EntryPin → ℝ)
     (bounded : ∀ t a l pin, pay t a l pin ∈ Set.Icc 0 1) :
-    |trial x w h (entry w) Algo.expect pay - trial x w h (entry w) independent pay| ≤
+    |trial x w h (fun _ => entry w) Algo.expect pay - trial x w h (fun _ => entry w) independent pay| ≤
       (h.length : ℝ) / 2^256 := by
   apply trialBound _ _ _ _ _ bounded
   intro t a l fresh

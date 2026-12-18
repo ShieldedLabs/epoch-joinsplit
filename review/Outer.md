@@ -28,50 +28,36 @@ the distinguishing advantage is below 2⁻²³³.
 
 <!-- outer-privacy -->
 
-**Honest openings.** [The sender](../verification/Review/Commit.lean)
-hashes the RS leaves on the shared compression oracle before learning the
-sample. It prunes the tree to the requested positions and omits lane zero.
-For every sample, authentication of the honest folded values succeeds
-exactly when the coefficient of that lane is nonzero. This covers all three
-stage sizes. It does not establish that the remaining verifier checks pass.
+**Acceptance on release.** The [standalone sender](../verification/Review/Prove.lean)
+commits the masked table on the verifier’s raw compression oracle. It runs
+four folds, splits the resulting column, commits again and links the two
+tables. After four more folds it repeats the transition. The last five
+folds leave 128 coordinates. The sender transmits 96 and the verifier
+recovers the remaining 32 from the evaluation constraints.
 
-**Where the experiments differ.** Privacy fixes the positions, fold challenges
-and mixing scalars. It averages over independent out-of-domain points, mask
-weights and the multiplier. An oracle query hashes a whole leaf and a public
-function combines child digests. Extraction permits queries to individual
-compression blocks. Both results use the same field and equation language.
-They leave Fiat–Shamir simulation and honest acceptance open.
+For a true linear claim, every released proof replays successfully on
+the public verifier. This holds even if earlier calls reused keys. The
+sender refuses on exhaustion, a zero opening coefficient or a singular
+terminal system. The theorem does not bound the overall refusal rate.
 
-**Challenge freshness.** The separate result below applies to an adaptive
-algorithm whose structured query prefixes can each arise from the verifier
-on some proof. The proof may depend on earlier answers. Compression queries
-may be interleaved freely. If the first stamp is fresh, replacing structured
-challenges with independent draws and recording them on the shared log
-preserves every continuation, including one that reruns the verifier.
+<!-- outer-replay -->
 
-For a uniform 256-bit value mapped injectively to first stamps after fixing
-the prior log, the probability that the two expectations differ is at most
-the log length divided by 2²⁵⁶.
+**Independent challenges.** Sample a public 256-bit trial identifier
+uniformly and use it as the state in all three typed stamps. Commitments
+have separate roots. For the full sender, replacing every structured query
+by an independent draw changes any observation in [0,1] by at most the
+prior log length divided by 2²⁵⁶. The observation can use the identifier,
+the proof or refusal and the entire final log, including failed nonce
+trials. Both experiments reuse raw compression answers.
 
-<!-- outer-fresh -->
+<!-- outer-prover -->
 
-**Standalone first stage.** [The sender](../verification/Review/First.lean)
-hashes the masked table, samples a public 256-bit trial identifier and
-uses it as the typed stamp’s state. It queries entry points, computes their
-values and runs four folds. Each fold tries up to 2¹⁹ distinct nonces
-and refuses if none returns a zero tag. For fresh keys, [workLaw](../verification/Review/Folds.lean)
-gives an exhaustion probability of (1 − 2⁻¹²)^(2¹⁹) per fold. The successful
-scalar and mixing weights are uniform.
-
-Replacing all these structured draws by independent ones changes any
-continuation in [0,1] by at most the prior log length divided by 2²⁵⁶.
-The continuation can see the cached tree, failed queries and private
-column. [firstCorrect](../verification/Review/First.lean) proves that, for
-a true linear claim, every release replays to the same exit in the public
-verifier. These results cover the first stage of the outer argument alone.
-Recovery inserts inner and bridge queries after entry. The two links,
-terminal check and simulation of observable compression queries remain open.
-
-<!-- outer-first -->
+**Remaining gap.** These two theorems run the same standalone sender.
+They compare two ways of answering its queries, without replacing the
+witness. The privacy theorem above uses a different experiment with
+indexed whole-leaf hashing, a public parent function and public release
+tests. A Fiat–Shamir simulation still needs to handle observable
+compression queries, relate the field disclosures and account for
+refusals. Recovery also inserts the inner proof and bridge after entry.
 
 <!-- Contents -->

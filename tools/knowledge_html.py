@@ -90,12 +90,12 @@ mark();
 
 
 OUTER_ROUTES = {
-    "Prover": ["OuterProof.trial", "firstTree", "OuterProof.first", "Sender.rounds", "Search.find"],
-    "Freshness": ["Plays", "prefixOf", "challenges", "branch", "independent"],
+    "Prover": ["OuterProof.prove", "OuterProof.send", "OuterProof.first", "afterFirst", "Sender.next", "Sender.terminal"],
+    "Freshness": ["full", "Sender.rounds", "Search.find", "branch", "independent"],
     "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
-    "Simulation": ["Sender.advantage", "release", "Pass", "plan", "real", "simulateFrom", "dummy"],
+    "Simulation": ["Sender.advantage", "release", "Sender.Pass", "plan", "real", "simulateFrom", "dummy"],
 }
 
 

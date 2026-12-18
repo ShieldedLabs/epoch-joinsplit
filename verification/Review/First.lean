@@ -50,7 +50,7 @@ theorem firstCorrect (a : Stamp) (h : Online.Log) (pin : EntryPin)
 theorem firstBound (distinct : ids.Nodup) (x : Security.Public) (h : Online.Log)
     (pay : FirstTree → Stamp → Online.Log → Option FirstResult → ℝ)
     (bounded : ∀ t a l r, pay t a l r ∈ Set.Icc 0 1) :
-    |trial x w h (first ids w claim) Algo.expect pay - trial x w h (first ids w claim) independent pay| ≤
+    |trial x w h (fun _ => first ids w claim) Algo.expect pay - trial x w h (fun _ => first ids w claim) independent pay| ≤
       (h.length : ℝ) / 2^256 := by
   apply trialBound _ _ _ _ _ bounded
   intro t a l fresh
@@ -76,7 +76,7 @@ The observation may depend on failed nonce queries and all private outputs. -/
 theorem firstStage (x : Security.Public) (h : Online.Log)
     (pay : FirstTree → Stamp → Online.Log → Option FirstResult → ℝ)
     (bounded : ∀ t a l r, pay t a l r ∈ Set.Icc 0 1) :
-    let send := first (List.finRange _) w claim
+    let send := fun _ : FirstTree => first (List.finRange _) w claim
     |trial x w h send Algo.expect pay - trial x w h send independent pay| ≤
       (h.length : ℝ) / 2^256 :=
   firstBound _ w claim (List.nodup_finRange _) x h pay bounded

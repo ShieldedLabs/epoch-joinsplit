@@ -109,7 +109,7 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-OUTER = ("outer-knowledge", "outer-privacy", "outer-fresh", "outer-first")
+OUTER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover")
 
 
 def signatures(roots):
@@ -182,8 +182,9 @@ def sections(reader, roots):
     order_by_chapter = CHAPTERS
     if reader == "outer":
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
-                                Freshness="Review.Fresh library.Coding.Sampling",
-                                Prover="Review.First Review.Trial Review.Commit Review.Folds Review.Search")
+                                Freshness="Review.Fresh",
+                                Prover="""Review.Prove Review.First Review.Trial Review.Commit
+                                    Review.Link Review.Terminal Review.Folds Review.Search""")
     groups = {key: defaultdict(set) for key in order_by_chapter}
     for root in roots:
         for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
@@ -223,7 +224,7 @@ def render():
                                      "Bridge", "Weights", "Folds", "Encoding"}})
     review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
     outer_blocks, outer_sizes = sections("outer", OUTER)
-    with_freshness = count(extraction | privacy | spans("outer-fresh"))
+    with_replay = count(extraction | privacy | spans("outer-replay"))
     with_prover = count(set().union(*(spans(root) for root in OUTER)))
     if sum(outer_sizes.values()) != with_prover:
         raise ValueError("Outer reader does not match the union of the theorem statements")
@@ -238,8 +239,8 @@ def render():
 | Outer privacy | {count(privacy):,} |
 | Both outer results, counting shared lines once | {outer:,} |
 """
-    extra = f"| Including the separate challenge freshness result | {with_freshness:,} |\n"
-    extra += f"| Including the standalone first-stage prover | {with_prover:,} |\n"
+    extra = f"| Including replay of the standalone outer prover | {with_replay:,} |\n"
+    extra += f"| Including full challenge replacement | {with_prover:,} |\n"
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
@@ -263,9 +264,9 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if with_prover - with_freshness > 91:
-        raise ValueError("First-stage prover review budget exceeded. See target/outer.md.")
-    if core >= 500 or review >= 900 or outer > 1283 or full > 2585 or with_freshness > 1307:
+    if with_prover > 1467 or with_replay > 1452:
+        raise ValueError("Standalone outer prover review budget exceeded. See target/outer.md.")
+    if core >= 500 or review >= 900 or outer > 1283 or full > 2585:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 

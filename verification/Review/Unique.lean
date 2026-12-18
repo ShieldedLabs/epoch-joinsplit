@@ -30,7 +30,7 @@ theorem finish (p : Check O A) (free : Q → Prop)
   | done a => cases a <;> trivial
   | query k f ih => exact ⟨ok.1,fun y => ih y _ (ok.2 y)⟩
 
-private theorem trials {m : ℕ} [NeZero m] {Z : Type}
+theorem trials {m : ℕ} [NeZero m] {Z : Type}
     (key : I → Q) (decode : ∀ i, O (key i) ≃ Fin m × Z)
     (ids : List I) (f : I × Z → Check O A) (free : Q → Prop)
     (distinct : (ids.map key).Nodup) (ready : ∀ i ∈ ids, free (key i))

@@ -65,6 +65,16 @@ The [review guide](docs/verification/compression.md) lists the precise hypothese
 and representation assumptions. Concrete BLAKE3 and compiled machine code
 remain outside this result.
 
+For the [standalone outer prover](verification/Review/Prove.lean), Lean
+proves acceptance on release for a true linear claim. One uniformly
+sampled 256-bit public state names the attempt. Each stage uses its own
+typed context and commitment root. [Challenge replacement](verification/Review/Games.lean)
+changes the expectation of any observation in [0,1] by at most the
+prior query count divided by 2²⁵⁶. Both games use the witness and retain
+the compression oracle. This covers refusal as an outcome, with no
+bound yet on its total probability. Linking these games to a witness-free
+simulation and inserting the inner proof and bridge remain open.
+
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
 and an ideal oracle for indexed leaves. The parent hash may be any public
