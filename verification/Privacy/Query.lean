@@ -21,16 +21,15 @@ set_option maxRecDepth 4096
 variable {s : Ironwood.Outer.Schedule}
 
 structure Certificate (o : Sender) (c : Claim) where
-  positions : o.PositionTest
-  localZero : ∀ z, o.Pass c z → LocalZero (o.fold positions) (o.plan c z)
+  localZero : ∀ z (pass : o.Pass c z), LocalZero (o.fold pass.positions) (o.plan c z)
 
 variable {o : Sender} {c : Claim}
 
 theorem Certificate.solve (cert : Certificate o c)
     (free : ∀ r, c.form (scatter r) = 0) (z) (pass : o.Pass c z)
-    (good : ∀ i, ¬(o.fold cert.positions i).bad ((o.fold cert.positions i).inputs (o.plan c) z)) :
+    (good : ∀ i, ¬(o.fold pass.positions i).bad ((o.fold pass.positions i).inputs (o.plan c) z)) :
     Function.Surjective (output (o.plan c z)) := by
-  apply (cert.localZero z pass).solve (o.sources c cert.positions pass) free
+  apply (cert.localZero z pass).solve (o.sources c pass.positions pass) free
     (o.equations c pass)
   intro i
   rw [Block.actual_eq _ _ pass.alpha (o.equations c pass)]
@@ -44,7 +43,7 @@ coefficient s + r/(1+r) on V. The subfield check excludes zero.
 The first fold absorbs every inherited reading. Later folds
 only need the openings of the current stage.
 
-For PositionTest let G vanish at the new openings, w be the stage
+For the position matrix let G vanish at the new openings, w be the stage
 width and L_x send new basis element j to old element w·j at x.
 The test in independent eliminates the functionals
 
@@ -139,9 +138,13 @@ theorem Certificate.exception (cert : Certificate o c)
     (Draw.uniform (Draws OOD.count)).prob (fun z => o.release c z = true ∧ ¬(o.plan c z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
   let d := Draw.uniform (Draws OOD.count)
-  let fails := fun i z => (o.fold cert.positions i).bad ((o.fold cert.positions i).inputs (o.plan c) z)
+  by_cases ok : o.FullRank
+  swap
+  · refine le_trans (d.prob_mono (Q := fun _ => False) ?_) (by rw [Draw.prob_false]; positivity)
+    exact fun z _ h => ok (show o.Pass c z from of_decide_eq_true h.1).positions
+  let fails := fun i z => (o.fold ok i).bad ((o.fold ok i).inputs (o.plan c) z)
   have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=
-    (o.fold cert.positions i).failure (o.plan c)
+    (o.fold ok i).failure (o.plan c)
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
   have pass : o.Pass c z := of_decide_eq_true pass

@@ -114,9 +114,16 @@ every extra term vanishes. Reversing the thirteen folds and both changes
 of coordinates recovers the initial masked equation. The nonzero mask
 multiplier then determines the announcement.
 
-**Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still requires the position checker's low-degree guarantee and the
-implication from invisible fixed-exit changes to zero direct readings.
+[PositionRank](../../verification/Privacy/PositionRank.lean) forms the
+56 × 60 and 38 × 39 position matrices. Each column varies one unreserved
+lane by a multiple of the polynomial vanishing at the new positions.
+A nonsingular maximal minor lets the prover's masks absorb all old readings
+without affecting any new openings. Rust tests independence by elimination.
+Agreement of that optimization with the matrix specification is tested
+against dense elimination and remains outside the Lean theorem.
+
+**Remaining assumption.** [Query.Certificate](../../verification/Privacy/Query.lean)
+still requires the implication from invisible fixed-exit changes to zero direct readings.
 The [offline calculation](../../benchmarks/offline-privacy/README.md)
 checks the dimensions independently.
 

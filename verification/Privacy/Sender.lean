@@ -1,4 +1,4 @@
-import Privacy.Direct
+import Privacy.PositionRank
 import Privacy.Running
 
 /-! Recovery in the ideal challenge experiment. The field tape feeds the
@@ -55,15 +55,6 @@ def projects (old : Coins s) (r : F) (fits : s.shape.m ≤ s.logN) (pos : 0 < s.
        let x := poly.eval (old.code.points (old.sample j))
        (1+x) * r ≠ x
 
-structure Pass (z : Draws OOD.count) : Prop where
-  middle : projects (o.plan c z).first ((o.plan c z).second.r ⟨3,by decide⟩) (by decide) (by decide)
-  last : projects (o.plan c z).second ((o.plan c z).third.r ⟨4,by decide⟩) (by decide) (by decide)
-  alpha : Draws.alpha z ≠ 0
-  points : OOD.Regular z (o.plan c z)
-  regular : Offline.Regular (o.plan c z)
-
-def release (z : Draws OOD.count) := decide (o.Pass c z)
-
 def sample (i : Fin 13) : Sample (Fold.stage i) := by
   unfold Fold.stage
   split
@@ -96,12 +87,25 @@ def old (i : Fin 13) : Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F) := b
       (LinearMap.proj (o.samples.2.1 j)).comp (Ironwood.Outer.RS.secondary.encode.comp (embed i S₂))
   · rw [ite_eq_right b]; exact 0
 
-def PositionTest := ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,o.sample i⟩ (o.old i)
+/-- Only the two boundary folds have inherited readings. The public
+check asks for a nonzero maximal minor of each position matrix. -/
+def FullRank := ∀ i, Fold.FullRank ⟨(Fold.profile i).val,o.sample i⟩ (o.old i)
+  (Fold.profile i).property
 
-def fold (ok : o.PositionTest) (i : Fin 13) : Block OOD.count i :=
-  OOD.block i ⟨o.sample i,o.old i,ok i⟩
+structure Pass (z : Draws OOD.count) : Prop where
+  positions : o.FullRank
+  middle : projects (o.plan c z).first ((o.plan c z).second.r ⟨3,by decide⟩) (by decide) (by decide)
+  last : projects (o.plan c z).second ((o.plan c z).third.r ⟨4,by decide⟩) (by decide) (by decide)
+  alpha : Draws.alpha z ≠ 0
+  points : OOD.Regular z (o.plan c z)
+  regular : Offline.Regular (o.plan c z)
 
-theorem sources (ok : o.PositionTest) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
+def release (z : Draws OOD.count) := decide (o.Pass c z)
+
+def fold (ok : o.FullRank) (i : Fin 13) : Block OOD.count i :=
+  OOD.block i ⟨o.sample i,o.old i,Fold.FullRank.test _ _ _ (ok i)⟩
+
+theorem sources (ok : o.FullRank) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
     (o.fold ok i).Sources (o.plan c z) z := by
   apply OOD.sources _ _ pass.points
   intro s d c t a

@@ -53,12 +53,12 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 Read Sender.base for the three RS encoders and the public samples.
 Sender.Pass specifies the scalar exclusions and terminal reconstruction.
 The first fold of stages two and three absorbs all 56 and 38 inherited
-readings respectively. Query.Certificate has two open obligations.
+readings respectively. The sender checks the two position matrices.
+Lean derives the correction property from their maximal minors.
 
-1. positions. The public position checker must let low coefficients
-   prescribe Sender.old while preserving the new openings.
-2. localZero. A mask change invisible in the view and reserved tails
-   must have zero direct readings wherever it fixes the fold exit.
+The remaining obligation is localZero. A mask change invisible in
+the view and reserved tails must have zero direct readings wherever
+it fixes the fold exit.
 
 The position checker decides which query patterns reach the sender.
 Sender.Pass performs no rank test on OOD or sumcheck messages.
@@ -70,7 +70,11 @@ Sender.Pass performs no rank test on OOD or sumcheck messages.
 #print Query.Sender.Pass
 #print Query.Fold.inherited
 #print Query.Sender.old
-#print Query.Fold.PositionTest
+#print Query.Sender.FullRank
+#print Query.Fold.FullRank
+#print Query.Fold.positionMatrix
+#print Query.Fold.column
+#check Query.Fold.FullRank.test
 #print Query.LocalZero
 #print Query.Block.read
 
@@ -132,7 +136,7 @@ run_cmd auditAxioms [
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
-  ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Offline.interpolate, ``Query.Fold.FullRank.test, ``Query.Block.onto, ``Query.Block.fixed,
   ``Query.OOD.total, ``Query.Sender.sources, ``Query.Sender.ordered, ``Query.Sender.equations,
   ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
