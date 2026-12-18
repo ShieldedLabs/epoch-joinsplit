@@ -117,6 +117,10 @@ and allows the bridge equation to depend on its public evaluations.
 separate the link and terminal searches from their field draws and
 retain the sender’s release checks. Applying the link identity requires
 the prior column and carried equation to match each new challenge plan.
+[Fields.stable](../verification/Review/Stability.lean) proves that changing
+the later draws preserves the prior result and log whenever the entry
+table, equation, pins and local draws agree. In that case `carried_eq`
+identifies the sender’s link equation with the equation in the new plan.
 
 **Honest completeness.** Run the sender and public verifier on the same
 typed oracle. The equation may depend on the stamp and entry evaluations.
@@ -154,8 +158,8 @@ plus the maximum number of prior calls divided by 2²⁵⁶.
 **Remaining gap.** The adaptive comparison still uses the witness in
 both experiments. The simulation theorem uses a public challenge plan
 and starts with an empty compression log. Connecting them requires a
-proof that drawing the plan and work tapes gives the sender’s distribution
-of structured histories. We must also account for differences in release
+composition of the stage and link probability identities across all three
+commitments. We must also account for differences in release
 tests, refusals and prior adaptive compression calls. Recovery inserts
 the inner proof and bridge after entry.
 
