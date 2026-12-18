@@ -104,7 +104,7 @@ abbrev Outside (s t : Schedule) :=
     (j := s.queries) Routes.Closed
 
 def initial (mu : F) : Boundary.Claim :=
-  ⟨0,Running.vector c.lhs + Draws.alpha z • scatter (Draws.weights z),
+  ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,
     c.rhs + Draws.alpha z * mu⟩
 
 variable (u : Attempts S₁) (v : Attempts S₂) (r : Attempts S₃)
@@ -112,7 +112,7 @@ variable (u : Attempts S₁) (v : Attempts S₂) (r : Attempts S₃)
 /-- The public replay uses just the view at the chosen plan. The exit
 batch of each stage supplies the link weights for the next. -/
 def sequence (d : Concrete.View) :=
-  let a := render Routes.Closed (first o c z) (initial c z d.1) d.2.1 u
+  let a := render Routes.Closed (first o c z) (initial o c z d.1) d.2.1 u
   let q := link Routes.Closed (first o c z) d.2.1 a (b := Second.shape) (Link.splitColumn F 4 12)
   let b := render (Outside S₁ S₂) (second o c z) q d.2.2.1 v
   let f := link (Outside S₁ S₂) (second o c z) d.2.2.1 b (b := Third.shape) (Link.splitColumn F 5 7)
@@ -126,14 +126,22 @@ theorem folds (ids : OuterProof.Trials) (w : Composition.Word)
     let out := sequence o c z u v r d
     let q := link Routes.Closed (first o c z) d.2.1 out.1 (b := Second.shape) (Link.splitColumn F 4 12)
     let f := link (Outside S₁ S₂) (second o c z) d.2.2.1 out.2.1 (b := Third.shape) (Link.splitColumn F 5 7)
-    Sent Routes.Closed (first o c z) (initial c z d.1) ids.first w out.1 ∧
+    Sent Routes.Closed (first o c z) (initial o c z d.1) ids.first w out.1 ∧
     Sent (Outside S₁ S₂) (second o c z) q ids.second w out.2.1 ∧
     Sent (Outside S₂ S₃) (third o c z) f ids.third w out.2.2 ∧
     Link.splitColumn F 4 12 (Running.out (o.plan c z).first Plan.start w) = (o.plan c z).middle w ∧
     Link.splitColumn F 5 7 (Running.out (o.plan c z).second (o.plan c z).middle w) = (o.plan c z).last w ∧
     Running.out (o.plan c z).third (o.plan c z).last w = d.2.2.2.2 := by
   intro d out q f
-  obtain ⟨ha,a⟩ := stageTrace Routes.Closed (first o c z) (initial c z d.1) u ids.first w ⟨rfl,rfl⟩ one
+  have start : Ready (first o c z) (initial o c z d.1) := by
+    let a := first o c z
+    refine ⟨rfl,?_⟩
+    have top : Running.run a.r a.c.fresh a.q S₁.shape.depth le_rfl = a.q :=
+      Nat.decreasingInduction_self ..
+    exact (a.installed ⟨3,by decide⟩).trans
+      (congrArg₂ (· + ·) (congrArg Running.vector top)
+        (congrArg (fun t => a.α • t (scatter a.mask)) a.top))
+  obtain ⟨ha,a⟩ := stageTrace Routes.Closed (first o c z) (initial o c z d.1) u ids.first w start one
   have ready : Ready (second o c z) q :=
     ⟨rfl,a.carry (b := Second.shape) (Link.splitColumn F 4 12)
       (Running.split_dot (n := 4) (m := 12))

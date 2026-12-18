@@ -64,10 +64,23 @@ terminal system.
 **Commitment agreement.** At the input tables specified by the public
 plan, the three real trees in the privacy theorem are exactly the
 sender’s commitment programs, including every unopened position.
-The later input tables still need to be identified with the sender’s
-folded columns for the same challenges.
+The two splits use exactly the folded columns from the previous stage.
 
 <!-- outer-commitments -->
+
+**One successful attempt.** Fix a compression table, the public field
+plan and the answers from the work searches. Assume the entry equation
+is the mixed claim from `PublicTape.firstClaim`. For successful searches,
+nonzero opening coefficients and a regular terminal system,
+[Fields.agreement](../verification/Review/FieldTrace.lean) reconstructs
+a path through the actual outer sender. The field view and cached trees
+suffice to produce the proof and the structured calls, including every
+failed nonce before each winner. The three private hashing traces come
+from the same table and occur in protocol order.
+
+This result checks each such path individually. It does not assign
+probabilities to paths. The appendix isolates the additional definitions
+used by this intermediate theorem.
 
 **Independent challenges.** Sample a public 256-bit trial identifier
 uniformly and use it as the state in all three typed stamps. Commitments
@@ -115,8 +128,9 @@ plus the maximum number of prior calls divided by 2²⁵⁶.
 **Remaining gap.** The adaptive comparison still uses the witness in
 both experiments. The simulation theorem uses a public challenge plan
 and starts with an empty compression log. Connecting them requires a
-proof that the sender’s actual field disclosures, release tests and
-query history admit this simulation, including prior adaptive calls.
-Recovery also inserts the inner proof and bridge after entry.
+proof that drawing the plan and work tapes gives the sender’s distribution
+of structured histories. We must also account for differences in release
+tests, refusals and prior adaptive compression calls. Recovery inserts
+the inner proof and bridge after entry.
 
 <!-- Contents -->

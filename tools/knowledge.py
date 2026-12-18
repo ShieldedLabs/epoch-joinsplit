@@ -213,6 +213,23 @@ def sections(reader, roots):
     return result, sizes
 
 
+def agreement_appendix(shared):
+    """Show only what the pointwise bridge adds to the outer reader."""
+    root = "outer-agreement"
+    types = context(root, [root])
+    added = spans(root) - shared
+    size = count(added)
+    statement = (TARGET / f"{root}-statement.txt").read_text()
+    title = "# Reconstructing a successful outer attempt"
+    note = ("Read with the [outer reader](outer.md). These are the "
+            f"{size:,} additional definition lines reachable from this statement.")
+    blocks = [title, note, f"```lean\n{statement}```"]
+    for mod, lines in sorted(modules(added).items()):
+        blocks.append(excerpt(mod, lines, types[mod], root)[1])
+    (TARGET / f"{root}.md").write_text("\n\n".join(blocks) + "\n")
+    return size
+
+
 def render():
     blocks, sizes = sections("knowledge", ["security"])
     guide = (ROOT / "review/Knowledge.md").read_text().replace("](Outer.md)", "](outer.md)")
@@ -229,7 +246,9 @@ def render():
     with_replay = count(extraction | privacy | spans("outer-replay"))
     prover = set().union(*(spans(root) for root in PROVER))
     with_prover = count(prover)
-    with_observer = count(prover | spans("outer-observer"))
+    shared = prover | spans("outer-observer")
+    with_observer = count(shared)
+    appendix = agreement_appendix(shared)
     if sum(outer_sizes.values()) != with_observer:
         raise ValueError("Outer reader does not match the union of the theorem statements")
     intro = (ROOT / "review/Outer.md").read_text().replace("](Knowledge.md)", "](knowledge.md)")
@@ -246,6 +265,7 @@ def render():
     extra = f"| Including replay of the standalone outer prover | {with_replay:,} |\n"
     extra += f"| Including challenge replacement and completeness | {with_prover:,} |\n"
     extra += f"| Including the adaptive observer comparison | {with_observer:,} |\n"
+    extra += f"| Additional definitions in the [agreement appendix](outer-agreement.md) | {appendix:,} |\n"
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
@@ -269,6 +289,8 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
+    if appendix > 169:
+        raise ValueError("Agreement appendix budget exceeded. See target/outer-agreement.md.")
     if with_observer > 1367:
         raise ValueError("Outer observer review budget exceeded. See target/outer.md.")
     if with_prover > 1359 or with_replay > 1344:
