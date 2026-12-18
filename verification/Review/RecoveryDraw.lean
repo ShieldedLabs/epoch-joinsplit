@@ -25,10 +25,11 @@ def compiled (w : Word) (m : Masks) (α : F) (msg : Message) (a : Online.Stamp)
   let (r,s,t) := msg a p
   L.claim I ⟨r,s,t,scatter m,Equation.dot (scatter m) w⟩ α
 
-def equation (msg : Message) (a : Online.Stamp) (p : Online.EntryPin) : Concrete.Claim :=
-  let (r,s,t) := msg a p
-  let f := L.mixed I r s t
+def publicClaim (reply : Response × F × F) : Concrete.Claim :=
+  let f := L.mixed I reply.1 reply.2.1 reply.2.2
   ⟨Equation.dot f.coeff,f.offset⟩
+
+def equation (msg : Message) := fun a p => publicClaim L I (msg a p)
 
 /-- Specializing the response to the public inner tape recovers the
 exact affine claim used by the joint privacy experiment. -/
