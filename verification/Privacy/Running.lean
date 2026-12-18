@@ -52,11 +52,11 @@ def transfer (c : Coins s) (layout : Table F s.shape.m 0 ≃ₗ[F] Table F m n) 
 
 variable {p : Plan} {d : ℕ} {c : Coins s} {t : Input s} {v : Word} {α : F} {w : Masks}
 
-private theorem dot_add (q u x : Table F m n) (a : F) :
+theorem dot_add (q u x : Table F m n) (a : F) :
     Equation.dot (q + a • u) x = Equation.dot q x + a * Equation.dot u x := by
   simp [Equation.dot,add_mul,Finset.sum_add_distrib,Finset.mul_sum,mul_assoc]
 
-private theorem fold_add (q u : Table F m (n+1)) (a b : F) :
+theorem fold_add (q u : Table F m (n+1)) (a b : F) :
     fold b (q + a • u) = fold b q + a • fold b u := by
   funext i j
   simp [fold,side]

@@ -3,6 +3,7 @@ import Review.Load
 import Review.Fresh
 import Review.Observer
 import Review.RawPrivacy
+import Review.Carry
 
 open Lean
 set_option maxHeartbeats 0
@@ -15,6 +16,7 @@ noncomputable example : IO {i : Review.Instance //
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Fields.reconstruct, ``Review.Fields.Aligned.carry,
   ``Review.Forest.commitments,
   ``Review.Forest.outerPrivacy, ``Review.Forest.between, ``Review.Forest.coupled, ``Review.Forest.realCommit,
   ``Review.Raw.Leaves.hide, ``Review.Raw.Leaves.digest,

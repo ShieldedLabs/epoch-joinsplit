@@ -111,7 +111,7 @@ theorem ordered (z : Draws OOD.count) : Bases (o.plan c z) :=
   ⟨additive_ordered _ _,additive_ordered _ _,additive_ordered _ _⟩
 
 /-- The flat weight propagation is exactly the folded public mask word. -/
-private theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
+theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
     (a : AtStage p d coins t) (α : F) (w : Masks) (last : ℕ) (i : Fin s.shape.depth)
     (order : last-i.val = Fold.depth (s := s) d i) :
     (Fold.attach p α w last coins).coeff i =
