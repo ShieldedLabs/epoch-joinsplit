@@ -14,8 +14,9 @@ set_option maxHeartbeats 500000
 variable {A B : Type}
 
 /-- An independent draw can be made before any oracle computation. -/
-theorem commute {Z : Type} [Fintype Z] (p : Algo Online.Oracle A) (h : Online.Log)
-    (pay : Z → Online.Log → A → ℝ) :
+theorem commute {Q Z : Type} [Fintype Z] {O : Q → Type} [DecidableEq Q]
+    [∀ k, Fintype (O k)] [∀ k, Nonempty (O k)] (p : Algo O A) (h : Log O)
+    (pay : Z → Log O → A → ℝ) :
     (𝔼 d, p.expect h (pay d)) = p.expect h fun l t => 𝔼 d, pay d l t := by
   induction p generalizing h with
   | done => rfl
