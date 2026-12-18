@@ -44,12 +44,12 @@ def System.real (p : Placement.Checked) (x : Security.Public) (w : Flat)
 
 /-- The loader fixes the answer family O, the proof type P and the projection
 of the shared log onto its compression entries. No party chooses these. -/
-def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
-  (∀ layout, Knowledge raw (sys.verify layout)) ∧
-  (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
-  (∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x (kept sys.placement w)) ∧
-  (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
-  ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
+structure System.Secure (sys : System O P) (raw : DriftLab.Log O → Commitment.History) : Prop where
+  knowledge : ∀ layout, Knowledge raw (sys.verify layout)
+  sound : ∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t
+  complete : ∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x (kept sys.placement w)
+  acceptance : ∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000
+  zeroKnowledge : ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
     ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
       (input : A → Security.Public) (wit : A → Flat) (observe : A → Digest → Option P → Algo O Bool),
       (∀ a, sys.key.Satisfies (input a) (kept (place a) (wit a))) →
@@ -64,8 +64,8 @@ returned placement. Refusal and verifier rejection both count. -/
 theorem System.Secure.honest {raw} (h : sys.Secure raw) {x t} (ok : Security.Opens x t) :
     ∃ w, sys.key.Satisfies x (kept sys.placement w) ∧
       sys.failure sys.placement x w ≤ 9216 / 100000 := by
-  obtain ⟨w,sat⟩ := h.2.2.1 x t ok
-  exact ⟨w,sat,h.2.2.2.1 _ _ _ sat⟩
+  obtain ⟨w,sat⟩ := h.complete x t ok
+  exact ⟨w,sat,h.acceptance _ _ _ sat⟩
 
 end
 
@@ -181,21 +181,23 @@ theorem opening_satisfies (covers : Placement.covers p.data C) {t} (ok : Securit
   exact ⟨unpackWords v,(recovery_packed p s.encode cert v covers sat).1⟩
 
 theorem recovery_secure (cert : Certified C) (covers : Placement.covers p.data C) :
-    (recovery cert.dimensions p).Secure Online.raw := by
-  let parent : Privacy.Trees.Parent := fun a _ => a
-  refine ⟨sound cert,?_,fun x _ => opening_satisfies p x cert covers,?_,
-    fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
-  · intro x w ok
+    (recovery cert.dimensions p).Secure Online.raw where
+  knowledge := sound cert
+  sound x w ok := by
     have sat := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp ok
     obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat
     exact ⟨t,s,enc,rules⟩
-  · intro p x w ok
+  complete x _ := opening_satisfies p x cert covers
+  acceptance p x w ok := by
     rw [recovery_failure]
     exact Rank.acceptance x p _ cert ((retained_iff p x w cert).mp ok)
-  intro A start place input wit observe valid q budget cap
-  simp only [recovery_real,← Rank.simulate_eq]
-  exact Rank.adaptiveInputs parent cert start place input (fun a => Boundary.words cert.dimensions (wit a))
-    observe (fun a => (retained_iff _ _ _ cert).mp (valid a)) q budget cap
+  zeroKnowledge := by
+    let parent : Privacy.Trees.Parent := fun a _ => a
+    refine ⟨fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+    intro A start place input wit observe valid q budget cap
+    simp only [recovery_real,← Rank.simulate_eq]
+    exact Rank.adaptiveInputs parent cert start place input (fun a => Boundary.words cert.dimensions (wit a))
+      observe (fun a => (retained_iff _ _ _ cert).mp (valid a)) q budget cap
 
 /-- The algorithm audit adds just the equality with the high-level verifier. -/
 def loadVerifier : IO {sys : System Online.Oracle Reference.Proof //

@@ -10,26 +10,26 @@ a verifier. In the games
 `Online.Oracle`, `Boundary.Reference.Proof` and `Online.raw`.
 The same verifier appears in extraction and acceptance.
 
-1. **Extraction.** For each layout, one extractor works for every adaptive
+1. **Extraction** (`knowledge`). For each layout, one extractor works for every adaptive
    prover. Follow `Knowledge` to `FailureBound`. The probability of
    acceptance without recovering a transfer that opens the submitted
    200 bytes is at most **q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶**. Count prover
    and verifier calls together. The extractor receives the statement,
    verifier exits and compression history. Its circuit costs at most 2⁵⁴
    abstract units, excluding verification and initial log indexing.
-2. **From equations to a transfer.** Every assignment satisfying
+2. **From equations to a transfer** (`sound`). Every assignment satisfying
    `Key.Satisfies` gives an opening of the same bytes under `Security.Opens`.
-3. **From a transfer to equations.** Every valid opening gives an assignment
+3. **From a transfer to equations** (`complete`). Every valid opening gives an assignment
    satisfying the public prefix, every gate equation and every copy parity
    on that same key, even after clearing pairs absent from the returned
    placement. The prefix is a 64-bit one followed by the statement.
-4. **Acceptance.** The placement clears unallocated witness pairs.
+4. **Acceptance** (`acceptance`). The placement clears unallocated witness pairs.
    If the remaining bits satisfy the equations, one fresh attempt fails
    with probability at most **9.216%**. `System.failure` counts both
    refusal and verifier rejection on the sender's oracle history.
-   `System.Secure.honest` combines clauses 3 and 4. A valid opening
+   `System.Secure.honest` combines `complete` and `acceptance`. A valid opening
    suffices and the same placement works for every opening.
-5. **Zero knowledge.** The observer can query first and use its state to
+5. **Zero knowledge** (`zeroKnowledge`). The observer can query first and use its state to
    choose the placement, statement and witness. Every state must select
    valid inputs. It keeps that state, learns the identifier and sees a proof
    or refusal. With at most 2⁶³ calls across both phases, its probability
