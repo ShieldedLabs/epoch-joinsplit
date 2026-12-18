@@ -9,7 +9,7 @@ open Offline Concrete Polynomial Matrix
 open scoped Classical
 
 variable {i : Fin 13} (c : Sites (stage i)) (order : Ordered c.code)
-  (old : Grid i →ₗ[F] (Fin (inherited i) → F))
+  {u : ℕ} (old : Grid i →ₗ[F] (Fin u → F))
 
 abbrev spare (i : Fin 13) := (recovery i).low - (stage i).queries
 abbrev Pivot (i : Fin 13) := {l : Lanes i // l.val < (recovery i).lanes} × Fin (spare i)
@@ -59,7 +59,7 @@ theorem column_ok (order : Ordered c.code) (a : Pivot i) :
     · have pad : padded (s := stage i) (x l) = 0 := by funext j; simp [padded,x,column,eq]
       simp [openings,readings,pad]
 
-def positionMatrix (order : Ordered c.code) : Matrix (Fin (inherited i)) (Pivot i) F :=
+def positionMatrix (order : Ordered c.code) : Matrix (Fin u) (Pivot i) F :=
   Matrix.of fun q a => old (column c order a) q
 
 def FullRank (order : Ordered c.code) : Prop :=

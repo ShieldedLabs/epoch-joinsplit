@@ -20,10 +20,7 @@ namespace Columns
 variable {i : Fin 13} {s : Schedule} (c : Sites (Fold.stage i)) (order : Ordered c.code)
   (code : Outer.RS.Code s F) (xs : Sample s)
 
-/-- The maximal minor condition with the old schedule left abstract. -/
-def Rank : Prop :=
-  ∃ cols : Fin s.queries → Pivot i,
-    ((Matrix.of fun q a => Sender.suffix i code xs (column c order a) q).submatrix id cols).det ≠ 0
+abbrev Rank := Fold.FullRank c (Sender.suffix i code xs) order
 
 private theorem rank_of_spans (cols : Fin s.queries → Pivot i)
     (ok : Sampling.Spans (encode c order cols code) xs) : Rank c order code xs := by
@@ -34,7 +31,7 @@ private theorem rank_of_spans (cols : Fin s.queries → Pivot i)
   refine ⟨v,?_⟩
   funext j
   rw [← hit j]
-  simp only [mulVec,dotProduct,submatrix_apply,Matrix.of_apply,id_eq,
+  simp only [mulVec,dotProduct,positionMatrix,submatrix_apply,Matrix.of_apply,id_eq,
     encode,Sender.suffix,LinearMap.pi_apply,LinearMap.comp_apply,LinearMap.proj_apply,
     mix_apply,map_sum,map_smul,Finset.sum_apply,Pi.smul_apply,smul_eq_mul,mul_comm]
 
