@@ -81,8 +81,8 @@ that calls `frobenius::evaluate::contract`.
 
 [Prepared.lean](../../verification/Rust/Prepared.lean) starts with a
 compiled instance whose mask schedule and auxiliary addresses came from
-the translated Rust constructors. It proves that a successful
-`Key::new_checked` requires an empty setup, builds the outer key from
+the translated Rust constructors. It proves that
+`Key::new` builds the outer key from
 that schedule and copies the circuit, layout and domain unchanged.
 [FreeSlots.lean](../../verification/Rust/FreeSlots.lean) and
 [Extras.lean](../../verification/Rust/Extras.lean) prove address bounds for

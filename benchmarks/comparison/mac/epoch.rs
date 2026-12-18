@@ -16,7 +16,7 @@ fn run(preparing: Instant, workers: usize) {
         let public = parse_public_words(include_bytes!("../fixtures/recovery/public.bin")).unwrap();
         let private = include_bytes!("../fixtures/recovery/private.bin");
         let compiled = RecoveryCircuit::compile(kernel).unwrap();
-        let key = RecoveryKey::new(&compiled, &[]).unwrap();
+        let key = RecoveryKey::new(&compiled);
         measure(
             preparing,
             || key.prove_with_timings(&public, private).unwrap().0,

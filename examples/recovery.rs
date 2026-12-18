@@ -3,7 +3,7 @@ use epoch_joinsplit::{
     composition::{
         MAGIC, RecoveryCircuit, RecoveryKey, build_qos_pool, elevate_current_thread_qos,
     },
-    outer::{PROTOCOL_DOMAIN, SETUP_BYTES, STAGES},
+    outer::{PROTOCOL_DOMAIN, STAGES},
     r1cs::KernelCircuit,
     recovery::parse_public_words,
 };
@@ -71,10 +71,10 @@ fn run(launch: Instant, runs: usize) -> Result<(), String> {
     let private = include_bytes!("../fixtures/recovery/private.bin");
     let start = Instant::now();
     let compiled = RecoveryCircuit::compile(kernel)?;
-    let key = RecoveryKey::new(&compiled, &[])?;
+    let key = RecoveryKey::new(&compiled);
     let prep_ms = launch.elapsed().as_secs_f64() * 1000.;
     println!(
-        "setup_ms={:.3} shared_word_bytes={} public_setup_bytes={SETUP_BYTES}",
+        "setup_ms={:.3} shared_word_bytes={} public_setup_bytes=0",
         start.elapsed().as_secs_f64() * 1000.,
         epoch_joinsplit::outer::WORD_LEN * 16
     );

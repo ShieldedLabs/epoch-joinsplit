@@ -1,7 +1,5 @@
 use epoch_joinsplit::{
-    composition::{
-        MAGIC, MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, build_qos_pool, generate_setup,
-    },
+    composition::{MAGIC, MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, build_qos_pool},
     outer::{PROTOCOL_DOMAIN, STAGES},
     r1cs::circuit::KernelCircuit,
     recovery as proof,
@@ -52,9 +50,8 @@ fn measure(
     let kernel = KernelCircuit::load_recovery(assets.join(file))?;
     let load_ms = start.elapsed().as_secs_f64() * 1000.;
     let setup = Instant::now();
-    let setup_bytes = generate_setup()?;
     let kernel = RecoveryCircuit::compile(kernel)?;
-    let key = RecoveryKey::new(&kernel, &setup_bytes)?;
+    let key = RecoveryKey::new(&kernel);
     let blowups = STAGES.map(|s| s.n() / s.k);
     let setup_ms = setup.elapsed().as_secs_f64() * 1000.;
     let setup_peak = benchmark_peak();
@@ -99,7 +96,7 @@ fn measure(
     }
     let report = json!({
         "wire":std::str::from_utf8(MAGIC).unwrap(), "protocol":PROTOCOL_DOMAIN,
-        "setup":if setup_bytes.is_empty() { "none" } else { "fresh_per_launch" },
+        "setup":"none",
         "case":case,"kernel":file,"digest":kernel.kernel_digest().iter().map(|b|format!("{b:02x}")).collect::<String>(),
         "blowups":blowups,"workers":workers,"verify_workers":workers,
         "prep_ms":prep_ms,"load_ms":load_ms,"setup_ms":setup_ms,"load_to_first_proof_ms":first_proof_ms,

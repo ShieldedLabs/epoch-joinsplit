@@ -92,7 +92,6 @@ pub const STAGES: [Stage; 3] = [
     },
 ];
 
-pub const SETUP_BYTES: usize = 0;
 pub(crate) const MASK_BITS: u32 = 8;
 pub(crate) const LINK_BITS: u32 = 13;
 
@@ -137,12 +136,11 @@ fn metadata_header() -> [u8; METADATA_BYTES] {
     out
 }
 
-pub(crate) fn setup_digest() -> [u8; 32] {
-    let setup: &[u8; SETUP_BYTES] = &[];
+pub(crate) fn parameter_digest() -> [u8; 32] {
     let digest = crate::compression::derive_key_concat(
         "epoch-joinsplit/RSM3/rs/v1",
         &metadata_header(),
-        setup,
+        &[],
     );
     let counts = MaskSchedule::COUNTS.map(|n| (n as u32).to_le_bytes());
     crate::compression::derive_key_concat(PROTOCOL_DOMAIN, &digest, counts.as_flattened())
