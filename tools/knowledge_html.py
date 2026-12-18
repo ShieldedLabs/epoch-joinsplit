@@ -109,6 +109,15 @@ GUARDED_ROUTES = {
 }
 
 
+SYSTEM_ROUTES = {
+    "Contract": ["Review.System", "System.Secure", "System.failure", "System.real"],
+    "Extraction": ["Knowledge", "KnowledgeSound", "Cost", "unpack", "Opens"],
+    "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
+    "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
+    "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
+}
+
+
 RECOVERY_ROUTES = {
     "Extraction": ROUTES["Claim"],
     "Acceptance": ["Rank.Guarantees", "Rank.failure", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
@@ -230,8 +239,8 @@ def render(reader, roots, paths):
     if set(links) != set(chapters[::2]) - {"Audit boundary"} or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
         raise ValueError("Incomplete reader")
     title = escape(source.splitlines()[0].removeprefix("# "))
-    other = "knowledge" if reader == "outer" else "outer"
-    body[0] = body[0].replace(f'href="{other}.md"', f'href="{other}.html"')
+    for other in ("knowledge", "outer", "system", "guarded", "recovery"):
+        body[0] = body[0].replace(f'href="{other}.md"', f'href="{other}.html"')
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>{CSS}</style>
@@ -244,4 +253,5 @@ if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
     render("guarded", GUARDED, GUARDED_ROUTES)
+    render("system", ["recovery-system"], SYSTEM_ROUTES)
     render("recovery", ["recovery-session"], RECOVERY_ROUTES)

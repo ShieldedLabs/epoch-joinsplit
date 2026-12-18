@@ -69,9 +69,18 @@ Both experiments retain cached compression and use the witness.
 [Simulating both searches](verification/Review/RecoveryHybrid.lean)
 while keeping the real outer word costs at most twice that bound in total.
 
-The [guarded Recovery contract](verification/Review/RankSession.lean)
-covers the full attempt on the shared typed oracle. It samples all inner
-and bridge challenges and withholds proofs that fail the public rank
+The [checked system](review/System.md) gives all three guarantees for one
+sender and verifier. The binary equations on the returned key are equivalent
+to packed satisfaction. The honest input condition checks those equations
+after clearing omitted pairs. A covering placement preserves every satisfying
+assignment. [Lean also proves](verification/Review/System.lean) that the
+returned verifier equals the high-level algorithm on the returned key.
+The [simulator](verification/Review/Sampler.lean) draws a finite outcome
+before the observer resumes. Its running time is unbounded by the theorem.
+
+The [guarded Recovery algorithms](verification/Review/RankSession.lean)
+cover the full attempt on the shared typed oracle. The sender samples all
+inner and bridge challenges and withholds proofs that fail the public rank
 check. With a covering placement and satisfying witness, a fresh attempt
 fails to release an accepting proof with probability at most 9.216%.
 For simulation the observer can use prior answers to choose the statement,

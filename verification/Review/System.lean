@@ -164,8 +164,14 @@ theorem recovery_secure (cert : Certified C) :
   exact Rank.adaptiveInputs parent cert start place input (fun a => Boundary.words cert.dimensions (wit a))
     observe (fun a => (retained_iff _ _ _ cert).mp (valid a)) q budget cap
 
-def loadSystem : IO {sys : System // sys.Secure} := do
+/-- The algorithm audit adds just the equality with the high-level verifier. -/
+def loadVerifier : IO {sys : System // sys.Secure ∧ sys.verify = verify sys.key} := do
   let ⟨_, cert⟩ ← checkedDimensions
-  return ⟨recovery cert.dimensions,recovery_secure cert⟩
+  return ⟨recovery cert.dimensions,recovery_secure cert,rfl⟩
+
+/-- Keep the same checked pair and all its security guarantees. -/
+def loadSystem : IO {sys : System // sys.Secure} := do
+  let s ← loadVerifier
+  return ⟨s.val,s.property.1⟩
 
 end Review

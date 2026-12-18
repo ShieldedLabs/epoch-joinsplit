@@ -182,7 +182,22 @@ def excerpt(module, numbers, types, reader=None):
 def sections(reader, roots):
     types = context(reader, roots)
     order_by_chapter = CHAPTERS
-    if reader in {"outer", "guarded", "recovery"}:
+    if reader == "system":
+        def combine(*names):
+            return " ".join(CHAPTERS[name] for name in names)
+
+        order_by_chapter = {
+            "System": "Review.System Review.Sampler Review.RecoveryHybrid",
+            "Knowledge": combine("Knowledge", "Computation", "Interface"),
+            "Oracle": combine("Probability", "Requests"),
+            "Messages": combine("Verifier", "Trials", "Bridge", "Folds", "Encoding", "Merkle"),
+            "Placement": combine("Placement", "Circuit", "Sender", "Privacy", "Weights"),
+            "Types": combine("Schedule", "Tables", "Drift", "Field"),
+            "Transfer": CHAPTERS["Transfer"],
+            "Hashes": CHAPTERS["Hashes"],
+            "Parameters": "",
+        }
+    elif reader in {"outer", "guarded", "recovery"}:
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
                                 Freshness="Review.Observer Review.Fresh",
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
@@ -276,6 +291,13 @@ def appendices(shared):
     return "".join(rows)
 
 
+def reader_links(text):
+    for title in ("Knowledge", "Outer", "Guarded", "Recovery", "System"):
+        for prefix in ("", "../review/"):
+            text = text.replace(f"]({prefix}{title}.md)", f"]({title.lower()}.md)")
+    return text.replace("`target/system-verifier.md`", "[`system-verifier.md`](system-verifier.md)")
+
+
 def write_reader(reader, roots, summary):
     """Expand the theorem statements and count their union once."""
     blocks, sizes = sections(reader, roots)
@@ -294,8 +316,7 @@ def write_reader(reader, roots, summary):
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
-    intro = intro.replace("](Knowledge.md)", "](knowledge.md)").replace("](../review/Guarded.md)", "](guarded.md)")
-    intro = intro.replace("](../review/Recovery.md)", "](recovery.md)")
+    intro = reader_links(intro)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
     (TARGET / f"{reader}.md").write_text(intro + chapters)
     return size
@@ -303,8 +324,7 @@ def write_reader(reader, roots, summary):
 
 def render():
     blocks, sizes = sections("knowledge", ["security"])
-    guide = (ROOT / "review/Knowledge.md").read_text().replace("](Outer.md)", "](outer.md)")
-    guide = guide.replace("](../review/Recovery.md)", "](recovery.md)")
+    guide = reader_links((ROOT / "review/Knowledge.md").read_text())
     knowledge = spans("review")
     extraction = spans("outer-knowledge")
     privacy = spans("outer-privacy")
@@ -334,6 +354,13 @@ def render():
     added = count(spans("outer-guarded") - spans("security"))
     if guarded > 2414 or added > 263:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
+    system = write_reader("system", ["recovery-system"], "")
+    contract = spans("recovery-system")
+    if system > 897 or not contract <= spans("system-verifier"):
+        raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 381,
+                        contract, ["[Security statement](system.md)"],
+                        first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")
     shared_session = spans("recovery-session")
     if session > 2912:
@@ -360,7 +387,10 @@ def render():
 | **Both Recovery guarantees including the specification** | **{full:,}** |
 | [Guarded simulation and both extraction claims](guarded.md), including the specification | {guarded:,} |
 | Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
-| **[Extraction, guarded acceptance and simulation in `loadSession`](recovery.md)** | **{session:,}** |
+| **[Extraction, equations, acceptance and simulation in `loadSystem`](system.md)** | **{system:,}** |
+| Additional lines for [equality with the high-level verifier](system-verifier.md) | {verifier:,} |
+| [Concrete sender, verifier and simulation in `loadSession`](recovery.md) | {session:,} |
+| Net reduction from `loadSession` to `loadSystem` | {session - system:,} |
 | Additional lines for [the unguarded sender and fixed-entry simulation](recovery-attempt.md) | {extra_attempt:,} |
 | Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadSession` | {adaptive:,} |
 | Unguarded extraction and acceptance in `loadRecovery`, including the specification | {complete:,} |

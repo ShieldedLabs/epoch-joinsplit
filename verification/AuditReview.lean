@@ -7,6 +7,10 @@ set_option maxHeartbeats 0
 
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
+noncomputable example : IO {sys : Review.System // sys.Secure} := Review.loadSystem
+noncomputable example : IO {sys : Review.System // sys.Secure ∧
+    sys.verify = Review.verify sys.key} := Review.loadVerifier
+
 noncomputable example : IO {i : Review.Instance //
     (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
     Ironwood.Boundary.Private i.dims i.width} := Review.load
@@ -15,7 +19,7 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadSystem, ``Review.recovery_secure, ``Review.recovery_failure,
+run_cmd auditAxioms [``Review.loadSystem, ``Review.loadVerifier, ``Review.recovery_secure, ``Review.recovery_failure,
   ``Review.recovery_real, ``Review.recovery_packed, ``Review.satisfies_iff, ``Review.retained_iff,
   ``Review.Prefix.Rank.simulate_eq, ``Review.Prefix.Rank.Sampled.publication,
   ``Review.Prefix.Rank.Sampler.total, ``Review.loadSession, ``Review.Prefix.Rank.guarantees,
@@ -99,8 +103,8 @@ run_cmd auditAxioms [``Review.loadSystem, ``Review.recovery_secure, ``Review.rec
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := [``Review.loadSystem, ``Review.loadSession, ``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
-    ``Review.loadGuarded].contains root
+  let loader := [``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession, ``Review.loadAttempt,
+    ``Review.loadRecovery, ``Review.loadWithOuter, ``Review.loadGuarded].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
@@ -158,6 +162,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 run_cmd do
   traceReview "review" ``Review.Secure
   traceReview "recovery-system" ``Review.loadSystem
+  traceReview "system-verifier" ``Review.loadVerifier
   traceReview "recovery-session" ``Review.loadSession
   traceReview "recovery-complete" ``Review.loadRecovery
   traceReview "recovery-attempt" ``Review.loadAttempt

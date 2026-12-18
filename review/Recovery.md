@@ -1,8 +1,10 @@
-# Recovery on one typed oracle
+# Recovery algorithms on one typed oracle
 
 <!-- recovery-session -->
 
-Start at [loadSession](../verification/Review/Load.lean). A successful
+For the security statement alone, start with [loadSystem](../review/System.md).
+This reader follows [loadSession](../verification/Review/Load.lean) through
+the sender, verifier and simulation algorithms. A successful
 certificate check supplies one circuit for extraction, honest acceptance
 and simulation. The verifier, sender and observer share a typed random
 oracle. A repeated query reuses its answer, including for raw commitment

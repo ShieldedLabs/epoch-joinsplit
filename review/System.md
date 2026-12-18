@@ -1,0 +1,55 @@
+# Recovery security on one typed oracle
+
+<!-- recovery-system -->
+
+Start with [System.Secure](../verification/Review/System.lean). A successful
+check returns the binary matrices, a sender and a verifier. Read the four
+clauses in order. The same verifier appears in extraction and acceptance.
+
+1. **Extraction.** For each layout, one extractor works for every adaptive
+   prover. Follow `Knowledge` to `KnowledgeSound`. The probability of
+   acceptance without recovering a transfer that opens the submitted
+   200 bytes is at most **q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶**. Count prover
+   and verifier calls together. The extractor receives the statement,
+   verifier exits and compression history. Its circuit costs at most 2⁵⁴
+   abstract units, excluding verification and initial log indexing.
+2. **Transfer.** Read `Key.Satisfies` and `Security.Opens`. The public
+   prefix is a 64-bit one followed by the statement. Every assignment
+   satisfying the binary gate and copy equations gives an opening under
+   the original transfer specification. The converse still needs a proof
+   that every valid opening yields a satisfying assignment.
+3. **Acceptance.** The placement clears unallocated witness pairs.
+   If the remaining bits satisfy the equations, one fresh attempt fails
+   with probability at most **9.216%**. `System.failure` counts both
+   refusal and verifier rejection on the sender's oracle history.
+4. **Zero knowledge.** The observer can query first and use its state to
+   choose the placement, statement and witness. Every state must select
+   valid inputs. It keeps that state, learns the identifier and sees a proof
+   or refusal. With at most 2⁶³ calls across both phases, its probability
+   of returning true changes by at most **3561 / 2¹²⁸**.
+
+The simulator is chosen before the observer. It receives the placement,
+statement, prior oracle history and identifier. Read `Sampler.draw` and
+`Sampler.run` to see when the observer resumes. A finite draw returns
+either a proof with a table preserving every prior answer or a refusal
+with the original table. The existence proof gives no runtime bound.
+
+**Where to stop**
+
+The definitions below cover the security statement. The native certificate
+checker and file reads remain trusted. The oracle has separate structured
+and compression domains. The result concerns the high-level typed protocol.
+
+To check the algorithm identity, open `target/system-verifier.md`.
+`loadVerifier` also proves that the returned verifier equals
+[verify](../verification/Review/Verifier.lean) on the returned key.
+`loadSystem` keeps the same result and drops that equality proof.
+
+For the concrete sender and simulator see the [algorithm review](../review/Recovery.md).
+In [System.lean](../verification/Review/System.lean), `satisfies_iff` proves
+equivalence to the packed circuit and `recovery_packed` recovers the same
+sender for covering placements. `recovery_failure` and `recovery_real`
+connect the two experiments. [simulate_eq](../verification/Review/Publication.lean)
+identifies the simulator's score for every continuation.
+
+<!-- Contents -->

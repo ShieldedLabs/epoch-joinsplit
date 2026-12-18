@@ -11,8 +11,9 @@ p − ε. Here q bounds the combined number of prover and verifier queries,
 and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
-**Full Recovery**  Start at `Review.loadSession` in the
-[Recovery reader](../review/Recovery.md) and `target/recovery.md`.
+**Full Recovery**  Start with [the security statement](../review/System.md)
+in `target/system.md`. The verifier equality adds `target/system-verifier.md`.
+For the [concrete algorithms](../review/Recovery.md), see `target/recovery.md`.
 With a satisfying witness and covering placement, the public rank
 guard gives honest failure at most 9.216% on a fresh attempt.
 The simulation bound is 3561 / 2¹²⁸ for up to 2⁶³ adaptive calls.
