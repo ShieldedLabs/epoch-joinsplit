@@ -41,5 +41,8 @@ run_cmd auditAxioms [
   ``Batch.place,
   ``FixedLookup.Caller.correct,
   ``FixedLookup.Caller.place,
+  ``Blinding.ready,
+  ``Blinding.Batch.install,
+  ``Blinding.Batch.copies,
   ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]

@@ -77,7 +77,7 @@ theorem place {W} (checked : a.Checked u) (placed : u.Placed W) (ok : a.Correct 
 open RecoveryJoinSplit (scalarModulus)
 open RecoveryJoinSplit.Orchard (parameters)
 
-private theorem ofBits {w : Nat → Bool} {pin : Nat} {p : Point}
+theorem ofBits {w : Nat → Bool} {pin : Nat} {p : Point}
     (bits : ∀ k : Fin 510, w (pin+k.val) = pointBit p k.val) : PointAt w pin p := by
   intro k
   simpa only [pointBit,Fin.ofNat_val_eq_self] using bits k

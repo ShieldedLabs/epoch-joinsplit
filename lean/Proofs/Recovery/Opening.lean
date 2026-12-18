@@ -45,6 +45,7 @@ structure OpeningConstruction (C : ChipCircuit) (g : RootGroups) (slots : Copies
   plan : OpeningPlan C g
   wiring : ∀ q, b.Checked g.keys plan.note.group q
   returns : ∀ i, (plan.fixedCaller i).Checked (plan.children.fixed.scalars.use i)
+  blind : plan.children.blind.Checked g plan.note.group plan.cm
   extra : Tuned.extra C g plan.keyDef slots 1024
   start : ∀ {s t}, transferRules Orchard.parameters s t → ∃ W, plan.Installed slots s t W
   build : ∀ {s t old} (valid : transferRules Orchard.parameters s t), plan.Installed slots s t old →

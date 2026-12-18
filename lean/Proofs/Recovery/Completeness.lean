@@ -109,7 +109,8 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
       Tuned.Root c.root.groups c.root.root.copies 1024 s t W ∧
       p.Installed c.root.root.copies s t W ∧
       Path.Wired c.root.groups.path p.hash p.ports p.constants W ∧
-      p.Hashes c.hashes s t W ∧ p.FixedReturns W ∧ p.children.Installed valid.1 W := by
+      p.Hashes c.hashes s t W ∧ p.FixedReturns W ∧
+      p.children.blind.Copies c.root.groups p.note.group p.cm W ∧ p.children.Installed valid.1 W := by
   obtain ⟨a⟩ := c.opening
   obtain ⟨old,prior⟩ := a.start valid.1
   choose v filled using transferHashesComplete c valid prior
@@ -123,10 +124,12 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
     apply FixedLookup.Caller.place _ _ (a.returns i) (children.fixed.scalars i)
     exact FixedLookup.Caller.correct (notes := a.plan.note.group) installed.1.keyFrame.fields
       installed.1.notes.args installed.2.1 installed.2.2.1 i
+  have blind := a.plan.children.blind.copies _ _ _ a.blind children.additions
+    (Blinding.ready installed.1.keyFrame.fields installed.1.notes.args installed.2.1)
   have root := Tuned.rootOfOpening a.extra installed
   have frames := installed.1.rest
   exact ⟨W,a.plan,frames.publicBytes,root.decoded,root,installed,
     a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
-    ⟨⟨v,pins,fun q => filled q W installed⟩,gates,copies⟩,returns,children⟩
+    ⟨⟨v,pins,fun q => filled q W installed⟩,gates,copies⟩,returns,blind,children⟩
 
 end Ironwood.Recovery

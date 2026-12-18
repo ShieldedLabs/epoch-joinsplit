@@ -23,8 +23,9 @@ the fixed-base, variable-base and private point batches on that assignment.
 For the five Sinsemilla chains, Lean proves the local gates of all 2,415
 frame invocations and the physical copy equations for their inputs,
 internal connections and results. Lean also proves the 510 return bits for
-each of the nine fixed-base multiplications. The eight final blinding
-additions and full coverage of the circuit's copy lanes remain open.
+each of the nine fixed-base multiplications and places all eight final
+blinding additions with their arithmetic children and caller connections.
+The separate cached squares and full coverage of the copy lanes remain open.
 Constructing a single satisfying packed witness for every valid opening
 remains open. The loader, serializer, allocator and witness generator are
 outside the circuit theorem.

@@ -135,7 +135,10 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
         then some (PLift.up h) else none)
       | throw (IO.userError "incorrect fixed-base caller, scalar or result connections")
     IO.println "Checked the 510 return bits of each of the nine fixed-base products."
-    return ⟨⟨⟨plan,wiring,returns.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+    let some blind := (if h : children.blind.Checked g note.group cm then some (PLift.up h) else none)
+      | throw (IO.userError "incorrect final blinding addition operands or result connections")
+    IO.println "Checked all eight final additions and their caller connections."
+    return ⟨⟨⟨plan,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
@@ -529,8 +532,10 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let fixed : FixedBases C ports := ⟨params,paramCert,fixedBatch,windowChildren,fixedWindows,windowFields,products⟩
   let some recipient := (if h : glv.checkRecipient g ports then some (PLift.up h) else none)
     | throw (IO.userError "incorrect GLV input or diversified public key return")
+  let some finalAdds := Blinding.load? sums.net g noteMember.group cm blindingUses
+    | throw (IO.userError "missing or overlapping final blinding additions")
   let children : ChildPlan topMembers ports :=
-    ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,recipient.down,nullifiers⟩
+    ⟨fixed,points,glv,⟨sums,loops,factors⟩,finalAdds,args.down,recipient.down,nullifiers⟩
   let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch wiring.down
   IO.println "Certified the transaction, key, note, balance, path, expansion, curve, Sinsemilla and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩
