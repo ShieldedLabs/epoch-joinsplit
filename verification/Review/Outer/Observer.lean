@@ -14,7 +14,7 @@ set_option maxHeartbeats 900000
 
 variable {A M : Type}
 
-private theorem distance (p : Algo Online.Oracle A) (h : Online.Log)
+theorem independentDistance (p : Algo Online.Oracle A) (h : Online.Log)
     (f g b : Online.Log → A → ℝ) (step : ∀ l y, |f l y - g l y| ≤ b l y) :
     |independent p h f - independent p h g| ≤ independent p h b := by
   induction p generalizing h with
@@ -78,7 +78,7 @@ theorem observerAt (w : Composition.Word) (claim : Stamp → EntryPin → Bounda
   refine (average _ _ (fun _ => 255 / 2^128) ?_).trans (Fintype.expect_const _).le
   intro d
   refine le_trans ?_ (independentRefusal w claim x h d)
-  apply distance
+  apply independentDistance
   rintro l (_|z)
   · simpa only [refused,Option.elim_none,sub_zero,abs_of_nonneg (bounded d l none).1] using
       (bounded d l none).2

@@ -95,6 +95,14 @@ private theorem sendLoss (tree : FirstTree) (a : Stamp) (h : Online.Log) :
   exact fun r _ l => finishLoss L I w test avg pos tree a _ m r l valid
 
 include avg pos in
+theorem attemptLoss (x : Security.Public) (d : Digest) (h : Online.Log) :
+    independent (attempt L I w make x d).run h (penalty test) ≤
+      risk make (fun _ => 0) + 435 * unitLoss + extra := by
+  rw [Honest.observed]
+  simp only [attempt,Honest.firstTree,OuterProof.commit,chain]
+  exact rawLoss _ _ _ fun _ _ => sendLoss L I w make test avg pos _ _ _
+
+include avg pos in
 theorem totalLoss (unique : Sender.unique (fun _ => True) make.run)
     (x : Security.Public) (h : Online.Log) :
     (𝔼 d, (attempt L I w make x d).run.expect h (penalty test)) ≤
@@ -109,9 +117,7 @@ theorem totalLoss (unique : Sender.unique (fun _ => True) make.run)
   refine (sub_le_iff_le_add'.mp (abs_le.mp diff).2).trans (add_le_add_left ?_ _)
   apply expect_le univ_nonempty
   intro d _
-  rw [Honest.observed]
-  simp only [attempt,Honest.firstTree,OuterProof.commit,chain]
-  exact rawLoss _ _ _ fun _ _ => sendLoss L I w make test avg pos _ _ _
+  exact attemptLoss L I w make test avg pos x d h
 
 open Privacy.RS.Concrete (scatter)
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C)
