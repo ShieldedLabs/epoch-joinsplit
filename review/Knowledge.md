@@ -1,22 +1,25 @@
-# Recovery JoinSplit knowledge soundness
+# Recovery JoinSplit security review
 
-**Model**  The prover and verifier share a typed random oracle. A fresh key draws
+**Knowledge model**  The prover and verifier share a typed random oracle. A fresh key draws
 uniformly from its answer type. A repeated key reuses the answer. The 200 public
 bytes are part of the transcript keys. Merkle compression has its own domain.
 
-**Claim**  Fix the checked Recovery key and any layout. One extractor works for
+**Extraction**  Fix the checked Recovery key and any layout. One extractor works for
 every adaptive prover. If acceptance has probability p, then acceptance **and**
 recovery of a valid transfer for the submitted bytes has probability at least
 p − ε. Here q bounds the combined number of prover and verifier queries,
 and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
-**Scope**  This is a mathematical verifier. Rust parsing, the production
-Fiat–Shamir transcript, honest acceptance and privacy require separate results.
-A poor layout can prevent acceptance. The theorem does not assume that the
-layout works for honest proofs.
+**Privacy**  For a checked covering placement and satisfying assignment,
+one attempt with ideal challenges and an indexed leaf oracle has a public
+simulator. Its distinguishing advantage includes refusal and is less than
+2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
+from the shared typed oracle above. Fiat–Shamir privacy and honest acceptance
+remain open. Neither result requires reasoning about Rust.
 
-Run `./check review` after `./check prepare` to build the expanded reader in `target/knowledge.md`.
+Run `./check security` to build the expanded reader in `target/knowledge.md`.
+Run `./check review` after preparation to check the artifacts too.
 With Python packages `markdown-it-py` and `Pygments` (Lean 4 support)
 installed, the same command also builds `target/knowledge.html`.
 Start with `KnowledgeSound` and its instance `Knowledge`. Then read
@@ -26,23 +29,35 @@ link selected calls to their definitions. Expand **Lean signatures** for
 implicit parameters and the full type of each definition. The **Show comments**
 control switches between annotated and compact views.
 
-On a first review, follow the first eight chapters through Encoding. Check
+For extraction, follow Knowledge through Encoding. Check
 which requests share an answer and which equations must pass. Continue
 through Interface to see the concrete parameters, Merkle checks, shared
 definitions and bit conversions. In Computation, check what the extractor
 can see and how much each operation costs. Revisit shared definitions
-whenever they change.
+whenever they change. For privacy, start with Privacy and Messages.
+The two outer counts trace [extraction](../verification/Ironwood/Online/Knowledge.lean)
+and [simulation](../verification/Privacy/Query.lean) independently. Their
+statements include different internals from the combined Recovery reader.
+The counts overlap and should not be added together.
 
 <!-- Contents -->
 
-## Knowledge
+## Guarantees
 
 The [loader](../verification/Review/Load.lean) has type
-`IO { k : Review.Key // Review.Secure k }`. Its native input check constructs
+`IO { i : Review.Instance // Review.Guarantees i }`. Its native input check constructs
 the circuit, checks its certificate and dimensions, and compares the kernel
 with `circuits/recovery.iwk`. Lean proves the result for the returned
 matrices. The IO check can fail and its file reads and native execution are
 trusted. The hash printed by the command identifies the file you checked.
+
+The same circuit determines the verifier key and the sender's binary
+equations. The certificate is used in the proof of `bundle`. It is independent
+of the statement and does not have to be supplied by the reader.
+
+<!-- Guarantees -->
+
+## Knowledge
 
 The adversary is any terminating query tree returning bytes and a proof.
 Fixing its private coins gives such a tree. The verifier continues on the
@@ -169,6 +184,68 @@ with weight one and mixes in the anchored values, fresh evaluations
 and authenticated symbols.
 
 <!-- Encoding -->
+
+## Privacy
+
+Compare `PublicTape.real` and `PublicTape.simulate`. Only the first receives
+the witness. The simulator samples the public inner messages uniformly,
+solves the resulting public claim and uses fresh masks. Both sides perform
+the same public release test. The observer sees the field draws and may
+make further leaf queries. The bound applies before conditioning on release.
+
+<!-- Privacy -->
+
+## Messages
+
+Read `Plan.view` to see every disclosed field. It includes the entire
+terminal column and all opened symbols, even those the verifier reconstructs.
+Positions, folds and mixing weights may be fixed. The out-of-domain points,
+mask weights and multiplier are independent uniform draws.
+
+<!-- Messages -->
+
+## Release
+
+Follow `Sender.Pass` to the two position checks and the nondegeneracy
+conditions. A failed check withholds the proof. The bound includes the
+possibility of an undetected exceptional field draw.
+
+<!-- Release -->
+
+## Trees
+
+Compare `Tree.commit` and `Tree.simulate`. The simulator queries opened leaves
+and samples the other digests. Both use the same public parent function.
+
+<!-- Trees -->
+
+## Placement
+
+A checked placement separates the live witness pairs, pads, helpers and
+masks. Coverage rules out omitting any pair the circuit reads.
+
+<!-- Placement -->
+
+## Sender
+
+The inner sender masks each field message. The bridge mixes its terminal
+equation with the helper and response equations before the outer folds.
+
+<!-- Sender -->
+
+## Circuit
+
+The key and sender refer to the same binary constraints. The public
+input is the leading one and the 200 bytes in little-endian order.
+
+<!-- Circuit -->
+
+## Codes
+
+These are the encoders used to construct the privacy view. Compare the
+evaluation points and lane order with Encoding.
+
+<!-- Codes -->
 
 ## Schedule
 
@@ -301,8 +378,9 @@ are allowed as axioms.
 The [reader generator](../tools/knowledge.py) assigns declarations to
 chapters. It fails on unclassified modules, missing source ranges outside
 known generated helpers, or counts reaching 500 through Encoding or
-900 across the entire reader excluding only Transfer, Hashes and the
-separately checked parameter arrays.
+900 outside the specification for knowledge alone. It also checks the
+two outer results together and the combined Recovery interface. Only
+the Orchard parameter arrays are counted separately in the latter.
 
 Counts cover distinct nonblank source lines in reachable declarations,
 excluding comment-only lines. Indented line comments inside the Lean

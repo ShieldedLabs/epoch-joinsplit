@@ -48,10 +48,10 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
-For a human review, run `./check review` after preparation and open
+For a mathematical review, run `./check security` and open
 `target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
 `target/knowledge.html` lets you follow verifier calls, toggle the source
-comments and expand Lean signatures. The [guide](review/Knowledge.md) follows the
+comments and expand Lean signatures. The [guide](review/Knowledge.md) follows both [guarantees](verification/Review/Load.lean), the
 [knowledge experiment](verification/Review/Knowledge.lean), [verifier](verification/Review/Verifier.lean)
 and [witness relation](lean/Spec/RecoveryJoinSplit.lean). For the shared compression function
 and the production correspondence, see the [single-oracle guide](docs/verification/compression.md).
@@ -75,6 +75,7 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check outer` | Audits the Reed–Solomon agreement bound and its dependencies. |
+| `./check security` | Builds the high-level extraction and privacy reader and checks dependency budgets without preparing any artifacts. |
 | `./check review` | Matches the Recovery kernel and parameters, audits the costed theorem and builds the reader. Run after preparation. |
 | `./check reference` | For maintainers, audits the reference implementation behind the knowledge theorem. |
 | `./check compression` | Audits the single-oracle byte verifier, extractor and implementation transfer theorem. |

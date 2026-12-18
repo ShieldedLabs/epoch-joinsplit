@@ -96,7 +96,7 @@ def render():
     signatures = (TARGET / "knowledge-types.md").read_text()
     types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", signatures, re.M))
     links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
-    source = re.sub(r"^\[Knowledge\]\(#knowledge\).*?$", "", source, flags=re.M)
+    source = re.sub(r"^\[Guarantees\]\(#guarantees\).*?$", "", source, flags=re.M)
     intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
     body = [md.render(intro)]
     menu = ['<a href="#start">Overview</a>']
@@ -109,7 +109,7 @@ def render():
     body.append("</dl>")
     menu.append('<a href="#route">Follow the calls</a>')
     menu.append('<label><input type="checkbox" id="comments" checked>Show comments</label>')
-    labels = {"Knowledge": "Claim and protocol", "Schedule": "Parameters and checks",
+    labels = {"Guarantees": "Claim and protocol", "Privacy": "Simulation", "Schedule": "Parameters and checks",
               "Computation": "Shared definitions", "Interface": "Witness interface",
               "Transfer": "Application specification"}
     # Tie the reading links to the elaborated declarations. Only link a
@@ -195,7 +195,7 @@ def render():
         raise ValueError("Incomplete reader")
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recovery JoinSplit knowledge soundness</title><style>{CSS}</style>
+<title>Recovery JoinSplit security review</title><style>{CSS}</style>
 <main><nav aria-label="Chapters">{''.join(menu)}</nav><article id="start">{''.join(body)}</article></main>
 <script>{SCRIPT}</script></html>"""
     (TARGET / "knowledge.html").write_text(document)

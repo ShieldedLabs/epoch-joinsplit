@@ -12,6 +12,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 # Every source module belongs to one chapter. Within a chapter, follow
 # the verifier's call order where possible. Arrays are data from Orchard.
 CHAPTERS = {
+    "Guarantees": "Review.Load Review.Proof.Verifier Review.Proof.Inner",
     "Knowledge": "Review.Knowledge Boundary.Ideal Ironwood.Online.Backward",
     "Verifier": """Review.Verifier Boundary.Reference Review.Inner Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
@@ -26,6 +27,21 @@ CHAPTERS = {
     "Folds": """Ironwood.Outer.Wire Ironwood.Outer.Disclosure Ironwood.Outer.Opening
         Ironwood.Outer.Pin Ironwood.Outer.Reconstruct""",
     "Encoding": "Boundary.Equations Ironwood.Outer.Certified Ironwood.Outer.Batch",
+    "Privacy": "Privacy.RSJoint Privacy.Query Privacy.RS Privacy.Price",
+    "Messages": "Privacy.RSView Privacy.Sender Privacy.Running Privacy.Points",
+    "Release": """Privacy.PositionRank Privacy.Positions Privacy.Folds Privacy.Interpolation
+        Privacy.Local Privacy.Crossing Privacy.Replay Privacy.Current Privacy.MaskSupport
+        Privacy.Install Privacy.Propagation""",
+    "Trees": """Privacy.Forest Privacy.Leaves Drift.Core.LeafTree Drift.Core.Spec.Merkle
+        Drift.Core.Spec.ROM""",
+    "Placement": """Boundary.Placement Proofs.Recovery.Coverage Boundary.Layout
+        Boundary.PrivacyPlacement Privacy.Placement Boundary.Witness""",
+    "Sender": """Ironwood.Privacy.Simulation.Inner Ironwood.Privacy.Simulation.Bridge
+        Ironwood.Privacy.Simulation.Plain Ironwood.Privacy.Algebra.Folded
+        Ironwood.Composition.Claim Ironwood.Composition.Form Ironwood.Inner.Completeness
+        Ironwood.Inner.Reduction Ironwood.Linear examples.BoundIdentity examples.Inner""",
+    "Circuit": "Boundary.Circuit Proofs.Recovery.Dimensions Circuit.PublicInput Model",
+    "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon library.Coding.Probes",
     "Schedule": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
         Ironwood.Outer.Profile Ironwood.Inner.Friendly Ironwood.Inner.Concrete Ironwood.Inner.Skip""",
     "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Ironwood.Commitment.Projection Ironwood.Commitment.Layout
@@ -53,8 +69,8 @@ def chapter(module, name):
 
 def source(module):
     base = module.split(".")[0]
-    project = {"Review", "Boundary", "Ironwood"}
-    if base in {"examples", "library"}:
+    project = {"Review", "Boundary", "Ironwood", "Privacy"}
+    if base in {"examples", "library", "Drift"}:
         folder = DRIFT
     else:
         folder = ROOT / ("verification" if base in project else "lean")
@@ -77,16 +93,32 @@ def declarations(path):
         yield mod, name, range(lo, hi + 1)
 
 
-def spans():
-    groups = {key: defaultdict(set) for key in CHAPTERS}
-    for mod, name, numbers in declarations(TARGET / "review-deps.txt"):
-        groups[chapter(mod, name)][mod].update(numbers)
-    return groups
+def spans(root):
+    return {(mod, i) for mod, name, lines in declarations(TARGET / f"{root}-deps.txt")
+            for i in lines}
+
+
+def modules(lines):
+    result = defaultdict(set)
+    for mod, i in lines:
+        result[mod].add(i)
+    return result
+
+
+def count(lines):
+    return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
+
+
+def groups():
+    result = {key: defaultdict(set) for key in CHAPTERS}
+    for mod, name, numbers in declarations(TARGET / "security-deps.txt"):
+        result[chapter(mod, name)][mod].update(numbers)
+    return result
 
 
 def context():
     types = defaultdict(dict)
-    for decl in json.loads((TARGET / "review-types.json").read_text()):
+    for decl in json.loads((TARGET / "security-types.json").read_text()):
         types[decl["module"]][decl["line"]] = (decl["name"].rpartition(".")[0], decl["signature"])
     result = ["# Lean signatures", "Use these to resolve section variables and implicit arguments."]
     for mod, entries in sorted(types.items()):
@@ -160,27 +192,28 @@ def render(groups):
             pieces.append(block)
         sizes[key] = size
         sections[key] = "\n\n".join(pieces)
-    core = sum(sizes[k] for k in ("Knowledge", "Verifier", "Requests", "Trials",
-                                  "Bridge", "Weights", "Folds", "Encoding"))
+    knowledge = spans("review")
+    extraction = spans("outer-knowledge")
+    privacy = spans("outer-privacy")
+    outer = count(extraction | privacy)
     full = sum(sizes.values()) - sizes["Parameters"]
+    core = count({(m, i) for m, i in knowledge if m.split(".")[0] != "Spec" and
+                  chapter(m, "") in {"Knowledge", "Verifier", "Requests", "Trials",
+                                     "Bridge", "Weights", "Folds", "Encoding"}})
     spec = sizes["Transfer"] + sizes["Hashes"]
-    review = full - spec
-    protocol = core + sizes["Schedule"] + sizes["Merkle"]
-    shared = review - protocol - sizes["Interface"]
-    print(f"Non-application review {review} including shared machinery and witness interface. "
-          f"With application {full}, plus {sizes['Parameters']} lines of Orchard data.")
-    counts = f"""| What to read | Definition lines |
+    review = count(knowledge) - sizes["Parameters"] - spec
+    counts = f"""| Reading scope | Definition lines |
 | --- | ---: |
-| Claim, verifier, requests and equations through Encoding | {core} |
-| Stage schedule and Merkle checks | {protocol - core} |
-| Shared cost, probability, tables, Drift reductions and field definitions | {shared} |
-| Statement and witness interface | {sizes['Interface']} |
-| **Total outside the application specification** | **{review}** |
-| Additional transfer rules and application hashes | {spec} |
-| **Total with the specification** | **{full:,}** |
-| Orchard constant arrays checked separately | {sizes['Parameters']:,} |
+| Outer extraction | {count(extraction):,} |
+| Outer privacy | {count(privacy):,} |
+| Both outer results, counting shared lines once | {outer:,} |
+| Recovery knowledge through Encoding | {core:,} |
+| Recovery knowledge outside the application specification | {review:,} |
+| **Both Recovery guarantees including the specification** | **{full:,}** |
+| Orchard arrays checked separately | {sizes['Parameters']:,} |
 
 """
+    print(counts)
     for key, size in sizes.items():
         if key == "Parameters":
             continue
@@ -193,9 +226,9 @@ def render(groups):
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if core >= 500 or review >= 900:
+    if core >= 500 or review >= 900 or outer > 1646 or full > 2610:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 
 if __name__ == "__main__":
-    render(spans())
+    render(groups())

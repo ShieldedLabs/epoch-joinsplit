@@ -6,9 +6,12 @@ set_option maxHeartbeats 0
 
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
-noncomputable example : IO {k : Review.Key // ∀ layout, Review.Knowledge (Review.verify k layout)} := Review.load
+noncomputable example : IO {i : Review.Instance //
+    (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
+    Review.Private i} := Review.load
 
-run_cmd auditAxioms [``Review.load, ``Review.check_eq, ``Review.certify,
+run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+  ``Ironwood.Online.knowledge, ``Ironwood.Privacy.RS.Query.outerPrivacy, ``Review.check_eq, ``Review.certify,
   ``Review.equation_eq, ``Review.inner_eq, ``Review.transpose_eq, ``Review.start_eq,
   ``Review.publicBits_eq, ``Review.Cost.divide,
   ``Ironwood.Composition.Question.equiv, ``Ironwood.Composition.Question.spec,
@@ -21,13 +24,11 @@ run_cmd auditAxioms [``Review.load, ``Review.check_eq, ``Review.certify,
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
 -- implicit arguments, inferred instances and reference aliases count.
-run_cmd do
-  let root := ``Review.load
+def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let mut pending := decl.type.getUsedConstantsAsSet.toList.toArray
-  if !pending.contains ``Review.Secure then
-    throwError "Loader lost the security postcondition"
+  let mut pending := if decl.isTheorem || root == ``Review.load then
+    decl.type.getUsedConstantsAsSet.toList.toArray else #[root]
   let mut seen : NameSet := {}
   let mut spans := #[]
   let mut signatures := #[]
@@ -69,11 +70,19 @@ run_cmd do
         ("uses", toJson (uses.mergeSort (· < ·)))])
     spans := spans.push s!"{mod} {a} {b} {n}"
     for d in c.getUsedConstantsAsSet do pending := pending.push d
-  IO.FS.writeFile "../target/review-types.json" (Json.arr signatures).compress
+  IO.FS.writeFile s!"../target/{file}-types.json" (Json.arr signatures).compress
   let data := String.intercalate "\n" (spans.qsort (· < ·)).toList
-  IO.FS.writeFile "../target/review-deps.txt" (data ++ "\n")
+  IO.FS.writeFile s!"../target/{file}-deps.txt" (data ++ "\n")
+
+run_cmd do
+  traceReview "review" ``Review.Secure
+  traceReview "security" ``Review.load
+  traceReview "outer-knowledge" ``Ironwood.Online.knowledge
+  traceReview "outer-privacy" ``Ironwood.Privacy.RS.Query.outerPrivacy
 
 #check Review.load
+#print Review.Guarantees
+#print Review.Private
 #print Review.Secure
 #print Review.Knowledge
 #print Review.KnowledgeSound

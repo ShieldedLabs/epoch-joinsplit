@@ -58,14 +58,12 @@ the same joint failure event has probability at most
 `N`. Extraction sees the ordered first-answer history. The theorem gives no
 time bound for that computation.
 
-The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
-**conditional on suffix correspondence**. The production frame reader,
-public absorption, first entry binding, inner transcript, algebraic replay,
-bridge and final length check are connected. Successful execution from the outer stages
-through the terminal equation must match the Lean continuation and its
-history. The [review guide](docs/verification/compression.md)
-lists the unproved call sites and representation assumptions. This does
-not prove security for the concrete BLAKE3 function or compiled machine code.
+The [Rust theorem](verification/Rust/Prepared.lean) covers successful calls
+to the translated verifier, including the outer stages and final equation.
+It assumes circuit preparation, dimensions and the [circuit pairing](verification/Rust/Application.lean).
+The [review guide](docs/verification/compression.md) lists the precise hypotheses
+and representation assumptions. Concrete BLAKE3 and compiled machine code
+remain outside this result.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
@@ -84,7 +82,7 @@ still needs to relate Rust to this sender, including the optimized
 position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
 remain outside this privacy result.
 
-For the knowledge claim, run `./check review` after preparation and follow
+For both high-level guarantees, run `./check security` and follow
 the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
 expands the internal construction for maintainers. See the
 [compression](verification/AuditCompression.lean) and [Rust](verification/AuditRust.lean)

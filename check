@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-review_knowledge() {
+review_security() {
     mkdir -p target
     (cd verification && lake env lean -DwarningAsError=true AuditReview.lean) >target/knowledge-audit.txt || {
         cat target/knowledge-audit.txt
@@ -19,8 +19,11 @@ case "${1:-}" in
         ./check parameters
         cargo test --release --locked --lib packed_matches_export -- --ignored
         shasum -a 256 circuits/recovery.bin circuits/recovery.iwk circuits/joinsplit-parameters-8.bin
+        ./check security
+        ;;
+    security)
         (cd verification && lake --wfail build Review.Load)
-        review_knowledge
+        review_security
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
             python3 tools/knowledge_html.py
             echo "Open target/knowledge.html for inline Lean signatures"
@@ -111,7 +114,7 @@ case "${1:-}" in
             lake env lean -DwarningAsError=true "$name.lean"
         done
         cd ..
-        review_knowledge
+        review_security
         ;;
     integration)
         cargo fmt --all --check
@@ -125,7 +128,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|compression|rust|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|security|review|circuit|inner|outer|reference|compression|rust|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac
