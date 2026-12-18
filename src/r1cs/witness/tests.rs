@@ -1,38 +1,80 @@
 use super::hints::{eisenstein_split, point_mul};
 use super::*;
+
+/// Execute the deployed chip on isolated inputs and read its whole output bus,
+/// including digest bits the circuit returns as XOR forms.
+fn hash_frame(name: &str, input: &[u64]) -> Vec<u8> {
+    let kernel = crate::r1cs::KernelCircuit::load_recovery("circuits/recovery.bin").unwrap();
+    let circuit = kernel.layout();
+    let idx = circuit
+        .nodes
+        .frames()
+        .position(|n| circuit.defs[n.chip_idx].name == name)
+        .unwrap();
+    let chip = &circuit.defs[circuit.nodes.frame(idx).chip_idx];
+    let mut writer = FrameWriter {
+        circuit,
+        private: &[],
+        unit: 1,
+        deferred: Deferral::new(circuit),
+    };
+    let mut frame = vec![0; chip.used_words];
+    frame[..input.len()].copy_from_slice(input);
+    writer.exec_node(idx, &mut frame, 0).unwrap();
+    let output = &chip.program.output;
+    (0..output.len() / 64)
+        .flat_map(|i| output.word(i, &frame, 0, 1).to_le_bytes())
+        .collect()
+}
+
 #[test]
-fn blake3_frames_match_compression_and_xof() {
-    let mut buf_scalar = vec![0u64; 4 * 256];
-    let mut buf_batch = vec![0u64; 4 * 256];
-    let mut rng = 0x1357_9BDF_2468_ACE0u64;
-    for k in 0..4 {
-        for j in 0..14 {
-            rng ^= rng << 13;
-            rng ^= rng >> 7;
-            rng ^= rng << 17;
-            buf_scalar[k * 256 + j] = rng;
-            buf_batch[k * 256 + j] = rng;
-        }
-        let frame = &mut buf_scalar[k * 256..][..190];
-        let input: [u32; 28] = std::array::from_fn(|i| (frame[i / 2] >> (32 * (i % 2))) as u32);
-        let expected = crate::compression::compress_xof(
-            input[..8].try_into().unwrap(),
-            input[8..24].try_into().unwrap(),
-            frame[12],
-            input[26],
-            input[27],
-        );
-        fill_blake3_compress_xof_words(frame);
-        for (i, word) in frame[182..190].iter().enumerate() {
-            assert_eq!(
-                *word,
-                u64::from(expected[2 * i]) | (u64::from(expected[2 * i + 1]) << 32)
-            );
-        }
-        frame[186..].fill(0);
-    }
-    fill_blake3_compress_4x(&mut buf_batch, [0, 256, 512, 768]);
-    assert_eq!(buf_scalar, buf_batch);
+#[ignore = "requires the packed Recovery circuit"]
+fn blake2b_frame_hashes_abc() {
+    let mut input = [0u64; 26];
+    input[..8].copy_from_slice(&[
+        0x6a09_e667_f3bc_c908,
+        0xbb67_ae85_84ca_a73b,
+        0x3c6e_f372_fe94_f82b,
+        0xa54f_f53a_5f1d_36f1,
+        0x510e_527f_ade6_82d1,
+        0x9b05_688c_2b3e_6c1f,
+        0x1f83_d9ab_fb41_bd6b,
+        0x5be0_cd19_137e_2179,
+    ]);
+    input[0] ^= 0x0101_0040;
+    input[8] = 0x636261;
+    input[24] = 3;
+    input[25] = u64::MAX;
+    let digest = hash_frame("blake2bCompress", &input);
+    assert_eq!(
+        digest
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
+        "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"
+    );
+}
+
+#[test]
+#[ignore = "requires the packed Recovery circuit"]
+fn blake3_frame_matches_compression() {
+    let input: [u64; 14] =
+        std::array::from_fn(|i| 0x1357_9BDF_2468_ACE0u64.wrapping_mul(1 + i as u64));
+    let words: [u32; 28] = std::array::from_fn(|i| (input[i / 2] >> (32 * (i % 2))) as u32);
+    let expected = crate::compression::compress_cv(
+        words[..8].try_into().unwrap(),
+        words[8..24].try_into().unwrap(),
+        input[12],
+        words[26],
+        words[27],
+    );
+    assert_eq!(
+        hash_frame("blake3Compress", &input),
+        expected
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect::<Vec<_>>()
+    );
 }
 
 /// The word paths of the operand steps against their pin-by-pin paths, on operands in

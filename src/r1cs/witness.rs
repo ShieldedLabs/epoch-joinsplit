@@ -7,16 +7,12 @@
 //! This module owns the layout and word operations. The frame interpreter is
 //! in execution.rs, batching in deferred.rs and arithmetic hints in hints.rs.
 
-mod blake3;
 mod deferred;
 mod execution;
 mod hints;
 
 use crate::F128;
 use crate::r1cs::circuit::{ArgSpan, Bus, ChipDef, CircuitLayout};
-pub use blake3::{
-    fill_blake3_compress_4x, fill_blake3_compress_words, fill_blake3_compress_xof_words,
-};
 use deferred::Deferral;
 
 /// Witness adapter for a verifier-selected relation. The algebraic prover

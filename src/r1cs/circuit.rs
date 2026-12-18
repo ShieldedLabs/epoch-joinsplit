@@ -318,10 +318,6 @@ pub enum Step {
 #[derive(Clone, Debug)]
 pub struct ChipDef {
     pub name: String,
-    pub is_blake3: bool,
-    pub is_blake3_xof: bool,
-    /// The BLAKE2 compression this frame runs, if it is one of the two.
-    pub blake2: Option<super::blake2::Blake2Chip>,
     pub used_words: usize,
     pub word_stride_log: u32,
     pub packet_log: u32,

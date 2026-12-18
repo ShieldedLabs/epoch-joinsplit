@@ -4,7 +4,7 @@
 use super::{
     FrameWriter, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
     deferred::defer_call,
-    eval_form, fill_blake3_compress_words, fill_blake3_compress_xof_words, get_pin,
+    eval_form, get_pin,
     hints::{eisenstein_split, point_mul},
     read_integer, read_limbs, set_pin, write_bus, write_chunk, write_difference, write_integer,
     write_limbs, write_products, write_sum,
@@ -22,23 +22,6 @@ impl FrameWriter<'_> {
         let node = circuit.nodes.frame(node_idx);
         let chip = &circuit.defs[node.chip_idx];
         let unit = self.unit;
-
-        if chip.is_blake3 {
-            fill_blake3_compress_words(&mut witness[w_base..w_base + 186]);
-            return Ok(());
-        }
-        if chip.name == "blake3Merkle" && chip.program.input_bits == 897 && chip.used_words == 191 {
-            super::blake3::fill_merkle(&mut witness[w_base..w_base + 191]);
-            return Ok(());
-        }
-        if chip.is_blake3_xof {
-            fill_blake3_compress_xof_words(&mut witness[w_base..w_base + 190]);
-            return Ok(());
-        }
-        if let Some(blake2) = chip.blake2 {
-            blake2.fill(&mut witness[w_base..w_base + blake2.words()], unit != 0);
-            return Ok(());
-        }
 
         let mut priv_slots: Vec<Option<&[u8]>> = vec![None; chip.program.priv_slots];
         let mut st_idx = 0usize;

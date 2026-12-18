@@ -38,11 +38,8 @@ impl ChipDef {
         [local_a, local_b, local_c]: [StoredCsr; 3],
         program: std::sync::Arc<FrameProgram>,
     ) -> Self {
-        let mut def = Self {
-            is_blake3: name == "blake3Compress",
-            is_blake3_xof: name == "blake3CompressXof",
+        Self {
             name,
-            blake2: None,
             used_words,
             word_stride_log,
             packet_log,
@@ -50,9 +47,7 @@ impl ChipDef {
             local_b,
             local_c,
             program,
-        };
-        def.blake2 = crate::r1cs::blake2::Blake2Chip::recognize(&def);
-        def
+        }
     }
 }
 

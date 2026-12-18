@@ -1,5 +1,4 @@
 //! Packed binary constraints, copy ports and witness generation for IWK1 circuits.
-pub mod blake2;
 mod bus;
 pub mod circuit;
 pub(crate) mod copy_walk;
