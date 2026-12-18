@@ -14,6 +14,7 @@ checks both and the component theorems.
 | --- | --- |
 | Which transfers open the 200 public bytes? | [Statement, transfer and rules](Spec/RecoveryJoinSplit.lean), [opening predicate](Security/Opening.lean) |
 | Do the R1CS and the specification agree for each witness? | [Definitions and bridge](../verification/Review/Circuit.lean), [proof and loader](../verification/Review/Proof/Circuit.lean) |
+| Which circuit does the bridge certify? | [Section 4](../verification/Review/Circuit.lean), [matrix construction](../verification/Review/Key.lean), [artifact check](Proofs/Recovery/Check.lean) |
 | What does the inner argument reduce to? | [Inner verifier](../verification/Review/Inner.lean), [inner theorem](../verification/Boundary/InnerSoundness.lean) |
 | How does the inner equation become the outer claim? | [Bridge](../verification/Boundary/Reference.lean), [combined equation and verifier](../verification/Review/Verifier.lean) |
 | How are the three outer stages checked? | [Folding and terminal check](../verification/Boundary/VerifyOuter.lean), [Reed–Solomon knowledge](../verification/Ironwood/Outer/ReedSolomon.lean) |

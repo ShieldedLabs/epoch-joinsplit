@@ -25,22 +25,22 @@ def matchesArtifact (path : System.FilePath) (expected : ByteArray) : IO Bool :=
 
 /-- A successful check returns the compiled layout with its certificate.
 Apply Ironwood.Recovery.sound to that certificate for any satisfying witness. -/
-def checkedRecovery : IO (Σ l : CircuitLayout, Certificate l.circuit) := do
+def checkedRecovery (path : System.FilePath) : IO (Σ l : CircuitLayout, Certificate l.circuit) := do
   let l ← JoinSplit.compiledRecovery
   let cert ← Ironwood.Recovery.certify l
-  unless ← matchesArtifact "circuits/recovery.iwk" (Export.encodeKernel l) do
+  unless ← matchesArtifact path (Export.encodeKernel l) do
     throw (IO.userError "circuit differs from checked layout")
-  IO.println "Matched circuits/recovery.iwk byte for byte."
+  IO.println s!"Matched {path} byte for byte."
   return ⟨l,cert⟩
 
-def checkedDimensions : IO (Σ l : CircuitLayout, Ironwood.Boundary.Certified l.circuit) := do
-  let ⟨l,cert⟩ ← checkedRecovery
+def checkedDimensions (path : System.FilePath) : IO (Σ l : CircuitLayout, Ironwood.Boundary.Certified l.circuit) := do
+  let ⟨l,cert⟩ ← checkedRecovery path
   let result ← IO.ofExcept (Ironwood.Boundary.certifyDimensions l.circuit cert)
   IO.println "Checked Recovery word, packet and port dimensions."
   return ⟨l,result⟩
 
 def main (args : List String) : IO Unit := do
-  let ⟨l,kernel⟩ ← checkedDimensions
+  let ⟨l,kernel⟩ ← checkedDimensions JoinSplit.recoveryPath
   match args with
   | [] => pure ()
   | ["--placement",path] =>

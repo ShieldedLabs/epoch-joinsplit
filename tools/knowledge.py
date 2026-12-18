@@ -213,7 +213,10 @@ def review_reader(reader, roots):
 For the same 200 public bytes, which private transfers can the circuit represent?
 Read the two definitions and the bridge in order. Together they contain
 **{count(seen - orchard_arrays())} lines of Lean**. The appendix holds {count(orchard_arrays()):,} lines of parameter data.
-Lean checks the proofs behind the bridge."""
+Lean checks the proofs behind the bridge. The count covers sections 1–3.
+Section 4 of `verification/Review/Circuit.lean` selects the concrete
+artifact and specializes the bridge to its matrices. Run `./check review` for the
+separate byte comparison and parameter checks."""
         notes = {
             "Binary R1CS": """**Which assignments satisfy the equations?** The first `p` bits of
 `w` must match the public bits `x`. Each list of indices selects bits to XOR.

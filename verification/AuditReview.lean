@@ -14,6 +14,21 @@ run_cmd auditAxioms [``Review.opens_iff, ``Review.loadCircuit, ``Review.circuit_
   ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 
+-- Check the executable path separately from the mathematical definitions.
+run_cmd do
+  let env ← getEnv
+  for (name, required) in [
+      (``Review.loadCircuit, [``Review.loadRecovery, ``Review.checkedCircuit]),
+      (``Review.Protocol.Recovery.loadSession, [``Review.loadRecovery, ``Review.checkedCircuit]),
+      (``Review.loadRecovery, [``checkedDimensions]),
+      (``checkedDimensions, [``checkedRecovery]),
+      (``checkedRecovery, [``Ironwood.R1CS.Circuit.JoinSplit.compiledRecovery,
+        ``Ironwood.Recovery.certify, ``matchesArtifact, ``Ironwood.R1CS.Circuit.Export.encodeKernel])] do
+    let some decl := env.find? name | throwError "Missing {name}"
+    for dependency in required do
+      unless decl.getUsedConstantsAsSet.contains dependency do
+        throwError "{name} lost {dependency}"
+
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
 -- implicit arguments, inferred instances and reference aliases count.

@@ -22,9 +22,6 @@ theorem coefficients {e : Word → F} (f : Form e) : affine e = f.claim := by
 
 variable {C : R1CS.ChipCircuit} (d : Dimensions C)
 
-def key : Key :=
-  matrices (binary d (Vector.replicate 200 0))
-
 open Inner Online Drift
 
 private theorem map_scope {A B C : Type} (c : Context) (p : Check (Reply c) A)

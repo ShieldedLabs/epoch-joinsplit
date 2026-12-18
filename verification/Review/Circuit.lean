@@ -1,10 +1,11 @@
 import Security.Opening
+import Proofs.Recovery.Check
+import Review.Key
 
 /-! # Circuit correctness
 
-Start with the equations and the transaction rules. The last two fields
-of CheckedCircuit state what the same decoder proves in both directions.
-`Review.loadCircuit` in Review/Proof/Circuit.lean constructs the checked result. -/
+Sections 1–3 state the mathematical contract. Section 4 selects the Recovery
+artifact and specializes that contract to its constraints. -/
 namespace Review
 open Ironwood.Security RecoveryJoinSplit
 
@@ -52,4 +53,32 @@ structure CheckedCircuit (key : R1CS (64 + 200 * 8)) where
   -- Every valid transfer has a witness that decodes back to that transfer.
   complete : ∀ x t, Opens x t → ∃ w, key.Satisfies (publicInput x) w ∧ decode w = t
 
+/-! ## 4. Recovery circuit
+
+The checker compiles JoinSplit.compiledRecovery, certifies its layout and
+requires its serialization to match the entire file before returning. -/
+open Ironwood.Boundary
+
+def loadRecovery := checkedDimensions "circuits/recovery.iwk"
+
+noncomputable section
+open Ironwood
+
+open Key in
+/-- A copy parity D·w = 0 becomes the rank-one equation 0 · 0 = D·w.
+Both kinds of constraint use the original witness with no extra bits. -/
+def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
+  witnessBits := Composition.N * 128
+  publicFits := by decide
+  constraints := 64 * 2^21 + 64 * 2^17
+  a := combine k.a (fun _ _ => [])
+  b := combine k.b (fun _ _ => [])
+  c := combine k.c k.copy
+
+/-- Review/Proof/Circuit.lean constructs this bridge in checkedCircuit.
+Both loadCircuit and the proof system use the certificate from loadRecovery. -/
+abbrev RecoveryBridge {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C) :=
+  CheckedCircuit (key cert.dimensions).r1cs
+
+end
 end Review

@@ -1,6 +1,6 @@
 import Proofs.Recovery.Check
-import Review.Protocol.Send
 import Review.Proof.Verifier
+import Review.Protocol.Send
 
 /-! Knowledge for Recovery with the encoders. The prover chooses
 the public bytes, first commitment and remaining messages together. Of
@@ -158,7 +158,7 @@ theorem sound : Knowledge (key kernel.dimensions) layout := by
 
 /-- Successful loading fixes the key. Extraction works for every layout. -/
 def load : IO {k : Key // ∀ layout, Knowledge k layout} := do
-  let ⟨_,kernel⟩ ← checkedDimensions
+  let ⟨_,kernel⟩ ← checkedDimensions Ironwood.R1CS.Circuit.JoinSplit.recoveryPath
   return ⟨key kernel.dimensions,sound kernel⟩
 
 end Review.Protocol.Recovery

@@ -88,7 +88,7 @@ def loadSession : IO {s : Session //
     s.HonestAcceptance ∧ s.WitnessKnowledge ∧
     (∀ layout, Knowledge (key s.dims) layout) ∧
     Complete s.dims s.width ∧ ZeroKnowledge s.dims s.width} := do
-  let ⟨layout, kernel⟩ ← checkedDimensions
+  let ⟨layout, kernel⟩ ← loadRecovery
   let some ⟨p, covered⟩ := Placement.fit? layout.circuit
     | throw (IO.userError "no checked covering placement for the Recovery circuit")
   let s : Session := {

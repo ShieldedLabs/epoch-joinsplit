@@ -1,7 +1,6 @@
 import Review.Circuit
 import Review.Proof.Verifier
 import Boundary.Witness
-import Proofs.Recovery.Check
 
 /-! Interpret the verifier's four matrices as ordinary binary R1CS. -/
 noncomputable section
@@ -11,28 +10,6 @@ open Ironwood.BinaryR1CS (parity)
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500
 set_option maxHeartbeats 400000
-
-private abbrev Index (n : Nat) := Fin 64 × Binary.Bits n
-
-private def linearIndex (n : Nat) : Index n ≃ Fin (64 * 2^n) :=
-  (Equiv.prodCongr (Equiv.refl _) (Coding.index n)).trans finProdFinEquiv
-
-private def constraintIndex :
-    (Index 21 ⊕ Index 17) ≃ Fin (64 * 2^21 + 64 * 2^17) :=
-  (Equiv.sumCongr (linearIndex 21) (linearIndex 17)).trans finSumFinEquiv
-
-private def combine (gates : Matrix 21) (copies : Matrix 17) :=
-  Sum.elim (Function.uncurry gates) (Function.uncurry copies) ∘ constraintIndex.symm
-
-/-- A copy parity D·w = 0 becomes the rank-one equation 0 · 0 = D·w.
-Both kinds of constraint use the original witness with no extra bits. -/
-def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
-  witnessBits := Composition.N * 128
-  publicFits := by decide
-  constraints := 64 * 2^21 + 64 * 2^17
-  a := combine k.a (fun _ _ => [])
-  b := combine k.b (fun _ _ => [])
-  c := combine k.c k.copy
 
 private theorem prefix_eq (x : Security.Public) (j : Fin (64 + 200 * 8))
     (i : Fin (Composition.N * 128)) (h : j.val = i.val) :
@@ -50,6 +27,7 @@ private theorem prefix_eq (x : Security.Public) (j : Fin (64 + 200 * 8))
              show (j.val - 64) % 8 = j.val % 8 by omega]
   rfl
 
+open Key in
 theorem Key.r1cs_iff (k : Key) (x : Security.Public) (w : Flat) :
     k.r1cs.Satisfies (publicInput x) w ↔
       (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
@@ -139,13 +117,13 @@ theorem circuit_iff :
     obtain ⟨v, sat, _⟩ := circuit_complete x cert t valid
     exact ⟨v, sat⟩
 
-def checkedCircuit : CheckedCircuit (key cert.dimensions).r1cs where
+def checkedCircuit : RecoveryBridge cert where
   decode := decode cert
   sound := fun x w => circuit_sound x w cert
   complete := fun x => circuit_complete x cert
 
 def loadCircuit : IO (Σ k, CheckedCircuit k) := do
-  let ⟨_, cert⟩ ← checkedDimensions
+  let ⟨_, cert⟩ ← loadRecovery
   return ⟨_, checkedCircuit cert⟩
 
 end Review

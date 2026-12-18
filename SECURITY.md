@@ -26,11 +26,11 @@ the witness bridge. The same decoder works for every
 public input. Every satisfying assignment decodes to a valid transfer for
 the supplied 200 bytes. Every valid transfer has a satisfying assignment
 that decodes to it. [Lean checks both directions](verification/Review/Proof/Circuit.lean)
-for the matrices returned by the loader.
+for the [matrices](verification/Review/Key.lean) of the certified layout.
 
-The [checker](lean/Proofs/Recovery/Check.lean)
-certifies a concrete layout and compares its encoding with the local circuit
-file. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
+Section 4 selects `circuits/recovery.iwk`. The [checker](lean/Proofs/Recovery/Check.lean)
+certifies the compiled layout and compares its encoding byte for byte with that
+file at runtime. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
 the transcript. The Rust deployment loader checks a [second digest](fixtures/recovery/packed.blake3)
 before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.

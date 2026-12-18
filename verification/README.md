@@ -12,9 +12,13 @@ from the repository root to check this file and the individual audits.
 the shared [opening predicate](../lean/Security/Opening.lean) by definitional
 equality, and states the two witness guarantees. Follow
 [transferRules and Sequential.defined](../lean/Spec/RecoveryJoinSplit.lean)
-for the full transaction relation. [The proof](Review/Proof/Circuit.lean)
-constructs the checked circuit and decoder. Run `./check review` to check the
-concrete artifacts and parameters.
+for the full transaction relation.
+
+Section 4 selects `circuits/recovery.iwk`. The [checker](../lean/Proofs/Recovery/Check.lean)
+compiles and certifies the Recovery layout and checks its encoding against the file.
+[Key.lean](Review/Key.lean) takes the matrices from that layout. [The proof](Review/Proof/Circuit.lean)
+constructs the bridge for those matrices. Run `./check review` to reproduce the
+artifact and parameter checks.
 
 ## Proof system
 

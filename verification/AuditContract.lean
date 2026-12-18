@@ -7,13 +7,26 @@ import Boundary.Compression.Implementation
 /-! # Lean review of Recovery JoinSplit
 
 ## 1. Circuit correctness
-The generic R1CS, specification and witness bridge are in Review/Circuit.lean.
-The same key and decoder must work in both directions. -/
+Review/Circuit.lean states the contract and selects the Recovery file.
+Check that the loader returns exactly the matrices from the certified layout. -/
 #print Review.R1CS.Satisfies
 #check Review.opens_iff
-#check Review.loadCircuit
-example : IO (Σ k, Review.CheckedCircuit k) := Review.loadCircuit
 #print Review.CheckedCircuit
+#print Review.loadRecovery
+#print Review.Key.r1cs
+#print Review.RecoveryBridge
+#print Review.loadCircuit
+
+-- The exporter and the standalone checker use the same file.
+example : Review.loadRecovery =
+    checkedDimensions Ironwood.R1CS.Circuit.JoinSplit.recoveryPath := rfl
+
+-- The key and its proof must come from that very certificate.
+example : Review.loadCircuit = (do
+    let ⟨_, cert⟩ ← Review.loadRecovery
+    let bridge : Review.RecoveryBridge cert := Review.checkedCircuit cert
+    return ⟨(Review.key cert.dimensions).r1cs, bridge⟩) := rfl
+
 example {k} (c : Review.CheckedCircuit k) :
     ∀ x w, k.Satisfies (Review.publicInput x) w → Ironwood.Security.Opens x (c.decode w) :=
   c.sound
