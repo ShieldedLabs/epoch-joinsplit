@@ -31,7 +31,7 @@ theorem oracle_le {A : Type} (p : Algo FiatShamir.Blake3.Answer A)
     · apply ih
     exact expect_le univ_nonempty fun x _ => ih x _
 
-private theorem search_le {I A : Type} [Fintype A] [Nonempty A] {m : ℕ} [NeZero m]
+theorem search_le {I A : Type} [Fintype A] [Nonempty A] {m : ℕ} [NeZero m]
     (nonneg : 0 ≤ b) (ids : List I) (pay : SearchTape I m A → ℝ) (ok : ∀ t, pay t ≤ b) :
     SearchTape.draw ids pay (fun _ => 0) ≤ b := by
   induction ids generalizing pay with

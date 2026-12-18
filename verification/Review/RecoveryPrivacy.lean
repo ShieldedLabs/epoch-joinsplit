@@ -37,6 +37,12 @@ def releases :=
   𝔼 id, 𝔼 m, 𝔼 r, seen (Review.prove dims p x w r m id) []
     fun l proof => yes l (after id (some proof))
 
+theorem reorderThree {A B D : Type} [Fintype A] [Fintype B] [Fintype D] (f : A → B → D → ℝ) :
+    (𝔼 a, 𝔼 b, 𝔼 d, f a b d) = 𝔼 d, 𝔼 b, 𝔼 a, f a b d := by
+  rw [expect_comm]
+  conv_rhs => rw [expect_comm]
+  exact expect_congr rfl fun _ _ => expect_comm _ _ _
+
 theorem refusal :
     |observation x p after dims w - releases x p after dims w| ≤ 289 / 2^128 := by
   unfold observation RecoveryObserver.view releases
@@ -73,12 +79,6 @@ theorem refusal :
     norm_num [Sender.unitLoss] at loss
     simp only [List.length_nil,Nat.cast_zero,zero_div,add_zero]
     exact (add_le_add_left loss _).trans (by norm_num)
-  where
-    reorderThree {A B D : Type} [Fintype A] [Fintype B] [Fintype D] (f : A → B → D → ℝ) :
-        (𝔼 a, 𝔼 b, 𝔼 d, f a b d) = 𝔼 d, 𝔼 b, 𝔼 a, f a b d := by
-      rw [expect_comm]
-      conv_rhs => rw [expect_comm]
-      exact expect_congr rfl fun _ _ => expect_comm _ _ _
 
 def simulator (parent : Privacy.Trees.Parent) :=
   let I := binary dims x
@@ -88,16 +88,28 @@ variable (kernel : Certified C) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
     (cap : ∀ id proof, Reference.maxCalls (after id (some proof)) ≤ 2^63)
 
+include covers sat in
+theorem releaseLaw :
+    let I := binary kernel.dimensions x
+    releases x p after kernel.dimensions w =
+      𝔼 id, sample I fun s t => 𝔼 v, 𝔼 α,
+        masked x id I p.layout (s.word I p w) s t after v α := by
+  intro I
+  unfold releases
+  apply expect_congr rfl
+  intro id _
+  simp only [fun m => prepare x id [] (fun l proof => yes l (after id (some proof))) p w m kernel covers sat]
+  exact draw I x id p w after
+
 include covers sat cap in
 theorem releaseBound (parent : Privacy.Trees.Parent) :
     |releases x p after kernel.dimensions w - simulator x p after kernel.dimensions parent| ≤
       1 / 2^128 + testLoss := by
-  unfold releases simulator
+  rw [releaseLaw x p after w kernel covers sat]
+  unfold simulator
   apply uniform
   intro id
   let I := binary kernel.dimensions x
-  simp only [fun m => prepare x id [] (fun l proof => yes l (after id (some proof))) p w m kernel covers sat]
-  rw [draw I x id p w after]
   have pos : 0 ≤ testLoss := by
     unfold testLoss Fields.failure Fields.loss
     repeat' apply expect_nonneg; intro _ _
