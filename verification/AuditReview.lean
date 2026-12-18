@@ -23,7 +23,8 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadSystem, ``Review.loadVerifier, ``Review.recovery_secure, ``Review.recovery_failure,
+run_cmd auditAxioms [``Review.loadSystem, ``Review.loadVerifier, ``Review.System.Secure.honest,
+  ``Review.recovery_secure, ``Review.recovery_failure,
   ``Review.recovery_real, ``Review.recovery_packed, ``Review.opening_satisfies, ``Review.satisfies_iff, ``Review.retained_iff,
   ``Ironwood.Boundary.Placement.ofCheck_data,
   ``Review.Prefix.Rank.simulate_eq, ``Review.Prefix.Rank.Sampled.publication,
@@ -190,6 +191,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     unless seen.contains ``Review.verify == (root == ``Review.loadVerifier) do
       throwError "Unexpected verifier dependency in {root}"
     for n in [``Review.prove, ``Review.Prefix.Rank.simulate, ``Ironwood.Boundary.Placement.check,
+        ``Ironwood.Boundary.Placement.fit?, ``Ironwood.Boundary.Placement.covers,
         ``Ironwood.R1CS.ChipCircuit.toInstance, ``Ironwood.Recovery.Certificate,
         ``Ironwood.Recovery.OpeningPlan, ``Ironwood.Boundary.Placement.live] do
       if seen.contains n then throwError "{root} now depends on {n}"

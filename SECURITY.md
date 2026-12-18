@@ -73,7 +73,9 @@ The [checked system](review/System.md) gives all three guarantees for one
 sender and verifier. Existence of a valid opening is equivalent to
 satisfiability of the binary equations on the returned key. The honest
 input condition checks those equations after clearing omitted pairs.
-A covering placement preserves every satisfying assignment.
+The loader checks one public placement for the whole circuit.
+`System.Secure.honest` gives every valid opening a witness on that
+placement with failure probability at most 9.216% on a fresh attempt.
 [Lean also proves](verification/Review/System.lean) that the
 returned verifier equals the high-level algorithm on the returned key.
 The [simulator](verification/Review/Sampler.lean) draws a finite outcome

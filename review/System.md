@@ -3,7 +3,8 @@
 <!-- recovery-system -->
 
 Start with [System.Secure](../verification/Review/System.lean). A successful
-check returns the binary matrices, a sender and a verifier. In the games
+check returns the binary matrices, one public placement, a sender and
+a verifier. In the games
 `O` gives the answer type for each oracle key, `P` is the proof type and
 `raw` selects the compression history. The result fixes them to
 `Online.Oracle`, `Boundary.Reference.Proof` and `Online.raw`.
@@ -20,11 +21,14 @@ The same verifier appears in extraction and acceptance.
    `Key.Satisfies` gives an opening of the same bytes under `Security.Opens`.
 3. **From a transfer to equations.** Every valid opening gives an assignment
    satisfying the public prefix, every gate equation and every copy parity
-   on that same key. The prefix is a 64-bit one followed by the statement.
+   on that same key, even after clearing pairs absent from the returned
+   placement. The prefix is a 64-bit one followed by the statement.
 4. **Acceptance.** The placement clears unallocated witness pairs.
    If the remaining bits satisfy the equations, one fresh attempt fails
    with probability at most **9.216%**. `System.failure` counts both
    refusal and verifier rejection on the sender's oracle history.
+   `System.Secure.honest` combines clauses 3 and 4. A valid opening
+   suffices and the same placement works for every opening.
 5. **Zero knowledge.** The observer can query first and use its state to
    choose the placement, statement and witness. Every state must select
    valid inputs. It keeps that state, learns the identifier and sees a proof
@@ -46,7 +50,7 @@ with the original table. The existence proof gives no runtime bound.
 
 Start with **Games**. The **Equations** chapter contains every definition
 needed to read `Key.Satisfies`. The witness builder,
-placement checker and circuit certificate stay outside both clauses.
+placement checker and circuit certificate stay outside the statement.
 At `Cost`, follow the separate extractor budget.
 At `Security.Opens`, the **Specification** chapter gives the original
 transfer and hash rules. The **Recovery** chapter fixes the proof type

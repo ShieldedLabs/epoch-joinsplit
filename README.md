@@ -41,16 +41,16 @@ The CSV on stdout breaks down proving time and reports proof size.
 There is no end-to-end security or zero-knowledge theorem for the Rust system.
 
 Start with [the checked system](review/System.md). A successful
-[`loadVerifier`](verification/Review/System.lean) returns a sender and the
+[`loadVerifier`](verification/Review/System.lean) returns a public placement, a sender and the
 [high-level verifier](verification/Review/Verifier.lean) on one key.
 Lean proves three guarantees on their shared typed Fiat–Shamir oracle.
 
 * **Extraction.** For any adaptive prover, the probability of acceptance
   without extracting an opening of the submitted 200 bytes is at most
   `q / 2^128 + 4q(q + 1) / 2^256`. Count prover and verifier calls together.
-* **Honest acceptance.** If the witness bits retained by the placement
-  satisfy the key’s equations, a fresh attempt succeeds with probability
-  at least 90.784%. This includes refusals in the failure budget.
+* **Honest acceptance.** For every valid opening there is a witness on
+  the returned placement for which a fresh attempt succeeds with probability
+  at least 90.784%. Refusal and verifier rejection both count as failure.
 * **Zero knowledge.** An observer can use prior answers to choose valid
   inputs, then query again after seeing the identifier and a proof or
   refusal. With at most 2⁶³ calls in total, the advantage over a public
@@ -112,6 +112,7 @@ checks field disclosures and hidden leaves on individual challenge tapes.
 | Command | What it checks |
 | --- | --- |
 | `./check circuit` | Rebuilds the circuit proofs, audits axioms and matches the generated circuit byte for byte. Run after preparation. |
+| `./check fit` | Builds the Lean verifier’s public placement and checks coverage against the compiled circuit. Run after preparation. |
 | `./check inner` | Builds the inner reduction and audits its dependencies. |
 | `./check outer` | Audits the Reed–Solomon agreement bound and its dependencies. |
 | `./check security` | Builds the high-level extraction and privacy reader and checks dependency budgets without preparing any artifacts. |

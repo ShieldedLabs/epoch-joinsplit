@@ -77,6 +77,11 @@ case "${1:-}" in
     rust)
         bash verification/CheckRust.sh
         ;;
+    fit)
+        cd verification
+        lake --wfail build Boundary.Fit Circuit.Recovery
+        lake env bash -c 'cd .. && lean -DwarningAsError=true --run verification/CheckFit.lean'
+        ;;
     placement)
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
@@ -128,7 +133,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|security|review|circuit|inner|outer|reference|compression|rust|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|security|review|circuit|inner|outer|reference|compression|rust|fit|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

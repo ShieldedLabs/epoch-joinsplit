@@ -165,7 +165,7 @@ def review_paths():
     reviewed = set()
     for root, name, limit, extra in [("opening", "Security.Opens", 14, 14),
                                      ("cost", "Cost", 9, 9),
-                                     ("equations", "Key.Satisfies", 5, 5),
+                                     ("equations", "Key.Satisfies", 4, 4),
                                      ("games", "System.Secure", 16, 10),
                                      ("recovery-system", "loadSystem", 19, 15),
                                      ("system-verifier", "loadVerifier", 23, 10),
@@ -387,7 +387,7 @@ def write_reader(reader, roots, summary):
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     if reader == "system":
-        if sizes["Equations"] > 18 or sizes["Games"] + sizes["Equations"] > 210 or size - sizes["Recovery"] > 619:
+        if sizes["Equations"] > 17 or sizes["Games"] + sizes["Equations"] > 210 or size - sizes["Recovery"] > 619:
             raise ValueError("Security game review budget exceeded. See target/system.md.")
         summary += (f"\nStart with the **{sizes['Games']}** lines of game rules. "
                     "The other chapters give their dependencies, counted once.\n")

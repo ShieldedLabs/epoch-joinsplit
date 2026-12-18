@@ -1,3 +1,4 @@
+import Boundary.Fit
 import Review.Load
 
 /-! The certificate returns one key, sender and verifier. All guarantees
@@ -13,6 +14,7 @@ set_option maxRecDepth 6500
 
 structure System {Q : Type} (O : Q → Type) (P : Type) where
   key : Key
+  placement : Placement.Checked
   send : Placement.Checked → Security.Public → Flat →
     Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo O (Option P)
   verify : Composition.Layout → Verifier O P
@@ -45,7 +47,7 @@ of the shared log onto its compression entries. No party chooses these. -/
 def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
   (∀ layout, Knowledge raw (sys.verify layout)) ∧
   (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
-  (∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x w) ∧
+  (∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x (kept sys.placement w)) ∧
   (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
   ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
     ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
@@ -57,14 +59,23 @@ def System.Secure (raw : DriftLab.Log O → Commitment.History) : Prop :=
        start.expect [] (fun h a => 𝔼 d, (sim (place a) (input a) h d).run d (observe a))| ≤
         3561 / 2^128
 
+/-- A valid opening suffices for a fresh, guarded attempt on the
+returned placement. Refusal and verifier rejection both count. -/
+theorem System.Secure.honest {raw} (h : sys.Secure raw) {x t} (ok : Security.Opens x t) :
+    ∃ w, sys.key.Satisfies x (kept sys.placement w) ∧
+      sys.failure sys.placement x w ≤ 9216 / 100000 := by
+  obtain ⟨w,sat⟩ := h.2.2.1 x t ok
+  exact ⟨w,sat,h.2.2.2.1 _ _ _ sat⟩
+
 end
 
 set_option maxHeartbeats 400000
 attribute [local irreducible] Finset.expect Review.prove Review.check
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C)
 
-def recovery : System Online.Oracle Reference.Proof where
+def recovery (defaultPlacement : Placement.Checked) : System Online.Oracle Reference.Proof where
   key := key dims
+  placement := defaultPlacement
   send p x w r m d :=
     (prove dims p x (Boundary.words dims w) r m d).run.bind fun out => .done (Rank.release out)
   verify := verify (key dims)
@@ -135,8 +146,8 @@ theorem retained_iff :
 /-- Existing packed callers use the same sender on exactly the same values. -/
 theorem recovery_packed (v : R1CS.Witness C.numWords) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor cert.certificate.publicSize x) v) :
-    (recovery cert.dimensions).key.Satisfies x (kept p (unpackWords v)) ∧
-    ∀ r m d, (recovery cert.dimensions).send p x (unpackWords v) r m d =
+    (recovery cert.dimensions p).key.Satisfies x (kept p (unpackWords v)) ∧
+    ∀ r m d, (recovery cert.dimensions p).send p x (unpackWords v) r m d =
       (prove cert.dimensions p x v r m d).run.bind fun out => .done (Rank.release out) := by
   constructor
   · apply (retained_iff p x _ cert).mpr
@@ -144,8 +155,8 @@ theorem recovery_packed (v : R1CS.Witness C.numWords) (covers : Placement.covers
     exact p.of_cover cert x v covers sat
   · simp [recovery,words_unpack]
 
-theorem recovery_failure :
-    (recovery dims).failure p x w = Rank.failure x p dims (Boundary.words dims w) := by
+theorem recovery_failure (base : Placement.Checked) :
+    (recovery dims base).failure p x w = Rank.failure x p dims (Boundary.words dims w) := by
   simp only [System.failure,recovery,Rank.failure,Bind.bind,Check.bind,Check.need,Algo.expect_bind]
   iterate 3 apply expect_congr rfl; intro _ _
   apply congrArg
@@ -156,23 +167,24 @@ theorem recovery_failure :
     simp only [Algo.expect,Algo.bind]
     cases Rank.release (some proof) <;> rfl
 
-theorem recovery_real (h : Online.Log) (after : Follow) :
-    (recovery dims).real p x w h after = Rank.executed x p (Rank.guarded after) dims (Boundary.words dims w) h := by
+theorem recovery_real (base : Placement.Checked) (h : Online.Log) (after : Follow) :
+    (recovery dims base).real p x w h after = Rank.executed x p (Rank.guarded after) dims (Boundary.words dims w) h := by
   simp only [System.real,recovery,Algo.expect_bind,Rank.executed,Rank.guarded]
   rfl
 
-/-- The original opening supplies all four matrices on the verifier key. -/
-theorem opening_satisfies {t} (ok : Security.Opens x t) :
-    ∃ v, (key cert.dimensions).Satisfies x v := by
+/-- The same placement works for all openings. Clearing omitted pairs
+preserves all four matrices of the verifier key. -/
+theorem opening_satisfies (covers : Placement.covers p.data C) {t} (ok : Security.Opens x t) :
+    ∃ v, (key cert.dimensions).Satisfies x (kept p v) := by
   obtain ⟨s,rfl,valid⟩ := ok
   obtain ⟨v,sat,_⟩ := Recovery.openingComplete cert.certificate valid
-  refine ⟨unpackWords v,(satisfies_iff _ _ _ cert.certificate.publicSize).mpr ?_⟩
-  rwa [words_unpack]
+  exact ⟨unpackWords v,(recovery_packed p s.encode cert v covers sat).1⟩
 
-theorem recovery_secure (cert : Certified C) :
-    (recovery cert.dimensions).Secure Online.raw := by
+theorem recovery_secure (cert : Certified C) (covers : Placement.covers p.data C) :
+    (recovery cert.dimensions p).Secure Online.raw := by
   let parent : Privacy.Trees.Parent := fun a _ => a
-  refine ⟨sound cert,?_,fun x _ => opening_satisfies x cert,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+  refine ⟨sound cert,?_,fun x _ => opening_satisfies p x cert covers,?_,
+    fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
   · intro x w ok
     have sat := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp ok
     obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat
@@ -188,8 +200,10 @@ theorem recovery_secure (cert : Certified C) :
 /-- The algorithm audit adds just the equality with the high-level verifier. -/
 def loadVerifier : IO {sys : System Online.Oracle Reference.Proof //
     sys.Secure Online.raw ∧ sys.verify = verify sys.key} := do
-  let ⟨_, cert⟩ ← checkedDimensions
-  return ⟨recovery cert.dimensions,recovery_secure cert,rfl⟩
+  let ⟨layout, cert⟩ ← checkedDimensions
+  let some ⟨p, covers⟩ := Placement.fit? layout.circuit
+    | throw (IO.userError "no checked covering placement for the Recovery circuit")
+  return ⟨recovery cert.dimensions p,recovery_secure p cert covers,rfl⟩
 
 /-- Keep the same checked pair and all its security guarantees. -/
 def loadSystem : IO {sys : System Online.Oracle Reference.Proof // sys.Secure Online.raw} := do
