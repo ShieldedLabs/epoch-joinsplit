@@ -9,14 +9,14 @@ mod opening;
 mod privacy_audit;
 mod probes;
 mod protocol;
-mod query;
+mod shear;
 mod terminal;
 use encoder::Encoder;
 pub(crate) use layout::{LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-query/v1";
+pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-shear/v1";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -138,7 +138,7 @@ fn metadata_header() -> [u8; METADATA_BYTES] {
 
 pub(crate) fn parameter_digest() -> [u8; 32] {
     let digest = crate::compression::derive_key_concat(
-        "epoch-joinsplit/RSM3/rs/v1",
+        "epoch-joinsplit/RSM4/rs/v1",
         &metadata_header(),
         &[],
     );

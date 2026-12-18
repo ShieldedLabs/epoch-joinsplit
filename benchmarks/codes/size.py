@@ -1,7 +1,7 @@
 from plan import siblings
 
-# Fixed prefix, including two bridge responses, mu and a 16-bit mask nonce.
-PREFIX = 4 + 16 * (114 + 2) + 2 * (2 + 21 + 1 + 7) + 16 + 2
+# Fixed prefix, including two bridge responses, basis scalar, mu and a 16-bit mask nonce.
+PREFIX = 4 + 16 * (114 + 2) + 2 * (2 + 21 + 1 + 7) + 2 * 16 + 2
 
 
 def trials(stages):

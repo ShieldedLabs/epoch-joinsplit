@@ -1,5 +1,9 @@
 # Epoch JoinSplit
 
+> **Experimental RSM4 branch.** The Rust sender and verifier use the
+> [new RS bases](verification/RankFree/ShearedCode.lean). The end-to-end
+> security results below describe RSM3. They do not certify RSM4.
+
 A research implementation of **Orchard Recovery JoinSplit**. The circuit checks
 that two input notes can be spent, two output notes are formed correctly, and
 the signed balance agrees with the public transaction. A Rust prover and

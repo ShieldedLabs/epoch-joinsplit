@@ -1,7 +1,7 @@
 """Check the dimensions and pivot witnesses for Privacy/Query.lean.
 
 The count and the set of leading indices are deterministic. The lower
-coefficients may depend on arbitrary accepted positions. No trial tape,
+coefficients may depend on any distinct positions. No trial tape,
 secret, challenge specialization or rank heuristic enters the check.
 """
 import csv
@@ -16,9 +16,16 @@ def check():
         assert str(COUNTS).replace(" ", "") in "".join((ROOT / name).read_text().split())
     with (ROOT / "benchmarks/codes/schedule.csv").open() as f:
         schedule = list(csv.DictReader(f))
-    query = "".join((ROOT / "src/outer/query.rs").read_text().split())
-    assert "link::<12>(&codes[0].domain,16,a,b)" in query
-    assert "link::<3>(&codes[1].domain,32,b,c)" in query
+    # LinkShear.taps uses the odd member of each pair. The second
+    # shear must leave all 65 coefficients of the first grid unchanged.
+    for prev, nxt, height, spare in [(0, 1, 65, 12), (1, 2, 65, 3)]:
+        t = int(schedule[prev]["queries"])
+        width = 1 << (len(schedule[nxt]["fresh"].split("/")) - 1)
+        start = int(schedule[nxt]["queries"])
+        taps = [2 * (width * d + lane) + 1
+                for d in range(start, start + spare) for lane in range(width - 3)][:t]
+        assert len(set(taps)) == t and min(taps) >= max(height, t)
+        assert max(taps) < (65536, 4096)[prev]
     active = {(2*j + 1) << i for i, m in enumerate(COUNTS) for j in range(m)}
     active.update(j << 13 for j in range(128))
     assert len(active) == 2696 and max(active) < 2**20

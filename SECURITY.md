@@ -1,5 +1,9 @@
 # Verification boundary
 
+> **Experimental RSM4 branch.** The Rust sender and verifier use the
+> [new RS bases](verification/RankFree/ShearedCode.lean). The end-to-end
+> security results below describe RSM3. They do not certify RSM4.
+
 This is research software. Do not use it to protect funds or private
 transaction data.
 

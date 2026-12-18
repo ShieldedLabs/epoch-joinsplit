@@ -23,6 +23,7 @@ type Word = PhaseBuffer<F>;
 // changing the hidden leaves.
 struct System {
     // A unit mask stays supported at one address through every fold.
+    z: F,
     active: Vec<(usize, F)>,
     entry: Vec<(usize, F)>,
     equations: Vec<Vec<F>>,
@@ -33,9 +34,10 @@ fn lanes(s: Stage) -> [usize; 3] {
 }
 
 impl System {
-    fn new(schedule: &MaskSchedule) -> Self {
+    fn new(schedule: &MaskSchedule, z: F) -> Self {
         let active = schedule.marked_addresses().map(|i| (i, O)).collect();
         Self {
+            z,
             active,
             entry: vec![],
             equations: vec![],
@@ -105,11 +107,15 @@ impl System {
         let width = code.shape.width();
         for (&x, leaf) in xs.iter().zip(leaves.chunks_exact(width)) {
             let w = monomial_weights_gf64(&code.domain.coords(x, 0, code.domain.tw.len()));
+            let mut coefficients: Vec<_> = w.into_iter().map(F::from_gf64).collect();
+            for (j, src) in code.taps() {
+                coefficients[src] = coefficients[src].xor(self.z.mul(coefficients[j]));
+            }
             for (lane, &y) in leaf.iter().enumerate() {
                 self.equation(
                     |i| {
                         if i % width == lane {
-                            F::from_gf64(w[i / width])
+                            coefficients[i / width]
                         } else {
                             Z
                         }
@@ -213,10 +219,18 @@ impl Trace {
 
 // The three recovered directions must induce an invertible diagonal
 // submatrix at every unopened address, in all three actual encodings.
-fn check_leaves(key: &Key<'_>, samples: &Samples, mut word: Word, direction: usize, folds: &[F]) {
+fn check_leaves(
+    key: &Key<'_>,
+    samples: &Samples,
+    mut word: Word,
+    direction: usize,
+    folds: &[F],
+    z: F,
+) {
     let mut k = 0;
     for (code, xs) in key.encoders.iter().zip(samples) {
         let mut opened = xs.iter().copied().peekable();
+        code.shear(&mut word, z);
         code.visit_leaves(&word, |pos, leaf| {
             if opened.next_if_eq(&pos).is_some() {
                 assert!(leaf.iter().all(|&v| v == Z));
@@ -231,6 +245,7 @@ fn check_leaves(key: &Key<'_>, samples: &Samples, mut word: Word, direction: usi
                 }
             }
         });
+        code.shear(&mut word, z);
         assert!(opened.next().is_none());
         for _ in code.shape.fresh {
             super::fold(&mut word, folds[k]);
@@ -243,31 +258,20 @@ fn check_leaves(key: &Key<'_>, samples: &Samples, mut word: Word, direction: usi
 fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
     let stream = |label| BlindingStream::outer(&blake3::derive_key(label, &seed));
     let mut public = stream("outer audit public");
-    let samples = (0..8)
-        .find_map(|_| {
-            let xs: Samples = std::array::from_fn(|i| {
-                let s = STAGES[i];
-                let mut xs = std::collections::BTreeSet::new();
-                if clustered {
-                    // Close positions with distinct suffixes. The final
-                    // stage can include a pair because it has no successor.
-                    xs.extend([s.n() - 4, s.n() - 2]);
-                    if i == 2 {
-                        xs.insert(s.n() - 1);
-                    }
-                }
-                while xs.len() < s.queries {
-                    xs.insert(public.next_field().lo() as usize % s.n());
-                }
-                xs.into_iter().collect()
-            });
-            if super::query::check(&key.encoders, &xs).is_ok() {
-                return Some(xs);
-            }
-            eprintln!("resampling rejected positions");
-            None
-        })
-        .expect("eight consecutive position refusals");
+    let z = public.next_field();
+    // Stress both transitions with the most tightly paired samples,
+    // including zero at every stage. Never resample after seeing a tape.
+    let samples: Samples = std::array::from_fn(|i| {
+        let s = STAGES[i];
+        if clustered {
+            return (0..s.queries).collect();
+        }
+        let mut xs = std::collections::BTreeSet::new();
+        while xs.len() < s.queries {
+            xs.insert(public.next_field().lo() as usize % s.n());
+        }
+        xs.into_iter().collect()
+    });
     let q = crate::composition::RecoveryCircuit::audit_claim(&blake3::derive_key(
         "outer audit fixture",
         &seed,
@@ -290,7 +294,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
                 system,
             }),
         };
-        key.execute(&mut io, word, |_, _| {
+        key.execute(&mut io, word, z, |_, _| {
             Ok(LinearClaim {
                 q: q.to_vec().into(),
                 target: Z,
@@ -310,7 +314,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
     }
     delta[pivot] = delta[pivot].xor(dot(&delta, &q).mul(q[pivot].inv().unwrap()));
     assert_eq!(dot(&delta, &q), Z);
-    let mut target = run(delta, Some(System::new(key.masks)));
+    let mut target = run(delta, Some(System::new(key.masks, z)));
     let solutions = target.system.take().unwrap().solve();
     for (i, x) in solutions.into_iter().enumerate() {
         let mut word = Word::zeroed_field(WORD_LEN);
@@ -327,7 +331,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
                 "changed mask escaped replay"
             );
         } else {
-            check_leaves(key, &samples, word.to_vec().into(), i - 1, &target.folds);
+            check_leaves(key, &samples, word.to_vec().into(), i - 1, &target.folds, z);
         }
         let actual = run(word, None);
         assert_eq!(actual.folds, target.folds);

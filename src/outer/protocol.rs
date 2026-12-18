@@ -28,8 +28,10 @@ struct Entry {
 }
 
 impl Entry {
-    fn bind(io: &mut Exchange, code: &Encoder, word: PhaseBuffer<F128>) -> Self {
+    fn bind(io: &mut Exchange, code: &Encoder, mut word: PhaseBuffer<F128>, z: F128) -> Self {
+        code.shear(&mut word, z);
         let commitment = code.commit(&word);
+        code.shear(&mut word, z);
         io.digest(commitment.root());
         let anchors = Anchors::enter(io, code.shape, &word);
         Self {
@@ -107,13 +109,15 @@ impl Entry {
     }
 
     fn open(
-        self,
+        mut self,
+        z: F128,
         io: &mut Exchange,
         code: &Encoder,
         folds: Option<&[F128]>,
     ) -> Result<(Vec<usize>, Vec<F128>), String> {
         let s = code.shape;
-        let positions = io.positions(s, folds.is_some())?;
+        let positions = io.positions(s)?;
+        code.shear(&mut self.word, z);
         let (leaves, path) = self.commitment.open(code, &self.word, &positions);
         #[cfg(test)]
         if let Some(trace) = &mut io.audit {
@@ -347,9 +351,10 @@ impl Key<'_> {
         &self,
         io: &mut Exchange,
         word: PhaseBuffer<F128>,
+        z: F128,
         app: impl FnOnce(&mut ChainedChannel, &[F128]) -> Result<LinearClaim, String>,
     ) -> Result<(), String> {
-        let mut entry = Entry::bind(io, &self.encoders[0], word);
+        let mut entry = Entry::bind(io, &self.encoders[0], word, z);
         let application = app(&mut io.channel, &entry.word)?;
         let weights = MaskWeights::draw(self.masks, &mut io.channel)
             .map_err(|e| String::from(super::exchange::channel_error_msg(e)))?;
@@ -357,30 +362,19 @@ impl Key<'_> {
         io.fields(&[mu]);
         let alpha = io.draw(MASK_BITS, 1)?[0];
         let mut claim = Running::start(application, weights, mu, alpha)?;
-        let mut samples: [Vec<usize>; 3] = Default::default();
 
         for (i, code) in self.encoders.iter().enumerate() {
             let exit = entry.reduce(io, code, &mut claim)?;
-            if i > 0
-                && !super::query::projects(
-                    &self.encoders[i - 1].domain,
-                    &samples[i - 1],
-                    &exit.challenges,
-                )
-            {
-                return Err("singular inherited projection".into());
-            }
             if let Some(next) = self.encoders.get(i + 1) {
-                let next_entry = Entry::bind(io, next, exit.folded);
-                let (positions, values) = entry.open(io, code, Some(&exit.challenges))?;
+                let next_entry = Entry::bind(io, next, exit.folded, z);
+                let (positions, values) = entry.open(z, io, code, Some(&exit.challenges))?;
 
                 // A fresh simultaneous link draw binds the new root and
                 // anchors, every old exit equation, and authenticated values.
                 let weights = io.draw(LINK_BITS, exit.pending.len() + positions.len())?;
                 let (ood, leaves) = weights.split_at(exit.pending.len());
                 claim.mix(exit.pending, ood);
-                claim.link(code, &positions, &values, leaves);
-                samples[i] = positions;
+                claim.link(code, z, &positions, &values, leaves);
                 entry = next_entry;
             } else {
                 terminal::exchange(io, &exit.pending, &exit.folded)?;
@@ -388,9 +382,7 @@ impl Key<'_> {
                 if let Some(trace) = &mut io.audit {
                     trace.terminal(&exit.folded);
                 }
-                let (positions, _) = entry.open(io, code, None)?;
-                samples[i] = positions;
-                super::query::check(&self.encoders, &samples)?;
+                entry.open(z, io, code, None)?;
                 return claim.finish(&exit.folded);
             }
         }
