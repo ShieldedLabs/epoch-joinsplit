@@ -3,7 +3,7 @@
 use super::{Digest, F128, PARENT, chunk_flags};
 use crate::compression::{
     IV,
-    arm::{Block, Cv, Lane, counters, rounds4, rounds8, state},
+    arm::{Block, Cv, Lane, counters, rounds, state},
 };
 use std::arch::aarch64::*;
 
@@ -61,9 +61,8 @@ unsafe fn finish(s: Block) -> Cv {
 #[inline(never)]
 unsafe fn compress8(cv: &mut [Cv; 2], m: &[Block; 2], counters: [[Lane; 2]; 2], flags: u32) {
     unsafe {
-        let mut a = state(cv[0], counters[0], flags);
-        let mut b = state(cv[1], counters[1], flags);
-        rounds8(&mut a, &mut b, |i| m[0][i], |i| m[1][i]);
+        let input = std::array::from_fn(|i| state(cv[i], counters[i], flags));
+        let [a, b] = rounds(input, m);
         *cv = [finish(a), finish(b)];
     }
 }
@@ -113,8 +112,7 @@ pub(super) fn parents(children: &[Digest], out: &mut [Digest]) {
                 store(cv[0], dst);
                 store(cv[1], &mut dst[4..]);
             } else {
-                let mut s = state(iv(), zero, PARENT);
-                rounds4(&mut s, |i| m[i]);
+                let [s] = rounds([state(iv(), zero, PARENT)], &[m]);
                 store(finish(s), dst);
             }
         }

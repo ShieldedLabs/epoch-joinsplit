@@ -1,6 +1,6 @@
 //! Eight consecutive nonces per batch. The caller handles a partial batch.
 use super::{FLAGS_FS_SQUEEZE, check_pow_words};
-use crate::compression::arm::{counters, rounds8, state};
+use crate::compression::arm::{counters, rounds, state};
 use std::arch::aarch64::*;
 
 #[inline(never)]
@@ -24,8 +24,7 @@ pub(super) fn scan_pow_neon(
             let base = start_nonce + batch * 8;
             [ma[14], ma[15]] = counters(base, 0);
             [mb[14], mb[15]] = counters(base + 4, 0);
-            let (mut a, mut b) = (initial, initial);
-            rounds8(&mut a, &mut b, |i| ma[i], |i| mb[i]);
+            let [a, b] = rounds([initial; 2], &[ma, mb]);
 
             let hi_a = veorq_u32(a[15], cv[7]);
             let hi_b = veorq_u32(b[15], cv[7]);
