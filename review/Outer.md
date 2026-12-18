@@ -111,6 +111,13 @@ observation of the result and ordered log. This assumes the plan uses
 those draws and starts with the sender’s table, pins and mixed equation.
 At the last fold there are no closing weights. The next link supplies them.
 
+[Fields.firstDraws](../verification/Review/FirstDraw.lean) includes entry
+and allows the bridge equation to depend on its public evaluations.
+[Fields.nextDraws and terminalDraws](../verification/Review/LinkDraw.lean)
+separate the link and terminal searches from their field draws and
+retain the sender’s release checks. Applying the link identity requires
+the prior column and carried equation to match each new challenge plan.
+
 **Honest completeness.** Run the sender and public verifier on the same
 typed oracle. The equation may depend on the stamp and entry evaluations.
 It must be linear and true for every honest entry. A single attempt fails

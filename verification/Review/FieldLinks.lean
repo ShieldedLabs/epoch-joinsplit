@@ -36,15 +36,15 @@ variable (a : Stage s) (b : Stage t)
   (pos : Sampling s) (aux : Link.Tape)
   (weights : SearchTape Link.Trial (2^13) (Link.Index x.exit s.queries → F))
 
-def history (d : Disclosure t) : Log (Online.transition s t.shape) :=
-  let pin : Link.Context F s.shape t.shape := (x.exit,⟨b.c.anchors,d.2.1⟩)
-  let opened : Link.Opened F s.Position s.shape t.shape s.queries :=
-    ⟨pin,pos.winner.1,0,a.c.sample⟩
-  let sample := pos.log (O := Online.transition s t.shape)
-    (fun i => .outside (.positions pin i)) (fun _ => Equiv.refl _) (a.c.sample,aux)
-  let draw := weights.log (O := Online.transition s t.shape)
-    (fun i => .outside (.weights opened i)) (fun _ => Equiv.refl _) (mix a x.exit x.mix)
-  ⟨.entry,b.c.anchors⟩ :: (sample ++ (draw ++ y.log))
+def history (pin : Link.Context F s.shape t.shape) (sample : Query.Sample s)
+    (v : Link.Index pin.1 s.queries → F) (trials : SearchTape Link.Trial (2^13)
+      (Link.Index pin.1 s.queries → F)) : Log (Online.transition s t.shape) :=
+  let opened : Link.Opened F s.Position s.shape t.shape s.queries := ⟨pin,pos.winner.1,0,sample⟩
+  let picks := pos.log (O := Online.transition s t.shape)
+    (fun i => .outside (.positions pin i)) (fun _ => Equiv.refl _) (sample,aux)
+  let draw := trials.log (O := Online.transition s t.shape)
+    (fun i => .outside (.weights opened i)) (fun _ => Equiv.refl _) v
+  ⟨.entry,pin.2.points⟩ :: (picks ++ (draw ++ y.log))
 
 theorem follow (layout : Sender.Split s t.shape) (tree : OuterProof.Tree s.logN)
     (ids : List Link.Trial) (nonces : List (Nonce t.shape))
@@ -58,7 +58,7 @@ theorem follow (layout : Sender.Split s t.shape) (tree : OuterProof.Tree s.logN)
     let d := disclose a.c a.t w
     let e := disclose b.c b.t w
     Trace (Sender.next (s := s) (b := t.shape) layout (a.t w) tree (x.result a w) ids nonces).run
-      (history a b x y pos aux weights e)
+      (history y pos aux (x.exit,⟨b.c.anchors,e.2.1⟩) a.c.sample (mix a x.exit x.mix) weights)
       (some ⟨e.2.1,pos.winner,weights.winner,⟨opening a d tree,values a d⟩,y.result b w⟩) := by
   intro d e
   have val : values a d = Sender.values s (x.result a w) a.c.sample :=
@@ -106,10 +106,10 @@ theorem enter (a : Online.Stamp) (claim : Online.Stamp → Online.EntryPin → B
   exact sent.finish (fun r => (pin,r))
 
 def finalLog (x : State F Third.shape 0) (pos : Sampling S₃) (aux : Link.Tape)
-    (d : Concrete.View) : Log Sender.EndOracle :=
-  let tail := (Terminal.split d.2.2.2.2).2
+    (sample : Query.Sample S₃) (column : Table F 7 0) : Log Sender.EndOracle :=
+  let tail := (Terminal.split column).2
   pos.log (O := Sender.EndOracle) (fun i => .inl (x,tail,i)) (fun _ => Equiv.refl _)
-    (o.samples.2.2,aux)
+    (sample,aux)
 
 theorem finish (x : Transcript (Outside S₂ S₃) S₃ S₃.shape.depth)
     (tree : OuterProof.Tree S₃.logN) (ids : List Link.Trial)
@@ -118,7 +118,7 @@ theorem finish (x : Transcript (Outside S₂ S₃) S₃ S₃.shape.depth)
     let p := o.plan c z
     let d := p.view w
     Trace (Sender.terminal (p.last w) tree (x.result (third o c z) w) ids).run
-      (finalLog o x.exit pos aux d)
+      (finalLog x.exit pos aux o.samples.2.2 d.2.2.2.2)
       (some (((Terminal.split d.2.2.2.2).2,pos.winner),opening (third o c z) d.2.2.2.1 tree)) := by
   intro p d
   let tail := (Terminal.split d.2.2.2.2).2

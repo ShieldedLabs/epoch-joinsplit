@@ -38,7 +38,7 @@ theorem congr (ids : List I) (f g : SearchTape I m A → ℝ)
       obtain ⟨⟨rest,rfl⟩,failed⟩ := valid
       exact ⟨⟨rest,rfl⟩,by simpa only [List.forall_mem_cons] using And.intro miss failed⟩
 
-theorem average {Z : Type} [Fintype Z] [Nonempty Z] (ids : List I)
+theorem average {Z : Type} [Fintype Z] (ids : List I)
     (pay : SearchTape I m A → Z → ℝ) :
     draw ids (fun t => 𝔼 z, pay t z) (fun _ => 0) =
       𝔼 z, draw ids (fun t => pay t z) (fun _ => 0) := by

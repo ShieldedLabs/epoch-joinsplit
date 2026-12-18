@@ -90,18 +90,17 @@ def proof : OuterProof.Proof :=
       ⟨opening (second o c z) d.2.2.1 middle,values (second o c z) d.2.2.1⟩,
       opening (third o c z) d.2.2.2.1 last⟩⟩
 
-def afterCalls (l₂ l₃ : Online.Log) : Online.Log :=
+def calls (l₁ l₂ l₃ : Online.Log) : Online.Log :=
   let b := {a with root := middle.digest}
   let e := {a with root := last.digest}
-  (l₂ ++ (liftLog (.second a b) (history (first o c z) (second o c z) out.1 out.2.1
-      t.pos₁ t.aux₁ t.mix₁ d.2.2.1) ++
-  (l₃ ++ (liftLog (.third a b e) (history (second o c z) (third o c z) out.2.1 out.2.2
-      t.pos₂ t.aux₂ t.mix₂ d.2.2.2.1) ++
-  liftLog (.terminal a b e) (finalLog o out.2.2.exit t.pos₃ t.aux₃ d)))))
-
-def calls (l₁ l₂ l₃ : Online.Log) : Online.Log :=
-  l₁ ++ (liftLog (.first a) (⟨.entry,(o.plan c z).first.anchors⟩ :: out.1.log) ++
-    afterCalls o c z a middle last d out t l₂ l₃)
+  let p := o.plan c z
+  let l := history out.2.1 t.pos₁ t.aux₁ (out.1.exit,⟨p.second.anchors,d.2.2.1.2.1⟩)
+    o.samples.1 (mix (first o c z) out.1.exit out.1.mix) t.mix₁
+  let r := history out.2.2 t.pos₂ t.aux₂ (out.2.1.exit,⟨p.third.anchors,d.2.2.2.1.2.1⟩)
+    o.samples.2.1 (mix (second o c z) out.2.1.exit out.2.1.mix) t.mix₂
+  let endLog := finalLog out.2.2.exit t.pos₃ t.aux₃ o.samples.2.2 d.2.2.2.2
+  l₁ ++ (liftLog (.first a) (⟨.entry,p.first.anchors⟩ :: out.1.log) ++ (l₂ ++ (liftLog (.second a b) l ++
+    (l₃ ++ (liftLog (.third a b e) r ++ liftLog (.terminal a b e) endLog)))))
 
 theorem agreement (oracle : Raw.Oracle) (ids : Trials) (w : Composition.Word)
     (claim : Online.Stamp → Online.EntryPin → Boundary.Claim)
@@ -145,17 +144,14 @@ theorem agreement (oracle : Raw.Oracle) (ids : Trials) (w : Composition.Word)
     col₂ ok.right ok.sample₂ ok.weights₂ h₃).localCall (.third a b e)
   have endCall := (finish w o c z out.2.2 last ids.link t.pos₃ t.aux₃ ok.sample₃
     ok.terminal).localCall (.terminal a b e)
-  have rest : Trace (OuterProof.afterFirst ids w tree a (pin,out.1.result (first o c z) w)).run
-      (afterCalls o c z a middle last d out t (rawCalls oracle g₂) (rawCalls oracle g₃))
-      (some (proof o c z a tree middle last d out t)) := by
-    refine raw₂.use.bind _ ?_
-    refine secondCall.bind _ ?_
-    refine raw₃.use.bind _ ?_
-    refine thirdCall.bind _ ?_
-    exact endCall.finish _
   rw [OuterProof.prove]
   refine raw₁.use.bind _ ?_
   refine entry.bind _ ?_
-  exact rest.finish _
+  refine Trace.finish (a := proof o c z a tree middle last d out t) ?_ _
+  refine raw₂.use.bind _ ?_
+  refine secondCall.bind _ ?_
+  refine raw₃.use.bind _ ?_
+  refine thirdCall.bind _ ?_
+  exact endCall.finish _
 
 end Review.Fields
