@@ -157,26 +157,42 @@ plus the maximum number of prior calls divided by 2²⁵⁶.
 
 <!-- outer-observer -->
 
-**From the sender to the field draws.**
-[Fields.proverLaw](../verification/Review/ProverDraw.lean) gives the
-same joint probability of release and any observation of the proof
-and log in two ways. One runs the outer sender with independent
-structured replies. The other draws the field challenges for each
-stage together and runs the work searches separately. Both keep the
-three commitments in order on the shared compression oracle.
+**One field tape for the entire attempt.**
+[Fields.publicLaw](../verification/Review/PublicLaw.lean) preserves
+the joint probability of releasing a proof and the observer answering
+yes. Start with any prior history. Use uniform mask coefficients and
+multiplier, and independent replies to the sender’s structured queries.
+Draw the positions, link weights and closing scalars first. The remaining
+points, mask coefficients and multiplier form exactly the uniform tape
+of the privacy experiment.
 
-[Fields.recoveryDrawBound](../verification/Review/RecoveryDraw.lean)
-uses the verifier’s compiled equation and the adaptive observer above.
-The comparison costs the same 255 / 2¹²⁸ plus prior calls divided by
-2²⁵⁶. The caller supplies the mask weights and multiplier. The inner
-response and two mixing scalars may depend on the commitment and entry
-evaluations. Both sides still use the private word.
+The [field game](../verification/Review/FieldGame.lean) builds the three
+real trees on the shared compression oracle. Its first tree and entry
+points are independent of the equation, so the bridge can choose the
+equation after seeing the stamp and evaluations. The zero equation used
+to read those two projections drops out by
+[Fields.beforeClaim](../verification/Review/CacheDraw.lean).
 
-**Remaining gap.** The simulator needs one public challenge plan for
-the whole attempt. We still need to regroup the stage draws into that
-plan across the commitments, account for prior compression queries,
-and compare the sender’s actual refusals with the ideal release tests.
-Recovery also needs to sample the inner and bridge queries on the
-same oracle after entry.
+[Fields.publicWork](../verification/Review/PublicWork.lean) takes the
+resulting view and caches. It draws the work and auxiliary tapes,
+checks the actual release conditions, and reconstructs the proof and
+structured calls. The [observer](../verification/Review/Post.lean)
+reuses earlier answers, draws fresh structured answers locally, and
+directs compression queries to the shared oracle. This preserves its
+output distribution and never increases its query bound.
+
+[Fields.recoveryFieldBound](../verification/Review/PublicLaw.lean)
+applies this equality to the verifier’s compiled equation. The adaptive
+comparison still costs at most 255 / 2¹²⁸ plus the maximum number of
+prior calls divided by 2²⁵⁶. The caller supplies the inner response
+and mixing scalars as a function of the stamp and entry evaluations.
+
+**Remaining gap.** The field game still computes the view, first
+evaluations and real caches from the private word. The simulation
+theorem above assumes an empty compression history, a fixed equation
+and its own release tests. We need to justify the replacement with
+simulated data for the actual observer and account for differences in
+refusals. Recovery also needs to sample the inner and bridge queries
+on the same oracle after entry.
 
 <!-- Contents -->

@@ -219,7 +219,7 @@ def appendices(shared):
     rows = []
     for root, title, limit in [
         ("outer-agreement", "Reconstructing a successful attempt", 169),
-        ("outer-law", "Drawing the field challenges by stage", 174),
+        ("outer-law", "Replaying the attempt from one field tape", 108),
         ("outer-draw", "Using the compiled Recovery equation", 228),
     ]:
         types = context(root, [root])
