@@ -6,7 +6,7 @@ certified circuit. The outer verifier is unchanged. The honest sender
 withholds the proof if the three multiproofs reveal positions that fail
 the rank check. The check uses no witness or additional oracle calls.
 
-**What the check means.** At each boundary, can we change the low
+**What the check means.** At folds 4 and 8, can we change the low
 coefficients in the unreserved lanes to obtain any prescribed readings
 at the old positions while keeping the new openings fixed?
 [The sender](../verification/Privacy/Sender.lean) asks exactly this

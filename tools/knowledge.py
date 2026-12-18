@@ -30,7 +30,7 @@ CHAPTERS = {
     "Privacy": "Privacy.RSJoint Privacy.Query Privacy.RS Privacy.Price",
     "Messages": "Privacy.RSView Privacy.Sender Privacy.Running Privacy.Points",
     "Release": """Privacy.Positions Privacy.Folds Privacy.Interpolation
-        Privacy.Local Privacy.Crossing Privacy.Replay Privacy.Current Privacy.MaskSupport
+        Privacy.Local Privacy.Crossing Privacy.Replay Privacy.Current
         Privacy.Install Privacy.Propagation""",
     "Trees": """Privacy.Forest Privacy.Leaves Drift.Core.LeafTree Drift.Core.Spec.Merkle
         Drift.Core.Spec.ROM""",
@@ -312,7 +312,7 @@ def render():
     write_reader("outer", OUTER, counts + extra)
     guarded = write_reader("guarded", GUARDED, "")
     added = count(spans("outer-guarded") - spans("security"))
-    if guarded > 2441 or added > 264:
+    if guarded > 2415 or added > 264:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),
@@ -346,7 +346,7 @@ def render():
         raise ValueError("Outer observer review budget exceeded. See target/outer.md.")
     if with_prover > 1359 or with_replay > 1344:
         raise ValueError("Standalone outer prover review budget exceeded. See target/outer.md.")
-    if core >= 500 or review >= 900 or outer > 1179 or full > 2575:
+    if core >= 500 or review >= 900 or outer > 1153 or full > 2549:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 

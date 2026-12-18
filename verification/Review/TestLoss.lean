@@ -35,7 +35,7 @@ private theorem pass (o : Query.Sender) (parent : Privacy.Trees.Parent) (c d : C
     (z : Query.Draws Query.OOD.count) (h : o.Pass c z) :
     Query.Sender.Pass {o with parent} d z := by
   let t := {o with parent}
-  refine ⟨(fun i => h.positions i),projects h.middle ?_ ?_ ?_,projects h.last ?_ ?_ ?_,h.alpha,
+  refine ⟨h.positions,projects h.middle ?_ ?_ ?_,projects h.last ?_ ?_ ?_,h.alpha,
     ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.first ?_,
       nontrivial h.regular.second ?_,nontrivial h.regular.third ?_⟩⟩
   all_goals try (simp only [Query.Sender.plan,Query.prepare,Query.Fold.install,

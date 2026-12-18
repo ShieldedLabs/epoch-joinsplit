@@ -17,7 +17,7 @@ open Query Offline Columns
 theorem eligible_iff (xs : Query.Positions) :
     Query.Sender.Eligible xs ↔ ∀ i, Fold.FullRank ⟨(Fold.profile i).val,Query.Sender.atFold xs i⟩
       (Query.Sender.inheritedAt xs i) (Fold.profile i).property := by
-  unfold Query.Sender.Eligible
+  rw [Query.Sender.eligible_iff]
   apply forall_congr'
   intro i
   exact (rank_iff (i := i) ⟨(Fold.profile i).val,Query.Sender.atFold xs i⟩
@@ -27,17 +27,11 @@ private theorem eligible (x : Sample S₁) (y : Sample S₂) (z : Sample S₃)
     (a : Columns.Rank (i := 4) ⟨(Fold.profile 4).val,y⟩ (Fold.profile 4).property Outer.RS.primary x)
     (b : Columns.Rank (i := 8) ⟨(Fold.profile 8).val,z⟩ (Fold.profile 8).property Outer.RS.secondary y) :
     Query.Sender.Eligible (x,y,z) := by
-  apply (eligible_iff _).mpr
-  intro i
-  by_cases hit : i = 4
-  · subst i; exact a
-  by_cases last : i = 8
-  · subst i; exact b
-  have empty : Fold.inherited i = 0 := by
-    rw [Fold.inherited,ite_eq_right (show i.val ≠ 4 from fun e => hit (Fin.ext e)),
-      ite_eq_right (show i.val ≠ 8 from fun e => last (Fin.ext e))]
-  let : IsEmpty (Fin (Fold.inherited i)) := by rw [empty]; infer_instance
-  exact ⟨isEmptyElim,by rw [Matrix.det_isEmpty]; exact one_ne_zero⟩
+  have first := Fold.FullRank.test (i := 4) ⟨(Fold.profile 4).val,y⟩
+    (Fold.profile 4).property (Query.Sender.suffix 4 Outer.RS.primary x) a
+  have second := Fold.FullRank.test (i := 8) ⟨(Fold.profile 8).val,z⟩
+    (Fold.profile 8).property (Query.Sender.suffix 8 Outer.RS.secondary y) b
+  exact ⟨first,second⟩
 
 private theorem join {X Y : Type} [Fintype X] [Fintype Y] [Nonempty X] [Nonempty Y]
     (P : X → Y → Prop) (Q : Y → Prop) (R : X → Y → Prop)

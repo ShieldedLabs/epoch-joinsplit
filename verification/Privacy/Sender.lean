@@ -87,7 +87,24 @@ def inheritedAt (xs : Positions) : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (
 /-- Can the masks realize every inherited reading without changing
 the new openings? Only the two boundary folds have inherited readings. -/
 def Eligible (xs : Positions) : Prop :=
-  ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i)
+  Fold.PositionTest (i := 4) ⟨Outer.RS.secondary,xs.2.1⟩ (suffix 4 Outer.RS.primary xs.1) ∧
+  Fold.PositionTest (i := 8) ⟨Outer.RS.exitCode,xs.2.2⟩ (suffix 8 Outer.RS.secondary xs.2.1)
+
+theorem eligible_iff (xs : Positions) :
+    Eligible xs ↔ ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i) := by
+  refine ⟨?_,fun h => ⟨h 4,h 8⟩⟩
+  intro ok i
+  by_cases hit : i = 4
+  · subst i; exact ok.1
+  by_cases last : i = 8
+  · subst i; exact ok.2
+  have empty : Fold.inherited i = 0 := by
+    rw [Fold.inherited,ite_eq_right (show i.val ≠ 4 from fun e => hit (Fin.ext e)),
+      ite_eq_right (show i.val ≠ 8 from fun e => last (Fin.ext e))]
+  let : IsEmpty (Fin (Fold.inherited i)) := by rw [empty]; infer_instance
+  intro y
+  refine ⟨0,fun _ _ _ => rfl,?_,funext fun j => isEmptyElim j⟩
+  exact add_left_cancel (by rw [← Fold.openings_add _ 0 0,add_zero,add_zero])
 
 abbrev sample := atFold o.samples
 abbrev old := inheritedAt o.samples
@@ -104,7 +121,7 @@ structure Pass (z : Draws OOD.count) : Prop where
 def release (z : Draws OOD.count) := decide (o.Pass c z)
 
 def fold (ok : o.FullRank) (i : Fin 13) : Block OOD.count i :=
-  OOD.block i ⟨o.sample i,o.old i,ok i⟩
+  OOD.block i ⟨o.sample i,o.old i,(eligible_iff _).mp ok i⟩
 
 theorem sources (ok : o.FullRank) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
     (o.fold ok i).Sources (o.plan c z) z := by

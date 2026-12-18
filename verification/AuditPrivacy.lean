@@ -69,6 +69,8 @@ or sumcheck messages.
 #print Query.Sender.Pass
 #print Query.Sender.projects
 #print Query.Sender.FullRank
+#print Query.Sender.Eligible
+#check Query.Sender.eligible_iff
 #print Query.Fold.PositionTest
 #print Query.Fold.FullRank
 #print Query.Fold.positionMatrix

@@ -30,7 +30,8 @@ def addressOf : Fin (Height i) × Lanes i ≃ Fin (recovery i).prefixSize :=
 
 variable {i} (c : Sites (stage i))
 
-def openings (x : Grid i) (l : Lanes i) := (readings c (extra i) (x l)).1
+def openings (x : Grid i) (l : Lanes i) :=
+  fun j => c.code.encode (padded (x l)) (c.sample j)
 
 def Low (x : Grid i) : Prop :=
   ∀ l j, (recovery i).lanes ≤ l.val ∨ (recovery i).low ≤ j.val → x l j = 0
@@ -44,7 +45,7 @@ def PositionTest : Prop :=
 
 theorem openings_add (x y : Grid i) : openings c (x+y) = openings c x + openings c y := by
   funext l j
-  simp [openings,readings,padded_add]
+  simp [openings,padded_add]
 
 /-- The low correction can reproduce the inherited readings of any free
 column without changing a reserved lane. -/

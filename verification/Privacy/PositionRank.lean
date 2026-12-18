@@ -57,7 +57,7 @@ theorem column_ok (order : Ordered c.code) (a : Pivot i) :
       rw [pad]
       exact congrFun (congrArg Prod.fst ((interpolation c order).apply_symm_apply (0,high c a))) q
     · have pad : padded (s := stage i) (x l) = 0 := by funext j; simp [padded,x,column,eq]
-      simp [openings,readings,pad]
+      simp [openings,pad]
 
 def positionMatrix (order : Ordered c.code) : Matrix (Fin u) (Pivot i) F :=
   Matrix.of fun q a => old (column c order a) q
@@ -73,7 +73,7 @@ def readingAt (l : Lanes i) (q : Fin (stage i).queries) : Grid i →ₗ[F] F whe
       funext j
       simp only [padded,Pi.smul_apply]
       split <;> simp
-    simp [openings,readings,e]
+    simp [openings,e]
 
 /-- A nonsingular minor supplies the correction for any old readings. -/
 theorem FullRank.test (ok : FullRank c old order) : PositionTest c old := by
