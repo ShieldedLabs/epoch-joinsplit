@@ -1,28 +1,24 @@
-import sys, subprocess, json
+import fcntl
+import json
+import subprocess
+import sys
 from pathlib import Path
 
-w = Path(sys.argv[2]).resolve() / "iphone"
-import fcntl
+from experiment import BLOCKS
 
+w = Path(sys.argv[2]).resolve() / "iphone"
 lock = (w / "sweep.lock").open("a")
 fcntl.flock(lock, fcntl.LOCK_EX)
 profile = sys.argv[1]
-blocks = [
-    [6],
-    [6, 1, 8, 4, 10],
-    [10, 4, 6, 8, 1],
-    [8, 10, 1, 6, 4],
-    [4, 8, 10, 1, 6],
-    [1, 6, 4, 10, 8],
-]
 installed = "--installed" in sys.argv
-for i, workers in enumerate(blocks):
+for i, workers in enumerate(BLOCKS):
     out = w / "samples" / profile / str(i)
     todo = []
     for n in workers:
         dest = out / f"{profile}@1-{n}.json"
         if dest.exists():
-            assert json.loads(dest.read_text())["status"] == "verified"
+            if json.loads(dest.read_text())["status"] != "verified":
+                raise ValueError(f"unverified launch in {dest}")
         else:
             todo.append(f"{profile}@1/{n}")
     if not todo:

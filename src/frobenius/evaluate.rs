@@ -508,8 +508,12 @@ mod tests {
             (true, 5),
         ] {
             let coord = |i: usize| {
-                if boolean && i % 2 == 0 {
-                    if i % 4 == 0 { F128::ZERO } else { F128::ONE }
+                if boolean && i.is_multiple_of(2) {
+                    if i.is_multiple_of(4) {
+                        F128::ZERO
+                    } else {
+                        F128::ONE
+                    }
                 } else {
                     x(i as u64 + 7)
                 }

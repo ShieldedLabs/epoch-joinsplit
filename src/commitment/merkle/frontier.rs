@@ -94,12 +94,6 @@ pub(super) fn root<D: Copy>(
             (self.0)(left, right)
         }
     }
-    let Some((digest, used)) = prefix(nodes, levels, siblings, &mut Pure(parent)) else {
-        return None;
-    };
-    if used == siblings.len() {
-        Some(digest)
-    } else {
-        None
-    }
+    let (digest, used) = prefix(nodes, levels, siblings, &mut Pure(parent))?;
+    (used == siblings.len()).then_some(digest)
 }

@@ -738,17 +738,11 @@ impl CircuitLayout {
 mod tests {
     use super::*;
     use crate::r1cs::circuit::Form;
+    use crate::test_rng::prng_u64;
 
     fn sample_bytes(len: usize) -> Vec<u8> {
         let mut x = 0x9e37_79b9_7f4a_7c15u64;
-        (0..len)
-            .map(|_| {
-                x ^= x << 13;
-                x ^= x >> 7;
-                x ^= x << 17;
-                x as u8
-            })
-            .collect()
+        (0..len).map(|_| prng_u64(&mut x) as u8).collect()
     }
 
     const BATCH: &[u8] = include_bytes!(concat!(
@@ -1073,12 +1067,7 @@ mod tests {
     #[test]
     fn joined_products_compute_what_the_single_products_did() {
         let mut state = 0x5EED_0FA7_E57A_11CEu64;
-        let mut next = |n: usize| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            (state >> 11) as usize % n
-        };
+        let mut next = |n: usize| (prng_u64(&mut state) >> 11) as usize % n;
         // Runs the program on `frame`, pin by pin: bit `p` is pin `p`, and pin zero is one.
         let run = |steps: &[Step], frame: &mut Vec<bool>, together: bool| {
             let form = |frame: &[bool], form: &[u32]| {

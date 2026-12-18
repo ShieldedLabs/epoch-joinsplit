@@ -162,6 +162,10 @@ pub(crate) unsafe fn transpose_bytes<const N: usize>(mut r: [uint64x2_t; N]) -> 
     }
 }
 
+/// Transpose a binary matrix with one field element per input and output vector.
+///
+/// # Safety
+/// The CPU must support NEON.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn transpose_128x128(inp: &[F128; 128], out: &mut [F128; 128]) {
@@ -312,5 +316,14 @@ impl GaloisTables {
     #[inline]
     pub fn frob_inv(&self, x: F128, k: usize) -> F128 {
         self.frob(x, (128 - (k & 127)) & 127)
+    }
+}
+
+#[test]
+fn trace_dual_pairs_with_the_word_basis() {
+    for (j, &dual) in GaloisTables::global().tau.iter().enumerate() {
+        for i in 0..128 {
+            assert_eq!(dual.mul(F128::basis(i)).trace(), u8::from(i == j));
+        }
     }
 }

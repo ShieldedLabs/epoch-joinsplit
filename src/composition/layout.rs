@@ -100,7 +100,10 @@ impl CompositionLayout {
             return Err("unexpected word length".into());
         }
         let prefix = 2 * schedule.block_size();
-        if circuit.public_words % 2 != 0 || circuit.public_words / 2 > prefix || prefix >= n {
+        if !circuit.public_words.is_multiple_of(2)
+            || circuit.public_words / 2 > prefix
+            || prefix >= n
+        {
             return Err("invalid public prefix".into());
         }
         let mut taken = SlotSet::new(n);

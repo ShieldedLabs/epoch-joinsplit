@@ -138,7 +138,7 @@ impl MerkleHasher for Blake3Merkle {
         out: &mut [Digest],
     ) {
         assert_eq!(out.len().checked_mul(width), Some(values.len()));
-        let n = if (4..=64).contains(&width) && width % 4 == 0 {
+        let n = if (4..=64).contains(&width) && width.is_multiple_of(4) {
             arm::leaves(stage, first, width, values, out);
             out.len() / 8 * 8
         } else {

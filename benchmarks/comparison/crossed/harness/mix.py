@@ -1,5 +1,6 @@
+import re
+import sys
 from pathlib import Path
-import sys, re
 
 root = Path(sys.argv[1]) / "src"
 

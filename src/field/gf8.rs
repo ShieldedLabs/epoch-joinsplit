@@ -64,6 +64,10 @@ pub const GF8_RED_HI_TBL: [u8; 16] = nibble_table(gf8_mul(0x10, 0x1b));
 pub const GF8_X2_LO_TBL: [u8; 16] = nibble_table(0x04);
 pub const GF8_X2_HI_TBL: [u8; 16] = nibble_table(0x40);
 
+/// XOR three vectors lane by lane.
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn veor3_u8(a: uint8x16_t, b: uint8x16_t, c: uint8x16_t) -> uint8x16_t {
@@ -78,6 +82,9 @@ pub unsafe fn veor3_u8(a: uint8x16_t, b: uint8x16_t, c: uint8x16_t) -> uint8x16_
 
 /// Pairwise unreduced `u16` fusion: computes `(a0 * b0) + x * (a1 * b1)` in `GF(2^8)` across
 /// 16 lanes with **one** `TBL` modular reduction instead of two (`deg(p1 << 1) <= 15`).
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn gf8x16_mul_pair(
@@ -112,6 +119,9 @@ pub unsafe fn gf8x16_mul_pair(
 }
 
 /// 16-lane `x^2`-Horner step `add + x^2 * acc` in `GF(2^8)` via parallel nibble `TBL` + `EOR3`.
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn gf8_x2_horner(
@@ -264,5 +274,29 @@ fn nibble_tables_match_polynomial_division() {
             GF8_X2_LO_TBL[lo] ^ GF8_X2_HI_TBL[hi],
             reduce((byte as u16) << 2)
         );
+    }
+}
+
+#[test]
+fn tower_embedding_preserves_products() {
+    let tower = Gf8Tower::global();
+    let r = tower.phi8[2];
+    let r2 = gf64_mul(r, r);
+    let r3 = gf64_mul(r2, r);
+    let r4 = gf64_mul(r2, r2);
+    let r8 = gf64_mul(r4, r4);
+    assert_eq!(r8 ^ r4 ^ r3 ^ r ^ 1, 0);
+
+    assert_eq!(tower.phi8, tower.conv64[0]);
+    for a in 0..=u8::MAX {
+        if a != 0 {
+            assert_eq!(gf8_mul(a, gf8_inv(a)), 1);
+        }
+        for b in 0..=u8::MAX {
+            assert_eq!(
+                tower.phi8[gf8_mul(a, b) as usize],
+                gf64_mul(tower.phi8[a as usize], tower.phi8[b as usize])
+            );
+        }
     }
 }

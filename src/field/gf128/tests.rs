@@ -90,15 +90,9 @@ fn deferred_dot_and_partitioned_updates() {
     let mut x = vec![F128::new(u64::MAX, 1 << 63)];
     let mut y = vec![F128::new(1, 1 << 63)];
     let mut seed = 0x3141_5926_5358_9793u64;
-    let mut next = || {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        seed
-    };
     for _ in 1..257 {
-        x.push(F128::new(next(), next()));
-        y.push(F128::new(next(), next()));
+        x.push(crate::test_rng::prng_f128(&mut seed));
+        y.push(crate::test_rng::prng_f128(&mut seed));
     }
     for n in [0, 1, 2, 7, 32, 63, 64, 257] {
         let (x, y) = (&x[..n], &y[..n]);
@@ -147,5 +141,23 @@ fn native_inverse_and_limb_order() {
                 assert_eq!(x.mul(x.inv().unwrap()), F128::ONE);
             }
         }
+    }
+}
+
+#[test]
+fn inversion_and_subfield_products_on_mixed_limbs() {
+    let red = Gf64Reducer::new();
+    for i in 1..32u64 {
+        let x = F128::new(
+            i.wrapping_mul(0x94d0_49bb_1331_11eb),
+            i.wrapping_mul(0x2545_f491_4f6c_dd1d),
+        );
+        let inv_x = x.inv().unwrap();
+        assert_eq!(x.mul(inv_x), F128::ONE);
+        let t = i.wrapping_mul(0xd6e8_feb8_6659_fd93) ^ 0x55;
+        assert_eq!(x.mul_gf64(t), x.mul(F128::from_gf64(t)));
+        let pt = PrecompGf64::new(t);
+        let y = F128::new(t ^ 0x1234, i ^ 0x9999);
+        assert_eq!(red.xor_reduce(y, pt.mul_unred(x)), y.xor(x.mul_gf64(t)));
     }
 }

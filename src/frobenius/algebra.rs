@@ -301,10 +301,6 @@ pub(crate) fn subset_sum_pairs(
     s_b
 }
 
-// ============================================================================
-// 7-Round Carried-Slot-`(s - 1)` Frobenius Switch
-// ============================================================================
-
 /// Pure `OnceLock`-free inverse Frobenius power `\phi^{-k}(v) = v^{2^{(128 - k) \bmod 128}}`.
 #[inline]
 pub fn frob_inv_direct(v: F128, k: usize) -> F128 {

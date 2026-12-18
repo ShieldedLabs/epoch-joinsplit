@@ -8,7 +8,7 @@ mod factored;
 mod profile;
 
 use crate::eq::{eq_range, eq_table, eq_table_scaled};
-use crate::field::{F128, UnredAcc, apply_byte_table, build_byte_table, fill_byte_table};
+use crate::field::{F128, UnredAcc, apply_byte_table, build_byte_table, dot, fill_byte_table};
 use crate::phase_buffer::PhaseBuffer;
 use crate::r1cs::WitnessView;
 use crate::r1cs::circuit::CircuitLayout;
@@ -304,16 +304,7 @@ pub(crate) fn prepare_frobenius(
 
 fn trace_coordinates(h_global: &[F128; 128]) -> [F128; 128] {
     let ft = FrobTables::global();
-    let mut u_k = [F128::ZERO; 128];
-    for k in 0..128 {
-        let mut acc = UnredAcc::default();
-        for b in 0..128 {
-            acc.mac(ft.frob_inv_e[k][b], h_global[b]);
-        }
-        u_k[k] = acc.reduce();
-    }
-
-    u_k
+    std::array::from_fn(|k| dot(&ft.frob_inv_e[k], h_global))
 }
 
 impl FactoredGroupPrep {
