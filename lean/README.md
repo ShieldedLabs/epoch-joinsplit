@@ -1,54 +1,104 @@
-# Reviewing Recovery JoinSplit
+# From a circuit witness to a JoinSplit transfer
 
-Run `./check security` from the repository root. Open `target/circuit.md`
-or the [offline HTML reader](../verification/README.md#circuit). Both show
-the definitions reached from the checked result, followed by the parameter
-tables. Lean checks the proof bodies.
+For the same 200 public bytes, does every satisfying assignment decode to a
+valid transfer? Can every valid transfer be represented? Read the two predicates
+and the bridge below. Each Lean excerpt links to its source.
 
-## 1. Which assignments satisfy the R1CS?
+## 1. Binary R1CS
 
-Read [R1CS.Satisfies](../verification/Review/R1CS.lean). The first `p` bits of
-the witness must equal the public input. The three matrices contain lists of
-bit indices. XOR the selected bits in each linear form, then check
-`(A w) AND (B w) = C w` for every constraint. This definition is independent
-of the application, circuit layout and proof system.
+The first `p` witness bits must match the public input. For each constraint,
+XOR the bits selected by each list (`^^`), then check that the AND (`&&`) of
+the first two results equals the third.
 
-## 2. Which transfers open the public bytes?
+[R1CS and satisfaction](../verification/Review/R1CS.lean#L4-L17)
 
-Start with [Security.Opens](Security/Opening.lean). The statement has to
-encode to exactly the supplied 200 bytes. Then check the transaction rules
-and the domain of the five hashes.
+```lean
+structure R1CS (p : Nat) where
+  witnessBits : Nat
+  publicFits : p ≤ witnessBits
+  constraints : Nat
+  -- Each list selects the witness bits to XOR in one linear form.
+  (a b c : Fin constraints → List (Fin witnessBits))
 
-In [RecoveryJoinSplit.lean](Spec/RecoveryJoinSplit.lean), read `Statement`,
-`Transfer`, `Statement.encode` and `opens`.
+abbrev R1CS.Witness {p : Nat} (k : R1CS p) :=
+  Fin k.witnessBits → Bool
 
-* The **public statement** contains the anchor, two nullifiers, two commitment
-  coordinates, signed net amount and SigHash. Its encoding is exactly 200 bytes.
-* The **private witness** is a `Transfer`. It contains the spending key, two input
-  notes with positions and authentication paths, and two output openings.
-* `opens p s t` requires both the transaction rules and the definedness of all
-  five sequential Sinsemilla hashes. `valid p s` means there exists such a
-  transfer. The theorem fixes `p` to [Orchard.parameters](Spec/Recovery/Orchard.lean).
+def R1CS.Satisfies {p : Nat} (k : R1CS p) (x : Fin p → Bool) (w : k.Witness) : Prop :=
+  let dot := fun indices => List.foldr (fun j b => w j ^^ b) false indices
+  (∀ j : Fin p, w (j.castLE k.publicFits) = x j) ∧
+  (∀ i, (dot (k.a i) && dot (k.b i)) = dot (k.c i))
+```
 
-For the underlying math, follow [Primitives](Spec/Recovery/Primitives.lean),
-[BLAKE2b](Spec/Recovery/Blake2b.lean), [BLAKE3](Spec/Blake3.lean) and
-[byte conventions](Spec/Bytes.lean). The spec imports no circuit or proof code.
+## 2. JoinSplit specification
 
-## 3. Does the bridge preserve each witness?
+A private [transfer](Spec/RecoveryJoinSplit.lean#L38-L57) opens the supplied
+bytes if its [public statement](Spec/RecoveryJoinSplit.lean#L59-L69) encodes
+to exactly those bytes and the transfer satisfies the rules below.
 
-Read [publicInput and CheckedCircuit](../verification/Review/Circuit.lean).
-The public prefix consists of a 64-bit one and the 200 bytes, low bit first.
-For a single key and a single decoder, check both directions.
+[Public bytes and the opening predicate](Security/Opening.lean#L9-L12)
 
-- **Soundness** starts with any satisfying assignment. Decoding that
-  assignment gives a transfer that opens the same public bytes.
-- **Completeness** starts with any valid transfer. Some satisfying assignment
-  decodes back to that very transfer. Different assignments may decode to it.
+```lean
+abbrev Public := HashBased.Bytes 200
 
-That completes the mathematical review. The [security boundary](../SECURITY.md)
-separates the circuit claim from acceptance of a serialized proof.
+def Opens (x : Public) (w : Transfer) :=
+  ∃ s : Statement, s.encode = x ∧ opens Orchard.parameters s w
+```
 
-## Checking the concrete circuit
+[Transaction relation](Spec/RecoveryJoinSplit.lean#L159-L160)
+
+```lean
+def opens (p : Parameters) (s : Statement) (t : Transfer) : Prop :=
+  transferRules p s t ∧ Sequential.defined p s t
+```
+
+- [transferRules](Spec/RecoveryJoinSplit.lean#L105-L114) checks key validity,
+  signed balance, input membership for nonzero notes, nullifiers and output
+  commitments.
+- [Sequential.defined](Spec/RecoveryJoinSplit.lean#L144-L153) checks that
+  the key hash and all four note hashes are defined.
+
+Follow [Orchard parameters](Spec/Recovery/Orchard.lean#L1176),
+[primitives](Spec/Recovery/Primitives.lean), [BLAKE2b](Spec/Recovery/Blake2b.lean),
+[BLAKE3](Spec/Blake3.lean) and [byte conventions](Spec/Bytes.lean) for the details.
+
+## 3. Witness bridge
+
+[loadCircuit](../verification/Review/Proof/Circuit.lean#L142) returns a checked
+key and one decoder. Its public input begins with the 64-bit integer one,
+followed by the 200 statement bytes, low bit first.
+
+[Public packing and both guarantees](../verification/Review/Circuit.lean#L9-L21)
+
+```lean
+def publicInput (x : Public) (j : Fin (64 + 200 * 8)) : Bool :=
+  if j.val < 64 then decide (j.val = 0)
+  else
+    let i := j.val - 64
+    (x[i / 8]'(by omega)).toBitVec.getLsbD (i % 8)
+
+structure CheckedCircuit where
+  key : R1CS (64 + 200 * 8)
+  decode : key.Witness → Transfer
+  -- Every satisfying witness opens the same public statement.
+  sound : ∀ x w, key.Satisfies (publicInput x) w → Opens x (decode w)
+  -- Every valid transfer has a witness that decodes back to that transfer.
+  complete : ∀ x t, Opens x t → ∃ w, key.Satisfies (publicInput x) w ∧ decode w = t
+```
+
+[Soundness](../verification/Review/Proof/Circuit.lean#L115) applies to **any**
+satisfying assignment. The decoder receives only the assignment.
+[Completeness](../verification/Review/Proof/Circuit.lean#L123) requires
+the decoded transfer to be **the original transfer**. Multiple assignments
+can encode it.
+
+Run `./check security` for the full dependency reader in `target/circuit.md`
+or the [offline HTML reader](../verification/README.md#circuit).
+Run `./check review` to check the concrete circuit and parameter files.
+The [security boundary](../SECURITY.md) explains what remains outside the
+circuit theorem, including the compiled verifier.
+
+<details>
+<summary>How the compiled circuit is checked</summary>
 
 [loadCircuit](../verification/Review/Proof/Circuit.lean) returns the checked
 matrices, decoder and both proofs on success. Lean proves that these generic
@@ -74,7 +124,11 @@ The [verification report](../docs/verification/circuit.md) gives the full reprod
 commands, digest and axiom audit. SigHash binding belongs to the transcript.
 Formal correspondence with Rust remains outside these results.
 
-## Where to change or investigate something
+</details>
+
+<details>
+<summary>Source map for contributors</summary>
+
 
 | Directory | Responsibility |
 |---|---|
@@ -90,3 +144,5 @@ For one example, follow [signed conservation](Proofs/Transaction/Balance/Conserv
 through [the jsBalance frame](Proofs/Transaction/Balance/Frame.lean) and
 [its actual wiring](Proofs/Transaction/Root/Wiring.lean) to
 [`Tuned.conservation`](Proofs/Transaction/Root/Kernel.lean).
+
+</details>

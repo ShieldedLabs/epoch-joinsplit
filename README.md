@@ -4,7 +4,7 @@ A Rust prover and verifier for **Orchard Recovery JoinSplit**, with a Lean
 specification of the transaction, a certified binary circuit and proofs
 of the protocol’s security properties under explicit oracle models.
 
-[Transaction rules](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
+[Circuit review](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
 
 > **Research software.** The test spending key is public. Never use this
 > implementation for real funds or private transactions.

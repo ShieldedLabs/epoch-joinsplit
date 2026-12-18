@@ -1,4 +1,4 @@
-"""Check relative links and the public proof vector in the documentation."""
+"""Check documentation links, Lean excerpts and the public proof vector."""
 
 from pathlib import Path
 import re
@@ -49,6 +49,20 @@ def links(path):
                 yield f"{path}:{line} broken link to {dest}"
 
 
+def circuit_excerpts():
+    """Each Lean block in the circuit overview quotes the linked source range."""
+    page = Path("lean/README.md")
+    text = page.read_text()
+    pattern = r"\]\(([^)]+\.lean)#L(\d+)-L(\d+)\)\n\n```lean\n(.*?)\n```"
+    excerpts = re.findall(pattern, text, re.S)
+    if not excerpts or len(excerpts) != text.count("```lean\n"):
+        yield f"{page} needs a source range above each Lean excerpt"
+    for path, start, end, code in excerpts:
+        lines = (page.parent / path).read_text().splitlines()
+        if lines[int(start) - 1 : int(end)] != code.splitlines():
+            yield f"{page} differs from {path} lines {start}–{end}"
+
+
 def vector():
     size = int(Path("fixtures/recovery/proof.txt").read_text().split()[1])
     for file in ("docs/protocol/recovery.md", "benchmarks/README.md"):
@@ -58,6 +72,7 @@ def vector():
 
 if __name__ == "__main__":
     errors = [error for path in sorted(documents()) for error in links(path)]
+    errors.extend(circuit_excerpts())
     errors.extend(vector())
     if errors:
         sys.exit("\n".join(errors))
