@@ -18,13 +18,15 @@ simulator. Its distinguishing advantage includes refusal and is less than
 from the shared typed oracle above. Fiat–Shamir privacy and honest acceptance
 for the full Recovery pipeline remain open.
 
-**Typed outer prover**  `Review.loadWithOuter` adds honest outer
-acceptance and a witness-free simulation for the same checked circuit.
-Simulation starts with no prior calls and fixes the inner tape and bridge
-challenges. Its bound includes the probability of failing extra public
-tests, which still needs a numerical bound. See the
-[outer reader](Outer.md) and the generated `target/outer-joint.md` for
-the additional definitions.
+**Typed outer prover**  Start with [the guarded contract](../review/Guarded.md)
+and the generated `target/guarded.md`. `Review.loadGuarded` combines full
+extraction with honest outer acceptance and witness-free outer simulation.
+It fixes the inner tape and bridge challenges and starts simulation with
+no prior calls. A public rank check moves the unestimated position loss
+to honest availability. `Review.loadWithOuter` also gives the original
+sender's comparison, which charges that loss to privacy. See the
+[outer reader](Outer.md) and `target/outer-joint.md` for the additional
+definitions.
 
 Run `./check security` to build the expanded reader in `target/knowledge.md`.
 Run `./check review` after preparation to check the artifacts too.

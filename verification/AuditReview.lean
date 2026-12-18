@@ -12,11 +12,14 @@ noncomputable example : IO {i : Review.Instance //
     Ironwood.Boundary.Private i.dims i.width} := Review.load
 
 noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
-    Review.Fields.Complete i.dims i.width ∧
+    Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+run_cmd auditAxioms [``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Fields.Guard.joint, ``Review.Fields.Guard.privacy, ``Review.Fields.Guard.availability,
+  ``Review.Fields.Guard.allowed_iff, ``Review.OuterProof.hiddenQueries,
+  ``Review.Fields.Tests.testLoss_le, ``Review.Fields.Tests.regular, ``Review.Fields.Tests.points,
   ``Review.Fields.jointComplete, ``Review.Fields.jointPrivacy, ``Review.Fields.solves, ``Review.Fields.independentLoss,
   ``Review.Fields.attemptPrivacy, ``Review.Fields.fieldPrivacy, ``Review.Fields.randomPrivacy,
   ``Review.Fields.fixObserver, ``Review.Fields.watchMixed,
@@ -65,10 +68,11 @@ run_cmd auditAxioms [``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``I
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let contract := decl.isTheorem || root == ``Review.load || root == ``Review.loadWithOuter
+  let loader := root == ``Review.loadWithOuter || root == ``Review.loadGuarded
+  let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
-        if root == ``Review.loadWithOuter then opts.setBool `pp.proofs true else opts) do
+        if loader then opts.setBool `pp.proofs true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
       pure (fmt.fmt.pretty 100)
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
@@ -133,6 +137,7 @@ run_cmd do
   traceReview "outer-draw" ``Review.Fields.recoveryFieldBound
   traceReview "outer-law" ``Review.Fields.publicLaw
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
+  traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
 
 #check Review.OuterProof.knowledge

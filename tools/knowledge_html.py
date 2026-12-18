@@ -8,7 +8,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
-from knowledge import OUTER, TARGET, signatures
+from knowledge import GUARDED, OUTER, TARGET, signatures
 
 # Each stop must identify exactly one declaration in the audited excerpts.
 ROUTES = {
@@ -96,6 +96,16 @@ OUTER_ROUTES = {
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
     "Simulation": ["Forest.advantage", "release", "Sender.Pass", "plan", "masked", "fromPublic", "Forest.simulate", "simLeaf", "dummy"],
+}
+
+
+GUARDED_ROUTES = {
+    "Contract": ["Guard.Joint", "Secure", "KnowledgeSound", "exitInputs", "OuterProof.valid"],
+    "Simulation": ["realJoint", "simulateJoint", "dummy", "attempt", "realView"],
+    "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "positionLoss"],
+    "Prover": OUTER_ROUTES["Prover"],
+    "Verifier": ["verify", "OuterProof.verifier", "verifyStages", "foldVerifier", "carry", "close"],
+    "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
 }
 
 
@@ -218,3 +228,4 @@ def render(reader, roots, paths):
 if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
+    render("guarded", GUARDED, GUARDED_ROUTES)

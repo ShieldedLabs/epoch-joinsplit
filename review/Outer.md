@@ -203,14 +203,13 @@ procedure as the field game. Fixing the work tapes and private observer
 coins leaves a bounded compression algorithm for every possible history.
 The observer can still adapt its next call to each answer.
 
-The bound is 256 / 2¹²⁸ + `testLoss`. The first term combines the
-observer comparison with the cost of simulating disclosures and caches.
-[The remaining term](../verification/Review/TestLoss.lean) is the chance
-that the draws fail the [privacy checks](../verification/Privacy/Sender.lean)
-on position matrices, projections, multiplier, points and fold regularity.
-Those checks are sufficient conditions for the privacy proof. The sender
-does not enforce all of them. Lean proves the probability is independent
-of the equation, witness and circuit. **Its size remains unproved.**
+The bound is 256 / 2¹²⁸ plus [the public test loss](../verification/Review/TestLoss.lean).
+Lean [bounds that loss](../verification/Review/RoundLoss.lean) by
+1634 / 2¹²⁸ + `positionLoss`. The first term covers 120 fold and
+projection checks and [1514 field guesses](../verification/Review/PointLoss.lean)
+for the multiplier, evaluation points and terminal reconstruction. The
+union bound allows the checks to share draws. Only the chance of a
+rank failure on uniformly sampled positions remains to be estimated.
 
 **Certified Recovery.** The [checked loader](../verification/Review/Load.lean)
 returns two more results for a covering placement and a satisfying witness.
@@ -224,9 +223,20 @@ at most 255 / 2¹²⁸ + n / 2²⁵⁶.
 inner tape and bridge scalars u, a and d with u nonzero. The observer
 also sees the ciphertext and the two response values. The simulator
 draws these uniformly and runs the outer simulator on the resulting
-equation. The bound stays 256 / 2¹²⁸ + `testLoss`.
+equation. This costs at most 1890 / 2¹²⁸ + `positionLoss`.
 
-**Still open.** Bound `testLoss`, include adaptive queries before the
+**Public rank check.** The [guarded sender](../verification/Review/GuardedJoint.lean)
+refuses when the indices in its three openings fail the rank test.
+Its simulator runs the same sender on a public solution. Both experiments
+let the observer make up to 2⁶³ calls after release or refusal. Subtract
+the observer's score when it always receives a refusal. The [difference](../verification/Review/Centered.lean)
+vanishes on bad positions. The [hidden query lemma](../verification/Review/HiddenQueries.lean)
+shows that this baseline is identical for both senders. Applying the
+comparison for each sender and each observation costs 4 × 1890 / 2¹²⁸.
+The acceptance bound adds `positionLoss` with uniform weights and multiplier.
+See [the focused contract](../review/Guarded.md).
+
+**Still open.** Bound `positionLoss`, include adaptive queries before the
 commitment in the simulation and run the inner and bridge procedures
 on the same typed oracle. The joint result supplies the inner tape,
 bridge challenges and uniform mask draws externally. It does not cover

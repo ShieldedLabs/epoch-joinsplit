@@ -111,6 +111,7 @@ def count(lines):
 
 PROVER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete", "outer-commitments")
 OUTER = (*PROVER, "outer-observer")
+GUARDED = ("outer-guarded", "outer-knowledge")
 
 
 def signatures(roots):
@@ -181,12 +182,21 @@ def excerpt(module, numbers, types, reader=None):
 def sections(reader, roots):
     types = context(reader, roots)
     order_by_chapter = CHAPTERS
-    if reader == "outer":
+    if reader in {"outer", "guarded"}:
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
                                 Freshness="Review.Observer Review.Fresh",
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
                                 Prover="""Review.Prove Review.First Review.Trial Review.Commit
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
+    if reader == "guarded":
+        observer = order_by_chapter.pop("Freshness")
+        order_by_chapter = {
+            "Contract": "Review.GuardedJoint Review.JointPrivacy Review.JointComplete",
+            "Attempt": """Review.Centered Review.Guard Review.AttemptPrivacy Review.RecoveryDraw
+                Review.CacheDraw Review.RoundLoss Review.TestBound""" + " " + observer,
+            "Prover": order_by_chapter.pop("Prover"),
+            **order_by_chapter,
+        }
     groups = {key: defaultdict(set) for key in order_by_chapter}
     for root in roots:
         for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
@@ -195,11 +205,11 @@ def sections(reader, roots):
     result, sizes = {}, {}
     for key, modules in groups.items():
         order = order_by_chapter[key].split()
-        if reader == "outer":
-            order = [mod for mod in order if mod in modules]
+        if reader != "knowledge":
             if not modules:
                 continue
-        elif key == "Parameters":
+            order = [mod for mod in order if mod in modules]
+        if key == "Parameters":
             order = list(modules)
         if not modules or set(order) != set(modules):
             raise ValueError(f"Stale chapter {key}, check {set(order) ^ set(modules)}")
@@ -248,6 +258,30 @@ def appendices(shared):
     return "".join(rows)
 
 
+def write_reader(reader, roots, summary):
+    """Expand the theorem statements and count their union once."""
+    blocks, sizes = sections(reader, roots)
+    total = sum(sizes.values())
+    if total != count(set().union(*(spans(root) for root in roots))):
+        raise ValueError(f"{reader} reader does not match the theorem statements")
+    size = total - sizes.get("Parameters", 0)
+    intro = (ROOT / f"review/{reader.title()}.md").read_text()
+    for root in roots:
+        statement = (TARGET / f"{root}-statement.txt").read_text()
+        marker = f"<!-- {root} -->"
+        if intro.count(marker) != 1:
+            raise ValueError(f"Missing or duplicate {marker}")
+        intro = intro.replace(marker, f"```lean\n{statement}```")
+    contents = " · ".join(f"[{k}](#{k.lower()}) ({v})" for k, v in sizes.items())
+    if "Parameters" in sizes:
+        summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
+    intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
+    intro = intro.replace("](Knowledge.md)", "](knowledge.md)").replace("](../review/Guarded.md)", "](guarded.md)")
+    chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
+    (TARGET / f"{reader}.md").write_text(intro + chapters)
+    return size
+
+
 def render():
     blocks, sizes = sections("knowledge", ["security"])
     guide = (ROOT / "review/Knowledge.md").read_text().replace("](Outer.md)", "](outer.md)")
@@ -260,19 +294,11 @@ def render():
                   chapter(m, "") in {"Knowledge", "Verifier", "Requests", "Trials",
                                      "Bridge", "Weights", "Folds", "Encoding"}})
     review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
-    outer_blocks, outer_sizes = sections("outer", OUTER)
     with_replay = count(extraction | privacy | spans("outer-replay"))
     prover = set().union(*(spans(root) for root in PROVER))
     with_prover = count(prover)
     shared = prover | spans("outer-observer")
     with_observer = count(shared)
-    if sum(outer_sizes.values()) != with_observer:
-        raise ValueError("Outer reader does not match the union of the theorem statements")
-    intro = (ROOT / "review/Outer.md").read_text().replace("](Knowledge.md)", "](knowledge.md)")
-    for root in OUTER:
-        statement = (TARGET / f"{root}-statement.txt").read_text()
-        intro = intro.replace(f"<!-- {root} -->", f"```lean\n{statement}```")
-    contents = " · ".join(f"[{k}](#{k.lower()}) ({v})" for k, v in outer_sizes.items())
     counts = f"""| Reading scope | Definition lines |
 | --- | ---: |
 | Outer extraction | {count(extraction):,} |
@@ -283,17 +309,22 @@ def render():
     extra += f"| Including challenge replacement and completeness | {with_prover:,} |\n"
     extra += f"| Including the adaptive observer comparison | {with_observer:,} |\n"
     extra += appendices(shared)
-    intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
-    chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
-    (TARGET / "outer.md").write_text(intro + chapters)
-    joint = appendix("outer-joint", "Recovery with the typed outer prover", 514,
-                     spans("security"), ["[Recovery reader](knowledge.md)"],
-                     first=("Review.JointComplete", "Review.JointPrivacy", "Review.TestLoss",
-                            "Review.AttemptPrivacy", "Review.Simulation", "Review.RandomObserver"))
+    write_reader("outer", OUTER, counts + extra)
+    guarded = write_reader("guarded", GUARDED, "")
+    added = count(spans("outer-guarded") - spans("security"))
+    if guarded > 2450 or added > 263:
+        raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
+    joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
+                     spans("security") | spans("outer-guarded"),
+                     ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
+                     first=("Review.JointComplete", "Review.JointPrivacy", "Review.AttemptPrivacy",
+                            "Review.Simulation", "Review.RandomObserver"))
     recovery = f"""| Recovery knowledge through Encoding | {core:,} |
 | Recovery knowledge outside the application specification | {review:,} |
 | **Both Recovery guarantees including the specification** | **{full:,}** |
-| Additional lines for [typed outer acceptance and simulation](outer-joint.md) | {joint:,} |
+| [Guarded simulation and both extraction claims](guarded.md), including the specification | {guarded:,} |
+| Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
+| Additional lines for [the original typed sender](outer-joint.md) after both readers | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 
 """

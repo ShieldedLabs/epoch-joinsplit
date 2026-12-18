@@ -9,7 +9,7 @@ review_security() {
         return 1
     }
     python3 tools/knowledge.py
-    echo "Read target/outer.md, target/knowledge.md and target/knowledge-audit.txt"
+    echo "Read target/guarded.md, target/outer.md, target/knowledge.md and target/knowledge-audit.txt"
 }
 
 case "${1:-}" in
@@ -26,7 +26,7 @@ case "${1:-}" in
         review_security
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
             python3 tools/knowledge_html.py
-            echo "Open target/outer.html or target/knowledge.html for inline Lean signatures"
+            echo "Open target/guarded.html, target/outer.html or target/knowledge.html for inline Lean signatures"
         fi
         ;;
     docs)

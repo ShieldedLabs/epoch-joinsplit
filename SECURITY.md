@@ -82,13 +82,19 @@ at most 255 / 2¹²⁸ + n / 2²⁵⁶. This covers the outer verifier only.
 The [joint simulation](verification/Review/JointPrivacy.lean) starts with
 an empty history. The observer sees the inner ciphertext and responses
 and may query the typed oracle adaptively after the attempt. For at most
-2⁶³ calls on release, the comparison costs at most 256 / 2¹²⁸ + `testLoss`.
-The real observation includes refusals and the simulated score counts
-only releases. [The extra term](verification/Review/TestLoss.lean) is
-the probability that the public draws fail the privacy proof's tests.
-Its magnitude remains open. The inner tape and three bridge scalars
-are fixed with a nonzero response challenge. Sampling them on the same
-typed oracle and covering the bridge search remain open.
+2⁶³ calls on release, the comparison costs at most 1890 / 2¹²⁸ plus
+[the rank failure probability](verification/Review/RoundLoss.lean) for
+uniform distinct positions. The real observation includes refusals and
+the simulated score counts only releases.
+
+The [guarded variant](verification/Review/GuardedJoint.lean) withholds
+the proof on rank failure. Both sides include refusals and allow up to
+2⁶³ adaptive calls after either outcome. The advantage is at most
+7560 / 2¹²⁸. With uniform mask weights and multiplier, the honest
+failure bound adds the rank failure probability, whose size remains open.
+Both simulations fix the inner tape and three bridge scalars with a nonzero
+response challenge. Sampling them on the shared typed oracle, handling
+prior queries and covering the bridge search remain open.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
