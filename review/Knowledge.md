@@ -44,7 +44,7 @@ Run `./check security` to build the expanded reader in `target/knowledge.md`.
 Run `./check review` after preparation to check the artifacts too.
 With Python packages `markdown-it-py` and `Pygments` (Lean 4 support)
 installed, the same command also builds `target/knowledge.html`.
-Start with `KnowledgeSound` and its instance `Knowledge`. Then read
+Start with `Knowledge` and its probability bound `FailureBound`. Then read
 `Secure` and `check` to see which verifier the guarantee covers. Follow
 the calls in the Verifier chapter. In the HTML reader, dotted underlines
 link selected calls to their definitions. Expand **Lean signatures** for
@@ -102,17 +102,11 @@ Read `∃ extract … ∀ prover` from left to right. The extractor is fixed
 before the prover picks a statement, even if that choice depends on
 earlier answers. The same extractor must work in every case.
 
-| Symbol in `KnowledgeSound` | Meaning here |
-| --- | --- |
-| `Q`, `O q` | An oracle key type and the type of answers to key `q` |
-| `x : X`, `p : P` | The submitted 200 bytes and the prover’s messages |
-| `z : Z` | What verification returns on success |
-| `observe x z log : V` | What the extractor can see after that success |
-| `allowed extract` | A circuit computing the extractor fits the budget |
-| `valid x w` | The witness bits `w : W` decode to a transfer opening `x` |
-
-In the Lean below, `p` inside `(x,p)` is the proof. `run.prob` measures
-the event described by `failure`.
+In `Knowledge`, the extractor receives exactly `⟨x,z,raw log⟩`. Here
+`x` is the submitted statement, `z` holds the verifier outputs, and
+`raw log` selects the compression entries. Its output bits must decode
+to a transfer opening `x`. In `FailureBound`, `run.prob` measures how
+often the verifier accepts and this condition fails.
 
 <!-- Knowledge -->
 

@@ -385,7 +385,7 @@ def write_reader(reader, roots, summary):
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     if reader == "system":
-        if sizes["Games"] > 213 or size - sizes["Recovery"] > 624:
+        if sizes["Games"] > 210 or size - sizes["Recovery"] > 621:
             raise ValueError("Security game review budget exceeded. See target/system.md.")
         summary += (f"\nStart with the **{sizes['Games']}** lines of game rules. "
                     "The other chapters give their dependencies, counted once.\n")
@@ -431,16 +431,16 @@ def render():
     review_paths()
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
-    if system > 883 or not contract <= spans("system-verifier"):
+    if system > 880 or not contract <= spans("system-verifier"):
         raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
     # The verifier still needs interpolation nodes absent from the games.
     # Cap the full closure, including all shared definitions exactly once.
-    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1269 - system,
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1266 - system,
                         contract, ["[Security statement](system.md)"],
                         first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")
     shared_session = spans("recovery-session")
-    if session > 2904:
+    if session > 2901:
         raise ValueError("Guarded Recovery review budget exceeded. See target/recovery.md.")
     extra_attempt = appendix("recovery-attempt", "Unguarded sender and fixed-entry simulation", 51,
                              shared_session, ["[Recovery reader](recovery.md)"])

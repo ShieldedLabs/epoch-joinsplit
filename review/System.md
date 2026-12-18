@@ -10,7 +10,7 @@ check returns the binary matrices, a sender and a verifier. In the games
 The same verifier appears in extraction and acceptance.
 
 1. **Extraction.** For each layout, one extractor works for every adaptive
-   prover. Follow `Knowledge` to `KnowledgeSound`. The probability of
+   prover. Follow `Knowledge` to `FailureBound`. The probability of
    acceptance without recovering a transfer that opens the submitted
    200 bytes is at most **q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶**. Count prover
    and verifier calls together. The extractor receives the statement,

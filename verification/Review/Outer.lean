@@ -77,8 +77,10 @@ private theorem agreement (x : Statement) (h : Online.Log) (w : Composition.Word
     (encode_eq (s := First.schedule) (by decide) (by decide) (w j) i).symm)))
 
 theorem knowledge :
-    KnowledgeSound (fun x p => (verifier x p).run) (fun _ z h => Observation.mk z (raw h))
-      (fun extract => Cost Observation.history (exitInputs Observation.exits) extract (2^54)) valid Composition.ceiling := by
+    ∃ extract : Observation → Composition.Word,
+      Cost Observation.history (exitInputs Observation.exits) extract (2^54) ∧
+      FailureBound (fun x p => (verifier x p).run) fun x z h =>
+        valid x h (extract ⟨z,raw h⟩) := by
   have cost : Cost Observation.history (exitInputs Observation.exits) (Backward.table Observation.history Observation.exits)
       Backward.price := by
     apply Backward.cost <;> apply Cost.input <;>

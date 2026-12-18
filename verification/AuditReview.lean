@@ -182,7 +182,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
         ``Ironwood.Boundary.Reference.Proof] do
       unless seen.contains n == (root != ``Review.System.Secure) do
         throwError "Unexpected dependence on the Recovery model at {root} for {n}"
-    for n in [``DriftLab.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.KnowledgeSound, ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
+    for n in [``DriftLab.Algo.expect, ``Ironwood.Boundary.Reference.maxCalls, ``Review.Knowledge, ``Review.FailureBound,
+        ``Review.Cost, ``Ironwood.Security.Opens, ``Review.Key.Satisfies,
         ``Review.System.failure, ``Review.System.real, ``Review.Prefix.Rank.Sampler.run,
         ``Review.Prefix.Rank.Preserves] do
       unless seen.contains n do throwError "{root} lost {n}"
@@ -227,4 +228,4 @@ run_cmd do
 #print Ironwood.Boundary.Private
 #print Review.Secure
 #print Review.Knowledge
-#print Review.KnowledgeSound
+#print Review.FailureBound

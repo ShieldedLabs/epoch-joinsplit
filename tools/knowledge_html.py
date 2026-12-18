@@ -12,7 +12,7 @@ from knowledge import GUARDED, OUTER, TARGET, signatures
 
 # Each stop must identify exactly one declaration in the audited excerpts.
 ROUTES = {
-    "Claim": ["KnowledgeSound", "Knowledge", "Secure", "Cost", "unpack", "Opens"],
+    "Claim": ["Secure", "Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
     "Oracle": ["family", "Question.shape", "Masked", "verifierKey", "draw", "Algo.prob",
                "Algo.expect", "maxCalls"],
     "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
@@ -92,7 +92,7 @@ mark();
 OUTER_ROUTES = {
     "Prover": ["OuterProof.prove", "OuterProof.send", "OuterProof.first", "localFirst", "afterFirst", "Sender.next", "Sender.terminal"],
     "Freshness": ["realView", "releasedView", "full", "Sender.rounds", "Search.find", "branch", "independent"],
-    "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
+    "Extraction": ["FailureBound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
     "Simulation": ["Forest.advantage", "release", "Sender.Pass", "plan", "masked", "fromPublic", "Forest.simulate", "simLeaf", "dummy"],
@@ -100,7 +100,7 @@ OUTER_ROUTES = {
 
 
 GUARDED_ROUTES = {
-    "Contract": ["Guard.Joint", "Secure", "KnowledgeSound", "exitInputs", "OuterProof.valid"],
+    "Contract": ["Guard.Joint", "Secure", "FailureBound", "exitInputs", "OuterProof.valid"],
     "Simulation": ["realJoint", "simulateJoint", "dummy", "session", "realView"],
     "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings", "Sender.suffix", "Sender.embed"],
     "Prover": OUTER_ROUTES["Prover"],
@@ -111,7 +111,7 @@ GUARDED_ROUTES = {
 
 SYSTEM_ROUTES = {
     "Contract": ["Review.System", "System.Secure", "System.failure", "System.real"],
-    "Extraction": ["Knowledge", "KnowledgeSound", "Cost", "unpack", "Opens"],
+    "Extraction": ["Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
     "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
     "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
