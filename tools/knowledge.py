@@ -208,6 +208,7 @@ def excerpt(module, numbers, types, reader=None):
     namespace = None
     pending = None
     comment = False
+    notes = []
     for i in sorted(numbers):
         if i in types:
             pending = types[i][0]
@@ -225,6 +226,12 @@ def excerpt(module, numbers, types, reader=None):
         if not comment and text.startswith("/-"):
             comment = True
         if comment:
+            # Lean includes declaration documentation in its ranges. Preserve
+            # explanations of the spec without counting them as definitions.
+            if module.startswith("Spec.") and reader == "system":
+                note = text.removeprefix("/--").removesuffix("-/").strip()
+                if note:
+                    notes.append("  -- " + note)
             if "-/" in line:
                 if not line.endswith("-/"):
                     raise ValueError(f"Code after comment at {module}:{i}")
@@ -235,15 +242,39 @@ def excerpt(module, numbers, types, reader=None):
         if pending and namespace != pending:
             block.append(f"-- {pending}")
             namespace = pending
+        block.extend(notes)
+        notes.clear()
         block.append(line)
         count += 1
         previous = i
-    if comment or not block:
+    if comment or notes or not block:
         raise ValueError(f"Incomplete source span in {module}")
     link = "../" + str(path.relative_to(ROOT)) + f"#L{min(numbers)}"
     anchor = module.lower().replace(".", "")
     info = f" · [types]({reader}-types.md#{anchor})" if types else ""
     return count, f"[{module}]({link}){info} · {count}\n\n````lean\n" + "\n".join(block) + "\n````"
+
+
+def system_chapters():
+    """Partition the elaborated type of loadVerifier, down to source lines."""
+    spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
+    games, checked, verifier = spans("games"), spans("recovery-system"), spans("system-verifier")
+    if not (spec | cost | equations) < games < checked <= verifier:
+        raise ValueError("Missing Recovery statement dependencies")
+    arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
+              if chapter(mod, name) == "Parameters" for i in lines}
+    chapters = {
+        "Games": games - spec - cost - equations,
+        "Equations": equations,
+        "Cost": cost - spec,
+        "Specification": spec - arrays - equations,
+        "Recovery": checked - games,
+        "Verifier": verifier - checked,
+        "Parameters": arrays,
+    }
+    if set.union(*chapters.values()) != verifier or sum(map(len, chapters.values())) != len(verifier):
+        raise ValueError("Missing or duplicate source lines in the Recovery reader")
+    return chapters
 
 
 def sections(reader, roots):
@@ -283,20 +314,8 @@ def sections(reader, roots):
             **order_by_chapter,
         }
     if reader == "system":
-        # Each boundary is traced independently in Lean. Keep shared lines
-        # in the first prerequisite that uses them, even within one module.
-        spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
-        games, checked = spans("games"), spans("recovery-system")
-        if not (spec | cost | equations) < games < checked:
-            raise ValueError("The checked games must include the opening relation, equations and cost model")
-        arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
-                  if chapter(mod, name) == "Parameters" for i in lines}
-        groups = {"Games": modules(games - spec - cost - equations),
-                  "Equations": modules(equations),
-                  "Cost": modules(cost - spec),
-                  "Specification": modules(spec - arrays - equations),
-                  "Recovery": modules(checked - games),
-                  "Parameters": modules(arrays)}
+        groups = {title: modules(lines) for title, lines in system_chapters().items()
+                  if title != "Verifier"}
         first = ["Review.System", "Review.Sampler", "Review.RecoveryHybrid", "Review.Cost"]
         order = dict.fromkeys(first + " ".join(CHAPTERS.values()).split())
         order_by_chapter = dict.fromkeys(groups, " ".join(order))
