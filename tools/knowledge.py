@@ -59,6 +59,17 @@ CHAPTERS = {
 }
 
 
+# Preserve exact chapter membership for the pinned package and the split modules.
+DRIFT_REVIEW = DRIFT / "library/Review"
+if DRIFT_REVIEW.is_dir():
+    CHAPTERS["Probability"] = """library.Review.Oracle library.Review.Compression
+        library.Core Boundary.Program Ironwood.Outer.Family Ironwood.Outer.Join"""
+    CHAPTERS["Tables"] = "library.Review.Binary Ironwood.Coding.Index"
+    CHAPTERS["Drift"] = """library.Review.Constraints library.Review.Sumcheck
+        library.Review.Frobenius library.Review.Folding examples.LaneSkip
+        examples.Sumcheck examples.R1CS examples.Frobenius"""
+
+
 def chapter(module, name, chapters=CHAPTERS):
     if module == "Spec.Recovery.Orchard" and re.fullmatch(r"s\d+|rounds|matrix", name.split(".")[-1]):
         return "Parameters"
@@ -267,6 +278,13 @@ def system_chapters():
     """Partition the elaborated type of loadVerifier, down to source lines."""
     spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
     games, checked, verifier = spans("games"), spans("recovery-system"), spans("system-verifier")
+    # When Drift provides a review folder, the verifier may reach exactly
+    # those Drift modules, with no excursions into reductions or proofs.
+    if DRIFT_REVIEW.is_dir():
+        expected = {f"library.Review.{p.stem}" for p in DRIFT_REVIEW.glob("*.lean")}
+        reached = {m for m, _ in verifier if from_drift(m)}
+        if reached != expected:
+            raise ValueError(f"Drift review boundary changed: {sorted(reached ^ expected)}")
     if not (spec | cost | equations) < games < checked <= verifier:
         raise ValueError("Missing Recovery statement dependencies")
     arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
@@ -294,6 +312,9 @@ def sections(reader, roots):
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
                                 Prover="""Review.Prove Review.First Review.Trial Review.Commit
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
+        if DRIFT_REVIEW.is_dir():
+            # Only the concrete senders need the honest cubic and packet.
+            order_by_chapter["Sender"] += " library.Binary examples.Folding"
     if reader == "recovery":
         order_by_chapter = {
             "Guarantees": order_by_chapter.pop("Guarantees"),

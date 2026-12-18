@@ -17,7 +17,7 @@ ROUTES = {
                "Algo.expect", "maxCalls"],
     "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
     "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "transpose",
-              "start", "switches", "Frobenius.advance"],
+              "Review.start", "switches", "Frobenius.advance"],
     "Outer": ["folds", "foldVerifier", "Folding.advance", "Boundary.link", "Boundary.encode", "carry", "close", "solve"],
     "Openings": ["authenticate", "root", "leaf"],
 }
@@ -208,8 +208,7 @@ def render(reader, roots, paths):
     routes = {}
     for name in stops:
         matches = [d for d in declarations if (d["name"] == name or d["name"].endswith("." + name))
-                   and (not d["module"].startswith("Spec.") or name in paths.get("Specification", []))
-                   and (not d["module"].startswith("examples.") or "." in name)]
+                   and (not d["module"].startswith("Spec.") or name in paths.get("Specification", []))]
         if len(matches) != 1:
             raise ValueError(f"Expected one Lean declaration for {name}")
         routes[name] = matches[0]
