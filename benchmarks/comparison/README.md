@@ -107,7 +107,7 @@ The binaries run as the shell user. Android may schedule them differently
 from a foreground app. The release build targets `cortex-x3` with AES, SHA-2
 and SHA-3 and without SVE, which suits the Snapdragon 8 Gen 2 in the
 Galaxy S23. Change `ANDROID_CPU` in the runner for another phone. Afterwards,
-`adb shell rm -r /data/local/tmp/epoch-comparison` frees about 400 MB.
+`adb shell rm -r /data/local/tmp/epoch-comparison` removes the staged binaries and circuit.
 
 ## Timing boundaries
 
@@ -115,8 +115,9 @@ Epoch uses one worker pool for preparation, proving and verification.
 The decoder reads the circuit on a pool worker.
 
 - **Preparation** starts before worker pool creation. Epoch loads and checks
-  the 20.60 MB image, indexes the copy wiring, and prepares
-  the key. Earlier runs using the 388 MB source compiled the operands at load time.
+  the [packed circuit](../../docs/verification/circuit.md#artifact-and-scope),
+  indexes the copy wiring and prepares the key. Earlier runs using the
+  388 MB source compiled the operands at load time.
   On iPhone this also includes reading the fixture files. Hinoki builds the
   Orchard fixture, compiles its key and prepares membership paths on every
   launch. A wallet that reuses a prepared key can amortize this cost.
