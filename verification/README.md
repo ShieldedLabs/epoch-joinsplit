@@ -25,9 +25,11 @@ the numerical bounds and what remains to prove.
 | Which columns change and how are they decoded? | [Basis](Review/RSM4/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
 | Do the tap indices match the privacy argument? | [LinkShear](Review/RSM4/LinkShear.lean) |
 | Where does the verifier use the new encoders? | [Extract](Review/RSM4/Extract.lean), [shared verifier](Review/Verifier.lean) |
-| Which sender shares its key and circuit? | [Session](Review/RSM4/Session.lean), [Complete](Review/RSM4/Complete.lean), [Load](Review/RSM4/Load.lean) |
+| Which steps do the two senders share? | [Entry, inner proof and bridge](Review/Sender/Attempt.lean), [RSM4 outer stages](Review/RSM4/Session.lean) |
+| How are acceptance and extraction tied to the same circuit? | [Complete](Review/RSM4/Complete.lean), [Load](Review/RSM4/Load.lean) |
 | What changes when the observer sees a refusal? | [RecoveryView](Review/RSM4/RecoveryView.lean) |
-| What can be simulated today? | [Adaptive](Review/RSM4/Adaptive.lean), [OuterView](Review/RSM4/OuterView.lean) |
+| Where does the witness still enter after simulating the inner proof and bridge? | [Prefix](Review/RSM4/Prefix.lean) |
+| What does the separate outer simulator cover? | [Adaptive](Review/RSM4/Adaptive.lean), [OuterView](Review/RSM4/OuterView.lean) |
 
 ## RSM3
 

@@ -1,3 +1,4 @@
+import Review.Rank.PositionLoss
 import Review.Simulation.PathDraw
 
 /-! One unguarded Recovery attempt with no prior calls. The observer
@@ -36,12 +37,6 @@ def observation :=
 def releases :=
   𝔼 id, 𝔼 m, 𝔼 r, seen (Review.prove dims p x w r m id) []
     fun l proof => yes l (after id (some proof))
-
-theorem reorderThree {A B D : Type} [Fintype A] [Fintype B] [Fintype D] (f : A → B → D → ℝ) :
-    (𝔼 a, 𝔼 b, 𝔼 d, f a b d) = 𝔼 d, 𝔼 b, 𝔼 a, f a b d := by
-  rw [expect_comm]
-  conv_rhs => rw [expect_comm]
-  exact expect_congr rfl fun _ _ => expect_comm _ _ _
 
 theorem refusal :
     |observation x p after dims w - releases x p after dims w| ≤ 289 / 2^128 := by

@@ -1,4 +1,4 @@
-# Recovery JoinSplit security review
+# RSM3 · Recovery JoinSplit security review
 
 **Knowledge model**  The prover and verifier share a typed random oracle. A fresh key draws
 uniformly from its answer type. A repeated key reuses the answer. The 200 public

@@ -55,9 +55,11 @@ and a covering placement, refusal or rejection costs at most
 
 [Adaptive observation](verification/Review/RSM4/RecoveryView.lean) charges
 for refusal and replaces structured queries by independent replies.
-Both experiments still use the witness. The [outer simulation](verification/Review/RSM4/Adaptive.lean)
-uses a supplied public equation. Proving that the full Recovery sender
-admits a simulator without the witness remains open.
+For valid inputs, [prefix simulation](verification/Review/RSM4/Prefix.lean)
+then samples the inner ciphertext and bridge responses without the witness.
+The outer commitment still uses a witness-dependent word. The separate
+[outer simulation](verification/Review/RSM4/Adaptive.lean) starts from a
+fixed public equation. Connecting these experiments remains open.
 
 ## Recovery on a typed oracle
 

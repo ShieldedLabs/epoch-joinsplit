@@ -42,28 +42,34 @@ private theorem releaseEntry (w : Word) (a : Stamp) (s : Check O B)
     Option.elim_some,InnerSender.releaseMean]
 
 variable (I : Circuit) (L : Layout) (w : Word) (make : Attempt.InnerProgram)
-  (pay : Online.Log → Reference.Proof → ℝ)
 
-def outer : Score := fun l msg k r =>
-  (firstTree w).expect h fun t tree =>
+section
+variable (build : Algo Online.Oracle FirstTree)
+  (finish : FirstTree → Stamp → EntryPin → InnerProof → Batching.Result → Check Online.Oracle B)
+  (pay : Online.Log → B → ℝ)
+
+/-- The private word is used by the commitment, the entry evaluation and
+the continuation. The prefix itself supplies only public messages and logs. -/
+def outerWith : Score := fun l msg k r =>
+  build.expect h fun t tree =>
     let a := Reference.stamp x ⟨d,tree.digest⟩
     seen (useAlgo (entry w a)) t fun u e =>
       let history := u ++ liftLog (.inner a e) l ++ liftLog (.bridge a e) k
-      seen (Attempt.finish L I w tree a e msg r) history pay
+      seen (finish tree a e msg r) history pay
 
 private theorem start (tree : FirstTree) (a : Stamp) :
-    seen (Attempt.send L I w make tree a) h pay =
+    seen (Attempt.send L I w make finish tree a) h pay =
       released make fun l v =>
         released (Batching.send Batching.nonces (L.opening I w) v.2) fun k r =>
           seen (useAlgo (entry w a)) h fun u e =>
-            seen (Attempt.finish L I w tree a e v.1 r)
+            seen (finish tree a e v.1 r)
               (u ++ liftLog (.inner a e) l ++ liftLog (.bridge a e) k) pay := by
   rw [Attempt.send,seen_bind]
   have hi (e : EntryPin) : branch (.inner a e) ≠ none := by exact nofun
   have hb (e : EntryPin) : branch (.bridge a e) ≠ none := by exact nofun
   simp only [seen_bind,seen_at _ _ _ _ (hi _),seen_at _ _ _ _ (hb _)]
   let f := fun u e l v k r =>
-    seen (Attempt.finish L I w tree a e (v : InnerProof × Plan).1 r)
+    seen (finish tree a e (v : InnerProof × Plan).1 r)
       (u ++ liftLog (.inner a e) l ++ liftLog (.bridge a e) k) pay
   let run := fun v : InnerProof × Plan => Batching.send Batching.nonces (L.opening I w) v.2
   refine (releaseEntry h w a make (fun u e l v => released (run v) (f u e l v))).trans ?_
@@ -71,18 +77,34 @@ private theorem start (tree : FirstTree) (a : Stamp) :
   intro l v
   exact releaseEntry h w a (run v) (fun u e => f u e l v)
 
-theorem rearrange :
-    seen (Attempt.prove L I w make x d) h pay =
+/-- Move the two local searches ahead of any first commitment that
+uses only the compression branch. Retain the actual stamp on insertion. -/
+theorem rearrangeWith (raw : Algo (Online.Reply .raw) FirstTree) :
+    seen (do
+      let tree ← useAlgo (scope .raw raw)
+      Attempt.send L I w make finish tree (Reference.stamp x ⟨d,tree.digest⟩)) h pay =
       released make fun l v =>
         released (Batching.send Batching.nonces (L.opening I w) v.2)
-          (outer x d h I L w pay l v.1) := by
-  rw [Attempt.prove,seen_bind]
-  simp only [firstTree,commit,seen_raw,start]
+          (outerWith x d h w (scope .raw raw) finish pay l v.1) := by
+  simp only [seen_bind,seen_raw,start]
   rw [releaseFirst]
   apply InnerSender.releaseEq
   intro l v
   rw [releaseFirst]
   rfl
+
+end
+
+variable (pay : Online.Log → Reference.Proof → ℝ)
+
+def outer := outerWith x d h w (firstTree w) (Attempt.finish L I w) pay
+
+theorem rearrange :
+    seen (Attempt.prove L I w make x d) h pay =
+      released make fun l v =>
+        released (Batching.send Batching.nonces (L.opening I w) v.2)
+          (outer x d h I L w pay l v.1) := by
+  exact rearrangeWith x d h I L w make (Attempt.finish L I w) pay _
 
 variable {C : R1CS.ChipCircuit} (p : Placement.Checked) (wit : R1CS.Witness C.numWords)
   (m : Masks) (kernel : Certified C)

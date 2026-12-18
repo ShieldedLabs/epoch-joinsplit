@@ -1,3 +1,4 @@
+import Review.Challenges.CacheDraw
 import Review.Simulation.PrefixTape
 
 /-! Reuse the outer experiment for a complete Recovery release.
@@ -35,7 +36,7 @@ theorem score (l : InnerCheck.History) (msg : InnerProof) (k : Batching.History)
     outer x id h I L w pay l msg k r =
       outerScore w full x id h (fun log p => pay log (assemble msg r p)) ⟨l,k⟩
         (fun _ _ => L.claim I r.batch r.alpha) := by
-  unfold outer outerScore
+  unfold outer outerWith outerScore
   apply congrArg
   funext prior tree
   let a := Reference.stamp x ⟨id,tree.digest⟩

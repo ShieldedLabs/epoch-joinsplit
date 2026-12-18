@@ -113,7 +113,8 @@ GUARDED_ROUTES = {
 
 RSM4_ROUTES = {
     "Basis": ["primaryTaps", "secondaryTaps", "sourceIndex", "Shear.shear", "Shear.correction"],
-    "Recovery": ["Recovery.sender", "Recovery.verify", "Review.check", "verifyStages"],
+    "Sender": ["Recovery.sender", "Recovery.prove", "Recovery.attempt", "Attempt.send", "Recovery.finish"],
+    "Verifier": ["Recovery.verify", "Review.check", "verifyStages"],
     "Observation": ["Recovery.realView", "Recovery.releasedView"],
     "Outer simulation": ["Transcript.real", "Transcript.simulate", "Transcript.watch"],
 }

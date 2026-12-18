@@ -1,3 +1,5 @@
+import Review.Challenges.TestLoss
+import Review.Simulation.RecoveryHybrid
 import Review.Simulation.PrefixScore
 
 /-! For a fixed public prefix and bridge work tape, reconstruct the

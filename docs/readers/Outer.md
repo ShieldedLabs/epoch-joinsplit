@@ -1,4 +1,4 @@
-# Outer proof security review
+# RSM3 · Outer proof security review
 
 Start with the statements below, printed by Lean. Follow the definitions
 in **Knowledge**, **Prover** and **Simulation**, then use the other chapters for the calls

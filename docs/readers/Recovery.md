@@ -1,4 +1,4 @@
-# Recovery algorithms on one typed oracle
+# RSM3 · Recovery algorithms on one typed oracle
 
 <!-- recovery-session -->
 

@@ -18,7 +18,7 @@ attribute [local irreducible] Tree.build
 
 include unique in
 theorem once (tree : FirstTree) (a : Stamp) :
-    OuterProof.once (fun k => branch k.1 = some a) (send L I w make tree a).run := by
+    OuterProof.once (fun k => branch k.1 = some a) (send L I w make (finish L I w) tree a).run := by
   unfold send
   refine ⟨rfl,fun points => ?_⟩
   dsimp only [Algo.bind]
@@ -48,7 +48,7 @@ theorem challenges (pay : Digest → Online.Log → Option Reference.Proof → �
     (bounded : ∀ d l y, pay d l y ∈ Set.Icc 0 1) :
     |(𝔼 d, (prove L I w make x d).run.expect h (pay d)) -
       (𝔼 d, independent (prove L I w make x d).run h (pay d))| ≤ (h.length : ℝ) / 2^256 := by
-  have bound := trialBound x w h (fun t a => (send L I w make t a).run)
+  have bound := trialBound x w h (fun t a => (send L I w make (finish L I w) t a).run)
     (fun _ a => pay a.state) (fun _ a => bounded a.state) (by
       intro t a l fresh
       apply replaceOnce _ _ _ (once L I w make unique t a)
@@ -58,7 +58,7 @@ theorem challenges (pay : Digest → Online.Log → Option Reference.Proof → �
       | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) used).elim)
   have run (d : Digest) :
       (prove L I w make x d).run = (firstTree w).bind (fun t =>
-        (send L I w make t (Reference.stamp x ⟨d,t.digest⟩)).run) := by
+        (send L I w make (finish L I w) t (Reference.stamp x ⟨d,t.digest⟩)).run) := by
     simp only [prove,Check.useAlgo,Check.bind,Bind.bind,Algo.bind_assoc,Algo.bind]
   simp only [run,Algo.expect_bind,firstTree,commit,rawThen]
   rw [commute,commute]

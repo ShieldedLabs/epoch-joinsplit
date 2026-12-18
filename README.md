@@ -33,29 +33,28 @@ size. Each attempt uses fresh randomness. The [sender checks](docs/protocol/reco
 can refuse an attempt before releasing a proof. The example reports the error
 and stops.
 
-## Review the guarantees
+## What Lean proves
 
-Lean proves that the [circuit](docs/verification/circuit.md) and the
-[transaction rules](lean/Spec/RecoveryJoinSplit.lean) agree in both directions.
+The [circuit](docs/verification/circuit.md) and the [transaction rules](lean/Spec/RecoveryJoinSplit.lean)
+agree in both directions. The Rust example uses **RSM4**. Its verifier accepts
+only RSM4 proofs.
 
-The Rust example uses [RSM4](docs/verification/rank-free.md). Lean checks
-extraction and honest acceptance for the RSM4 typed verifier. Its full
-zero-knowledge proof is still in progress.
+The [RSM4 theorems](docs/verification/rank-free.md) use a **typed random oracle**.
+Extraction and honest acceptance refer to the same checked circuit and key.
 
-The [RSM3 system](verification/Review/Contract.lean) gives three guarantees
-for one sender and verifier sharing a **typed random oracle**.
-
-| Guarantee | Bound |
+| Question | RSM4 result |
 | --- | --- |
-| Knowledge extraction | Acceptance without extracting a valid opening has probability at most q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶, counting prover and verifier calls in q. |
-| Honest acceptance | For each valid opening there is a witness with success probability at least 90.784% on a fresh attempt. Refusal and rejection both count as failure. |
-| Zero knowledge | With at most 2⁶³ adaptive calls, distinguishing advantage is at most 3561 / 2¹²⁸. The theorem gives no simulator runtime bound. |
+| Can an accepted proof fail to yield a valid transfer opening? | The probability of acceptance with extraction failure is at most q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶ for q total prover and verifier calls. |
+| Can an honest attempt fail? | Given a satisfying witness and covering placement, refusal or rejection costs at most 690 / 2¹²⁸ + h / 2²⁵⁶ per attempt for h prior calls. |
+| Is the full proof zero knowledge? | **Still open.** Lean checks the inner and bridge simulation step and a separate outer simulation. [Connecting the two](docs/verification/rank-free.md#remaining-high-level-proof) remains. |
 
-The [translated RSM3 verifier](docs/verification/compression.md) has a separate,
-conditional extraction result. End-to-end security and zero knowledge for
-the compiled Rust implementation remain open.
+The [security boundary](SECURITY.md) explains what remains unproved for compiled
+Rust and concrete hashing. The earlier [guarded RSM3 results](SECURITY.md#recovery-on-a-typed-oracle)
+include a full zero-knowledge theorem specific to that protocol.
 
-Run `./check security` without preparing the circuit. Open **`target/rsm4.md`**
-for the current experiments or `target/system.md` for the guarded RSM3
-system. The [verification guide](verification/README.md) maps each
-statement to its source.
+## Review the proofs
+
+Run `./check security` without preparing the circuit. Start with
+**`target/rsm4.md`**. The [verification guide](verification/README.md#rsm4)
+maps each statement to its source and explains how to generate a standalone
+HTML reader.

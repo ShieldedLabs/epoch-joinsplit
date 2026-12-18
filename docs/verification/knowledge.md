@@ -1,4 +1,7 @@
-# Recovery JoinSplit knowledge soundness in the typed game
+# RSM3 knowledge soundness in the typed game
+
+The current Rust verifier uses RSM4. See [Recovery extraction](rank-free.md#recovery-extraction)
+for the theorem with the new encoding.
 
 For proof bytes and a single compression oracle, start with the
 [compression theorem](compression.md). The query units and bounds differ.

@@ -8,12 +8,14 @@ The root package can build with no Drift checkout.
 
 ## Reading the statement
 
-Run `./check security`. The reader begins with the type of
-[`Review.loadVerifier`](../../verification/Review/System.lean).
-[AuditReview](../../verification/AuditReview.lean) follows its definitions and
-constructors, including inferred arguments. [The reader generator](../../tools/knowledge.py)
-checks that every Drift dependency is in a permitted interface. The set can
-shrink. Adding an unrelated module to Drift requires no consumer edit.
+Run `./check security`. The [RSM4 reader](rank-free.md) follows ten statements,
+including [`Recovery.loadSession`](../../verification/Review/RSM4/Load.lean).
+The guarded RSM3 reader starts at [`Review.loadVerifier`](../../verification/Review/System.lean).
+[AuditReview](../../verification/AuditReview.lean) follows definitions and
+constructors, including inferred arguments. For the guarded verifier,
+[the reader generator](../../tools/knowledge.py) also checks that each Drift
+dependency is in a permitted interface. Adding an unrelated module to
+Drift requires no consumer edit.
 
 | Review question | Drift modules |
 | --- | --- |
@@ -46,7 +48,7 @@ list of Drift modules for each root.
 | `Ironwood.Boundary.Compression.knowledge-drift.txt` | What verifies extraction in the compression experiment? |
 | `Ironwood.Boundary.privacy-drift.txt` | What proves the separate ideal-leaf privacy comparison? |
 
-The [RSM4 prototype](rank-free.md) has five additional inventories.
+The [RSM4 results](rank-free.md) have separate inventories.
 
 | File under `target/` | Question |
 | --- | --- |
@@ -55,9 +57,10 @@ The [RSM4 prototype](rank-free.md) has five additional inventories.
 | `Review.RSM4.privacy-drift.txt` | What proves RSM4 simulation for a single independent attempt? |
 | `Review.RSM4.Transcript.adaptive-drift.txt` | What proves the released-transcript comparison with shared compression? |
 | `Review.RSM4.Recovery.observerBound-drift.txt` | What changes when the full sender uses independent structured challenges? |
+| `Review.RSM4.Recovery.prefixBound-drift.txt` | How do the inner and bridge simulations affect the full sender comparison? |
 
 The two ideal-leaf privacy experiments use a [local simulator](../../verification/Privacy/Ideal/Oracle.lean)
-with programmable answers. The audit checks that the other six roots are
+with programmable answers. The audit checks that all remaining roots are
 independent of that simulator. Shared finite draws and tree paths come from Drift.
 
 ## Shared data conventions

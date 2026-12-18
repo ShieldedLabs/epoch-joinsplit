@@ -55,7 +55,7 @@ private theorem entryLoss (a : Stamp) (h : Online.Log)
   exact expect_le univ_nonempty fun _ _ => rest _ _
 
 private theorem sendLoss (tree : FirstTree) (a : Stamp) (h : Online.Log) :
-    loss (send L I w make tree a) h ≤ risk make (fun _ => 0) + 258 * unitLoss := by
+    loss (send L I w make (finish L I w) tree a) h ≤ risk make (fun _ => 0) + 258 * unitLoss := by
   apply entryLoss
   intro pin l
   refine stageLoss _ _ _ _ (d := 258 * unitLoss) (by exact nofun) (fun _ => True) ?_ ?_

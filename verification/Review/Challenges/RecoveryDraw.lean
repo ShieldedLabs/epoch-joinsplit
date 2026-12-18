@@ -110,4 +110,29 @@ theorem recoveryTapeBound (parent : Privacy.Trees.Parent) :
     (fun m α => claim a (r,m,α))
     (fun m α stamp p => compiled_eq L I _ m α _ stamp (pin (word a r) p))).symm
 
+section
+open Privacy.Bridge
+variable {C : R1CS.ChipCircuit} (p : Placement.Checked) (x : Security.Public)
+  (inner : InnerTape) (u a d : F) (kernel : Certified C) (w : R1CS.Witness C.numWords)
+  (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
+
+def reply (I : Circuit) (y : Seeds) := (response (inner.plan I) u y,a,d)
+
+include sat in
+/-- A satisfying circuit witness solves the public equation for every mask.
+This fact is independent of the basis and any position tests. -/
+theorem solves (r : Seeds) (m : Masks) :
+    let I := binary kernel.dimensions x
+    let y := Privacy.Bridge.send (inner.clear I (p.rsBits w)) (inner.plan I) u r
+    (publicClaim p.layout I (reply inner u a d I y)).claim.holds (p.rsWord w r + scatter m) := by
+  let e : PublicTape := ⟨inner,u,a,d,fun _ => none⟩
+  intro I y
+  apply (Equation.claim_iff (publicClaim p.layout I (reply inner u a d I y)) (p.rsWord w r + scatter m)).mpr
+  have h := e.correct p.layout I (p.rsBits w) (fun b => p.rsWord w b + scatter m)
+      (p.rsStatement kernel x w sat)
+      (p.rsMasked (p.rsPlaced kernel x w sat inner) (fun _ => m)) r
+  simpa only [Outer.Equation.holds,publicClaim,reply,PublicTape.claim,e,y] using h
+
+end
+
 end Review.Fields

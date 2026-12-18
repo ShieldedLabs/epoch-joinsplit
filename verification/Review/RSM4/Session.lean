@@ -31,15 +31,9 @@ def finish (tree : FirstTree) (a : Stamp) (pin : EntryPin) (m : InnerProof)
   pure ((⟨a.state,a.root⟩,⟨⟨a.state,p.1.second.root⟩,⟨a.state,p.1.third.root⟩,
     m,r.proof,p.1.stages⟩),p.2)
 
-def send (tree : FirstTree) (a : Stamp) : Check Online.Oracle Receipt := do
-  let pin ← useAlgo (entry w a)
-  let (m,z) ← atKey (.inner a pin) make
-  let r ← atKey (.bridge a pin) (Batching.send Batching.nonces (L.opening I w) z)
-  finish L I w tree a pin m r
-
 def attempt (x : Security.Public) (d : Digest) : Check Online.Oracle Receipt := do
   let tree ← useAlgo (Honest.firstTree w d)
-  send L I w make tree (stamp x ⟨d,tree.digest⟩)
+  Attempt.send L I w make (finish L I w) tree (stamp x ⟨d,tree.digest⟩)
 
 def prove (x : Security.Public) (d : Digest) : Check Online.Oracle Message := do
   let z ← attempt L I w make x d
@@ -59,7 +53,7 @@ theorem replay (ok : Attempt.Correct L (binary dims x) w make) (d : Digest)
     (h : Online.Log) (p : Message) (e : Terminal.Exit F)
     (sent : Pass h (attempt L (binary dims x) w make x d) (p,e)) (reg : Terminal.regular e) :
     ∃ out, Pass h (verify (key dims) L (x,p.1) p.2) out := by
-  simp only [attempt,send,finish,pass_bind,pass_use,pass_key,pass_pure,pass_require,Prod.mk.injEq] at sent
+  simp only [attempt,Attempt.send,finish,pass_bind,pass_use,pass_key,pass_pure,pass_require,Prod.mk.injEq] at sent
   obtain ⟨tree,built,pin,seen,⟨m,z⟩,made,r,bridge,_,guard,y,folded,q,last,rfl,rfl⟩ := sent
   let a := stamp x ⟨d,tree.digest⟩
   let c := L.claim (binary dims x) r.batch r.alpha
@@ -108,7 +102,7 @@ theorem oncePerKey (unique : Sender.unique (fun _ => True) make.run) (d : Digest
   apply rawBind
   intro tree
   let a := stamp x ⟨d,tree.digest⟩
-  unfold send
+  unfold Attempt.send
   refine ⟨rfl,fun points => ?_⟩
   dsimp only [Algo.bind]
   refine stageBind _ _ _ _ (by exact nofun) (fun i => ⟨rfl,nofun⟩) unique ?_

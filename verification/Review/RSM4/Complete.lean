@@ -70,9 +70,9 @@ private theorem entryLoss (a : Stamp) (h : Online.Log) (f : EntryPin → Check O
 
 include avg pos in
 private theorem sendLoss (tree : FirstTree) (a : Stamp) (h : Online.Log) :
-    loss (send L I w make tree a >>= fun z => require (test.valid z.2)) h ≤
+    loss (Attempt.send L I w make (finish L I w) tree a >>= fun z => require (test.valid z.2)) h ≤
       risk make (fun _ => 0) + 435 * unitLoss + extra := by
-  simp only [send,chain]
+  simp only [Attempt.send,chain]
   have nn : 0 ≤ risk make (fun _ => 0) := by
     unfold risk
     induction make.run with
