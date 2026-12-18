@@ -146,14 +146,17 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
     let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
     for d in deps do pending := pending.push d
-    if [``Review.System.Secure, ``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession].contains root then
+    if [``Ironwood.Security.Opens, ``Review.Cost, ``Review.System.Secure,
+        ``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession].contains root then
       graph := graph.push (owner n, deps.toList.toArray.map owner)
     if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
     let pos ← findDeclarationRanges? n
     let a := pos.map (fun p => p.range.pos.line) |>.getD 0
     let b := pos.map (fun p => p.range.endPos.line) |>.getD 0
-    if a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n then
+    -- Auxiliary recursors share the source span of their inductive type.
+    -- Follow their dependencies above, but display the type's own signature.
+    if a > 0 && (c.isDefinition || c.isInductive) && !env.isProjectionFn n && !isAuxRecursor env n then
       let sig ← Elab.Command.liftTermElabM do
         let fmt ← PrettyPrinter.ppSignature n
         pure (fmt.fmt.pretty 100)
@@ -194,6 +197,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "review" ``Review.Secure
+  traceReview "opening" ``Ironwood.Security.Opens
+  traceReview "cost" ``Review.Cost
   traceReview "games" ``Review.System.Secure
   traceReview "recovery-system" ``Review.loadSystem
   traceReview "system-verifier" ``Review.loadVerifier

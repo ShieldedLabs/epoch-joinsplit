@@ -64,9 +64,9 @@ Run `./check security` to generate the review in `target/`.
 
 | Read | What it adds |
 | --- | --- |
-| `system.md` | The four clauses of `System.Secure` and their recursive definitions, including the transaction relation. |
+| `system.md` | The four clauses of `System.Secure`, followed by the cost model, opening relation and exact Recovery oracle and proof type. |
 | `system-verifier.md` | The equality to the high-level verifier and the extra definitions it uses. |
-| `system-paths.md` | The longest dependency chain for each statement, with source links. |
+| `system-paths.md` | Longest paths with source links, both in full and after accounting for shared definitions. |
 
 The optional `system.html` combines the security statement and verifier
 in one page. Follow the links from each experiment through the shared oracle

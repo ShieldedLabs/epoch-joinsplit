@@ -44,15 +44,17 @@ with the original table. The existence proof gives no runtime bound.
 
 **Where to stop**
 
-Read through **Hashes** for the games and the original transfer rules.
-The **Recovery** chapter then gives exactly the additional definitions
-used to instantiate the games. Check which messages share a key, what a
+Start with **Games**. At `Cost`, follow the separate extractor budget.
+At `Security.Opens`, the **Specification** chapter gives the original
+transfer and hash rules. The **Recovery** chapter fixes the proof type
+and typed oracle. Check which messages share a key, what a
 fresh query returns and which log entries reach the extractor. The
 verifier algorithm and the Orchard arrays have separate sections.
 The [audit](../verification/AuditReview.lean) skips theorem proofs,
 standard libraries and the bodies of finite enumerations and equality
 decisions. It checks the axioms separately. Open `target/system-paths.md`
-to follow the longest chain of definitions from each statement.
+to see both the full depth and where each new chain meets a definition
+already covered.
 
 The native certificate checker and file reads remain trusted. The typed
 oracle has separate structured and compression domains.

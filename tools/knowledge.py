@@ -120,7 +120,7 @@ def signatures(roots):
             for d in json.loads((TARGET / f"{root}-types.json").read_text())}.values()
 
 
-def longest_path(root):
+def longest_paths(root, reviewed):
     """Count source declarations along a path, traversing generated helpers for free."""
     edges = json.loads((TARGET / f"{root}-graph.json").read_text())
     names = {d["id"]: d for d in json.loads((TARGET / f"{root}-types.json").read_text())}
@@ -131,11 +131,27 @@ def longest_path(root):
     for name, deps in graph.items():
         deps.intersection_update(graph)
         deps.discard(name)
-    paths = {}
-    for name in TopologicalSorter(graph).static_order():
-        tail = max((paths[d] for d in graph[name]), key=lambda p: (len(p), p), default=[])
-        paths[name] = [name, *tail] if name in names else tail
-    return [names[n] for n in paths[edges[0][0]]]
+    order = list(TopologicalSorter(graph).static_order())
+
+    def longest(stop):
+        paths = {}
+        for name in order:
+            if name in stop:
+                paths[name] = []
+                continue
+            tail = max((paths[d] for d in graph[name]), key=lambda p: (len(p), p), default=[])
+            paths[name] = [name, *tail] if name in names else tail
+        return [names[n] for n in paths[edges[0][0]]]
+
+    return longest(set()), longest(reviewed), set(graph)
+
+
+def path_links(path):
+    steps = []
+    for i, d in enumerate(path, 1):
+        file = source(d["module"]).relative_to(ROOT)
+        steps.append(f"{i}. [`{d['name']}`](../{file}#L{d['line']})")
+    return "\n".join(steps)
 
 
 def review_paths():
@@ -144,25 +160,34 @@ def review_paths():
               "Each step follows a dependency in a Lean type or definition. "
               "Constructors count with their type. The walk follows generated helpers "
               "without counting them as reading steps. Ties show one longest path."]
-    for root, name, limit in [("games", "System.Secure", 16),
-                              ("recovery-system", "loadSystem", 19),
-                              ("system-verifier", "loadVerifier", 23),
-                              ("recovery-session", "loadSession", 29)]:
-        path = longest_path(root)
-        if not path or len(path) > limit:
-            raise ValueError(f"Review depth for {name} is {len(path)}. Inspect {[d['name'] for d in path]}")
-        report.append(f"## `{name}` · {len(path)} definitions")
-        steps = []
-        for i, d in enumerate(path, 1):
-            file = source(d["module"]).relative_to(ROOT)
-            steps.append(f"{i}. [`{d['name']}`](../{file}#L{d['line']})")
-        report.append("\n".join(steps))
+    report.append("The first number counts the full path. The second stops at any definition "
+                  "already covered by a preceding section. The concrete sender is a separate audit.")
+    reviewed = set()
+    for root, name, limit, extra in [("opening", "Security.Opens", 14, 14),
+                                     ("cost", "Cost", 9, 9),
+                                     ("games", "System.Secure", 16, 10),
+                                     ("recovery-system", "loadSystem", 19, 15),
+                                     ("system-verifier", "loadVerifier", 23, 10),
+                                     ("recovery-session", "loadSession", 29, 29)]:
+        if root == "recovery-session":
+            reviewed.clear()
+        full, path, covered = longest_paths(root, reviewed)
+        depth = len(full)
+        if not path or depth > limit or len(path) > extra:
+            raise ValueError(f"Review depth for {name} is {depth}, with {len(path)} new steps")
+        reviewed.update(covered)
+        report.append(f"## `{name}` · {depth} definitions · {len(path)} new")
+        report.append(path_links(path))
+        if path != full:
+            report.append("<details><summary>Full path</summary>\n\n" + path_links(full) + "\n\n</details>")
     (TARGET / "system-paths.md").write_text("\n\n".join(report) + "\n")
 
 
 def context(reader, roots):
     types = defaultdict(dict)
     for decl in signatures(roots):
+        if decl["line"] in types[decl["module"]]:
+            raise ValueError(f"Conflicting Lean signatures at {decl['module']}:{decl['line']}")
         types[decl["module"]][decl["line"]] = (decl["name"].rpartition(".")[0], decl["signature"])
     result = ["# Lean signatures", "Use these to resolve section variables and implicit arguments."]
     for mod, entries in sorted(types.items()):
@@ -223,22 +248,7 @@ def excerpt(module, numbers, types, reader=None):
 def sections(reader, roots):
     types = context(reader, roots)
     order_by_chapter = CHAPTERS
-    if reader == "system":
-        def combine(*names):
-            return " ".join(CHAPTERS[name] for name in names)
-
-        order_by_chapter = {
-            "System": "Review.System Review.Sampler Review.RecoveryHybrid",
-            "Knowledge": combine("Knowledge", "Computation", "Interface"),
-            "Oracle": combine("Probability", "Requests"),
-            "Messages": combine("Verifier", "Trials", "Bridge", "Folds", "Encoding", "Merkle"),
-            "Placement": combine("Placement", "Circuit", "Sender", "Privacy", "Weights"),
-            "Types": combine("Schedule", "Tables", "Drift", "Field"),
-            "Transfer": CHAPTERS["Transfer"],
-            "Hashes": CHAPTERS["Hashes"],
-            "Parameters": "",
-        }
-    elif reader in {"outer", "guarded", "recovery"}:
+    if reader in {"outer", "guarded", "recovery"}:
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
                                 Freshness="Review.Observer Review.Fresh",
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
@@ -271,20 +281,28 @@ def sections(reader, roots):
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
         }
-    groups = {key: defaultdict(set) for key in order_by_chapter}
-    for root in (["games"] if reader == "system" else roots):
-        for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
-            key = chapter(mod, name, order_by_chapter)
-            groups[key][mod].update(numbers)
     if reader == "system":
-        # Keep the experiment and its concrete instantiation on the same
-        # page. A single module can contribute definitions to both parts.
-        games = spans("games")
-        if not games < spans("recovery-system"):
-            raise ValueError("The games must be included in the checked Recovery statement")
-        order_by_chapter["Recovery"] = " ".join(order_by_chapter.values())
-        groups["Recovery"] = modules(spans("recovery-system") - games)
-        groups["Parameters"] = groups.pop("Parameters")
+        # Each boundary is traced independently in Lean. Keep shared lines
+        # in the first prerequisite that uses them, even within one module.
+        spec, cost = spans("opening"), spans("cost")
+        games, checked = spans("games"), spans("recovery-system")
+        if not (spec | cost) < games < checked:
+            raise ValueError("The checked games must include the opening relation and cost model")
+        arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
+                  if chapter(mod, name) == "Parameters" for i in lines}
+        groups = {"Games": modules(games - spec - cost),
+                  "Cost": modules(cost - spec),
+                  "Specification": modules(spec - arrays),
+                  "Recovery": modules(checked - games),
+                  "Parameters": modules(arrays)}
+        first = ["Review.System", "Review.Sampler", "Review.RecoveryHybrid", "Review.Cost"]
+        order = dict.fromkeys(first + " ".join(CHAPTERS.values()).split())
+        order_by_chapter = dict.fromkeys(groups, " ".join(order))
+    else:
+        groups = {key: defaultdict(set) for key in order_by_chapter}
+        for root in roots:
+            for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
+                groups[chapter(mod, name, order_by_chapter)][mod].update(numbers)
     result, sizes = {}, {}
     for key, by_module in groups.items():
         order = order_by_chapter[key].split()
@@ -367,13 +385,10 @@ def write_reader(reader, roots, summary):
     if "Parameters" in sizes:
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     if reader == "system":
-        games = count(spans("games")) - sizes["Parameters"]
-        if games > 624:
+        if sizes["Games"] > 213 or size - sizes["Recovery"] > 624:
             raise ValueError("Security game review budget exceeded. See target/system.md.")
-        if games + sizes["Recovery"] != size:
-            raise ValueError("The game and Recovery sections overlap")
-        summary += (f"\nThe games use **{games}** of these lines, including the transfer specification. "
-                    f"[Recovery](#recovery) adds **{sizes['Recovery']}** for the exact model.\n")
+        summary += (f"\nStart with the **{sizes['Games']}** lines of game rules. "
+                    "The other chapters give their dependencies, counted once.\n")
     intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
     intro = reader_links(intro)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
