@@ -25,8 +25,7 @@ variable (a : Stamp) (pin : EntryPin) {A : Type}
 
 def program : Check Online.Oracle Output := do
   let (msg,z) ← atKey (.inner a pin) inner
-  let r ← atKey (.bridge a pin) (bridge z)
-  pure (msg,r)
+  pure (msg,← atKey (.bridge a pin) (bridge z))
 
 variable (h : Online.Log) (after : Observer)
 

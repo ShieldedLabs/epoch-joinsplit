@@ -36,21 +36,18 @@ def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracl
     (join : Table GF128 b.m b.depth → Table GF128 s.shape.m 0)
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4) (a : Stamp)
     (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s)
-    (enc : s.Column GF128 → s.Position → GF128 := fun t i => encode t i.val) :
+    (enc : Cube s.shape.m GF128 → s.Position → GF128 := fun t i => encode t i.val) :
     Check Online.Oracle (State GF128 b b.depth) := do
   let (values,positionId,weightId,_) := m.1
   let points ← port (ask (O := transition s b) .entry)
   -- The next stage’s points and claimed values enter the sampling key.
   let pin : Link.Context GF128 s.shape b := (x,⟨points,values⟩)
-  let reservation ← port (ask (O := transition s b) (.outside (.positions pin positionId)))
-  let sample := Link.reveal reservation
-  let z : Link.Opened GF128 s.Position s.shape b s.queries := ⟨pin,positionId.1,sample⟩
+  let sample := Link.reveal (← port (ask (O := transition s b) (.outside (.positions pin positionId))))
   -- Check the old fold state and the work tag before hashing any openings.
   require (x.ok ∧ Wire.linear x ∧ sample.1 = 0)
-  let valid ← atKey .raw (useAlgo (authenticate id width o.opening a.root x.path sample.2 o.values))
-  require valid
+  require (← atKey .raw (useAlgo (authenticate id width o.opening a.root x.path sample.2 o.values)))
   -- Only authenticated values may enter the new weighted equation.
-  let coins ← port (ask (O := transition s b) (.outside (.weights z weightId)))
+  let coins ← port (ask (O := transition s b) (.outside (.weights ⟨pin,positionId.1,sample⟩ weightId)))
   require (coins.1 = 0)
   let claim := carry (s := s) (b := b) enc join x sample.2 o.values coins.2
   pure (Folding.start claim points values)
@@ -60,19 +57,17 @@ def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
   let (coordinates,nonce) := m
   -- Fix the whole column before asking which positions to check.
   let col ← need (solve z coordinates)
-  let reservation ← atKey (.terminal a b c) (ask (O := Online.Reply (.terminal a b c)) (.inl (z,coordinates,nonce)))
-  let draw := Link.reveal reservation
+  let draw := Link.reveal (← atKey (.terminal a b c) (ask (.inl (z,coordinates,nonce))))
   require (draw.1 = 0 ∧ z.exact col)
   -- We know all 128 coefficients now, so we can compute the sampled symbols.
   let values := fun j => encode (col Fin.elim0) (draw.2 j).val
-  let valid ← atKey .raw (useAlgo (authenticate (n := 8) 2 rfl o c.root z.path draw.2 values))
-  require valid
+  require (← atKey .raw (useAlgo (authenticate (n := 8) 2 rfl o c.root z.path draw.2 values)))
   pure col
 
 def verifyStages (a b c : Stamp) (points : Pins GF128 First.shape)
     (claim : Claim) (m : Stages)
-    (enc₁ : First.schedule.Column GF128 → First.Position → GF128 := fun t i => encode t i.val)
-    (enc₂ : Second.schedule.Column GF128 → Second.Position → GF128 := fun t i => encode t i.val) :
+    (enc₁ : Cube First.shape.m GF128 → First.schedule.Position → GF128 := fun t i => encode t i.val)
+    (enc₂ : Cube Second.shape.m GF128 → Second.schedule.Position → GF128 := fun t i => encode t i.val) :
     Check Online.Oracle Exits := do
   let first := Folding.start (s := First.shape) claim points m.entryValues
   let x ← atKey (.first a) (folds (O := Closed) first m.firstRounds)
@@ -98,7 +93,7 @@ theorem link_ok (port : ∀ {A : Type}, Check (transition s b) A → Check Onlin
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4) (a : Stamp)
     (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s) (y : State GF128 b 0)
     {start : State GF128 b b.depth}
-    {enc : s.Column GF128 → s.Position → GF128} (code : enc = L.old.encode)
+    {enc : Cube s.shape.m GF128 → s.Position → GF128} (code : enc = L.old.encode)
     (ok : Pass l (link port L.layout.symm id width a x m o enc) start)
     (rest : Pass l (port (folds start m.2)) y) :
     Linked L (LaneCodec.layout id _ n width) a (raw l) log x m o y := by
@@ -134,8 +129,8 @@ def Stages.transcript (m : Stages) (a b c : Stamp) (claim : Claim)
   ⟨a,b,c,claim,(m.entryValues,m.firstRounds),m.second,m.third,m.last,m.open₁,m.open₂,m.open₃,x,y,z⟩
 
 theorem stages_ok_for (s : Setup)
-    {enc₁ : First.schedule.Column GF128 → First.Position → GF128}
-    {enc₂ : Second.schedule.Column GF128 → Second.Position → GF128}
+    {enc₁ : Cube First.shape.m GF128 → First.schedule.Position → GF128}
+    {enc₂ : Cube Second.shape.m GF128 → Second.schedule.Position → GF128}
     (firstCode : enc₁ = s.first.encode) (secondCode : enc₂ = s.second.encode)
     {a b c : Stamp} {points : Pins GF128 First.shape}
     {claim : Claim} {m : Stages} {result : Exits}
