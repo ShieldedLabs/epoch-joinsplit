@@ -126,7 +126,7 @@ private theorem Block.ontoBoth {i} (b : Block n i)
 abbrev Targets (blocks : ∀ i, Block n i) := (Fin 128 → F) × (∀ i, Coordinates (blocks i))
 
 /-- The thirteen local targets and the terminal word account for
-2,247 transmitted coordinates and 126 reserved coefficients. -/
+2,247 analysis coordinates and 126 reserved coefficients. -/
 theorem count (blocks : ∀ i, Block n i) :
     128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) =
       Fintype.card Index + 126 := by

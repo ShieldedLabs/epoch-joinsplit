@@ -50,7 +50,7 @@ theorem Sampled.mean {I : Type} [Fintype I] [Nonempty I] {f : Follow → I → �
   rw [← univ_product_univ,expect_product]
   apply expect_congr rfl
   intro i _
-  exact (Fields.Post.marginal (B := fun j => (s j).Coins) i
+  exact (Fields.Tests.Bound.marginal (D := fun j => (s j).Coins) i
     (fun u => ((s i).draw u).elim 0 fun (p,l) => yes l.val (a d (some p)))).symm
 
 end Review.Prefix.Rank

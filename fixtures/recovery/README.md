@@ -15,3 +15,6 @@ same transaction with fresh proving randomness.
 | [kernel.blake3](kernel.blake3) | Digest of the Lean export, used as the circuit identity in the transcript |
 | [packed.blake3](packed.blake3) | Digest of the packed runtime image produced with locked Rust dependencies |
 | [proof.txt](proof.txt) | Length, domain and digest of the deterministic regression proof |
+
+The deterministic RSM4 vector uses private seed `[0x5a; 32]` and public
+scalar `F128::new(37, 53)`. Only the regression test fixes these values.

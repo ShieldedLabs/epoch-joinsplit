@@ -44,6 +44,8 @@ cargo run --release --locked --example load_bench -- circuits/recovery.bin 8
 
 ## iPhone
 
+The archived phone report is pinned to RSM3. Do not mix RSM4 results with it.
+
 An attached iPhone, a signing identity, Xcode and the iOS Rust target
 are required. Run the following from the repository root with your own
 device identifier, bundle identifier and signing team.
@@ -61,9 +63,9 @@ checks each sample against the selected circuit digest and protocol.
 ## Proof size
 
 Run `./check pricing` to reproduce the [schedule](codes/schedule.csv)
-and the calculated wire costs. The model predicts 80,847 bytes on average
-with an upper bound of 83,564 bytes. The [deterministic test proof](../fixtures/recovery/proof.txt)
-is 81,548 bytes. Shared authentication paths make the length vary by proof.
+and the calculated wire costs. The model predicts 80,863 bytes on average
+with an upper bound of 83,580 bytes. The [deterministic test proof](../fixtures/recovery/proof.txt)
+is 80,156 bytes. Shared authentication paths make the length vary by proof.
 
 ## Comparisons and experiments
 

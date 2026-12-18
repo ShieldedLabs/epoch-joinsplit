@@ -1,5 +1,6 @@
 import Lean
 import Review.System
+import Review.RSM4.Audit
 import Privacy.RSEndToEnd
 import Boundary.Compression.Implementation
 
@@ -37,3 +38,8 @@ run_cmd do
   inventory ``Review.loadVerifier false
   inventory ``Ironwood.Boundary.Compression.knowledge false
   inventory ``Ironwood.Boundary.privacy true
+  inventory ``Review.RSM4.Recovery.load false
+  inventory ``Review.RSM4.Recovery.loadSession false
+  inventory ``Review.RSM4.privacy true
+  inventory ``Review.RSM4.Transcript.adaptive false
+  inventory ``Review.RSM4.Recovery.observerBound false

@@ -28,12 +28,12 @@ theorem AtStage.next (a : AtStage p d c t) (k : Fin s.shape.depth) (w : Word) :
       fold (c.r k) (atDepth t c.r (k.val+1) k.isLt w) := by
   cases a <;> fin_cases k <;> rfl
 
-private theorem endpoints (h : (disclose c t w).2 = 0)
-    (j : Fin s.shape.anchors) (k : Fin s.shape.depth)
-    (prior : eval (suffixPoint (c.anchors j) (n := k.val+1) k.isLt)
-      (atDepth t c.r (k.val+1) k.isLt w) = 0) (b : Bool) :
+private theorem flat (j : Fin s.shape.anchors) (k : Fin s.shape.depth)
+    (slope : ((disclose c t w).2.2 k).2.1 j = 0) (b : Bool) :
     eval (suffixPoint (c.anchors j) (n := k.val) k.isLt.le)
-      (side b (atDepth t c.r (k.val+1) k.isLt w)) = 0 := by
+      (side b (atDepth t c.r (k.val+1) k.isLt w)) =
+    eval (suffixPoint (c.anchors j) (n := k.val+1) k.isLt)
+      (atDepth t c.r (k.val+1) k.isLt w) := by
   let q := suffixPoint (c.anchors j) (n := k.val+1) k.isLt
   let u := atDepth t c.r (k.val+1) k.isLt w
   have rest : (Fin.tail q.1,q.2) = suffixPoint (c.anchors j) (n := k.val) k.isLt.le := by
@@ -41,8 +41,6 @@ private theorem endpoints (h : (disclose c t w).2 = 0)
     dsimp [q,suffixPoint,Fin.tail]
     apply congrArg (c.anchors j).1
     exact Fin.ext (by dsimp; omega)
-  have slope := congrFun (congrArg Prod.fst (congrArg Prod.snd
-    (congrFun (congrArg Prod.snd h) k))) j
   change Outer.Equation.dot (weight (suffixPoint (c.anchors j) (n := k.val) k.isLt.le))
     (side true u - side false u) = 0 at slope
   rw [map_sub,sub_eq_zero] at slope
@@ -50,12 +48,43 @@ private theorem endpoints (h : (disclose c t w).2 = 0)
   rw [eval_fold] at step
   change eval q u = (1-q.1 0) * eval (Fin.tail q.1,q.2) (side false u) +
     q.1 0 * eval (Fin.tail q.1,q.2) (side true u) at step
-  rw [prior,rest] at step
+  rw [rest] at step
   change eval _ (side true u) = eval _ (side false u) at slope
   rw [slope] at step
   cases b
   · linear_combination -step
   · rw [slope]; linear_combination -step
+
+private theorem endpoints (h : (disclose c t w).2 = 0)
+    (j : Fin s.shape.anchors) (k : Fin s.shape.depth)
+    (prior : eval (suffixPoint (c.anchors j) (n := k.val+1) k.isLt)
+      (atDepth t c.r (k.val+1) k.isLt w) = 0) (b : Bool) :
+    eval (suffixPoint (c.anchors j) (n := k.val) k.isLt.le)
+      (side b (atDepth t c.r (k.val+1) k.isLt w)) = 0 := by
+  exact (flat j k (congrFun (congrArg Prod.fst (congrArg Prod.snd
+    (congrFun (congrArg Prod.snd h) k))) j) b).trans prior
+
+/-- With zero slope the evaluation stays constant through the fold.
+So the terminal word and the slopes also recover the entry answers. -/
+theorem AtStage.backwards (a : AtStage p d c t) (j : Fin s.shape.anchors)
+    (slopes : ∀ k, ((disclose c t w).2.2 k).2.1 j = 0)
+    (last : atDepth t c.r 0 (Nat.zero_le _) w = 0) :
+    (disclose c t w).2.1 j = 0 := by
+  have atLevel (k : ℕ) (hk : k ≤ s.shape.depth) :
+      eval (suffixPoint (c.anchors j) hk) (atDepth t c.r k hk w) = 0 := by
+    induction k with
+    | zero => rw [last]; simp [eval]
+    | succ k ih =>
+      let i : Fin s.shape.depth := ⟨k,hk⟩
+      have h := ih (Nat.le_of_succ_le hk)
+      rw [a.next i,eval_fold,flat j i (slopes i) false,flat j i (slopes i) true] at h
+      linear_combination h
+  have q : suffixPoint (c.anchors j) (n := s.shape.depth) le_rfl = c.anchors j := by
+    simp [suffixPoint]
+  have e : atDepth t c.r s.shape.depth le_rfl = t := by cases a <;> rfl
+  have h := atLevel _ le_rfl
+  rw [q,e] at h
+  exact h
 
 theorem AtStage.projected (a : AtStage p d c t) (h : (disclose c t w).2 = 0)
     (j : Fin s.shape.anchors) (k : ℕ) (hk : k ≤ s.shape.depth) :

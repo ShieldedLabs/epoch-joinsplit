@@ -15,7 +15,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 # Every source module belongs to one chapter. Within a chapter, follow
 # the verifier's call order where possible. Arrays are data from Orchard.
 CHAPTERS = {
-    "Guarantees": "Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
+    "Guarantees": "Review.Instance Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
     "Knowledge": "Review.Knowledge Ironwood.Composition.Budget Boundary.Ideal Ironwood.Online.Backward",
     "Verifier": """Review.Verifier Boundary.Reference Review.Inner Ironwood.BinaryR1CS.Constraints Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
@@ -335,7 +335,7 @@ def sections(reader, roots):
             "Simulation": order_by_chapter.pop("Simulation"),
             "Planning": """Review.Challenges.AllDraws Review.Challenges.JointPrivacy Review.Challenges.RecoveryDraw Review.Challenges.ChallengePlan
                 Review.Challenges.FieldPlan Review.Challenges.Fields Review.Challenges.Carry Review.Challenges.FoldDraw Review.Challenges.LinkDraw
-                Review.Challenges.FieldLinks Review.Challenges.Transcript Privacy.Endpoints Privacy.Wire""",
+                Review.Challenges.FieldLinks Review.Challenges.Transcript Privacy.Endpoints Privacy.Wire Ironwood.Online.Accounts Ironwood.Online.Setup""",
             "Inner": "Review.Sender.InnerProgram Review.Sender.InnerSearch Review.Sender.Batching Boundary.InnerRounds",
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
@@ -458,7 +458,80 @@ def write_reader(reader, roots, summary):
     return size
 
 
+RSM4 = {
+    "rsm4-knowledge": "Outer word extraction",
+    "rsm4-complete": "Honest acceptance in the typed oracle",
+    "rsm4-publish": "Publication in the typed oracle",
+    "rsm4-privacy": "Simulation for one independent attempt",
+    "rsm4-shared": "Released transcript on a shared compression table",
+    "rsm4-refusal": "Public scalar refusal",
+    "rsm4-field": "Refusal or singular reconstruction",
+    "rsm4-recovery": "Recovery opening extraction",
+    "rsm4-session": "Full Recovery acceptance and extraction",
+    "rsm4-observer": "Adaptive observation of the Recovery sender",
+}
+
+
+def rsm4_chapters():
+    """Assign each source line to the first statement that needs it."""
+    result = {}
+    seen = set()
+    for root, title in RSM4.items():
+        reached = spans(root)
+        result[title] = reached - seen
+        seen.update(reached)
+    return result
+
+
+def rsm4_reader():
+    """Group outer and full Recovery experiments by the definitions they reach."""
+    chapters = rsm4_chapters()
+    types = context("rsm4", RSM4)
+    parts = []
+    guide = ["| Statement | All lines | New lines |", "|---|---:|---:|"]
+    for root, title in RSM4.items():
+        statement = (TARGET / f"{root}-statement.txt").read_text()
+        reached = spans(root)
+        added = chapters[title]
+        anchor = title.lower().replace(" ", "-")
+        guide.append(f"| [{title}](#{anchor}) | {count(reached):,} | {count(added):,} |")
+        parts.extend([f"## {title}", f"```lean\n{statement}```"])
+        grouped = modules(added)
+        for mod in sorted(grouped, key=lambda m: (not m.startswith("Review.RSM4."), m)):
+            parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
+    recovery = {"rsm4-recovery", "rsm4-session", "rsm4-observer"}
+    outer = set().union(*(chapters[RSM4[root]] for root in RSM4.keys() - recovery))
+    seen = set().union(*chapters.values())
+    intro = f"""# RSM4 verification
+
+The outer statements reach **{count(outer):,} definition lines**, including
+{drift_lines(outer):,} from Drift. Stop before Recovery opening extraction for an
+outer-only review. The Recovery sections add {count(seen - outer):,} lines for a total
+of {count(seen):,}, including {drift_lines(seen):,} from Drift.
+
+Each section shows only the definitions it adds. Lean follows
+the statements and their definitions recursively. Proof terms are outside
+this count. See the [proof guide](../docs/verification/rank-free.md).
+
+Recovery extraction uses the first 128 state bits of the first commitment
+for the basis, as does the honest sender. The separate outer theorem
+allows any public rule for choosing the basis from the first stamp.
+The outer acceptance and publication results use a supplied linear claim.
+Full Recovery runs the inner and bridge programs on the same log.
+Both include nonce searches. The privacy comparisons use independent
+field draws. One uses ideal indexed leaves. The other shares a compression
+table with a typed observer and scores released transcripts only. The two field
+bounds include the mask multiplier.
+
+The final section bounds the change from the actual typed Recovery
+sender to independent structured draws, charging for refusal. Both games
+still use the witness. Connecting the released Recovery game to a simulator
+without the witness remains open."""
+    (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
+
+
 def render():
+    rsm4_reader()
     blocks, sizes = sections("knowledge", ["security"])
     guide = reader_links((READERS / "Knowledge.md").read_text())
     knowledge = spans("review")

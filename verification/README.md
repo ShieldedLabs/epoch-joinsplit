@@ -2,7 +2,7 @@
 
 Start with the [security boundary](../SECURITY.md). For a Markdown reader,
 run `./check security` from the repository root with elan and Python 3.10
-or later. To include the standalone HTML file, use this sequence instead.
+or later. To include the standalone HTML readers, use this sequence instead.
 
 ```sh
 python3 -m venv .venv
@@ -11,7 +11,27 @@ python3 -m pip install markdown-it-py Pygments
 ./check security
 ```
 
-Open **`target/review/index.html`**. This single file includes the statement,
+## RSM4
+
+The [transfer example](../examples/transfer.rs) uses RSM4. Open
+**`target/review/rsm4.html`** or `target/rsm4.md` for the statements and the
+definitions they reach. The HTML file includes Lean signatures and links
+between the definitions. You can read it offline.
+The [proof guide](../docs/verification/rank-free.md) explains the models,
+the numerical bounds and what remains to prove.
+
+| Question | Source |
+| --- | --- |
+| Which columns change and how are they decoded? | [Basis](Review/RSM4/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
+| Do the tap indices match the privacy argument? | [LinkShear](Review/RSM4/LinkShear.lean) |
+| Where does the verifier use the new encoders? | [Extract](Review/RSM4/Extract.lean), [shared verifier](Review/Verifier.lean) |
+| Which sender shares its key and circuit? | [Session](Review/RSM4/Session.lean), [Complete](Review/RSM4/Complete.lean), [Load](Review/RSM4/Load.lean) |
+| What changes when the observer sees a refusal? | [RecoveryView](Review/RSM4/RecoveryView.lean) |
+| What can be simulated today? | [Adaptive](Review/RSM4/Adaptive.lean), [OuterView](Review/RSM4/OuterView.lean) |
+
+## RSM3
+
+Open **`target/review/index.html`** for the guarded RSM3 system. This single file includes the statement,
 the verifier, Lean signatures and parameter tables. It follows the definitions
 Lean actually uses across both packages and Drift, counting shared lines once.
 Read through **Verifier** for the algorithm. **Parameters** contains the
@@ -21,7 +41,7 @@ For source links, use `target/system.md` and `target/system-verifier.md`.
 The dependency paths are in `target/system-paths.md`. The [source guides](../docs/readers/)
 supply the prose. The build fills in the statements and definitions.
 
-## Start with the returned system
+### Start with the returned system
 
 [System](Review/System.lean) contains the two loaders. A successful
 `loadVerifier` returns one checked system and proves that its verifier
@@ -39,7 +59,7 @@ loaders or supporting Review subdirectories. [AuditReview](AuditReview.lean)
 traces the statements for the reader. [AuditDependencies](AuditDependencies.lean)
 separately traces the proofs and records which parts of Drift they use.
 
-## Follow a proof
+### Follow a proof
 
 [Proof/System](Review/Proof/System.lean) assembles the guarantees.
 [Load](Review/Load.lean) exposes narrower results for individual experiments.
@@ -77,8 +97,8 @@ generated circuit.
 | `./check inner` | [Inner reduction](../docs/verification/inner.md) and its [paper](../docs/protocol/inner.pdf) |
 | `./check outer` | [Reed–Solomon agreement and extraction](AuditRS.lean) |
 | `./check reference` | [Typed verifier](../docs/verification/knowledge.md) and the extractor behind the knowledge claim |
-| `./check compression` | [Single-oracle byte verifier](../docs/verification/compression.md) and extractor |
-| `./check rust` | [Rust translation and correspondence](AuditRust.lean), requiring [Charon and Aeneas](../docs/verification/compression.md) |
+| `./check compression` | RSM3 [single-oracle byte verifier](../docs/verification/compression.md) and extractor |
+| `./check rust` | RSM3 [Rust translation and correspondence](AuditRust.lean), requiring [Charon and Aeneas](../docs/verification/compression.md) |
 | `./check pricing` | [Schedule](../benchmarks/codes/schedule.csv) and calculated wire costs |
 | `./check docs` | Documentation links and the published proof size |
 

@@ -29,7 +29,10 @@ theorem Sender.solve (o : Sender) (c : Claim)
   exact good i
 
 /-!
-## Matching inherited readings to src/outer/query.rs
+## Inherited readings in the RSM3 position guard
+
+This is the historical RSM3 test. The RSM4 sender uses the public shear
+and has no position guard.
 
 At fixed exit E = (1+r)U + rV, an inherited reading U + sV has
 coefficient s + r/(1+r) on V. The subfield check excludes zero.
@@ -46,7 +49,7 @@ Here X is the next normalized coordinate and k runs over the spare
 low degrees. For weights v at x choose a nonzero pivot p of greatest
 remaining dimension. Replace e_p by (X+X(x))e_p and each other e_k
 by v_p e_k + v_k e_p. These span the kernel of the reading within
-the new degree limits. The Rust updates evaluate them at later points.
+the new degree limits. The RSM3 test evaluated these updates at later points.
 -/
 
 /-- Share three leading coefficients across all stages and clear the higher ones. -/

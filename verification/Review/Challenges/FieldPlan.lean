@@ -13,28 +13,24 @@ set_option maxHeartbeats 900000
 
 variable (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
 
-def first : Stage S₁ :=
-  let p := o.plan c z
-  let b := o.base c (Draws.ordinary z)
-  ⟨p.first,Plan.start,o.first,c.lhs,Draws.alpha z,Draws.weights z,
-    ⟨p,0,.first⟩,rfl,fun i => Query.Sender.installed (p := b) .first _ _ 3 i
-      (by fin_cases i <;> rfl)⟩
-
-def second : Stage S₂ :=
-  let p := o.plan c z
-  let b := o.base c (Draws.ordinary z)
+/-- Prepare one plan for all three stages. Each transfer consumes the
+previous stage's form and the corresponding part of that same plan. -/
+def fieldStages (codes : Online.Setup) : Stage S₁ × Stage S₂ × Stage S₃ :=
+  let base := o.withCodes c codes.first codes.second
+  let p := prepare base z
+  let b := base (Draws.ordinary z)
   let q := Running.transfer o.first c.lhs p.first (Link.splitColumn F 4 12)
-  ⟨p.second,p.middle,o.second,q,Draws.alpha z,Draws.weights z,
-    ⟨p,4,.second⟩,rfl,fun i => Query.Sender.installed (p := b) .second _ _ 7 i
-      (by fin_cases i <;> rfl)⟩
+  let r := Running.transfer o.second q p.second (Link.splitColumn F 5 7)
+  (⟨p.first,Plan.start,o.first,c.lhs,Draws.alpha z,Draws.weights z,⟨p,0,.first⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .first _ _ 3 i (by fin_cases i <;> rfl)⟩,
+   ⟨p.second,p.middle,o.second,q,Draws.alpha z,Draws.weights z,⟨p,4,.second⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .second _ _ 7 i (by fin_cases i <;> rfl)⟩,
+   ⟨p.third,p.last,o.third,r,Draws.alpha z,Draws.weights z,⟨p,8,.third⟩,rfl,
+    fun i => Query.Sender.installed (p := b) .third _ _ 12 i (by fin_cases i <;> rfl)⟩)
 
-def third : Stage S₃ :=
-  let p := o.plan c z
-  let b := o.base c (Draws.ordinary z)
-  let q := Running.transfer o.second (second o c z).q p.second (Link.splitColumn F 5 7)
-  ⟨p.third,p.last,o.third,q,Draws.alpha z,Draws.weights z,
-    ⟨p,8,.third⟩,rfl,fun i => Query.Sender.installed (p := b) .third _ _ 12 i
-      (by fin_cases i <;> rfl)⟩
+def first (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).1
+def second (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).2.1
+def third (codes : Online.Setup := Online.Setup.standard) := (fieldStages o c z codes).2.2
 
 section
 variable {s : Schedule} {D : Type} (O : D → Type) (a : Stage s)
@@ -80,8 +76,9 @@ theorem values_eq (depth : s.shape.depth = 4)
 
 variable (out : Transcript O s s.shape.depth) {b : Shape}
 
-def link (layout : Sender.Split s b) :=
-  Boundary.carry (s := s) (b := b) (fun v k => Boundary.encode v k.val)
+def link (layout : Sender.Split s b)
+    (enc : s.Column F → s.Position → F := fun v k => Boundary.encode v k.val) :=
+  Boundary.carry (s := s) (b := b) enc
     layout.symm out.exit a.c.sample (values a d) (mix a out.exit out.mix)
 
 def opening (tree : OuterProof.Tree s.logN) : Commitment.Opening F s :=
@@ -109,11 +106,11 @@ abbrev Outside (s t : Schedule) :=
     (j := s.queries) Routes.Closed
 
 def initial (mu : F) : Boundary.Claim :=
-  ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,
-    c.rhs + Draws.alpha z * mu⟩
+  ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,c.rhs + Draws.alpha z * mu⟩
 
-theorem firstReady (mu : F) : Ready (first o c z) (initial o c z mu) := by
-  let a := first o c z
+theorem firstReady (mu : F) (codes : Online.Setup := Online.Setup.standard) :
+    Ready (first o c z codes) (initial o c z mu) := by
+  let a := first o c z codes
   refine ⟨rfl,?_⟩
   have top : Running.run a.r a.c.fresh a.q S₁.shape.depth le_rfl = a.q :=
     Nat.decreasingInduction_self ..
@@ -121,21 +118,39 @@ theorem firstReady (mu : F) : Ready (first o c z) (initial o c z mu) := by
     (congrArg₂ (· + ·) (congrArg Running.vector top)
       (congrArg (fun t => a.α • t (scatter a.mask)) a.top))
 
+theorem secondReadyFor (codes : Online.Setup) (enc : S₁.Column F → S₁.Position → F)
+    (eq : ∀ u i, enc u i = codes.first.encode u i)
+    (q : Boundary.Claim) (ready : Ready (first o c z codes) q)
+    (d : Disclosure S₁) (u : Attempts S₁) :
+    Ready (second o c z codes) (link Routes.Closed (first o c z codes) d
+      (render Routes.Closed (first o c z codes) q d u) (b := Second.shape) (Link.splitColumn F 4 12) enc) :=
+  ⟨rfl,(renderAligned Routes.Closed _ _ d u ready).carry (enc := enc) (b := Second.shape)
+    (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
+    eq (values (first o c z codes) d)⟩
+
+theorem thirdReadyFor (codes : Online.Setup) (enc : S₂.Column F → S₂.Position → F)
+    (eq : ∀ u i, enc u i = codes.second.encode u i)
+    (q : Binary.Sum F S₂.shape.m S₂.shape.depth)
+    (ready : Ready (second o c z codes) q) (d : Disclosure S₂) (v : Attempts S₂) :
+    Ready (third o c z codes) (link (Outside S₁ S₂) (second o c z codes) d
+      (render (Outside S₁ S₂) (second o c z codes) q d v) (b := Third.shape) (Link.splitColumn F 5 7) enc) :=
+  ⟨rfl,(renderAligned (Outside S₁ S₂) _ _ d v ready).carry (enc := enc) (b := Third.shape)
+    (Link.splitColumn F 5 7) (Running.split_dot (n := 5) (m := 7))
+    eq (values (second o c z codes) d)⟩
+
 theorem secondReady (q : Boundary.Claim) (ready : Ready (first o c z) q)
     (d : Disclosure S₁) (u : Attempts S₁) :
     Ready (second o c z) (link Routes.Closed (first o c z) d
       (render Routes.Closed (first o c z) q d u) (b := Second.shape) (Link.splitColumn F 4 12)) :=
-  ⟨rfl,(renderAligned Routes.Closed _ _ d u ready).carry (b := Second.shape)
-    (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
-    (Boundary.encode_eq (s := S₁) (by decide) (by decide)) (values (first o c z) d)⟩
+  secondReadyFor o c z Online.Setup.standard (fun v k => Boundary.encode v k.val)
+    (Boundary.encode_eq (s := S₁) (by decide) (by decide)) q ready d u
 
 theorem thirdReady (q : Binary.Sum F S₂.shape.m S₂.shape.depth)
     (ready : Ready (second o c z) q) (d : Disclosure S₂) (v : Attempts S₂) :
     Ready (third o c z) (link (Outside S₁ S₂) (second o c z) d
       (render (Outside S₁ S₂) (second o c z) q d v) (b := Third.shape) (Link.splitColumn F 5 7)) :=
-  ⟨rfl,(renderAligned (Outside S₁ S₂) _ _ d v ready).carry (b := Third.shape)
-    (Link.splitColumn F 5 7) (Running.split_dot (n := 5) (m := 7))
-    (Boundary.encode_eq (s := S₂) (by decide) (by decide)) (values (second o c z) d)⟩
+  thirdReadyFor o c z Online.Setup.standard (fun v k => Boundary.encode v k.val)
+    (Boundary.encode_eq (s := S₂) (by decide) (by decide)) q ready d v
 
 variable (u : Attempts S₁) (v : Attempts S₂) (r : Attempts S₃)
 

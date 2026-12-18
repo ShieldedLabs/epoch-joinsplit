@@ -94,8 +94,16 @@ theorem oddLane (eq : Equations p c) (h : layerMap p i.val w = layerMap p i.val 
 
 variable {o : Sender} {z : Draws OOD.count}
 
-theorem Opened.atFold (op : Opened (o.plan c z) w) (i : Fin 13) :
-    Silent ⟨(profile i).val,o.sample i⟩ (o.plan c z) w i.val (2*(recovery i).width) := by
+/-- Fold-local readings use the actual encoder and positions of the stage. -/
+def sitesAt (p : Plan) (i : Fin 13) : Sites (stage i) := by
+  unfold stage
+  split_ifs
+  · exact ⟨p.first.code,p.first.sample⟩
+  · exact ⟨p.second.code,p.second.sample⟩
+  · exact ⟨p.third.code,p.third.sample⟩
+
+theorem Opened.atFold (op : Opened p w) (i : Fin 13) :
+    Silent (sitesAt p i) p w i.val (2*(recovery i).width) := by
   fin_cases i
   · exact op.first
   · exact op.first.down
@@ -111,13 +119,23 @@ theorem Opened.atFold (op : Opened (o.plan c z) w) (i : Fin 13) :
   · exact op.third.down.down.down
   · exact op.third.down.down.down.down
 
+theorem current_zero (eq : Equations p c) (op : Opened p w)
+    (h : layerMap p i.val w = layerMap p i.val (change i p v)) :
+    openings (sitesAt p i) (grid i v) = 0 := by
+  funext l q
+  change (sitesAt p i).code.encode (padded (grid i v l)) ((sitesAt p i).sample q) = 0
+  rw [oddLane eq h]
+  exact op.atFold i _ (by have := l.isLt; omega) q
+
+theorem standardSites (o : Sender) (c : Claim) (z : Draws OOD.count) (i : Fin 13) :
+    sitesAt (o.plan c z) i = ⟨(profile i).val,o.sample i⟩ := by
+  fin_cases i <;> rfl
+
 theorem new_zero (pass : o.Pass c z) (op : Opened (o.plan c z) w)
     (h : layerMap (o.plan c z) i.val w = layerMap (o.plan c z) i.val (change i (o.plan c z) v)) :
     openings ⟨(profile i).val,o.sample i⟩ (grid i v) = 0 := by
-  funext l q
-  change (profile i).val.encode (padded (grid i v l)) (o.sample i q) = 0
-  rw [oddLane (o.equations c pass) h]
-  exact op.atFold i _ (by have := l.isLt; omega) q
+  rw [← standardSites o c z]
+  exact current_zero (o.equations c pass) op h
 
 -- Keep the basis application opaque during the three stage specializations.
 private structure ZeroAt (code : Outer.RS.Code s F) (col : s.Column F) (k : ℕ) : Prop where
@@ -151,12 +169,12 @@ private theorem tails_zero (h : (output p w).2 = 0) :
 
 /-- The three reserved odd lanes occur only at stage entry.
 Their indices in the odd half start at 5, 5 and 13 respectively. -/
-theorem tail_zero (pass : o.Pass c z) (tails : (output (o.plan c z) w).2 = 0)
-    (h : layerMap (o.plan c z) i.val w = layerMap (o.plan c z) i.val (change i (o.plan c z) v))
+theorem reserved (eq : Equations p c) (tails : (output p w).2 = 0)
+    (h : layerMap p i.val w = layerMap p i.val (change i p v))
     (l : Block.Reserved i) (k : Fin (extra i)) :
-    (readings ⟨(profile i).val,o.sample i⟩ (extra i) (grid i v l.val)).2 k = 0 := by
-  change ((profile i).val.basis (padded (grid i v l.val))).val.coeff _ = 0
-  rw [oddLane (o.equations c pass) h]
+    (readings (sitesAt p i) (extra i) (grid i v l.val)).2 k = 0 := by
+  change ((sitesAt p i).code.basis (padded (grid i v l.val))).val.coeff _ = 0
+  rw [oddLane eq h]
   apply ZeroAt.eq
   rcases boundary l with rfl | rfl | rfl
   · have lo : 5 ≤ l.val.val := l.property
@@ -174,5 +192,12 @@ theorem tail_zero (pass : o.Pass c z) (tails : (output (o.plan c z) w).2 = 0)
     let j : Fin 3 := ⟨l.val.val-13,by omega⟩
     rw [← show (largeLane j).val = 2*l.val.val+1 by simp [largeLane,j]; omega]
     exact (tails_zero tails).2.2 j k
+
+theorem tail_zero (pass : o.Pass c z) (tails : (output (o.plan c z) w).2 = 0)
+    (h : layerMap (o.plan c z) i.val w = layerMap (o.plan c z) i.val (change i (o.plan c z) v))
+    (l : Block.Reserved i) (k : Fin (extra i)) :
+    (readings ⟨(profile i).val,o.sample i⟩ (extra i) (grid i v l.val)).2 k = 0 := by
+  rw [← standardSites o c z]
+  exact reserved (o.equations c pass) tails h l k
 
 end Ironwood.Privacy.RS.Query.Fold

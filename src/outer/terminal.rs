@@ -1,24 +1,9 @@
 //! Terminal disclosure. The 27 projected entry answers and five projected
 //! fresh answers are 32 linear equations. Send coordinates 32..128 only.
-use super::{
-    exchange::Exchange,
-    probes::{Evaluation, dot},
-};
+use super::probes::{Evaluation, dot};
 use crate::{F128, eq::eq_table_boolean, field::PrecompR};
 
-pub(super) fn exchange(
-    io: &mut Exchange,
-    pending: &[Evaluation],
-    word: &[F128],
-) -> Result<(), String> {
-    let tail = &word[pending.len()..];
-    io.fields(tail);
-    if reconstruct(pending, tail)? != word {
-        return Err("terminal reconstruction mismatch".into());
-    }
-    Ok(())
-}
-
+/// Only the verifier has to recover the omitted coordinates.
 pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>, &'static str> {
     let n = eqs.len();
     // Move the disclosed coordinates to the right-hand side. Reuse each
@@ -34,8 +19,12 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
         system.push(weights);
         i += 1;
     }
-    if !echelon(&mut system, n) {
-        return Err("singular terminal OOD system");
+    for j in 0..n {
+        let pivot = (j..n)
+            .find(|&i| system[i][j] != F128::ZERO)
+            .ok_or("singular terminal OOD system")?;
+        system.swap(j, pivot);
+        eliminate(&mut system, j);
     }
 
     // Full rank in a square system gives a unit diagonal.
@@ -51,36 +40,9 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
     Ok(word)
 }
 
-/// Normalize pivots and clear the entries below them. Only the first
-/// `columns` may supply pivots. Any appended right-hand side follows the
-/// same operations. Return whether every equation got a pivot.
-pub(super) fn echelon(a: &mut [Vec<F128>], columns: usize) -> bool {
-    if a.is_empty() {
-        return true;
-    }
-    let mut i = 0;
-    let mut j = 0;
-    while j < columns {
-        let mut k = i;
-        while k < a.len() && a[k][j] == F128::ZERO {
-            k += 1;
-        }
-        if k < a.len() {
-            a.swap(i, k);
-            eliminate(a, i, j);
-            i += 1;
-            if i == a.len() {
-                return true;
-            }
-        }
-        j += 1;
-    }
-    false
-}
-
-fn eliminate(a: &mut [Vec<F128>], i: usize, j: usize) {
-    let (top, rest) = a.split_at_mut(i + 1);
-    let pivot = &mut top[i];
+fn eliminate(a: &mut [Vec<F128>], j: usize) {
+    let (top, rest) = a.split_at_mut(j + 1);
+    let pivot = &mut top[j];
     let inv = PrecompR::new(pivot[j].inv().unwrap());
     let mut k = j;
     while k < pivot.len() {

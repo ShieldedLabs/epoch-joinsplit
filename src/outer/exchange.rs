@@ -139,7 +139,15 @@ impl Exchange {
 
     pub fn points(&mut self, count: usize, dim: usize) -> Vec<Vec<F128>> {
         // A draw without grinding is identical on both sides.
-        sample_points(&mut self.channel, count, dim).expect("unfiltered 0-PoW draw cannot fail")
+        let points = sample_points(&mut self.channel, count, dim)
+            .expect("unfiltered 0-PoW draw cannot fail");
+        #[cfg(test)]
+        if let Some(trace) = &self.audit {
+            let mut points = points;
+            trace.adjust_points(&mut points, dim);
+            return points;
+        }
+        points
     }
 
     pub fn draw(&mut self, bits: u32, count: usize) -> Result<Vec<F128>, String> {
@@ -170,20 +178,15 @@ impl Exchange {
         Ok(v)
     }
 
-    pub fn positions(&mut self, s: Stage, linked: bool) -> Result<Vec<usize>, String> {
+    pub fn positions(&mut self, s: Stage) -> Result<Vec<usize>, String> {
         #[cfg(test)]
         if let Some(trace) = &self.audit {
             return Ok(trace.positions(s));
         }
         // Each profile permits at most 64 draws per nonce, including duplicates.
         // Three words fit in counter zero and eight more blocks suffice.
-        // A linked pair differing only in bit zero has the same suffix.
-        // Skip that nonce before committing the sample. The last stage
-        // has no successor and takes any distinct positions.
-        let sample = |xof: &mut crate::transcript::XofCursor| {
-            let xs = xof.read_positions(s.log_n, s.queries)?;
-            (!linked || xs.windows(2).all(|p| p[0] / 2 != p[1] / 2)).then_some(xs)
-        };
+        let sample =
+            |xof: &mut crate::transcript::XofCursor| xof.read_positions(s.log_n, s.queries);
         let bound = 1u64 << 32;
         let (nonce, v) = self
             .channel
@@ -200,21 +203,21 @@ mod tests {
     use crate::outer::STAGES;
 
     #[test]
-    fn skip_paired_nonce_only_when_linking() {
-        // Make a pair common. Both choices must replay in the same verifier.
+    fn paired_positions_replay_without_rejection() {
+        // Make a pair common and check replay against the verifier.
         let s = Stage {
             log_n: 5,
             queries: 9,
             query_bits: 2,
             ..STAGES[0]
         };
-        let sample = |seed, linked| {
+        let sample = |seed| {
             let mut io = Exchange {
                 channel: ChainedChannel::new(seed),
                 wire: vec![],
                 audit: None,
             };
-            let xs = io.positions(s, linked).unwrap();
+            let xs = io.positions(s).unwrap();
             let mut read =
                 crate::transcript::OracleChannel::new(seed, crate::compression::Blake3Compression);
             assert_eq!(
@@ -227,9 +230,9 @@ mod tests {
         let paired = |xs: &[usize]| xs.windows(2).any(|p| p[0] / 2 == p[1] / 2);
         let seed = (0..32)
             .map(|i| [i; 32])
-            .find(|&k| paired(&sample(k, false)))
+            .find(|&k| paired(&sample(k)))
             .unwrap();
-        assert!(!paired(&sample(seed, true)));
+        assert!(paired(&sample(seed)));
     }
 
     #[test]
@@ -253,10 +256,7 @@ mod tests {
             wire: Vec::new(),
             audit: None,
         };
-        assert_eq!(
-            write.positions(stage, true).unwrap_err(),
-            "query space exhausted"
-        );
+        assert_eq!(write.positions(stage).unwrap_err(), "query space exhausted");
         assert_eq!(write.channel, channel);
         assert!(write.wire.is_empty());
     }

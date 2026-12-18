@@ -22,7 +22,7 @@ theorem projects {s : Schedule} {a b : Concrete.Coins s} {r t : F}
   rw [← code,← xs,← same]
   exact h
 
-private theorem head {a b : Concrete.Coins S₃} (h : Offline.Head a)
+theorem head {a b : Concrete.Coins S₃} (h : Offline.Head a)
     (pins : a.anchors = b.anchors) (fresh : a.fresh = b.fresh) : Offline.Head b := by
   unfold Offline.Head at *
   rw [← pins,← fresh]
@@ -36,15 +36,15 @@ private theorem pass (o : Query.Sender) (parent : Privacy.Trees.Parent) (c d : C
     Query.Sender.Pass {o with parent} d z := by
   let t := {o with parent}
   refine ⟨h.positions,projects h.middle ?_ ?_ ?_,projects h.last ?_ ?_ ?_,h.alpha,
-    ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.first ?_,
-      nontrivial h.regular.second ?_,nontrivial h.regular.third ?_⟩⟩
+    ⟨h.points.1,?_⟩,⟨head h.regular.head ?_ ?_,nontrivial h.regular.folds.first ?_,
+      nontrivial h.regular.folds.second ?_,nontrivial h.regular.folds.third ?_⟩⟩
   all_goals try (simp only [Query.Sender.plan,Query.prepare,Query.Fold.install,
-    Query.Fold.attach,Query.Sender.base,Query.Sender.stage]; done)
+    Query.Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
   intro i j old
   have eq : (Query.Fold.round i (t.plan d z)).1 = (Query.Fold.round i (o.plan c z)).1 := by
     unfold Query.Fold.round
     split_ifs <;> simp only [Query.Fold.layer,Query.Sender.plan,Query.prepare,Query.Fold.install,
-      Query.Fold.attach,Query.Sender.base,Query.Sender.stage,t]
+      Query.Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage,t]
   exact fun e => h.points.2 i j old (e.trans eq)
 
 def testLoss := failure (fun a _ => a) ⟨0,0⟩

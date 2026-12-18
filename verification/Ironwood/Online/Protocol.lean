@@ -86,7 +86,9 @@ theorem pinned {w} (found : t.extract s l = some w) :
   exact First.schedule.pinned (s.first.encode) (one l t.a) Closed
     First.certificate (t.log₁ l) (x := t.claim) (m := t.first) stage
 
-def bill (ok : Valid s) :=
+variable {codes : Codes}
+
+def bill (ok : ∀ a, Valid (codes a)) :=
   let v := (book ok).balance l
   v (.first t.a) + (v (.second t.a t.b) + (v (.third t.a t.b t.c) + v (.terminal t.a t.b t.c)))
 
@@ -96,9 +98,10 @@ private theorem telescope {a b c d e u v w z : ℝ}
 
 /-- Once authentication has justified all scalar reads, cancellation
     uses the actual downstream witness at each of the three boundaries. -/
-theorem covered (ok : Valid s) (safe : Commitment.Safe LaneCodec.iv (raw l))
-    (small : hits l < 1) (pass : t.accepts s l) (bad : ¬t.recovered s l) :
-    1 ≤ t.bill s l ok := by
+theorem covered (ok : ∀ a, Valid (codes a)) (safe : Commitment.Safe LaneCodec.iv (raw l))
+    (small : hits l < 1) (pass : t.accepts (codes t.a) l) (bad : ¬t.recovered (codes t.a) l) :
+    1 ≤ t.bill l ok := by
+  let s := codes t.a
   have reads (p : Schedule) (fmt : Layout (Cube p.shape.depth GF128)) (iv : fmt.iv = LaneCodec.iv)
       (d : Stamp) : Reads p fmt (raw l) d.root ((root l d).word fmt p.logN) := by
     obtain ⟨cut,fixed⟩ := fixed l safe small d.root
@@ -112,9 +115,9 @@ theorem covered (ok : Valid s) (safe : Commitment.Safe LaneCodec.iv (raw l))
   have step₄ := closed_replay (reads Third.schedule LaneCodec.third rfl t.c) last
   -- Each proof is evaluated at the witness recovered from its successor.
   have h₁ := (RS.first_sound Closed (one l t.a) s.first
-    ok.first).choose_spec (t.log₁ l) _ _ _ first (t.back₁ s l)
+    (ok t.a).first).choose_spec (t.log₁ l) _ _ _ first (t.back₁ s l)
   have h₂ := (RS.firstLink_sound Closed (one l t.a) (two l t.b)
-    s.first s.second ok.second).choose_spec (t.log₂ l) _ _ _ step₂ (t.back₂ s l)
+    s.first s.second (ok t.a).second).choose_spec (t.log₂ l) _ _ _ step₂ (t.back₂ s l)
   have h₃ := (RS.secondLink_sound Closed (two l t.b) (three l t.c)
     s.second).choose_spec (t.log₃ l) _ _ _ step₃ (t.back₃ l)
   have h₄ := (RS.terminal_account Closed (three l t.c)).choose_spec

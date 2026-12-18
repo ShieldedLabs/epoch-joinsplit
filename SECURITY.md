@@ -1,5 +1,9 @@
 # Verification boundary
 
+> **The Rust implementation uses RSM4.** Its typed-oracle proofs cover
+> extraction and honest acceptance. Full zero knowledge remains open.
+> The guarded system and translated Rust results describe RSM3.
+
 This is research software. Do not use it to protect funds or private
 transaction data.
 
@@ -11,7 +15,8 @@ security for the compiled Rust system.
 | Review question | Scope |
 | --- | --- |
 | Does the circuit enforce the transaction rules? | [Circuit soundness and completeness](#circuit-soundness-and-completeness) |
-| What does the checked sender and verifier pair guarantee? | [Recovery on a typed oracle](#recovery-on-a-typed-oracle) |
+| Which results cover the current protocol? | [RSM4](#rsm4) |
+| What does the guarded RSM3 system guarantee? | [Recovery on a typed oracle](#recovery-on-a-typed-oracle) |
 | How far does extraction extend to serialized proof bytes? | [Compression and Rust](#compression-and-rust) |
 | Which assumptions change in the component proofs? | [Separate experiments](#separate-experiments) |
 
@@ -39,7 +44,24 @@ stored copy ports. The [proof](docs/verification/circuit.md) also covers
 padding. The loader, serializer, allocator and Rust witness generator
 are outside the circuit theorem.
 
+## RSM4
+
+The [RSM4 reader](docs/verification/rank-free.md) distinguishes the typed
+sender from the independent field experiments. On successful loading,
+[`loadSession`](verification/Review/RSM4/Load.lean) gives extraction and
+honest acceptance for the same circuit and key. For a satisfying witness
+and a covering placement, refusal or rejection costs at most
+`690 / 2^128 + h / 2^256` per attempt with h prior typed queries.
+
+[Adaptive observation](verification/Review/RSM4/RecoveryView.lean) charges
+for refusal and replaces structured queries by independent replies.
+Both experiments still use the witness. The [outer simulation](verification/Review/RSM4/Adaptive.lean)
+uses a supplied public equation. Proving that the full Recovery sender
+admits a simulator without the witness remains open.
+
 ## Recovery on a typed oracle
+
+This section and the component results below concern RSM3.
 
 ### Extraction
 
@@ -206,7 +228,6 @@ bounds prior leaf queries and `b` bounds subsequent ones. With at most
 `2^128` total leaf queries this is below `2^-233` per attempt. The field term
 averages over uniform OOD coordinates, mask weights and the mask multiplier.
 An exceptional field draw can go undetected. The theorem gives no
-honest rejection bound. The [implementation review](docs/verification/rank.md)
-still needs to relate Rust to this sender, including the optimized
-position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
+honest rejection bound. The [RSM3 argument](docs/verification/rank.md) relies on position
+checks that the RSM4 prototype removes. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
 remain outside this privacy result.

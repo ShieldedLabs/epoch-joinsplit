@@ -26,7 +26,7 @@ private theorem affine (x : F) : Bound (fun r : F => (1+x)*r ≠ x) 1 := by
     exact one_ne_zero nz
   exact ok ((eq_div_iff nz).mpr (by rw [mul_comm,eq]))
 
-private theorem closes (s : Schedule) :
+theorem closes (s : Schedule) :
     Bound (fun y : Closing s => ∀ i, (y i).1 ≠ 0 ∧ (y i).1 ≠ 1) (s.shape.depth * 2) := by
   have h := Bound.all (fun i => fun y : Closing s => (y i).1 ≠ 0 ∧ (y i).1 ≠ 1)
     (fun i => Bound.atIndex (D := fun i : Fin s.shape.depth => Payload s i.val) i
@@ -62,9 +62,9 @@ private theorem folds :
   refine ⟨Fields.projects mid ?_ ?_ ?_, Fields.projects last ?_ ?_ ?_,
     nontrivial one ?_, nontrivial two ?_, nontrivial three ?_⟩
   all_goals simp only [p,Query.Sender.plan,prepare,Fold.install,Fold.attach,
-    Query.Sender.base,Query.Sender.stage,Controls.sender,rounds]
+    Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage,Controls.sender,rounds]
 
-private theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty B]
+theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty B]
     {P : A → Prop} {Q : A → B → Prop} {n m : ℕ}
     (p : Bound P n) (q : ∀ a, Bound (Q a) m) :
     Bound (fun v : A × B => P v.1 ∧ Q v.1 v.2) (n+m) := by
@@ -74,8 +74,8 @@ private theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [N
   exact expect_le univ_nonempty fun a _ => q a
 
 theorem regular (eligible : Query.Sender.Eligible k.samples) :
-    (𝔼 y, loss (k.sender y) c) ≤ 1634 / 2^128 := by
-  have h : Bound (fun v : Winners × Draws OOD.count => (k.sender v.1).Pass c v.2) 1634 := by
+    (𝔼 y, loss (k.sender y) c) ≤ 1434 / 2^128 := by
+  have h : Bound (fun v : Winners × Draws OOD.count => (k.sender v.1).Pass c v.2) 1434 := by
     refine (conditional (folds k c) (fun y => points (k.sender y) c)).weaken ?_
     rintro ⟨y,z⟩ ⟨all,alpha,pts,head⟩
     obtain ⟨mid,last,one,two,three⟩ := all z
@@ -102,6 +102,7 @@ theorem testLoss_le : testLoss ≤ 1634 / 2^128 + positionLoss := by
   intro s _
   by_cases ok : Query.Sender.Eligible s.1
   · simp only [miss,ok,not_true,ite_false,add_zero]
+    refine le_trans (b := 1434 / (2:ℝ)^128) ?_ (by norm_num)
     exact regular _ _ ok
   simp only [miss,ok,not_false_eq_true,ite_true]
   refine le_trans (b := (1:ℝ)) ?_ (by norm_num)

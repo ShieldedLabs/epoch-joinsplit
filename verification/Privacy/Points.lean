@@ -162,11 +162,18 @@ variable (z : Draws count)
 
 def draws := stream (Draws.ordinary z)
 
-/-- Reject a coordinate of one or a carried head equal to the new fold. -/
-def Regular (p : Plan) :=
-  (∀ j : Fin count, Draws.ordinary z j ≠ 1) ∧
+def Carried (p : Plan) : Prop :=
   ∀ i (j : Probe i), (origin i.val j.val).fromFold + 1 = i.val →
     draws z (offset i j - 1) ≠ (round i p).1
+
+def Regular (p : Plan) :=
+  (∀ j : Fin count, Draws.ordinary z j ≠ 1) ∧ Carried z p
+
+/-- Only coordinates beyond the mask prefix multiply the whole reading
+by a common factor. They stay at the end when a point is projected. -/
+def High : Prop :=
+  ∀ i (j : Probe i) (k : Fin (19-i.val)), (recovery i).bits ≤ k.val →
+    draws z ((origin i.val j.val).stop - (19-i.val-k.val)) ≠ 1
 
 private theorem atBit (i : Fin 13) (pos : Positions i) (j : Probe i) (k : Bit i) :
     (block i pos).point z j k = draws z (offset i j + k.val) := by
@@ -174,7 +181,7 @@ private theorem atBit (i : Fin 13) (pos : Positions i) (j : Probe i) (k : Bit i)
   simp [draws,stream,h,Block.point,Block.labels,block,labels,Draws.ordinary]
   rfl
 
-theorem sources (h : Assigned (draws z) p) (ok : Regular z p)
+theorem sourcesOfHigh (h : Assigned (draws z) p) (high : High z) (carry : Carried z p)
     (i : Fin 13) (pos : Positions i) : (block i pos).Sources p z := by
   intro j
   let a := origin i.val j.val
@@ -194,17 +201,14 @@ theorem sources (h : Assigned (draws z) p) (ok : Regular z p)
       apply congrArg (draws z)
       change _ = a.stop - (19-i.val) + k.val
       omega
-    intro k _
-    have bound : a.stop - (19-i.val-k.val) < count := by omega
-    simp only [suffix,draws,stream,dite_eq_left bound]
-    exact ok.1 _
+    exact high i j
   rcases when_ with now|prev
   · rw [now] at read
     exact .inl ⟨_,_,read,match_⟩
   · unfold Observed at read
     rw [show 19-a.fromFold = 19-i.val+1 by omega] at read
     refine .inr ⟨a.fromFold,_,_,prev.symm,read,?_,?_⟩
-    · simpa [suffix,offset,a,Nat.sub_sub] using ok.2 i j prev
+    · simpa [suffix,offset,a,Nat.sub_sub] using carry i j prev
     · have tail : Fin.tail (suffix (draws z) a.stop (19-i.val+1)) =
           suffix (draws z) a.stop (19-i.val) := by
         funext k
@@ -212,5 +216,15 @@ theorem sources (h : Assigned (draws z) p) (ok : Regular z p)
         apply congrArg (draws z)
         omega
       rwa [tail]
+
+theorem sources (h : Assigned (draws z) p) (ok : Regular z p)
+    (i : Fin 13) (pos : Positions i) : (block i pos).Sources p z := by
+  refine sourcesOfHigh z h ?_ ok.2 i pos
+  intro r j k _
+  have hi : (origin r.val j.val).stop ≤ count := ((valid r).2 j).2.2.2
+  have positive : 0 < count := by decide
+  have bound : (origin r.val j.val).stop - (19-r.val-k.val) < count := by omega
+  simp only [draws,stream,dite_eq_left bound]
+  exact ok.1 _
 
 end Ironwood.Privacy.RS.Query.OOD

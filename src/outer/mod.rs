@@ -9,14 +9,14 @@ mod opening;
 mod privacy_audit;
 mod probes;
 mod protocol;
-mod query;
+mod shear;
 mod terminal;
 use encoder::Encoder;
 pub(crate) use layout::{LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
 /// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-query/v1";
+pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-shear/v1";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -92,6 +92,10 @@ pub const STAGES: [Stage; 3] = [
     },
 ];
 
+// High coordinates beyond the local mask prefix, by stage. Projection
+// only drops low coordinates. See Review/RSM4/Suffix.lean.
+const MASK_SUFFIX: [usize; 3] = [9, 5, 2];
+
 pub(crate) const MASK_BITS: u32 = 8;
 pub(crate) const LINK_BITS: u32 = 13;
 
@@ -138,7 +142,7 @@ fn metadata_header() -> [u8; METADATA_BYTES] {
 
 pub(crate) fn parameter_digest() -> [u8; 32] {
     let digest = crate::compression::derive_key_concat(
-        "epoch-joinsplit/RSM3/rs/v1",
+        "epoch-joinsplit/RSM4/rs/v1",
         &metadata_header(),
         &[],
     );
@@ -199,6 +203,17 @@ fn privacy_mask_prefixes() {
     let counts = MaskSchedule::COUNTS;
     assert_eq!(masks.total_masks, TERMINAL + counts.iter().sum::<usize>());
     assert_eq!(masks.total_folds, counts.len());
+    let mut depth = 0;
+    let mut checks = 0;
+    for (stage, width) in STAGES.into_iter().zip(MASK_SUFFIX) {
+        checks += (stage.anchors + stage.fresh.iter().sum::<usize>()) * width;
+        for i in 0..stage.fresh.len() {
+            let bits = counts[depth].next_power_of_two().ilog2() as usize;
+            assert!(stage.dim() - i - 1 - bits <= width);
+            depth += 1;
+        }
+    }
+    assert_eq!(checks, 340);
     for (depth, count) in counts.into_iter().enumerate() {
         for pair in 0..WORD_LEN >> (depth + 1) {
             let left = (2 * pair) << depth;

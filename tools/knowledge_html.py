@@ -8,7 +8,9 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
-from knowledge import GUARDED, OUTER, TARGET, drift_lines, from_drift, signatures, system_chapters
+from knowledge import (
+    GUARDED, OUTER, RSM4, TARGET, drift_lines, from_drift, rsm4_chapters, signatures, system_chapters,
+)
 
 # Each stop must identify exactly one declaration in the audited excerpts.
 ROUTES = {
@@ -35,7 +37,7 @@ article{padding:36px 4vw 20vh;min-width:0;background:#fff}
 p{max-width:76ch}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.6em 1em;background:#f1f6f4;padding:1rem;font-size:.93rem}
 dt{font-weight:600}
-dd{margin:0}
+dd{margin:0;min-width:0;overflow-wrap:anywhere}
 dd a{display:inline-block}
 code a{color:inherit;text-decoration:underline dotted #008771}
 code a:hover{color:#006959;background:#d7ede6}
@@ -69,7 +71,7 @@ table{width:100%;border-collapse:collapse;font-size:.94rem}
 td,th{text-align:left;padding:.6em .4em;border-bottom:1px solid #c6dbd4;font-variant-numeric:tabular-nums}
 th{color:#006959;background:#f1f6f4}
 nav{position:sticky;top:0;height:100vh;padding:24px 16px;overflow:auto;font-size:.92rem}
-nav a{display:flex;justify-content:space-between;padding:3px 8px;text-decoration:none;border-radius:5px}
+nav a{display:flex;gap:8px;break-inside:avoid;justify-content:space-between;padding:3px 8px;text-decoration:none;border-radius:5px}
 nav a:hover,nav a[aria-current]{color:#fff;background:#006959}
 nav span{font-variant-numeric:tabular-nums;opacity:.76}
 nav small{display:block;margin:18px 8px 6px;text-transform:uppercase;letter-spacing:.08em;color:#51645d;font-size:.7rem}
@@ -108,6 +110,13 @@ GUARDED_ROUTES = {
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
 }
 
+
+RSM4_ROUTES = {
+    "Basis": ["primaryTaps", "secondaryTaps", "sourceIndex", "Shear.shear", "Shear.correction"],
+    "Recovery": ["Recovery.sender", "Recovery.verify", "Review.check", "verifyStages"],
+    "Observation": ["Recovery.realView", "Recovery.releasedView"],
+    "Outer simulation": ["Transcript.real", "Transcript.simulate", "Transcript.watch"],
+}
 
 SYSTEM_ROUTES = {
     "Contract": ["Review.System", "System.Secure", "System.failure", "System.real"],
@@ -168,8 +177,12 @@ def render(reader, roots, paths):
     links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
     # The verifier appendix contains exactly the extra definitions. Its
     # signature file covers the union, including shared types and calls.
-    portable = reader == "system"
-    if portable:
+    portable = reader in {"system", "rsm4"}
+    if reader == "rsm4":
+        ranges = rsm4_chapters()
+        links = dict(re.findall(r"^\| \[(.+?)\]\(#[^)]+\) \| [\d,]+ \| ([\d,]+) \|$", source, re.M))
+        source = source.replace(" See the [proof guide](../docs/verification/rank-free.md).", "")
+    elif reader == "system":
         ranges = system_chapters()
         appendix = (TARGET / "system-verifier.md").read_text().split("```lean\n", 1)[1]
         statement, extra = appendix.split("```\n", 1)
@@ -269,7 +282,7 @@ def render(reader, roots, paths):
             menu.append(f"<small>{labels[title]}</small>")
         menu.append(f'<a href="#{key}">{escape(title)}<span>{links.get(title,"")}</span></a>')
         body.append(f'<h2 id="{key}">{escape(title)}</h2>')
-        if portable:
+        if reader == "system":
             body.append(md.render(GUIDE[title]))
         parts = re.split(r"^\[([\w.]+)\]\(([^)]+)\).*? · (\d+)\n\n````lean\n([\s\S]+?)\n````", content, flags=re.M)
         body.append(md.render(parts[0]))
@@ -312,11 +325,16 @@ def render(reader, roots, paths):
         refs = set(re.findall(r' (?:href|src)="([^"]+)"', document))
         if len(set(ids)) != len(ids) or refs - {"#" + i for i in ids}:
             raise ValueError("The standalone review has missing, external or duplicate anchors")
-        if shown != {d["id"] for d in declarations} or escape(statement.strip()) not in document:
-            raise ValueError("Missing verifier statement or declaration signatures")
+        if shown != {d["id"] for d in declarations}:
+            raise ValueError("Missing declaration signatures")
+        for root in roots:
+            text = (TARGET / f"{root}-statement.txt").read_text()
+            if escape(text.strip()) not in document:
+                raise ValueError(f"Missing statement for {root}")
         folder = TARGET / "review"
         folder.mkdir(exist_ok=True)
-        (folder / "index.html").write_text(document)
+        filename = "index.html" if reader == "system" else f"{reader}.html"
+        (folder / filename).write_text(document)
     (TARGET / f"{reader}.html").write_text(document)
 
 
@@ -326,3 +344,4 @@ if __name__ == "__main__":
     render("guarded", GUARDED, GUARDED_ROUTES)
     render("system", ["system-verifier"], SYSTEM_ROUTES)
     render("recovery", ["recovery-session"], RECOVERY_ROUTES)
+    render("rsm4", RSM4, RSM4_ROUTES)

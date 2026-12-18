@@ -75,21 +75,24 @@ theorem accounting (l : Log) :
     · rfl
     · contradiction
 
-variable {s : Setup} (ok : Valid s)
+variable {codes : Codes} (ok : ∀ a, Valid (codes a))
 
-def account (ok : Valid s) := (book ok).combined.add guesses
+def account (ok : ∀ a, Valid (codes a)) := (book ok).combined.add guesses
 
-theorem bill_le (l : Log) (t : Transcript) (ok : Valid s) :
-    t.bill s l ok ≤ (book ok).combined.value l := by
+theorem bill_le (l : Log) (t : Transcript) (ok : ∀ a, Valid (codes a)) :
+    t.bill l ok ≤ (book ok).combined.value l := by
   let path : Finset Context := {.first t.a,.second t.a t.b,.third t.a t.b t.c,.terminal t.a t.b t.c}
   have sub : ∑ i ∈ path, (book ok).balance l i ≤ ∑ i, (book ok).balance l i :=
     sum_le_sum_of_subset_of_nonneg (subset_univ _) (fun i _ _ => ((book ok).localAt l i).nonneg (slice l i))
   simpa [path,Transcript.bill,Book.combined] using sub
 
-def Failure (s : Setup) (l : Log) := ∃ t : Transcript, t.accepts s l ∧ ¬t.recovered s l
+def FailureAt (codes : Codes) (l : Log) :=
+  ∃ t : Transcript, t.accepts (codes t.a) l ∧ ¬t.recovered (codes t.a) l
+
+abbrev Failure (s : Setup) := FailureAt (fun _ => s)
 
 /-- Below one unit the same account protects all raw reads and exposed roots. -/
-theorem safe_of_small (l : Log) (ok : Valid s) (small : (account ok).value l < 1) :
+theorem safe_of_small (l : Log) (ok : ∀ a, Valid (codes a)) (small : (account ok).value l < 1) :
     Commitment.Safe LaneCodec.iv (raw l) ∧ hits l < 1 := by
   have low : (book ok).combined.value l < 1 :=
     lt_of_le_of_lt (le_add_of_nonneg_right (hits_nonneg l)) small
@@ -100,13 +103,13 @@ theorem safe_of_small (l : Log) (ok : Valid s) (small : (account ok).value l < 1
   change 1 ≤ if Commitment.Safe LaneCodec.iv (raw l) then (0 : ℝ) else 1
   rw [ite_eq_right broken]
 
-theorem pays (l : Log) (ok : Valid s) (bad : Failure s l) : 1 ≤ (account ok).value l := by
+theorem pays (l : Log) (ok : ∀ a, Valid (codes a)) (bad : FailureAt codes l) : 1 ≤ (account ok).value l := by
   obtain ⟨t,pass,miss⟩ := bad
   apply le_of_not_gt
   intro small
   obtain ⟨safe,early⟩ := safe_of_small l ok small
   exact small.not_ge (le_add_of_le_of_nonneg
-    ((t.covered s l ok safe early pass miss).trans (bill_le l t ok)) (hits_nonneg l))
+    ((t.covered l ok safe early pass miss).trans (bill_le l t ok)) (hits_nonneg l))
 
 theorem empty : Book.total charge [] + exposure [] = 0 := by
   have each (i : Context) : charge i (slice [] i) = 0 := by
@@ -125,8 +128,8 @@ theorem control {f : Log → ℝ} (a : Allowance f) (zero : f [] = 0)
   · exact a.nonneg l
 
 include ok in
-theorem knowledge_of_safe {bad : Log → Prop}
-    (cover : ∀ l, Commitment.Safe LaneCodec.iv (raw l) → hits l < 1 → bad l → Failure s l)
+theorem knowledgeAt_of_safe {bad : Log → Prop}
+    (cover : ∀ l, Commitment.Safe LaneCodec.iv (raw l) → hits l < 1 → bad l → FailureAt codes l)
     {X : Type} (p : Algo Oracle X) :
     p.prob (fun l _ => bad l) ≤ p.expect [] (fun l _ => bound l) := by
   have paid (l : Log) (event : bad l) : 1 ≤ (account ok).value l := by
@@ -136,8 +139,15 @@ theorem knowledge_of_safe {bad : Log → Prop}
     exact small.not_ge (pays l ok (cover l safe early event))
   simpa only [accounting] using control (account ok) empty paid p
 
-include ok in
-theorem knowledge {X : Type} (p : Algo Oracle X) :
+variable {s : Setup}
+
+theorem knowledge_of_safe (ok : Valid s) {bad : Log → Prop}
+    (cover : ∀ l, Commitment.Safe LaneCodec.iv (raw l) → hits l < 1 → bad l → Failure s l)
+    {X : Type} (p : Algo Oracle X) :
+    p.prob (fun l _ => bad l) ≤ p.expect [] (fun l _ => bound l) :=
+  knowledgeAt_of_safe (codes := fun _ => s) (fun _ => ok) cover p
+
+theorem knowledge (ok : Valid s) {X : Type} (p : Algo Oracle X) :
     p.prob (fun l _ => Failure s l) ≤ p.expect [] (fun l _ => bound l) := by
   exact knowledge_of_safe ok (fun _ _ _ => id) p
 

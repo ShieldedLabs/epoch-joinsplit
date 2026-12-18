@@ -60,7 +60,7 @@ theorem startRisk {D : Type} (O : D → Type) [∀ d, Fintype (O d)] [∀ d, Non
         (add_le_add_left (add_le_add_left (mul_le_mul_of_nonneg_left c (by positivity)) _) _)
   exact aux (Folding.start claim points y) one_ne_zero t pay cap ok depth
 
-private theorem queryLoss {Q A : Type} {O : Q → Type} [∀ q, Fintype (O q)]
+theorem queryLoss {Q A : Type} {O : Q → Type} [∀ q, Fintype (O q)]
     [Fintype A] [Nonempty A] {m : ℕ} [NeZero m]
     (key : Link.Trial → Q) (decode : ∀ i, O (key i) ≃ Fin m × A)
     (ids : List Link.Trial) (pay : Link.Trial × A → ℝ) {d : ℝ} (pos : 0 ≤ d)

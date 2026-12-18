@@ -1,13 +1,13 @@
 # Recovery with ordinary Reed–Solomon
 
-Recovery uses ordinary Reed–Solomon codes in all three stages.
+Recovery uses one Reed–Solomon construction at three sizes.
 Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
 and public statement encoding.
 
-The verifier accepts one wire tag, `RSM3`. It identifies this proof
-format and binds the transcript to it. All three stages use the same
-decoder and are part of one knowledge extraction procedure.
+The verifier accepts one proof format, `RSM4`. The digit identifies the
+protocol revision. The transcript binds this tag. See the [RSM4 proof status](../verification/rank-free.md)
+before applying any earlier security claim to this version.
 
 ## Encoding and schedule
 
@@ -36,27 +36,31 @@ evaluations.
 ## Transcript
 
 The parameter digest first binds the [stage metadata](../../src/outer/mod.rs)
-under `epoch-joinsplit/RSM3/rs/v1`, then binds the thirteen mask prefix counts
-as little-endian 32-bit words under `epoch-joinsplit/rs-query/v1`.
+under `epoch-joinsplit/RSM4/rs/v1`, then binds the thirteen mask prefix counts
+as little-endian 32-bit words under `epoch-joinsplit/rs-shear/v1`.
 The [channel](../../src/transcript/channel.rs)
 binds the wire tag, kernel digest, parameter digest and inner work bits.
 The domain strings in the transcript and blinding code are fixed protocol
 inputs. Changing them would invalidate the published vector.
-The first root and two entry answers precede the inner challenges.
+Before the first root the prover absorbs a fresh public field scalar,
+drawn independently of its private seed. The [basis change](../../src/outer/shear.rs)
+uses that scalar for both of the first two encoders. The final stage
+uses the original basis. The first root and two entry answers precede
+the inner challenges.
 The public mask weights and the private masks each cover 2,696 marked
 addresses in increasing order.
 
 ## Wire
 
 The [wire layout](../../src/composition/wire.rs) uses the counts above. The fixed prefix through
-the first root, mask evaluation and mask nonce occupies 2,004 bytes. The
+the first root, mask evaluation and mask nonce occupies 2,020 bytes. The
 last stage sends 96 terminal coefficients and 31 lane values per opened
-position. The maximum is 83,564 bytes and the length is 12 modulo 32.
+position. The maximum is 83,580 bytes and the length is 28 modulo 32.
 Run `python3 benchmarks/codes/recovery.py` to reproduce the cost calculation.
 
 With the [fixture](../../fixtures/recovery/README.md) and 32 private seed
-bytes all equal to 0x5a, the [test vector](../../fixtures/recovery/proof.txt)
-has 81,548 bytes. Run `./check integration` after `./check prepare` to
+bytes all equal to 0x5a and public scalar `F128::new(37, 53)`, the [test vector](../../fixtures/recovery/proof.txt)
+has 80,156 bytes. Run `./check integration` after `./check prepare` to
 reproduce this vector. These tests cover execution and rejection cases.
 
 ## Why these agreement thresholds?
@@ -68,30 +72,23 @@ positions. The first two stages use Johnson counting. At the exit, each
 candidate owns a disjoint family of 128-subsets of its 134 or more hits.
 Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
-The [knowledge theorem](../verification/knowledge.md) covers this
-schedule in the typed Fiat–Shamir model.
+The [knowledge theorem](../verification/knowledge.md) uses the RSM3 bases.
+The [RSM4 outer extractor](../../verification/Review/RSM4/Knowledge.lean)
+allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/Review/RSM4/Extract.lean)
+uses the low 128 state bits and proves extraction through the bridge
+to the original opening predicate.
 
 ## Proof release
 
-The [sender check](../../src/outer/query.rs)
-uses the three public position lists. Failure returns an error and no
-proof. During the existing nonce search the prover skips samples
-with two positions differing only in bit zero in the first two stages.
-Their suffixes must be distinct because all inherited readings enter
-the first fold of the next stage. A failed position check after sampling
-does not restart proving. The verifier checks the submitted nonce as usual.
-The sender requires a nonzero mask multiplier and invertible terminal
-system. Each fold must differ from zero, one and the head of each
-incoming projected point. At each stage transition the sender checks for singular inherited
-projections when the first fold challenge is in the 64-bit subfield.
-The sender rejects OOD coordinates equal to one. The prefix counts are
-`520,260,130,69 / 520,260,130,65 / 272,144,88,60,50`. Changing them
-changes the parameter digest even with the same wire tag.
-
-The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean)
-uses ideal challenges and an ideal indexed leaf oracle. Parent hashing
-can be any public deterministic function for privacy. Lean proves the [rank
-argument](../verification/rank.md) for the mathematical sender.
+The prover uses distinct positions and allows low-bit pairs in every
+stage. It checks a nonzero mask multiplier, excludes one in the last
+9, 5 or 2 coordinates of each OOD point in stages one, two and three
+respectively, and rejects fold challenges equal to zero, one or the
+head of an incoming projected point. It sends the last 96 terminal
+values. Only the verifier solves for the omitted 32 and rejects a
+singular system. There is no runtime privacy rank test or resampling
+based on rank. The 13 mask prefix counts remain
+`520,260,130,69 / 520,260,130,65 / 272,144,88,60,50`.
 
 ## Packing
 

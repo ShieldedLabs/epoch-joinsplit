@@ -100,7 +100,9 @@ coordinates are distinct, even across stage boundaries.
 
 At fixed positions each fold has rank failure probability at most 2⁻²³⁷. On good draws,
 a mask translation reproduces every claim-preserving field change.
-The solver targets 2,247 wire coordinates and 126 reserved coefficients.
+The solver targets 2,247 coordinates of the full view and 126 reserved
+coefficients. It keeps all 128 terminal values and recovers 27 anchor
+answers and five right endpoints from the remaining coordinates.
 
 Each reserved polynomial vanishes at all opened positions. One more
 evaluation identifies its leading coefficient. Consequently every

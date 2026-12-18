@@ -1,17 +1,21 @@
-import Review.Challenges.TestLoss
+import Drift.Coding.Proofs.Sampling
+import Drift.Probability.Proofs.Draw
+import Ironwood.Inner.Tower
 
 /-! Union bounds in units of one field guess. The events may use
-overlapping coordinates of the same random tape. -/
+overlapping coordinates of the same random tape. Both senders use
+these bounds independently of the observer and the release policy. -/
 noncomputable section
-namespace Review.Fields.Tests
-open Drift Ironwood Boundary Outer Binary Folding OuterProof
-open Privacy.RS Privacy.RS.Concrete Finset
-open FiatShamir.Blake3 (Digest)
+namespace Review.Fields
+open Finset Drift.Coding Ironwood
+open Drift.Probability (Draw)
 open scoped Classical BigOperators
-set_option synthInstance.maxSize 5000
-set_option maxRecDepth 4000
-set_option maxHeartbeats 650000
-open Query Drift.Coding
+
+theorem uniformMean {A : Type} [Fintype A] [Nonempty A] (f : A → ℝ) :
+    (Draw.uniform A).mean f = 𝔼 a, f a := by
+  rw [Draw.mean_uniform,expect_eq_sum_div_card,card_univ]
+
+namespace Tests
 attribute [local irreducible] Finset.expect
 
 variable {A B I : Type} [Fintype A] [Fintype B] [Fintype I] {n m : ℕ}
@@ -62,17 +66,22 @@ theorem right [Nonempty A] {P : B → Prop} (h : Bound P n) :
   rw [← univ_product_univ,expect_product]
   simpa only [Fintype.expect_const] using h
 
-theorem marginal [dec : DecidableEq I] {D : I → Type} [∀ i, Fintype (D i)] [∀ i, Nonempty (D i)]
+/-- Choosing one coordinate of a uniform family of tapes gives a uniform tape. -/
+theorem marginal [DecidableEq I] {D : I → Type} [∀ i, Fintype (D i)] [∀ i, Nonempty (D i)]
     (i : I) (g : D i → ℝ) : (𝔼 t : ∀ j, D j, g (t i)) = 𝔼 y, g y := by
-  cases Subsingleton.elim (Classical.typeDecidableEq I) dec
-  exact Post.marginal i g
+  let swap := fun p : (∀ i, D i) × D i => (Function.update p.1 i p.2,p.1 i)
+  have inv : Function.Involutive swap := by intro p; simp [swap]
+  have eq := Fintype.expect_equiv (⟨swap,swap,inv,inv⟩ : Equiv.Perm ((∀ i, D i) × D i))
+    (fun p => g (p.1 i)) (fun p => g p.2) (fun _ => rfl)
+  rw [← univ_product_univ,expect_product,expect_product] at eq
+  simpa only [Fintype.expect_const] using eq
 
 theorem atIndex [dec : DecidableEq I] {D : I → Type} [∀ i, Fintype (D i)] [∀ i, Nonempty (D i)]
     (i : I) {P : D i → Prop} (h : Bound P n) :
     Bound (fun x : ∀ j, D j => P (x i)) n := by
   exact (marginal (D := D) i (fun y => miss (P y))).le.trans h
 
-theorem avoid (a : F) : Bound (fun r => r ≠ a) 1 := by
+theorem avoid (a : Inner.GF128) : Bound (fun r => r ≠ a) 1 := by
   unfold Bound
   have h := Drift.Probability.Draw.prob_uniform_eq a
   rw [Drift.Probability.Draw.prob,uniformMean,Inner.card_gf128,Nat.cast_pow,Nat.cast_ofNat] at h
@@ -82,4 +91,5 @@ theorem avoid (a : F) : Bound (fun r => r ≠ a) 1 := by
   by_cases eq : x = a <;> simp [miss,eq]
 
 end Bound
-end Review.Fields.Tests
+end Tests
+end Review.Fields

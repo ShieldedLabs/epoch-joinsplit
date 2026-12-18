@@ -51,7 +51,7 @@ theorem rawLoss (p : Algo (Online.Reply .raw) A) (f : A → Check Online.Oracle 
     | some y => exact ih y _
     | none => exact expect_le univ_nonempty fun y _ => ih y _
 
-private theorem scopedLoss (c : Context) (structured : branch c ≠ none)
+theorem scopedLoss (c : Context) (structured : branch c ≠ none)
     (p : Algo (Online.Reply c) A) (f : A → Algo Online.Oracle (Option B))
     (h : Online.Log) (pay : A → ℝ) (rest : ∀ y l, independent (f y) l refused ≤ pay y) :
     independent ((scope c p).bind f) h refused ≤ mean p pay := by

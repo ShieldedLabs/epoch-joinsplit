@@ -68,9 +68,19 @@ impl Running {
         }
     }
 
-    pub fn link(&mut self, code: &Encoder, positions: &[usize], values: &[F128], weights: &[F128]) {
+    pub fn link(
+        &mut self,
+        code: &Encoder,
+        z: F128,
+        positions: &[usize],
+        values: &[F128],
+        weights: &[F128],
+    ) {
         self.claim.target = self.claim.target.xor(dot(values, weights));
         accumulate_transpose(&mut self.claim.q, &code.domain, positions, weights);
+        for (src, a) in code.corrections(positions, weights, z) {
+            self.claim.q[src] = self.claim.q[src].xor(a);
+        }
     }
 
     pub fn finish(self, h: &[F128]) -> Result<(), String> {
@@ -89,13 +99,15 @@ struct Link {
 }
 
 impl Link {
-    fn value(&self, code: &Encoder, h: &[F128], folds: &[F128]) -> F128 {
-        code.domain.folded_sum(
-            h,
-            &self.positions,
-            &self.weights[self.split..],
-            &folds[self.depth..],
-        )
+    fn value(&self, code: &Encoder, h: &[F128], folds: &[F128], z: F128) -> F128 {
+        let tail = &folds[self.depth..];
+        let weights = &self.weights[self.split..];
+        let mut y = code.domain.folded_sum(h, &self.positions, weights, tail);
+        let eq = eq_table_boolean(tail);
+        for (src, a) in code.corrections(&self.positions, weights, z) {
+            y = y.xor(a.mul(eq[src % eq.len()]).mul(h[src / eq.len()]));
+        }
+        y
     }
 }
 
@@ -177,6 +189,7 @@ impl Deferred {
     pub(crate) fn terminal(
         &self,
         encoders: &[Encoder; super::STAGES.len()],
+        z: F128,
         mask_weights: &MaskWeights<'_>,
         alpha: F128,
         h: &[F128],
@@ -188,7 +201,7 @@ impl Deferred {
         alpha
             .mul(mask_weights.terminal(h, eq))
             .xor(self.probes_value(h))
-            .xor(self.links[0].value(first, h, &self.folds))
-            .xor(self.links[1].value(second, h, &self.folds))
+            .xor(self.links[0].value(first, h, &self.folds, z))
+            .xor(self.links[1].value(second, h, &self.folds, z))
     }
 }

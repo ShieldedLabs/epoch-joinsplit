@@ -1,4 +1,5 @@
-import Review.Rank.TestBound
+import Review.Challenges.TestBound
+import Review.Challenges.TestLoss
 
 /-! Sampling coordinates of a linear code. After k readings, some
 nonzero combination of the first k+1 columns still vanishes there.

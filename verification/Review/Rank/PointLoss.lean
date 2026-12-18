@@ -1,4 +1,5 @@
-import Review.Rank.TestBound
+import Review.Challenges.TestBound
+import Review.Challenges.TestLoss
 
 /-! Recover the public terminal rank test and carried point tests on the
 same uniform tape used by the sender. No independence between tests
@@ -39,7 +40,7 @@ private theorem terminalHead (c : Concrete.Coins S₃)
     | inr j => exact fresh j
   rw [← reconstruct,start,zero]
 
-private theorem headBound (o : Query.Sender) (c : Concrete.Claim) :
+theorem headBound (o : Query.Sender) (c : Concrete.Claim) :
     Bound (fun z => Offline.Head (o.plan c z).third) 224 := by
   let data := fun (z : Draws OOD.count) => (PointDraw.unpack (Draws.ordinary z)).2.2
   suffices h : Bound (fun z => Review.Sender.regularAt (data z).1 ((data z).2 ⟨0,by decide⟩)) 224 from
@@ -64,9 +65,12 @@ private theorem atDraw (j : Fin (2696+(OOD.count+1))) (a : F) :
     Bound (fun z : Draws OOD.count => z j ≠ a) 1 :=
   Bound.atIndex (D := fun _ => F) j (Bound.avoid a)
 
-private theorem pointCount : Fintype.card ((i : Fin 13) × OOD.Probe i) = 248 := by
-  rw [Fintype.card_sigma]
-  simp only [OOD.Probe,Fintype.card_fin]
+/-- Only probes inherited from the preceding fold compare a head
+with the new challenge. The other 200 probes impose no such test. -/
+private abbrev Carried := {k : (i : Fin 13) × OOD.Probe i //
+  (OOD.origin k.1.val k.2.val).fromFold + 1 = k.1.val}
+
+private theorem pointCount : Fintype.card Carried = 48 := by
   decide +kernel
 
 variable (o : Query.Sender) (c : Concrete.Claim)
@@ -75,35 +79,52 @@ private theorem fixedRound (i : Fin 13) (z : Draws OOD.count) :
     (Fold.round i (o.plan c z)).1 = (Fold.round i (o.plan c 0)).1 := by
   unfold Fold.round
   split_ifs <;> simp only [Fold.layer,Sender.plan,prepare,Fold.install,
-    Fold.attach,Sender.base,Sender.stage]
+    Fold.attach,Sender.base,Sender.withCodes,Sender.stage]
 
-private theorem carried (i : Fin 13) (j : OOD.Probe i) :
+private theorem carried (r : Fin 13 → F) (i : Fin 13) (j : OOD.Probe i) :
     Bound (fun z => (OOD.origin i.val j.val).fromFold + 1 = i.val →
-      OOD.draws z (OOD.offset i j - 1) ≠ (Fold.round i (o.plan c z)).1) 1 := by
+      OOD.draws z (OOD.offset i j - 1) ≠ r i) 1 := by
   have lt : OOD.offset i j - 1 < OOD.count := by
     have h := (OOD.valid i).2 j
     unfold OOD.Origin.Valid at h
     unfold OOD.offset
     omega
-  refine (atDraw (Fin.natAdd _ (Fin.castSucc ⟨_,lt⟩)) (Fold.round i (o.plan c 0)).1).weaken ?_
+  refine (atDraw (Fin.natAdd _ (Fin.castSucc ⟨_,lt⟩)) (r i)).weaken ?_
   intro z good _
-  rw [fixedRound,OOD.draws,OOD.stream,dite_eq_left lt]
+  rw [OOD.draws,OOD.stream,dite_eq_left lt]
   exact good
+
+theorem scalarPointsAt {I : Type} [Fintype I] (pick : I → Fin OOD.count) (r : Fin 13 → F) :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧
+      (∀ i, Draws.ordinary z (pick i) ≠ 1) ∧ ∀ i (j : OOD.Probe i),
+        (OOD.origin i.val j.val).fromFold + 1 = i.val → OOD.draws z (OOD.offset i j - 1) ≠ r i)
+      (1 + (Fintype.card I + 48)) := by
+  have alpha := atDraw (Fin.natAdd _ (Fin.last OOD.count)) 0
+  have ones := Bound.all (fun j : I => fun z : Draws OOD.count =>
+      Draws.ordinary z (pick j) ≠ 1) (fun j => atDraw (Fin.natAdd _ (pick j).castSucc) 1)
+  have pairs := Bound.all (I := Carried)
+    (fun k z => OOD.draws z (OOD.offset k.val.1 k.val.2 - 1) ≠ r k.val.1)
+    (fun k => (carried r k.val.1 k.val.2).weaken (fun _ h => h k.property))
+  rw [pointCount] at pairs
+  rw [mul_one] at ones
+  refine (alpha.both (ones.both pairs)).weaken ?_
+  rintro z ⟨a,b,d⟩
+  exact ⟨a,b,fun i j prev => d ⟨⟨i,j⟩,prev⟩⟩
+
+theorem scalarPoints :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z)) 1090 := by
+  have h := scalarPointsAt id (fun i => (Fold.round i (o.plan c 0)).1)
+  rw [Fintype.card_fin] at h
+  refine h.weaken ?_
+  rintro z ⟨a,b,d⟩
+  refine ⟨a,b,?_⟩
+  intro i j prev
+  rw [fixedRound]
+  exact d i j prev
 
 theorem points :
     Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z) ∧
-      Offline.Head (o.plan c z).third) 1514 := by
-  have alpha := atDraw (Fin.natAdd _ (Fin.last OOD.count)) 0
-  have ones := Bound.all (fun j : Fin OOD.count => fun z : Draws OOD.count =>
-      Draws.ordinary z j ≠ 1) (fun j => atDraw (Fin.natAdd _ j.castSucc) 1)
-  have pairs := Bound.all (I := (i : Fin 13) × OOD.Probe i)
-    (fun k z => (OOD.origin k.1.val k.2.val).fromFold + 1 = k.1.val →
-      OOD.draws z (OOD.offset k.1 k.2 - 1) ≠ (Fold.round k.1 (o.plan c z)).1)
-    (fun k => carried o c k.1 k.2)
-  rw [pointCount] at pairs
-  rw [Fintype.card_fin] at ones
-  refine (alpha.both ((ones.both pairs).both (headBound o c))).weaken ?_
-  rintro z ⟨a,⟨b,d⟩,e⟩
-  exact ⟨a,⟨b,fun i j => d ⟨i,j⟩⟩,e⟩
+      Offline.Head (o.plan c z).third) 1314 :=
+  ((scalarPoints o c).both (headBound o c)).weaken fun _ h => ⟨h.1.1,h.1.2,h.2⟩
 
 end Review.Fields.Tests

@@ -7,14 +7,14 @@ use crate::{
     outer::{self, Exchange},
     phase_buffer::PhaseBuffer,
     r1cs::{CircuitLayout, KernelCircuit, WitnessView, pack_witness_f128, witness::write_private},
-    transcript::ChainedChannel,
+    transcript::{ChainedChannel, VerifierChannel},
 };
 use std::time::Instant;
 
-pub const MAGIC: &[u8; 4] = b"RSM3";
+pub const MAGIC: &[u8; 4] = b"RSM4";
 
 /// Fixed Recovery wire plus the maximum number of distinct Merkle siblings.
-pub const MAX_PROOF_BYTES: usize = 83_564;
+pub const MAX_PROOF_BYTES: usize = 83_580;
 
 const INNER: InnerPowConfig = InnerPowConfig {
     init_pow_bits: 5,
@@ -47,19 +47,20 @@ fn read_prefix(
 ) -> Result<(InnerProof, Responses), &'static str> {
     let magic: &[u8] = MAGIC;
     if reader.take(4)? != magic {
-        return Err("expected RSM3 proof");
+        return Err("expected RSM4 proof");
     }
     wire::read_inner(reader, packet_log, INNER)
 }
 
-// The pinned inner prefix, first digest and its entry answers, mask evaluation
+// The pinned inner prefix, basis scalar, first digest and its entry answers, mask evaluation
 // and mask nonce must all fit before the verifier can start the channel.
 
-const TAIL_START: usize = 1922 + 32 + 2 * 16 + 16 + 2;
+const TAIL_START: usize = 1922 + 16 + 32 + 2 * 16 + 16 + 2;
 
 struct Frame {
     inner: InnerProof,
     responses: Responses,
+    z: F128,
     root: [u8; 32],
     answers: [F128; 2],
     mask: bridge::MaskOpening,
@@ -72,10 +73,11 @@ fn parse_frame(bytes: &[u8], packet_log: usize) -> Result<(WireReader<'_>, Frame
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
     {
-        return Err("invalid RSM3 length");
+        return Err("invalid RSM4 length");
     }
     let mut reader = WireReader::new(bytes);
     let (inner, responses) = read_prefix(&mut reader, packet_log)?;
+    let z = reader.read_f128()?;
     let root = reader.read_digest()?;
     let answers = [reader.read_f128()?, reader.read_f128()?];
     let mask = bridge::MaskOpening {
@@ -87,6 +89,7 @@ fn parse_frame(bytes: &[u8], packet_log: usize) -> Result<(WireReader<'_>, Frame
         Frame {
             inner,
             responses,
+            z,
             root,
             answers,
             mask,
@@ -217,6 +220,7 @@ impl<C> Key<'_, C> {
         let (packet_log, port_log, public_words) = self.circuit.verifier_dimensions();
         let (mut reader, mut channel, frame) =
             begin_with_oracle(self.domain, public_words, public, bytes, packet_log, oracle)?;
+        channel.observe(frame.z);
         let entry = self
             .outer
             .bind_first(frame.root, frame.answers, &mut channel)?;
@@ -249,6 +253,7 @@ impl<C> Key<'_, C> {
         );
         let outer = claim.terminal(
             &self.outer.encoders,
+            frame.z,
             &crossing.mask_weights,
             crossing.alpha,
             &h,
@@ -301,7 +306,11 @@ impl RecoveryKey<'_> {
     ) -> Result<(Vec<u8>, ProofTimings), String> {
         let mut seed = [0u8; 32];
         getrandom::fill(&mut seed).map_err(|e| e.to_string())?;
-        self.run(public, private, &seed)
+        // Public randomness independent of the private seed, even for repeated calls.
+        let mut bytes = [0u8; 16];
+        getrandom::fill(&mut bytes).map_err(|e| e.to_string())?;
+        let z = WireReader::new(&bytes).read_f128()?;
+        self.run(public, private, &seed, z)
     }
 
     fn run(
@@ -309,6 +318,7 @@ impl RecoveryKey<'_> {
         public: &[u64],
         private: &[u8],
         seed: &[u8; 32],
+        z: F128,
     ) -> Result<(Vec<u8>, ProofTimings), String> {
         let start = Instant::now();
         let log = self.circuit.packet_log as usize;
@@ -330,7 +340,8 @@ impl RecoveryKey<'_> {
         let mut inner_bridge_ms = 0.;
         let mut proof = Vec::with_capacity(MAX_PROOF_BYTES);
         proof.extend_from_slice(MAGIC);
-        self.outer.execute(&mut io, word, |channel, word| {
+        io.fields(&[z]);
+        self.outer.execute(&mut io, word, z, |channel, word| {
             let witness = WitnessView::committed(word, &packed);
             let t = Instant::now();
             let inner = prove_inner(self.circuit, witness, &pads, INNER, channel);
@@ -483,7 +494,7 @@ mod tests {
         reject(&public, &bytes[..LEN - 1]);
         reject(&public[..25], &bytes);
         reject(&[0; 26], &bytes);
-        bytes[1922] = 42;
+        bytes[1922 + 16] = 42;
         let mut calls = 0;
         let (mut reader, _, frame) =
             begin_with_oracle([0; 32], 26, &public, &bytes, 21, PrefixOracle(&mut calls)).unwrap();
@@ -683,7 +694,7 @@ mod tests {
         let prover = key.prover(8)?;
         let (mut proof, _) = prover
             .pool
-            .install(|| key.run(&public, private, &[0x5a; 32]))?;
+            .install(|| key.run(&public, private, &[0x5a; 32], F128::new(37, 53)))?;
         assert_eq!(&proof[..4], MAGIC);
         let vector = format!(
             "bytes {}\ndomain {}\nBLAKE3 {}\n",
@@ -716,7 +727,7 @@ mod tests {
 
         // Magic, inner, bridge, root, anchor, mask, polynomial, slope,
         // fresh endpoints, fold nonce, later links, terminal and path.
-        let root = 1922;
+        let root = 1922 + 16;
         let anchor = root + 32;
         let mu = anchor + outer::STAGES[0].anchors * 16;
         let round = mu + 18;
@@ -726,6 +737,7 @@ mod tests {
         for at in [
             0,
             4,
+            1922,
             root - 1,
             root,
             anchor,

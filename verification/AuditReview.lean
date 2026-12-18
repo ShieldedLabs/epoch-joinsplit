@@ -1,6 +1,7 @@
 import Lean
 import Review.System
 import Review.Outer.Fresh
+import Review.RSM4.Audit
 
 open Lean
 open scoped Classical
@@ -110,11 +111,13 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
   let loader := [``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession, ``Review.loadAttempt,
-    ``Review.loadRecovery, ``Review.loadWithOuter, ``Review.loadGuarded].contains root
+    ``Review.loadRecovery, ``Review.loadWithOuter, ``Review.loadGuarded,
+    ``Review.RSM4.Recovery.load, ``Review.RSM4.Recovery.loadSession].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
-        if root == ``Review.loadSystem || root == ``Review.loadVerifier then
+        if root == ``Review.loadSystem || root == ``Review.loadVerifier ||
+            root == ``Review.RSM4.Recovery.load || root == ``Review.RSM4.Recovery.loadSession then
           opts.setBool `pp.funBinderTypes true
         else if loader then opts.setBool `pp.proofs true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
@@ -195,6 +198,22 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
         ``Ironwood.R1CS.ChipCircuit.toInstance, ``Ironwood.Recovery.Certificate,
         ``Ironwood.Recovery.OpeningPlan, ``Ironwood.Boundary.Placement.live] do
       if seen.contains n then throwError "{root} now depends on {n}"
+  -- Keep full Recovery and the separate outer simulation visible in
+  -- their own statements, even when the HTML reader is disabled.
+  let required := match root with
+    | ``Review.RSM4.Recovery.loadSession =>
+      [``Review.RSM4.Recovery.Knowledge, ``Review.RSM4.Recovery.Complete,
+       ``Review.RSM4.Recovery.verify, ``Review.check, ``Review.RSM4.Recovery.sender,
+       ``Ironwood.Security.Opens, ``Ironwood.Boundary.Placement.covers]
+    | ``Review.RSM4.Recovery.observerBound =>
+      [``Review.RSM4.Recovery.realView, ``Review.RSM4.Recovery.releasedView, ``Review.RSM4.Recovery.sender]
+    | ``Review.RSM4.Transcript.adaptive =>
+      [``Review.RSM4.Transcript.real, ``Review.RSM4.Transcript.simulate, ``Review.RSM4.Transcript.watch]
+    | _ => []
+  unless required.isEmpty do
+    for n in required ++ [``Review.RSM4.primaryTaps, ``Review.RSM4.secondaryTaps,
+        ``Ironwood.Outer.Shear.code, ``Drift.Algo.expect] do
+      unless seen.contains n do throwError "{root} lost {n}"
   IO.FS.writeFile s!"../target/{file}-types.json" (Json.arr signatures).compress
   let data := String.intercalate "\n" (spans.qsort (· < ·)).toList
   IO.FS.writeFile s!"../target/{file}-deps.txt" (data ++ "\n")
@@ -225,6 +244,16 @@ run_cmd do
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
   traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
+  traceReview "rsm4-observer" ``Review.RSM4.Recovery.observerBound
+  traceReview "rsm4-session" ``Review.RSM4.Recovery.loadSession
+  traceReview "rsm4-recovery" ``Review.RSM4.Recovery.load
+  traceReview "rsm4-knowledge" ``Review.RSM4.knowledge
+  traceReview "rsm4-complete" ``Review.RSM4.Honest.completeness
+  traceReview "rsm4-publish" ``Review.RSM4.Honest.refusal
+  traceReview "rsm4-privacy" ``Review.RSM4.privacy
+  traceReview "rsm4-shared" ``Review.RSM4.Transcript.adaptive
+  traceReview "rsm4-refusal" ``Review.RSM4.refusal
+  traceReview "rsm4-field" ``Review.RSM4.fieldLoss
 
 #check Review.OuterProof.knowledge
 #check Review.load

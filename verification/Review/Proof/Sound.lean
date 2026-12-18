@@ -9,7 +9,7 @@ set_option maxRecDepth 6000
 set_option maxHeartbeats 1000000
 set_option synthInstance.maxSize 5000
 
-private theorem recover {n} (g : R1CS.Circuit.JoinSplit.RootGroups) (x : Public)
+theorem unpack_decoded {n} (g : R1CS.Circuit.JoinSplit.RootGroups) (x : Public)
     (w : R1CS.Witness n) (t : RecoveryJoinSplit.Transfer)
     (h : (R1CS.Circuit.JoinSplit.TransferProof.decode g x w).map Prod.snd = some t) :
     Payload.unpack (Output.read g w) = t := by
@@ -30,7 +30,7 @@ theorem reference {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Compos
     cases e : Reference.extract groups layout.privateAt x z (raw l) with
     | none => trivial
     | some t =>
-      have h := recover groups x (readPacked (Extract.packed layout.privateAt ⟨x,z,raw l⟩)) t e
+      have h := unpack_decoded groups x (readPacked (Extract.packed layout.privateAt ⟨x,z,raw l⟩)) t e
       unfold Extract.compute at miss
       rw [h] at miss
       exact miss

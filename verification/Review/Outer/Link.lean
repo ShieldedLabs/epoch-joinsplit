@@ -21,8 +21,7 @@ variable {s : Schedule} {b : Shape}
 def Faithful (s : Schedule) (u : TableAt s) (r : Stage s) :=
   r.exit.exact r.column ∧ Wire.linear r.exit ∧ r.exit.path.apply u = r.column
 
-abbrev Split (s : Schedule) (b : Shape) :=
-  Table GF128 s.shape.m 0 ≃ₗ[GF128] Table GF128 b.m b.depth
+abbrev Split (s : Schedule) (b : Shape) := Table GF128 s.shape.m 0 ≃ₗ[GF128] Table GF128 b.m b.depth
 
 def values (s : Schedule) (r : Stage s) (pos : Sample s) :=
   fun j => encode (r.column Fin.elim0) (pos j).val
@@ -59,8 +58,7 @@ theorem carryTrue (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
 
 structure Next (s : Schedule) (b : Shape) where
   pin : Fin b.anchors → GF128
-  positions : Link.Trial
-  weights : Link.Trial
+  (positions weights : Link.Trial)
   old : Online.Disclosure s
   result : Result b b.depth
 

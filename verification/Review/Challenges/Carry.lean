@@ -38,12 +38,12 @@ private theorem push (layout : Sender.Split s b)
   rw [← preserve,layout.apply_symm_apply]
   simp [Equation.dot,Equation.basisVector,ite_and]
 
-theorem Aligned.carry (ok : Aligned a (Nat.zero_le _) x v)
+theorem Aligned.carry {enc : s.Column F → s.Position → F} (ok : Aligned a (Nat.zero_le _) x v)
     (layout : Sender.Split s b)
     (preserve : ∀ u t, Equation.dot (layout u) (layout t) = Equation.dot u t)
-    (code : ∀ u i, Boundary.encode u i.val = a.c.code.encode u i)
+    (code : ∀ u i, enc u i = a.c.code.encode u i)
     (values : Fin s.queries → F) :
-    (Boundary.carry (s := s) (b := b) (fun u i => Boundary.encode u i.val)
+    (Boundary.carry (s := s) (b := b) enc
       layout.symm x a.c.sample values (mix a x v)).linear =
     Running.vector (Running.transfer a.r a.q a.c layout) +
       a.α • layout (Running.out a.c a.t (scatter a.mask)) := by
