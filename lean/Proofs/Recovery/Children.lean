@@ -1,3 +1,4 @@
+import Proofs.Curve.FixedBase.BlindingSquares
 import Proofs.Curve.FixedBase.BlindingBatch
 import Proofs.Hash.Sinsemilla.Sequential.Batch
 import Proofs.Curve.VariableBase.Loop.Placement
@@ -117,9 +118,13 @@ theorem Installed.move {b : FixedBases C ports} {W U} (h : b.Installed W)
 end FixedBases
 open VariableBase
 
-structure ChildPlan {C : ChipCircuit} (m : Members C) (ports : RecoveryBlake2.PortIndex) where
+def keyLayout (g : RootGroups) : KeyParent.Layout := ⟨g.pins.externalIvk,g.pins.internalIvk⟩
+
+structure ChildPlan {C : ChipCircuit} (m : Members C) (note : GroupMember C) (cm : Nat)
+    (ports : RecoveryBlake2.PortIndex) where
   fixed : FixedBases C ports
   points : PrivateChildren.Batch m fixed.fields ports
+  squares : Blinding.Squares m note cm (fixed.fields true) ports
   variableBase : GLV.Batch C
   chain : GLV.Chain variableBase
   blind : Blinding.Batch chain.sums.net
@@ -128,13 +133,14 @@ structure ChildPlan {C : ChipCircuit} (m : Members C) (ports : RecoveryBlake2.Po
   nf : Nullifiers C m.groups ports
 
 namespace ChildPlan
-variable {C : ChipCircuit} {m : Members C} {ports} (b : ChildPlan m ports)
+variable {C : ChipCircuit} {m : Members C} {note : GroupMember C} {cm ports} (b : ChildPlan m note cm ports)
 
 variable (hashes : PositionalPorts.CachedDouble.Batch C)
 
 def afterHashes := b.chain.locations ++ (b.fixed.writes ++ b.nf.locations)
 def afterBlinding := hashes.writes ++ b.afterHashes
-def writes := b.points.locations ++ (b.blind.locations ++ b.afterBlinding hashes)
+def afterSquares := b.blind.locations ++ b.afterBlinding hashes
+def writes := b.points.locations ++ (b.squares.locations ++ b.afterSquares hashes)
 
 def Apart (groups : List ChipGroup) : Prop :=
   Invocation.separate b.chain.sums.writes b.variableBase.locations ∧
@@ -144,13 +150,15 @@ def Apart (groups : List ChipGroup) : Prop :=
   Invocation.separate (b.fixed.writes ++ b.nf.locations) b.chain.locations ∧
   Invocation.separate b.afterHashes hashes.writes ∧
   Invocation.separate (b.afterBlinding hashes) b.blind.locations ∧
-  Invocation.separate (b.blind.locations ++ b.afterBlinding hashes) b.points.locations ∧
+  Invocation.separate (b.afterSquares hashes) b.squares.locations ∧
+  Invocation.separate (b.squares.locations ++ b.afterSquares hashes) b.points.locations ∧
   (b.writes hashes).all (fun v => groups.all fun g => v.group.wordBase != g.wordBase) = true
 
 instance (groups : List ChipGroup) : Decidable (b.Apart hashes groups) := by unfold Apart; infer_instance
 
 structure Installed {s t} (valid : transferRules Orchard.parameters s t) (W : Witness C.numWords) : Prop where
   points : ∀ v, (b.points.dest v).Placed W
+  squares : ∀ j, (b.squares.dest j).Placed W
   additions : b.blind.Placed s t W
   variableBase : b.chain.Placed valid W
   recipients : b.variableBase.RecipientCopies m.groups ports W
@@ -163,34 +171,44 @@ private theorem stable {xs ys} {W U : Witness C.numWords} (keep : Invocation.Unt
 
 set_option maxHeartbeats 800000 in
 theorem install {hash constants} {path : Path.CertifiedPaths C m.groups hash ports constants}
-    {prf} {note : GroupMember C} {nd kd cm l slots}
-    (motion : OpeningMotion path prf note.group nd kd cm l ports slots ports)
+    {prf nd kd slots}
+    (motion : OpeningMotion path prf note.group nd kd cm (keyLayout m.groups) ports slots ports)
     (words : checkWords C.numWords C.publicWords C.groups.toList)
     (apart : b.Apart hashes (openingGroups path prf note.group))
     {s t old} (valid : transferRules Orchard.parameters s t)
-    (prior : OpeningWitness path prf note.group nd kd cm l ports slots ports s t old)
+    (prior : OpeningWitness path prf note.group nd kd cm (keyLayout m.groups) ports slots ports s t old)
     (values : PositionalPorts.CachedDouble.Values) (unit : ∀ q j, values q j 0=true) :
-    ∃ W, OpeningWitness path prf note.group nd kd cm l ports slots ports s t W ∧ b.Installed valid W ∧
+    ∃ W, OpeningWitness path prf note.group nd kd cm (keyLayout m.groups) ports slots ports s t W ∧ b.Installed valid W ∧
       hashes.Written values W := by
-  obtain ⟨sums,loops,fields,nf,fixed,hashApart,blindApart,chain,base⟩ := apart
+  obtain ⟨sums,loops,fields,nf,fixed,hashApart,blindApart,squareApart,chain,base⟩ := apart
   obtain ⟨u,up,points,ku⟩ := b.points.install words valid prior.1.rest.publicBytes prior.2.1 prior.2.2.1
-  obtain ⟨_,ap,added,ka⟩ := b.blind.install s t up words
+  obtain ⟨_,sp,ks,squares⟩ := b.squares.install
+    (Blinding.ready prior.1.keyFrame.fields prior.1.notes.args prior.2.1) up words
+  obtain ⟨_,ap,added,ka⟩ := b.blind.install s t sp words
   obtain ⟨z,zp,pins,kz⟩ := hashes.install words ap values unit
   obtain ⟨v,vp,variableBase,kv⟩ := b.chain.install valid z zp words ⟨sums,loops,fields⟩
   obtain ⟨w,wp,scalars,kw⟩ := b.fixed.install words vp
   obtain ⟨W,pu,rs,ps,cs,kn⟩ := b.nf.install t words wp
   have rest := kv.append (kw.append kn)
   have afterAdds := kz.append rest
-  have later := ka.append afterAdds
+  have afterSq := ka.append afterAdds
+  have later := ks.append afterSq
   have preserved (g) (hg : g∈openingGroups path prf note.group) : TransferPrf.Preserved old W g := by
     intro i hi
     apply ku.append later ⟨g,i⟩ ⟨openingMember m path prf note hg,hi⟩
     intro a ha e
     exact (bne_iff_ne.mp (List.all_eq_true.mp (List.all_eq_true.mp base a ha) g hg)) (congrArg Prod.fst e)
+  have cached := squares W (fun j => preserved _ (by
+    change (Blinding.site m.groups note.group cm (Blinding.cached j)).fixed.group ∈ _
+    cases Blinding.cached j with
+    | view b => cases b <;> simp [Blinding.site,FixedLookup.Caller.view,openingGroups,KeyParent.carriers]
+    | note => simp [Blinding.site,FixedLookup.Caller.note,openingGroups,KeyParent.carriers]
+    | nf => simp [Blinding.site,FixedLookup.Caller.nullifier,openingGroups]))
+    (stable afterSq squareApart)
   have now := motion valid prior pu preserved
   have links := b.nf.links.copies pu.2.2.1 rs ps
   have glv := variableBase.move (stable (kw.append kn) fixed)
-  refine ⟨W,now,⟨fun j => (points j).transport ?_ ?_,added.move (stable afterAdds blindApart),
+  refine ⟨W,now,⟨fun j => (points j).transport ?_ ?_,cached,added.move (stable afterAdds blindApart),
     glv,glv.1.digits.recipient now.2.1 b.recipient,
     scalars.move (stable kn nf),rs,ps,cs,links.1,links.2,ps.boundary now.2.1 now.2.2.1 b.nf.model b.nf.boundary⟩,
     pins.move rest hashApart⟩

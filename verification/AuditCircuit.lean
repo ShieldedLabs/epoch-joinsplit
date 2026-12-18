@@ -42,6 +42,7 @@ run_cmd auditAxioms [
   ``FixedLookup.Caller.correct,
   ``FixedLookup.Caller.place,
   ``Blinding.ready,
+  ``Blinding.Squares.install,
   ``Blinding.Batch.install,
   ``Blinding.Batch.copies,
   ``Ironwood.Recovery.openingComplete,

@@ -48,7 +48,9 @@ two nullifier products. The [blinding proof](../../lean/Proofs/Curve/FixedBase/B
 identifies the two operands and the full sum for each of the last eight
 products. The [addition batch](../../lean/Proofs/Curve/FixedBase/BlindingBatch.lean)
 places the additions, their 24 arithmetic children and their caller copies
-on this same assignment. The callers' cached squares still need placement.
+on this same assignment. The [cached squares](../../lean/Proofs/Curve/FixedBase/BlindingSquares.lean)
+supply the squared x coordinate of the first operand. Both viewing keys
+share a single square, with one more for each note and nullifier.
 
 The five Sinsemilla chains read the key and note messages from that same
 assignment and agree with all 510 result bits per caller. The

@@ -22,11 +22,9 @@ structure OpeningPlan (C : ChipCircuit) (g : RootGroups) where
   cm : Nat
   members : Members C
   root : members.groups = g
-  children : ChildPlan members ports
+  children : ChildPlan members note cm ports
 
 variable {C : ChipCircuit} {g : RootGroups}
-
-def keyLayout (g : RootGroups) : KeyParent.Layout := ⟨g.pins.externalIvk,g.pins.internalIvk⟩
 
 def OpeningPlan.Installed (p : OpeningPlan C g) (slots : Copies) (s : Statement) (t : Transfer)
     (W : Witness C.numWords) :=

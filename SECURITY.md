@@ -25,7 +25,8 @@ frame invocations and the physical copy equations for their inputs,
 internal connections and results. Lean also proves the 510 return bits for
 each of the nine fixed-base multiplications and places all eight final
 blinding additions with their arithmetic children and caller connections.
-The separate cached squares and full coverage of the copy lanes remain open.
+The viewing keys share one cached square. Lean places that square and
+the six others for notes and nullifiers on the same assignment.
 Constructing a single satisfying packed witness for every valid opening
 remains open. The loader, serializer, allocator and witness generator are
 outside the circuit theorem.

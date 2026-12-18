@@ -12,8 +12,8 @@ example {C : ChipCircuit} (cert : Certificate C) (s : Statement) (W : Witness C.
     RecoveryJoinSplit.opens Orchard.parameters s (TransferProof.transfer cert.root.groups W) :=
   transferOfWitness_opens cert s W sat
 
--- Construction must use the same packed witness for decoding, the hash
--- gates, all five chains' copy lanes and the fixed-base returns and final additions.
+-- Decode and check the five hash chains, the fixed-base returns and
+-- the final additions with their cached squares on a single assignment.
 example {C : ChipCircuit} (cert : Certificate C) {s t}
     (ok : RecoveryJoinSplit.opens Orchard.parameters s t) :
     ∃ (W : Witness C.numWords) (p : OpeningPlan C cert.root.groups),
@@ -21,10 +21,11 @@ example {C : ChipCircuit} (cert : Certificate C) {s t}
       (∀ u, let a := cert.hashes.loc u
             a.group.body.LocalHolds (a.group.pinVal W a.index)) ∧
       (∀ q, cert.hashes.Wires cert.root.groups.keys p.note.group q W) ∧
-      p.FixedReturns W ∧ p.children.blind.Placed s t W ∧
+      p.FixedReturns W ∧ (∀ j, (p.children.squares.dest j).Placed W) ∧
+      p.children.blind.Placed s t W ∧
       p.children.blind.Copies cert.root.groups p.note.group p.cm W := by
   obtain ⟨W,p,_,read,_,_,_,hashes,returns,blind,children⟩ := openingComplete cert ok
-  exact ⟨W,p,read,hashes.2.1,hashes.2.2,returns,children.additions,blind⟩
+  exact ⟨W,p,read,hashes.2.1,hashes.2.2,returns,children.squares,children.additions,blind⟩
 
 run_cmd do
   for name in [``checkedRecovery, ``Ironwood.Recovery.sound, ``transferOfWitness_opens,

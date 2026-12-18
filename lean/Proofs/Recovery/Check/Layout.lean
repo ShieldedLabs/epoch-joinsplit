@@ -105,7 +105,7 @@ open Ironwood.Recovery
 private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
     (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
-    (place : Tuned.Placement C) (children : ChildPlan m ix.find) (batch : PositionalPorts.CachedDouble.Batch C)
+    (place : Tuned.Placement C) (children : ChildPlan m note cm ix.find) (batch : PositionalPorts.CachedDouble.Batch C)
     (wiring : ∀ q, batch.Checked m.groups.keys note.group q) :
     IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies batch))) := do
   let g := m.groups
@@ -137,7 +137,7 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     IO.println "Checked the 510 return bits of each of the nine fixed-base products."
     let some blind := (if h : children.blind.Checked g note.group cm then some (PLift.up h) else none)
       | throw (IO.userError "incorrect final blinding addition operands or result connections")
-    IO.println "Checked all eight final additions and their caller connections."
+    IO.println "Checked eight final additions, their seven cached squares and their caller connections."
     return ⟨⟨⟨plan,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
@@ -534,8 +534,10 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "incorrect GLV input or diversified public key return")
   let some finalAdds := Blinding.load? sums.net g noteMember.group cm blindingUses
     | throw (IO.userError "missing or overlapping final blinding additions")
-  let children : ChildPlan topMembers ports :=
-    ⟨fixed,points,glv,⟨sums,loops,factors⟩,finalAdds,args.down,recipient.down,nullifiers⟩
+  let some cached := Blinding.squares? topMembers noteMember cm (windowFields true) ports blindingUses
+    | throw (IO.userError "missing or overlapping cached squares for final additions")
+  let children : ChildPlan topMembers noteMember cm ports :=
+    ⟨fixed,points,cached,glv,⟨sums,loops,factors⟩,finalAdds,args.down,recipient.down,nullifiers⟩
   let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch wiring.down
   IO.println "Certified the transaction, key, note, balance, path, expansion, curve, Sinsemilla and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩
