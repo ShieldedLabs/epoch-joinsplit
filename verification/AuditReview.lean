@@ -1,7 +1,7 @@
 import Lean
 import Review.Load
 import Review.Fresh
-import Review.RecoveryDraw
+import Review.PublicLaw
 
 open Lean
 set_option maxHeartbeats 0
@@ -15,6 +15,8 @@ noncomputable example : IO {i : Review.Instance //
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
   ``Review.Fields.recoveryDrawBound, ``Review.Fields.publicEquation,
+  ``Review.Fields.publicLaw, ``Review.Fields.recoveryFieldBound, ``Review.Fields.Post.budget,
+  ``Review.Fields.Post.law, ``Review.Fields.viewLaw, ``Review.Fields.cacheLaw,
   ``Review.Fields.recoveryTapeBound, ``Review.Fields.tapeLaw, ``Review.Fields.recover,
   ``Review.Fields.proverLaw, ``Review.Fields.afterLaw, ``Review.Fields.lastAgree,
   ``Review.Fields.stable, ``Review.Fields.weightsAtExit, ``Review.Fields.leftLink,
@@ -120,8 +122,8 @@ run_cmd do
   traceReview "outer-privacy" ``Review.Forest.outerPrivacy
   traceReview "outer-commitments" ``Review.Forest.commitments
   traceReview "outer-agreement" ``Review.Fields.agreement
-  traceReview "outer-draw" ``Review.Fields.recoveryTapeBound
-  traceReview "outer-law" ``Review.Fields.tapeLaw
+  traceReview "outer-draw" ``Review.Fields.recoveryFieldBound
+  traceReview "outer-law" ``Review.Fields.publicLaw
 
 #check Review.OuterProof.knowledge
 #check Review.load

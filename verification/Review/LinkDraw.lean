@@ -19,21 +19,23 @@ private theorem guard {Q : Type} {O : Q → Type} [∀ q, Fintype (O q)]
 
 variable (ids : List Link.Trial)
 
+def endWork (x : State F S₃.shape 0) (use : Link.Tape → Sampling S₃ → ℝ) :=
+  if Terminal.regular x ∧ Commitment.Projection.coefficient x.path ≠ 0 then
+    𝔼 aux, SearchTape.draw ids (use aux) (fun _ => 0)
+  else 0
+
 def fixedTerminal (u : Sender.TableAt S₃) (tree : OuterProof.Tree S₃.logN)
     (r : Sender.Stage S₃) (pos : Query.Sample S₃)
     (pay : Log Sender.EndOracle → Sender.Last → ℝ) :=
-    if Terminal.regular r.exit ∧ Commitment.Projection.coefficient r.exit.path ≠ 0 then
-      𝔼 aux, SearchTape.draw ids (fun j : Sampling S₃ =>
-        pay (finalLog r.exit j aux pos r.column)
-          (((Terminal.split r.column).2,j.winner),
-            OuterProof.reveal (OuterProof.encoded S₃ u) tree pos)) (fun _ => 0)
-    else 0
+  endWork ids r.exit fun aux j =>
+    pay (finalLog r.exit j aux pos r.column)
+      (((Terminal.split r.column).2,j.winner),OuterProof.reveal (OuterProof.encoded S₃ u) tree pos)
 
 theorem terminalDraws (u : Sender.TableAt S₃) (tree : OuterProof.Tree S₃.logN)
     (r : Sender.Stage S₃) (pay : Log Sender.EndOracle → Sender.Last → ℝ) :
     released (Sender.terminal u tree r ids) pay =
       𝔼 pos, fixedTerminal ids u tree r pos pay := by
-  unfold fixedTerminal
+  unfold fixedTerminal endWork
   rw [Sender.terminal,released_bind,guard]
   split
   · simp only [released_bind,released_pure,List.nil_append,List.append_nil]
@@ -72,28 +74,33 @@ variable (u : Sender.TableAt s) (tree : OuterProof.Tree s.logN)
     (follows : ∀ pos v x, Follows (t := t) layout w r pos v (plan pos v x))
     (pay : Log (Online.transition s t.shape) → Sender.Next s t.shape → ℝ)
 
+abbrev MixTape (s : Schedule) (x : State F s.shape 0) :=
+  SearchTape Link.Trial (2^13) (Link.Index x s.queries → F)
+
+def linkWork (x : State F s.shape 0)
+    (use : Link.Tape → Sampling s → MixTape s x → Attempts t → ℝ) :=
+  if Commitment.Projection.coefficient x.path ≠ 0 then
+    𝔼 aux, SearchTape.draw ids (fun i => SearchTape.draw ids (fun j =>
+      work (s := t) nonces t.shape.depth (use aux i j)) (fun _ => 0)) (fun _ => 0)
+  else 0
+
 /-- The remaining work and auxiliary randomness after fixing the public
 draws at this link. The exit state still fixes the type of failed replies. -/
 def fixedLink (pos : Query.Sample s) (v : LinkWeights s) {x : StageDraw t}
     (p : Visit t x) (ok : Follows (t := t) layout w r pos v p)
     (observe : Attempts t → Log (Online.transition s t.shape) → Sender.Next s t.shape → ℝ) :=
-  if Commitment.Projection.coefficient r.exit.path ≠ 0 then
-    𝔼 aux, SearchTape.draw ids (fun i : Sampling s =>
-    SearchTape.draw ids (fun j : SearchTape Link.Trial (2^13) (Mix s r) =>
-    work (s := t) nonces t.shape.depth fun jobs =>
-      let d := disclose p.a.c p.a.t w
-      let weights := reindex s r.exit ok.input.choose v
-      let old := OuterProof.reveal (OuterProof.encoded s u) tree pos
-      observe jobs (history (p.out (Outside s t) w jobs) i aux (r.exit,⟨x.1,d.2.1⟩) pos weights j)
-        ⟨d.2.1,i.winner,j.winner,⟨old,Sender.values s r pos⟩,p.result (Outside s t) w jobs⟩)
-      (fun _ => 0)) (fun _ => 0)
-  else 0
+  linkWork (s := s) (t := t) ids nonces r.exit fun aux i j jobs =>
+    let d := disclose p.a.c p.a.t w
+    let weights := reindex s r.exit ok.input.choose v
+    let old := OuterProof.reveal (OuterProof.encoded s u) tree pos
+    observe jobs (history (p.out (Outside s t) w jobs) i aux (r.exit,⟨x.1,d.2.1⟩) pos weights j)
+      ⟨d.2.1,i.winner,j.winner,⟨old,Sender.values s r pos⟩,p.result (Outside s t) w jobs⟩
 
 theorem nextDraws [Nonempty (StageDraw t)] :
     released (Sender.next (s := s) (b := t.shape) layout u tree r ids nonces) pay =
       𝔼 pos, 𝔼 v, 𝔼 x, fixedLink (t := t) ids layout r u tree nonces w pos v
         (plan pos v x) (follows pos v x) (fun _ => pay) := by
-  unfold fixedLink
+  unfold fixedLink linkWork
   rw [Sender.next,released_bind,guard]
   split
   case isFalse => simp

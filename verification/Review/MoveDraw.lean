@@ -35,7 +35,7 @@ theorem link_average
       (fun jobs l y => 𝔼 z, pay jobs l y z) =
     𝔼 z, fixedLink (t := t) ids layout r table tree nonces w pos v p ok
       (fun jobs l y => pay jobs l y z) := by
-  unfold fixedLink
+  unfold fixedLink linkWork
   split
   · simp only [work_average,SearchTape.average]
     rw [expect_comm]
@@ -53,7 +53,7 @@ theorem changeLink (r' : Sender.Stage s) (table' : Sender.TableAt s)
   have anchors : (disclose p.a.c p.a.t w).2.1 = (disclose q.a.c q.a.t w).2.1 := by
     change (fun j => eval (p.a.c.anchors j) (p.a.t w)) = fun j => eval (q.a.c.anchors j) (q.a.t w)
     rw [p.fit.1,q.fit.1,ok.table,next.table]
-  unfold fixedLink
+  unfold fixedLink linkWork
   split
   · apply expect_congr rfl
     intro aux _

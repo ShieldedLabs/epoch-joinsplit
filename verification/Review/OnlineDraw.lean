@@ -61,7 +61,7 @@ theorem fixedLink_congr
     (eq : ∀ jobs l y, p.result (Outside s t) w jobs = y.result → f jobs l y = g jobs l y) :
     fixedLink (t := t) ids layout r table tree nonces w pos v p ok f =
     fixedLink (t := t) ids layout r table tree nonces w pos v p ok g := by
-  unfold fixedLink
+  unfold fixedLink linkWork
   split
   · apply expect_congr rfl
     intro aux _
