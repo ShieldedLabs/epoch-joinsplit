@@ -119,4 +119,15 @@ theorem normalized :
   exact abs_le.mpr ⟨by linarith only [bound,real,ideal],
     upper start kernel placement input witness observe parent valid q budget cap⟩
 
+theorem zeroKnowledge (kernel : Certified C) :
+    ZeroKnowledge kernel.dimensions kernel.certificate.publicSize := by
+  -- Raw compression supplies the three trees. The indexed-leaf parent
+  -- parameter of the field plan is unused in this experiment.
+  let parent : Privacy.Trees.Parent := fun _ _ => 0
+  refine ⟨fun p x h d => sampler (binary kernel.dimensions x) x d h parent p,?_⟩
+  intro A start placement input witness observe covers valid q budget cap
+  exact normalized start kernel placement input witness observe parent
+    (fun a => (placement a).of_cover kernel (input a) (witness a) (covers a) (valid a))
+    q budget cap
+
 end Review.RSM4.Recovery

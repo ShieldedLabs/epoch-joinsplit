@@ -1,4 +1,4 @@
-import Review.RSM4.ZeroKnowledge
+import Review.RSM4.Simulation.Normalize
 import Review.Instance
 import Boundary.Fit
 

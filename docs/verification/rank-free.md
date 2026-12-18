@@ -11,11 +11,13 @@ the rank of the sampled positions. Its 9.216% failure bound applies
 only to that experiment.
 
 Run `./check security` and open `target/rsm4.md` or the
-[standalone reader](../../verification/README.md#rsm4) for the theorem
-statements and the definitions Lean reaches from them. Read in order.
-Stop before Recovery opening extraction for an outer-only review.
-The remaining sections cover the full Recovery guarantees and the
-intermediate observation experiment. Each section adds only new definitions.
+[standalone reader](../../verification/README.md#rsm4). Read through
+**Zero knowledge** for all three guarantees. Each chapter adds only the
+definitions that earlier chapters have not covered. The appendix contains
+the Orchard parameter arrays used by the transfer opening relation.
+
+For the outer experiments, open `target/rsm4-components.md`. Its last
+chapter covers the intermediate observation experiment for the full sender.
 The guarded RSM3 contract remains in `target/system.md`.
 
 ## What changes
@@ -268,7 +270,9 @@ holds even for singular exits.
 
 ## Statistical zero knowledge
 
-[`Recovery.zeroKnowledge`](../../verification/Review/RSM4/ZeroKnowledge.lean)
+The [game](../../verification/Review/RSM4/ZeroKnowledge.lean) compares the
+real sender with a [finite sampler](../../verification/Review/Observation.lean).
+[`Recovery.zeroKnowledge`](../../verification/Review/RSM4/Simulation/Normalize.lean)
 bounds the distinguishing advantage for **one attempt by 977 / 2¹²⁸**.
 An observer makes prior queries, chooses a covering placement, public
 statement and satisfying witness, and receives the trial identifier and

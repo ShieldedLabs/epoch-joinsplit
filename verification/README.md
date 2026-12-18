@@ -20,6 +20,21 @@ between the definitions. You can read it offline.
 The [proof guide](../docs/verification/rank-free.md) explains the models,
 the numerical bounds and the scope of each guarantee.
 
+Start at [`loadSession`](Review/RSM4/Load.lean). Read **Knowledge soundness**,
+**Honest acceptance** and **Zero knowledge** in order. Shared definitions
+appear once. The overview separates each chapter's total from the lines it
+adds. The appendix collects the Orchard arrays for `./check parameters`.
+
+If you have already reviewed extraction and acceptance, the last guarantee
+adds just [the game and real experiment](Review/RSM4/ZeroKnowledge.lean)
+and [the sampler interface](Review/Observation.lean). [AuditReview](AuditReview.lean)
+traces the three guarantees independently. The [reader generator](../tools/knowledge.py)
+checks their combined coverage and flags changes in the definitions added by
+zero knowledge.
+
+The optional `target/review/rsm4-components.html` and `target/rsm4-components.md`
+cover the outer experiments and the intermediate sender comparison.
+
 | Question | Source |
 | --- | --- |
 | Which columns change and how are they decoded? | [Basis](Review/RSM4/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
@@ -27,7 +42,7 @@ the numerical bounds and the scope of each guarantee.
 | Where does the verifier use the new encoders? | [Extract](Review/RSM4/Extract.lean), [shared verifier](Review/Verifier.lean) |
 | Which steps do the two senders share? | [Entry, inner proof and bridge](Review/Sender/Attempt.lean), [RSM4 outer stages](Review/RSM4/Session.lean) |
 | Where are the three guarantees tied to the same checked circuit? | [Load](Review/RSM4/Load.lean), [Complete](Review/RSM4/Complete.lean), [ZeroKnowledge](Review/RSM4/ZeroKnowledge.lean) |
-| What changes when the observer sees a refusal? | [RecoveryView](Review/RSM4/RecoveryView.lean) |
+| What changes when the observer sees a refusal? | [ZeroKnowledge](Review/RSM4/ZeroKnowledge.lean), [Observation](Review/Observation.lean) |
 | How is the witness removed? | [Inner proof and bridge](Review/RSM4/Prefix.lean), [public replay](Review/RSM4/Simulation/Playback.lean), [masked word](Review/RSM4/Simulation/Comparison.lean) |
 | How does the simulator preserve prior answers and handle refusal? | [Sampler](Review/RSM4/Simulation/Sampler.lean), [Normalize](Review/RSM4/Simulation/Normalize.lean) |
 | What does the separate outer simulator cover? | [Adaptive](Review/RSM4/Adaptive.lean), [OuterView](Review/RSM4/OuterView.lean) |

@@ -57,6 +57,7 @@ apply to a different protocol.
 ## Review the proofs
 
 Run `./check security` without preparing the circuit. Start with
-**`target/rsm4.md`**. The [verification guide](verification/README.md#rsm4)
+**`target/rsm4.md`** and read through **Zero knowledge** for all three
+guarantees. The [verification guide](verification/README.md#rsm4)
 maps each statement to its source and explains how to generate a standalone
 HTML reader.

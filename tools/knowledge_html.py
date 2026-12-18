@@ -9,7 +9,8 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
 from knowledge import (
-    GUARDED, OUTER, RSM4, TARGET, drift_lines, from_drift, rsm4_chapters, signatures, system_chapters,
+    GUARDED, OUTER, RSM4, RSM4_COMPONENTS, TARGET, drift_lines, from_drift, rsm4_chapters,
+    rsm4_sections, signatures, system_chapters,
 )
 
 # Each stop must identify exactly one declaration in the audited excerpts.
@@ -112,10 +113,17 @@ GUARDED_ROUTES = {
 
 
 RSM4_ROUTES = {
+    "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
+    "Honest acceptance": ["Recovery.Complete", "Recovery.sender", "Recovery.verify"],
+    "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler",
+                       "Rank.Preserves", "Sampler.run", "Prefix.yes"],
+    "Oracle": ["Algo.expect", "Log.lookup", "maxCalls"],
     "Basis": ["primaryTaps", "secondaryTaps", "sourceIndex", "Shear.shear", "Shear.correction"],
     "Sender": ["Recovery.sender", "Recovery.prove", "Recovery.attempt", "Attempt.send", "Recovery.finish"],
     "Verifier": ["Recovery.verify", "Review.check", "verifyStages"],
-    "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler", "Rank.Preserves", "Sampler.run"],
+}
+
+RSM4_COMPONENT_ROUTES = {
     "Observation": ["Recovery.releasedView"],
     "Outer simulation": ["Transcript.real", "Transcript.simulate", "Transcript.watch"],
 }
@@ -179,11 +187,11 @@ def render(reader, roots, paths):
     links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
     # The verifier appendix contains exactly the extra definitions. Its
     # signature file covers the union, including shared types and calls.
-    portable = reader in {"system", "rsm4"}
-    if reader == "rsm4":
-        ranges = rsm4_chapters()
+    portable = reader in {"system", "rsm4", "rsm4-components"}
+    if reader in {"rsm4", "rsm4-components"}:
+        ranges = rsm4_chapters(rsm4_sections(reader))
         links = dict(re.findall(r"^\| \[(.+?)\]\(#[^)]+\) \| [\d,]+ \| ([\d,]+) \|$", source, re.M))
-        source = source.replace(" See the [proof guide](../docs/verification/rank-free.md).", "")
+        source = source.replace("\n\nSee the [proof guide](../docs/verification/rank-free.md).", "")
     elif reader == "system":
         ranges = system_chapters()
         appendix = (TARGET / "system-verifier.md").read_text().split("```lean\n", 1)[1]
@@ -216,7 +224,7 @@ def render(reader, roots, paths):
     menu.append('<label><input type="checkbox" id="comments" checked>Show comments</label>')
     labels = {"Guarantees": "Claim and protocol", "Privacy": "Simulation", "Schedule": "Parameters and checks",
               "Computation": "Shared definitions", "Interface": "Witness interface",
-              "Transfer": "Application specification"}
+              "Transfer": "Application specification", "Orchard parameters": "Appendix"}
     # Tie the reading links to the elaborated declarations. Only link a
     # call when the enclosing Lean definition actually depends on it.
     declarations = signatures(roots)
@@ -347,3 +355,4 @@ if __name__ == "__main__":
     render("system", ["system-verifier"], SYSTEM_ROUTES)
     render("recovery", ["recovery-session"], RECOVERY_ROUTES)
     render("rsm4", RSM4, RSM4_ROUTES)
+    render("rsm4-components", RSM4_COMPONENTS, RSM4_COMPONENT_ROUTES)

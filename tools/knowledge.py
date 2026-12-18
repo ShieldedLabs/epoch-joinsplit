@@ -282,6 +282,11 @@ def drift_lines(lines):
     return count({(m, i) for m, i in lines if from_drift(m)})
 
 
+def orchard_arrays():
+    return {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
+            if chapter(mod, name) == "Parameters" for i in lines}
+
+
 def system_chapters():
     """Partition the elaborated type of loadVerifier, down to source lines."""
     spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
@@ -295,8 +300,7 @@ def system_chapters():
         raise ValueError(f"Unexpected Drift dependencies in verifier: {sorted(unexpected)}")
     if not (spec | cost | equations) < games < checked <= verifier:
         raise ValueError("Missing Recovery statement dependencies")
-    arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
-              if chapter(mod, name) == "Parameters" for i in lines}
+    arrays = orchard_arrays()
     chapters = {
         "Games": games - spec - cost - equations,
         "Equations": equations,
@@ -458,7 +462,8 @@ def write_reader(reader, roots, summary):
     return size
 
 
-RSM4 = {
+RSM4 = ("rsm4-session", "rsm4-recovery")
+RSM4_COMPONENTS = {
     "rsm4-knowledge": "Outer word extraction",
     "rsm4-complete": "Honest acceptance in the typed oracle",
     "rsm4-publish": "Publication in the typed oracle",
@@ -466,78 +471,119 @@ RSM4 = {
     "rsm4-shared": "Released transcript on a shared compression table",
     "rsm4-refusal": "Public scalar refusal",
     "rsm4-field": "Refusal or singular reconstruction",
-    "rsm4-recovery": "Recovery opening extraction",
-    "rsm4-session": "Full Recovery guarantees",
     "rsm4-observer": "Adaptive observation of the Recovery sender",
 }
 
 
-def rsm4_chapters():
-    """Assign each source line to the first statement that needs it."""
+def rsm4_sections(reader):
+    if reader == "rsm4-components":
+        return {title: spans(root) for root, title in RSM4_COMPONENTS.items()}
+    recovery = spans("rsm4-recovery")
+    arrays = orchard_arrays()
+    if not arrays <= recovery:
+        raise ValueError("The RSM4 extractor no longer reaches the Orchard tables")
+    return {
+        "Knowledge soundness": recovery - arrays,
+        "Honest acceptance": spans("rsm4-honest") | spans("rsm4-instance"),
+        "Zero knowledge": spans("rsm4-zk"),
+        "Orchard parameters": arrays,
+    }
+
+
+def rsm4_chapters(sections):
+    """Print a shared definition in the first chapter that needs it."""
     result = {}
     seen = set()
-    for root, title in RSM4.items():
-        reached = spans(root)
+    for title, reached in sections.items():
         result[title] = reached - seen
         seen.update(reached)
     return result
 
 
-def rsm4_reader():
-    """Group outer and full Recovery experiments by the definitions they reach."""
-    chapters = rsm4_chapters()
-    types = context("rsm4", RSM4)
-    parts = []
-    guide = ["| Statement | All lines | New lines |", "|---|---:|---:|"]
-    for root, title in RSM4.items():
-        statement = (TARGET / f"{root}-statement.txt").read_text()
-        reached = spans(root)
-        added = chapters[title]
-        anchor = title.lower().replace(" ", "-")
-        guide.append(f"| [{title}](#{anchor}) | {count(reached):,} | {count(added):,} |")
-        parts.extend([f"## {title}", f"```lean\n{statement}```"])
-        grouped = modules(added)
-        for mod in sorted(grouped, key=lambda m: (not m.startswith("Review.RSM4."), m)):
-            parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
-    recovery = {"rsm4-recovery", "rsm4-session", "rsm4-observer"}
-    outer = set().union(*(chapters[RSM4[root]] for root in RSM4.keys() - recovery))
+def statement(root):
+    text = (TARGET / f"{root}-statement.txt").read_text()
+    return f"```lean\n{text}```"
+
+
+def rsm4_reader(reader, roots):
+    sections = rsm4_sections(reader)
+    chapters = rsm4_chapters(sections)
+    types = context(reader, roots)
     seen = set().union(*chapters.values())
-    intro = f"""# RSM4 verification
+    if reader == "rsm4":
+        if seen != spans("rsm4-session"):
+            raise ValueError("The three RSM4 chapters must cover exactly the checked session")
+        extra = chapters["Zero knowledge"]
+        boundary = {"Review.RSM4.Recovery.ZeroKnowledge", "Review.RSM4.Recovery.realView",
+                    "Review.Prefix.Rank.Sampler", "Review.Prefix.Rank.Sampler.run",
+                    "Review.Prefix.Rank.Preserves", "Review.Prefix.yes"}
+        names = {d["name"] for d in signatures(roots) if (d["module"], d["line"]) in extra}
+        if names != boundary:
+            raise ValueError(f"Zero-knowledge review boundary changed: {sorted(names ^ boundary)}")
+        arrays = sections["Orchard parameters"]
+        intro = f"""# Recovery guarantees · RSM4
 
-The outer statements reach **{count(outer):,} definition lines**, including
-{drift_lines(outer):,} from Drift. Stop before Recovery opening extraction for an
-outer-only review. The Recovery sections add {count(seen - outer):,} lines for a total
-of {count(seen):,}, including {drift_lines(seen):,} from Drift.
+One checked circuit and key support all three guarantees in the typed random
+oracle model. Read through **Zero knowledge** for **{count(seen - arrays):,} definition
+lines**, including {drift_lines(seen):,} from Drift. The appendix holds {count(arrays):,} lines of
+Orchard parameters. Together they cover all {count(seen):,} lines reached from the
+loader's result type. Each shared definition appears once. Proof terms and
+intermediate experiments are outside this review.
 
-Each section shows only the definitions it adds. Lean follows
-the statements and their definitions recursively. Proof terms are outside
-this count. See the [proof guide](../docs/verification/rank-free.md).
+{statement("rsm4-session")}"""
+        notes = {
+            "Knowledge soundness": """What can the extractor read, how much can it cost, and what must it recover?
+The standalone loader below returns the verifier key with the extraction
+guarantee. Check the failure bound against the verifier and the transfer
+opening relation. Its Orchard tables are in the appendix.
 
-Recovery extraction uses the first 128 state bits of the first commitment
-for the basis, as does the honest sender. The separate outer theorem
-allows any public rule for choosing the basis from the first stamp.
-The outer acceptance and publication results use a supplied linear claim.
-Full Recovery runs the inner and bridge programs on the same log.
-Both include nonce searches. The privacy comparisons use independent
-field draws. One uses ideal indexed leaves. The other shares a compression
-table with a typed observer and scores released transcripts only. The two field
-bounds include the mask multiplier.
+""" + statement("rsm4-recovery"),
+            "Honest acceptance": """Check the covering placement and the satisfying witness, then follow the
+sender into the same verifier. The first bound covers refusal. The second
+also covers rejection. This chapter includes the checked session data.""",
+            "Zero knowledge": f"""**{count(extra):,} additional lines** complete the review. On its own this guarantee
+reaches {count(sections["Zero knowledge"]):,} lines, including
+{drift_lines(sections["Zero knowledge"]):,} from Drift.
 
-The full Recovery loader gives extraction, honest acceptance and
-statistical zero knowledge in the typed random oracle model. For one
-attempt, including refusal, the advantage is at most 977 / 2¹²⁸ for
-up to 2⁶³ adaptive observer queries. The simulator preserves earlier
-replies and receives no witness. The theorem gives no simulator runtime bound.
+Check that the simulator is chosen before the observer and receives no
+witness. Compare the real sender with the sampler on both publication and
+refusal, including subsequent queries. The advantage for one attempt is at
+most 977 / 2¹²⁸ for up to 2⁶³ adaptive observer calls. There is no runtime
+bound on the simulator.""",
+            "Orchard parameters": """These arrays belong to the transfer opening relation in Knowledge soundness.
+Run `./check parameters` to compare them with the pinned parameter file.""",
+        }
+    else:
+        intro = f"""# RSM4 component experiments
 
-The last section isolates one intermediate step. It replaces structured
-sender draws by independent replies while retaining the witness on both
-sides. The full theorem also simulates the masked word and all three
-commitments."""
-    (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
+These experiments support the proofs. The full Recovery guarantees have
+their own reader. The outer experiments use a supplied linear claim or
+independent field draws. Stop before the final chapter to review only the
+outer experiments. That chapter compares two views of the Recovery sender
+which both retain the witness.
+
+The experiments reach {count(seen):,} definition lines, including {drift_lines(seen):,} from Drift."""
+        notes = {title: statement(root) for root, title in RSM4_COMPONENTS.items()}
+
+    guide = ["| Chapter | Lines in isolation | New lines |", "|---|---:|---:|"]
+    parts = []
+    first = {"Knowledge soundness": "Review.RSM4.Extract",
+             "Honest acceptance": "Review.RSM4.Complete",
+             "Zero knowledge": "Review.RSM4.ZeroKnowledge"}
+    for title, added in chapters.items():
+        anchor = title.lower().replace(" ", "-")
+        guide.append(f"| [{title}](#{anchor}) | {count(sections[title]):,} | {count(added):,} |")
+        parts.extend([f"## {title}", notes[title]])
+        grouped = modules(added)
+        for mod in sorted(grouped, key=lambda m: (m != first.get(title), not m.startswith("Review.RSM4."), m)):
+            parts.append(excerpt(mod, grouped[mod], types[mod], reader)[1])
+    intro += "\n\nSee the [proof guide](../docs/verification/rank-free.md)."
+    (TARGET / f"{reader}.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 
 def render():
-    rsm4_reader()
+    rsm4_reader("rsm4", RSM4)
+    rsm4_reader("rsm4-components", RSM4_COMPONENTS)
     blocks, sizes = sections("knowledge", ["security"])
     guide = reader_links((READERS / "Knowledge.md").read_text())
     knowledge = spans("review")

@@ -8,8 +8,10 @@ The root package can build with no Drift checkout.
 
 ## Reading the statement
 
-Run `./check security`. The [RSM4 reader](rank-free.md) follows ten statements,
-including [`Recovery.loadSession`](../../verification/Review/RSM4/Load.lean).
+Run `./check security`. The [RSM4 reader](rank-free.md) follows the result of
+[`Recovery.loadSession`](../../verification/Review/RSM4/Load.lean). It checks
+that the three guarantees and checked session data together reach exactly
+the definitions in that result. A separate reader covers the component experiments.
 The guarded RSM3 reader starts at [`Review.loadVerifier`](../../verification/Review/System.lean).
 [AuditReview](../../verification/AuditReview.lean) follows definitions and
 constructors, including inferred arguments. For the guarded verifier,
