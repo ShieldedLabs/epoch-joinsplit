@@ -186,25 +186,17 @@ pub(super) fn div_rem(x: &Wide, d: &Narrow) -> (Wide, Narrow) {
         for i in 0..n {
             let t = u128::from(digit) * u128::from(v[i]) + carry;
             carry = t >> 64;
-            let (diff, b1) = u[j + i].overflowing_sub(t as u64);
-            let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-            u[j + i] = diff;
-            borrow = b1 | b2;
+            (u[j + i], borrow) = u[j + i].borrowing_sub(t as u64, borrow);
         }
-        let (diff, b1) = u[j + n].overflowing_sub(carry as u64);
-        let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-        u[j + n] = diff;
-        let mut negative = b1 | b2;
+        let mut negative;
+        (u[j + n], negative) = u[j + n].borrowing_sub(carry as u64, borrow);
         while negative {
             #[cfg(test)]
             tests::CORRECTIONS.with(|count| count.set(count.get() + 1));
             digit -= 1;
             let mut carry = false;
             for i in 0..n {
-                let (sum, c1) = u[j + i].overflowing_add(v[i]);
-                let (sum, c2) = sum.overflowing_add(u64::from(carry));
-                u[j + i] = sum;
-                carry = c1 | c2;
+                (u[j + i], carry) = u[j + i].carrying_add(v[i], carry);
             }
             let (sum, back) = u[j + n].overflowing_add(u64::from(carry));
             u[j + n] = sum;
@@ -224,29 +216,12 @@ pub(super) fn div_rem(x: &Wide, d: &Narrow) -> (Wide, Narrow) {
     (q, r)
 }
 
-fn is_zero(x: &Narrow) -> bool {
-    x.iter().all(|&limb| limb == 0)
-}
-
-/// Whether `x < y`.
-fn less(x: &Narrow, y: &Narrow) -> bool {
-    for i in (0..4).rev() {
-        if x[i] != y[i] {
-            return x[i] < y[i];
-        }
-    }
-    false
-}
-
 /// `x - y` modulo `2^256`, and whether it borrowed.
 fn sub(x: &Narrow, y: &Narrow) -> (Narrow, bool) {
     let mut out = [0u64; 4];
     let mut borrow = false;
     for i in 0..4 {
-        let (diff, b1) = x[i].overflowing_sub(y[i]);
-        let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-        out[i] = diff;
-        borrow = b1 | b2;
+        (out[i], borrow) = x[i].borrowing_sub(y[i], borrow);
     }
     (out, borrow)
 }
@@ -263,10 +238,7 @@ fn sub_mod(x: &Narrow, y: &Narrow, m: &Narrow) -> Narrow {
     if borrow {
         let mut carry = false;
         for i in 0..4 {
-            let (sum, c1) = out[i].overflowing_add(m[i]);
-            let (sum, c2) = sum.overflowing_add(u64::from(carry));
-            out[i] = sum;
-            carry = c1 | c2;
+            (out[i], carry) = out[i].carrying_add(m[i], carry);
         }
     }
     out
@@ -331,13 +303,13 @@ pub(super) fn quotient(x: &Narrow, y: &Narrow, m: &Narrow) -> Narrow {
     };
     let (mut a, mut u) = (reduce(y), reduce(x));
     let (mut b, mut v) = (*m, [0u64; 4]);
-    if is_zero(&a) {
+    if a == [0; 4] {
         return [0; 4];
     }
     odd(&mut a, &mut u);
     // Both remainders are odd here, so their difference is even.
     while a != b {
-        if less(&a, &b) {
+        if a.iter().rev().lt(b.iter().rev()) {
             b = sub(&b, &a).0;
             v = sub_mod(&v, &u, m);
             odd(&mut b, &mut v);
@@ -411,7 +383,7 @@ mod tests {
         for round in 0..400_000 {
             let x: Wide = limbs.integer(1 + round % 8);
             let d: Narrow = limbs.integer(1 + (round / 8) % 4);
-            if is_zero(&d) {
+            if d == [0; 4] {
                 continue;
             }
             let (q, r) = div_rem(&x, &d);

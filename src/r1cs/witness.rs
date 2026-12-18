@@ -172,24 +172,13 @@ fn get_pin(unit: u64, witness: &[u64], w_base: usize, pin: u32) -> bool {
 
 #[inline]
 fn set_pin(witness: &mut [u64], w_base: usize, pin: u32, val: bool) {
-    debug_assert!(pin > 0);
-    let q = (pin - 1) as usize;
-    let mask = 1u64 << (q & 63);
-    let slot = &mut witness[w_base + (q >> 6)];
-    if val {
-        *slot |= mask;
-    } else {
-        *slot &= !mask;
-    }
+    write_chunk(witness, w_base, pin, 1, u64::from(val));
 }
 
 #[inline]
 fn eval_form(unit: u64, witness: &[u64], w_base: usize, form: &[u32]) -> bool {
-    let mut acc = false;
-    for &p in form {
-        acc ^= get_pin(unit, witness, w_base, p);
-    }
-    acc
+    form.iter()
+        .fold(false, |v, &p| v ^ get_pin(unit, witness, w_base, p))
 }
 
 #[inline]
@@ -201,26 +190,13 @@ fn copy_bit_span(
     mut d_bit: usize,
     mut rem: usize,
 ) {
-    if (s_bit & 63) == 0 && (d_bit & 63) == 0 && (rem & 63) == 0 {
-        let sw = src_base + (s_bit >> 6);
-        let dw = dst_base + (d_bit >> 6);
-        for k in 0..(rem >> 6) {
-            witness[dw + k] = witness[sw + k];
-        }
-        return;
-    }
+    // Preserve forward copy order for a select within the same frame.
     while rem > 0 {
         let s_off = s_bit & 63;
         let d_off = d_bit & 63;
         let take = rem.min(64 - s_off).min(64 - d_off);
-        let mask = if take == 64 {
-            u64::MAX
-        } else {
-            (1u64 << take) - 1
-        };
-        let val = (witness[src_base + (s_bit >> 6)] >> s_off) & mask;
-        let d_slot = &mut witness[dst_base + (d_bit >> 6)];
-        *d_slot = (*d_slot & !(mask << d_off)) | (val << d_off);
+        let val = witness[src_base + s_bit / 64] >> s_off;
+        write_chunk(witness, dst_base, (d_bit + 1) as u32, take as u32, val);
         s_bit += take;
         d_bit += take;
         rem -= take;
@@ -236,23 +212,18 @@ fn copy_priv_span(
     mut d_bit: usize,
     mut rem: usize,
 ) {
-    if (s_bit & 7) == 0 && (d_bit & 63) == 0 && (rem & 63) == 0 {
-        let mut b_off = s_bit >> 3;
-        let dw = dst_base + (d_bit >> 6);
-        for k in 0..(rem >> 6) {
-            witness[dw + k] = u64::from_le_bytes(bytes[b_off..b_off + 8].try_into().unwrap());
-            b_off += 8;
-        }
-        return;
-    }
     while rem > 0 {
-        let b_off = s_bit & 7;
-        let d_off = d_bit & 63;
-        let take = rem.min(8 - b_off).min(64 - d_off);
-        let mask = (1u64 << take) - 1;
-        let val = ((bytes[s_bit >> 3] >> b_off) as u64) & mask;
-        let d_slot = &mut witness[dst_base + (d_bit >> 6)];
-        *d_slot = (*d_slot & !(mask << d_off)) | (val << d_off);
+        let byte = s_bit / 8;
+        let offset = s_bit % 8;
+        let (take, val) = if offset == 0 && rem >= 64 {
+            (
+                64,
+                u64::from_le_bytes(bytes[byte..byte + 8].try_into().unwrap()),
+            )
+        } else {
+            (rem.min(8 - offset), u64::from(bytes[byte] >> offset))
+        };
+        write_chunk(witness, dst_base, (d_bit + 1) as u32, take as u32, val);
         s_bit += take;
         d_bit += take;
         rem -= take;
@@ -419,16 +390,7 @@ fn read_integer(unit: u64, witness: &[u64], base: usize, bus: &Bus) -> num_bigin
 }
 
 fn write_integer(witness: &mut [u64], base: usize, pin: u32, width: u32, x: &num_bigint::BigUint) {
-    let mut limbs = x.iter_u64_digits();
-    for i in (0..width).step_by(64) {
-        write_chunk(
-            witness,
-            base,
-            pin + i,
-            (width - i).min(64),
-            limbs.next().unwrap_or(0),
-        );
-    }
+    write_digits(witness, base, pin, width, x.iter_u64_digits());
 }
 
 /// Whether `bus` reads none of the `len` pins from `out`. It may then be read a word at a
@@ -464,144 +426,73 @@ fn copy_bus(
     }
 }
 
-/// Writes `bus` to the pins from `out` of the same frame: a word at a time if `words` and
-/// none of its bits waits for an earlier one, and otherwise bit by bit in order.
-#[inline]
-fn write_bus(witness: &mut [u64], unit: u64, base: usize, out: u32, bus: &Bus, words: bool) {
-    if words && apart(bus, out, bus.len()) {
-        let dst = (out - 1) as usize;
-        copy_bus(witness, unit, bus, base, 0, bus.len(), base, dst);
-    } else {
-        for (i, f) in bus.iter().enumerate() {
-            let v = eval_form(unit, witness, base, &f);
-            set_pin(witness, base, out + i as u32, v);
+/// All four operations consume low bits first. Only the sum and difference
+/// carry state between chunks. The empty bus is the optional mask of a sum.
+#[derive(Clone, Copy)]
+enum Gate<'a> {
+    Copy(&'a Bus),
+    Product(&'a Bus, &'a Bus),
+    Sum(&'a Bus, &'a Bus, &'a Bus),
+    Difference(&'a Bus, &'a Bus),
+}
+
+impl Gate<'_> {
+    /// Returns the borrow for a difference.
+    #[inline]
+    fn write(self, w: &mut [u64], unit: u64, base: usize, out: u32) -> bool {
+        let mut carry = 0u128;
+        let mut add = |x: u64, y: u64, bits: u32| {
+            let sum = x as u128 + y as u128 + carry;
+            carry = sum >> bits;
+            sum as u64
+        };
+        let mut borrow = false;
+        match self {
+            Self::Copy(x) => write_gate(w, unit, base, out, [x], |[x], _| x),
+            Self::Product(x, y) => write_gate(w, unit, base, out, [x, y], |[x, y], _| x & y),
+            Self::Sum(x, y, mask) if mask.is_empty() => {
+                write_gate(w, unit, base, out, [x, y], |[x, y], bits| add(x, y, bits))
+            }
+            Self::Sum(x, y, mask) => {
+                write_gate(w, unit, base, out, [x, y, mask], |[x, y, mask], bits| {
+                    add(x, y, bits) ^ mask
+                })
+            }
+            Self::Difference(x, y) => write_gate(w, unit, base, out, [x, y], |[x, y], bits| {
+                // The second input may extend past the end of the first.
+                let (diff, next) = x.borrowing_sub(y & (u64::MAX >> (64 - bits)), borrow);
+                borrow = next;
+                diff
+            }),
         }
+        borrow
     }
 }
 
-/// Writes the products `a[i] * b[i]` to the pins from `out`, as [`super::circuit::Step::Products`] has them.
+/// Read whole words only if no input can depend on a preceding output bit.
+/// In the dependent case the same operation consumes a single bit at a time.
 #[inline]
-fn write_products(
-    witness: &mut [u64],
+fn write_gate<const N: usize>(
+    w: &mut [u64],
     unit: u64,
     base: usize,
     out: u32,
-    a: &Bus,
-    b: &Bus,
-    words: bool,
+    inputs: [&Bus; N],
+    mut apply: impl FnMut([u64; N], u32) -> u64,
 ) {
-    let n = a.len();
-    if words && b.len() >= n && apart(a, out, n) && apart(b, out, n) {
-        for (word, at) in (0..n).step_by(64).enumerate() {
-            let value = a.word(word, witness, base, unit) & b.word(word, witness, base, unit);
-            write_chunk(
-                witness,
-                base,
-                out + at as u32,
-                (n - at).min(64) as u32,
-                value,
-            );
-        }
-    } else {
-        // One product after another, as the steps this one stands for.
-        for i in 0..n {
-            let val = eval_form(unit, witness, base, &a.form(i))
-                && eval_form(unit, witness, base, &b.form(i));
-            set_pin(witness, base, out + i as u32, val);
-        }
-    }
-}
-
-/// Writes `(x + y) ^ mask`, as wide as `x`, to the pins from `out`. An empty mask is zero.
-#[inline]
-fn write_sum(
-    witness: &mut [u64],
-    unit: u64,
-    base: usize,
-    out: u32,
-    x: &Bus,
-    y: &Bus,
-    mask: &Bus,
-    words: bool,
-) {
-    let n = x.len();
-    let whole = |bus: &Bus| bus.len() >= n && apart(bus, out, n);
-    let mut carry = false;
-    if words && whole(x) && whole(y) && (mask.is_empty() || whole(mask)) {
-        for (word, at) in (0..n).step_by(64).enumerate() {
-            let xw = x.word(word, witness, base, unit);
-            let yw = y.word(word, witness, base, unit);
-            let (sum, c1) = xw.overflowing_add(yw);
-            let (sum, c2) = sum.overflowing_add(u64::from(carry));
-            carry = c1 | c2;
-            let masked = if mask.is_empty() {
-                sum
-            } else {
-                sum ^ mask.word(word, witness, base, unit)
-            };
-            write_chunk(
-                witness,
-                base,
-                out + at as u32,
-                (n - at).min(64) as u32,
-                masked,
-            );
-        }
-    } else {
-        for i in 0..n {
-            let xi = eval_form(unit, witness, base, &x.form(i));
-            let yi = eval_form(unit, witness, base, &y.form(i));
-            let sum_i = xi ^ yi ^ carry;
-            carry = (xi && yi) || ((xi ^ yi) && carry);
-            let m_i = if mask.is_empty() {
-                false
-            } else {
-                eval_form(unit, witness, base, &mask.form(i))
-            };
-            set_pin(witness, base, out + i as u32, sum_i ^ m_i);
-        }
-    }
-}
-
-/// Writes `x - y`, as wide as `x`, to the pins from `out`, and returns whether it borrowed.
-#[inline]
-fn write_difference(
-    witness: &mut [u64],
-    unit: u64,
-    base: usize,
-    out: u32,
-    x: &Bus,
-    y: &Bus,
-    words: bool,
-) -> bool {
-    let n = x.len();
-    let mut borrow = false;
-    if words && y.len() >= n && apart(x, out, n) && apart(y, out, n) {
+    let n = inputs[0].len();
+    if inputs.iter().all(|x| x.len() >= n && apart(x, out, n)) {
         for (word, at) in (0..n).step_by(64).enumerate() {
             let bits = (n - at).min(64) as u32;
-            let keep = u64::MAX >> (64 - bits);
-            let xw = x.word(word, witness, base, unit);
-            let yw = y.word(word, witness, base, unit) & keep;
-            let (diff, b1) = xw.overflowing_sub(yw);
-            let (diff, b2) = diff.overflowing_sub(u64::from(borrow));
-            // A short last word borrows from the bit above it.
-            borrow = if bits == 64 {
-                b1 | b2
-            } else {
-                (diff >> bits) & 1 == 1
-            };
-            write_chunk(witness, base, out + at as u32, bits, diff);
+            let args = inputs.map(|x| x.word(word, w, base, unit));
+            write_chunk(w, base, out + at as u32, bits, apply(args, bits));
         }
     } else {
         for i in 0..n {
-            let xi = eval_form(unit, witness, base, &x.form(i));
-            let yi = eval_form(unit, witness, base, &y.form(i));
-            let diff_i = xi ^ yi ^ borrow;
-            borrow = (!xi && (yi || borrow)) || (xi && yi && borrow);
-            set_pin(witness, base, out + i as u32, diff_i);
+            let args = inputs.map(|x| u64::from(eval_form(unit, w, base, &x.form(i))));
+            set_pin(w, base, out + i as u32, apply(args, 1) & 1 != 0);
         }
     }
-    borrow
 }
 
 /// The integer on `bus` as limbs, if it fits in `N` of them.
@@ -612,24 +503,31 @@ fn read_limbs<const N: usize>(
     base: usize,
     bus: &Bus,
 ) -> Option<[u64; N]> {
-    let words = bus.len().div_ceil(64);
-    (words <= N).then(|| {
-        std::array::from_fn(|i| {
-            if i < words {
-                bus.word(i, witness, base, unit)
-            } else {
-                0
-            }
-        })
-    })
+    let mut limbs = [0; N];
+    let used = limbs.get_mut(..bus.len().div_ceil(64))?;
+    for (i, limb) in used.iter_mut().enumerate() {
+        *limb = bus.word(i, witness, base, unit);
+    }
+    Some(limbs)
 }
 
 /// Writes the low `width` bits of the integer `limbs` from pin `pin`. Past its limbs the
 /// integer is zero.
 #[inline]
 fn write_limbs(witness: &mut [u64], base: usize, pin: u32, width: u32, limbs: &[u64]) {
+    write_digits(witness, base, pin, width, limbs.iter().copied());
+}
+
+#[inline]
+fn write_digits(
+    witness: &mut [u64],
+    base: usize,
+    pin: u32,
+    width: u32,
+    mut digits: impl Iterator<Item = u64>,
+) {
     for i in (0..width).step_by(64) {
-        let limb = limbs.get((i / 64) as usize).copied().unwrap_or(0);
+        let limb = digits.next().unwrap_or(0);
         write_chunk(witness, base, pin + i, (width - i).min(64), limb);
     }
 }

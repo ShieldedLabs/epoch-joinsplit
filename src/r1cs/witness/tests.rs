@@ -106,23 +106,38 @@ fn word_steps_match_pin_steps() {
                 bus(&mut stream, longer, reach)
             }
         };
-        let run = |kind: usize, words: bool| {
-            let mut w = frame.clone();
-            let mut borrow = false;
-            match kind {
-                0 => write_bus(&mut w, unit, 0, out, &x, words),
-                1 => write_products(&mut w, unit, 0, out, &x, &y, words),
-                2 => write_sum(&mut w, unit, 0, out, &x, &y, &mask, words),
-                _ => borrow = write_difference(&mut w, unit, 0, out, &x, &y, words),
+        for gate in [
+            Gate::Copy(&x),
+            Gate::Product(&x, &y),
+            Gate::Sum(&x, &y, &mask),
+            Gate::Difference(&x, &y),
+        ] {
+            let mut actual = frame.clone();
+            let borrow = gate.write(&mut actual, unit, 0, out);
+            // Independent ripple-carry reference, including reads of the bits just written.
+            let mut expected = frame.clone();
+            let mut carry = false;
+            for i in 0..len {
+                let read = |bus: &Bus| eval_form(unit, &expected, 0, &bus.form(i));
+                let (a, b) = (read(&x), read(&y));
+                let bit = match gate {
+                    Gate::Copy(_) => a,
+                    Gate::Product(..) => a && b,
+                    Gate::Sum(..) => {
+                        let bit = a ^ b ^ carry;
+                        carry = (a && b) || ((a ^ b) && carry);
+                        bit ^ (!mask.is_empty() && read(&mask))
+                    }
+                    Gate::Difference(..) => {
+                        let bit = a ^ b ^ carry;
+                        carry = (!a && (b || carry)) || (a && b && carry);
+                        bit
+                    }
+                };
+                set_pin(&mut expected, 0, out + i as u32, bit);
             }
-            (w, borrow)
-        };
-        for kind in 0..4 {
-            assert_eq!(
-                run(kind, true),
-                run(kind, false),
-                "kind {kind}, round {round}"
-            );
+            assert_eq!(actual, expected, "round {round}");
+            assert_eq!(borrow, matches!(gate, Gate::Difference(..)) && carry);
         }
         by_word += usize::from([&x, &y, &mask].iter().all(|bus| apart(bus, out, len)));
     }
@@ -190,4 +205,25 @@ fn point_mul_matches_the_group_law_on_pallas() {
         point_mul(&p, &(&a * &b % &q), &x, &y)
     );
     assert_eq!(point_mul(&p, &(&q + &a), &x, &y), ap);
+}
+
+#[test]
+fn private_spans_preserve_bits_outside_the_destination() {
+    let bytes: Vec<_> = (0..32u8).map(|x| x.wrapping_mul(149)).collect();
+    for start in 0..16 {
+        for dst in 0..64 {
+            for len in [0, 1, 7, 8, 63, 64, 65, 129, 191] {
+                let mut actual = [0xaa55_aa55_aa55_aa55u64; 6];
+                let mut expected = actual;
+                copy_priv_span(&mut actual, &bytes, start, 1, dst, len);
+                for i in 0..len {
+                    let pos = dst + i;
+                    let bit = (bytes[(start + i) / 8] >> ((start + i) % 8)) & 1;
+                    let word = &mut expected[1 + pos / 64];
+                    *word = (*word & !(1 << (pos % 64))) | ((bit as u64) << (pos % 64));
+                }
+                assert_eq!(actual, expected);
+            }
+        }
+    }
 }

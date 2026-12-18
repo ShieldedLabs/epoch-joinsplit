@@ -2,12 +2,11 @@
 //! the callee output, and finally transfers that output to the caller.
 
 use super::{
-    FrameWriter, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
+    FrameWriter, Gate, apart, copy_bit_span, copy_bus, copy_output, copy_priv_span,
     deferred::defer_call,
     eval_form, get_pin,
     hints::{eisenstein_split, point_mul},
-    read_integer, read_limbs, set_pin, write_bus, write_chunk, write_difference, write_integer,
-    write_limbs, write_products, write_sum,
+    read_integer, read_limbs, set_pin, write_chunk, write_integer, write_limbs,
 };
 use crate::r1cs::{bus::read_chunk, circuit::Step, limbs};
 
@@ -67,7 +66,7 @@ impl FrameWriter<'_> {
                             chosen.len(),
                         );
                     } else {
-                        write_bus(witness, unit, w_base, *out_pin, chosen, true);
+                        Gate::Copy(chosen).write(witness, unit, w_base, *out_pin);
                     }
                 }
                 Step::AffineLookup {
@@ -93,10 +92,10 @@ impl FrameWriter<'_> {
                     }
                 }
                 Step::Affine { out_pin, vals } => {
-                    write_bus(witness, unit, w_base, *out_pin, vals, true);
+                    Gate::Copy(vals).write(witness, unit, w_base, *out_pin);
                 }
                 Step::Products { out_pin, a, b } => {
-                    write_products(witness, unit, w_base, *out_pin, a, b, true);
+                    Gate::Product(a, b).write(witness, unit, w_base, *out_pin);
                 }
                 Step::ProductRun {
                     out_pin,
@@ -130,7 +129,7 @@ impl FrameWriter<'_> {
                     y,
                     mask,
                 } => {
-                    write_sum(witness, unit, w_base, *out_pin, x, y, mask, true);
+                    Gate::Sum(x, y, mask).write(witness, unit, w_base, *out_pin);
                 }
                 Step::DivRem(d) => {
                     let result = d.evaluate(1, |x| {
@@ -245,7 +244,7 @@ impl FrameWriter<'_> {
                     write_integer(witness, w_base, *out_pin + *width, *width, &y);
                 }
                 Step::SubExact { out_pin, x, y } => {
-                    let borrow = write_difference(witness, unit, w_base, *out_pin, x, y, true);
+                    let borrow = Gate::Difference(x, y).write(witness, unit, w_base, *out_pin);
                     debug_assert!(!borrow, "SubExact underflow in chip {}", chip.name);
                 }
                 Step::WriteIf {
