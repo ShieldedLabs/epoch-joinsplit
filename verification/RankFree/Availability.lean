@@ -35,22 +35,32 @@ private theorem unchangedRound (o : Query.Sender) (z : TapeDraw) (i : Fin 13) :
   split_ifs <;> simp only [Fold.layer,plan,Query.Sender.plan,prepare,Fold.install,
     Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]
 
+/-- Only these public scalar tests can cause refusal on the field tape.
+The same refusal is visible to both sides of the simulation. -/
+theorem refusal :
+    Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2) 1116 := by
+  refine (conditional (scalarChecks k) (fun y => Tests.scalarPoints (k.sender y) c)).weaken ?_
+  rintro ⟨y,z⟩ ⟨⟨one,two,three⟩,alpha,coords,carry⟩
+  refine ⟨alpha,⟨coords,?_⟩,one,two,three⟩
+  intro i j fromPrev
+  rw [unchangedRound]
+  exact carry i j fromPrev
+
 /-- Every disallowed field tape counts, including a singular terminal
 reconstruction. No conditioning on publication or on rank. -/
 theorem fieldLoss :
     (𝔼 y : Winners, 𝔼 z : TapeDraw,
       if release (k.sender y) a c z = true ∧
-        Offline.Head (plan (k.sender y) a c z).third then (0:ℝ) else 1) ≤ 1540 / 2^128 := by
+        Offline.Head (plan (k.sender y) a c z).third then (0:ℝ) else 1) ≤ 1340 / 2^128 := by
   have h : Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2 ∧
-      Offline.Head (plan (k.sender v.1) a c v.2).third) 1540 := by
-    refine (conditional (scalarChecks k) (fun y => Tests.points (k.sender y) c)).weaken ?_
-    rintro ⟨y,z⟩ ⟨⟨one,two,three⟩,alpha,⟨coords,carry⟩,head⟩
-    refine ⟨⟨alpha,⟨coords,?_⟩,one,two,three⟩,Fields.head head ?_ ?_⟩
-    all_goals try (simp only [plan,Query.Sender.plan,prepare,Fold.install,
-      Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
-    intro i j fromPrev
-    rw [unchangedRound]
-    exact carry i j fromPrev
+      Offline.Head (plan (k.sender v.1) a c v.2).third) 1340 := by
+    have terminal := conditional (P := fun _ : Winners => True) (n := 0)
+      (by simp [Bound,miss]) (fun y => Tests.headBound (k.sender y) c)
+    refine ((refusal k a c).both terminal).weaken ?_
+    rintro ⟨y,z⟩ ⟨pass,_,head⟩
+    refine ⟨pass,Fields.head head ?_ ?_⟩
+    all_goals simp only [plan,Query.Sender.plan,prepare,Fold.install,
+      Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]
   unfold Bound at h
   rw [← Finset.univ_product_univ,Finset.expect_product,Nat.cast_ofNat] at h
   refine le_trans ?_ h

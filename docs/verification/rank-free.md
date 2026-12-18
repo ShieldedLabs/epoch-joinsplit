@@ -42,17 +42,34 @@ This argument covers consecutive positions too.
 
 * [The RS code bounds](../../verification/RankFree/ShearedCode.lean)
   hold for every scalar. At most 94 scalars can fail either link.
-  Converting this count to a probability requires the honest uniform draw. Choosing a fixed scalar at setup needs a separate argument.
+  Converting this count to a probability requires the honest uniform draw.
+  Choosing a fixed scalar at setup needs a separate argument.
 * [Simulation](../../verification/RankFree/Privacy.lean) includes public
   refusal. For u prior and v subsequent leaf calls, the advantage is at
   most `(u+v)/2^384 + 13·2^19/2^256 + 318/2^128`. The last term pays
   for both links (94) and singular terminal reconstruction (224).
   The bound allows publication on exceptional draws.
 * [Field loss](../../verification/RankFree/Availability.lean) is at most
-  `1540/2^128` for every scalar and sample pattern, averaging over uniform
-  field and fold draws. This counts a failed scalar check or singular
-  terminal system. It excludes nonce exhaustion and does not prove full
-  verifier acceptance.
+  `1340/2^128` for every basis scalar and sample pattern, averaging over
+  uniform field and fold draws. This contributes to completeness.
+  It excludes nonce exhaustion and does not prove full verifier acceptance.
+
+| Event | Completeness charge × 2¹²⁸ | Privacy charge × 2¹²⁸ |
+|---|---:|---:|
+| Zero mask multiplier | 1 | 0 |
+| OOD coordinate equals one | 1,041 | 0 |
+| Carried point collides with a fold challenge | 48 | 0 |
+| Fold challenge equals zero or one | 26 | 0 |
+| Singular terminal system | 224 | 224 |
+| Exceptional link scalar | 0 | 94 |
+
+The first four events give a [refusal bound](../../verification/RankFree/Availability.lean)
+of `1116/2^128`. Both experiments return the same refusal on these
+draws. Only [48 of the 248 probes](../../verification/Review/PointLoss.lean)
+come from a preceding fold. The terminal charge covers all singular
+draws, including any already counted among refusals. A published proof
+can fail verification and also fall outside the simulation argument.
+The remaining leaf and local algebraic terms appear only in simulation.
 
 Run `cd verification && lake --wfail build RankFree Review.System` to
 check both versions and the [axiom audit](../../verification/RankFree/Audit.lean).

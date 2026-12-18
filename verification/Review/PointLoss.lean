@@ -64,9 +64,12 @@ private theorem atDraw (j : Fin (2696+(OOD.count+1))) (a : F) :
     Bound (fun z : Draws OOD.count => z j ≠ a) 1 :=
   Bound.atIndex (D := fun _ => F) j (Bound.avoid a)
 
-private theorem pointCount : Fintype.card ((i : Fin 13) × OOD.Probe i) = 248 := by
-  rw [Fintype.card_sigma]
-  simp only [OOD.Probe,Fintype.card_fin]
+/-- Only probes inherited from the preceding fold compare a head
+with the new challenge. The other 200 probes impose no such test. -/
+private abbrev Carried := {k : (i : Fin 13) × OOD.Probe i //
+  (OOD.origin k.1.val k.2.val).fromFold + 1 = k.1.val}
+
+private theorem pointCount : Fintype.card Carried = 48 := by
   decide +kernel
 
 variable (o : Query.Sender) (c : Concrete.Claim)
@@ -90,20 +93,23 @@ private theorem carried (i : Fin 13) (j : OOD.Probe i) :
   rw [fixedRound,OOD.draws,OOD.stream,dite_eq_left lt]
   exact good
 
-theorem points :
-    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z) ∧
-      Offline.Head (o.plan c z).third) 1514 := by
+theorem scalarPoints :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z)) 1090 := by
   have alpha := atDraw (Fin.natAdd _ (Fin.last OOD.count)) 0
   have ones := Bound.all (fun j : Fin OOD.count => fun z : Draws OOD.count =>
       Draws.ordinary z j ≠ 1) (fun j => atDraw (Fin.natAdd _ j.castSucc) 1)
-  have pairs := Bound.all (I := (i : Fin 13) × OOD.Probe i)
-    (fun k z => (OOD.origin k.1.val k.2.val).fromFold + 1 = k.1.val →
-      OOD.draws z (OOD.offset k.1 k.2 - 1) ≠ (Fold.round k.1 (o.plan c z)).1)
-    (fun k => carried o c k.1 k.2)
+  have pairs := Bound.all (I := Carried)
+    (fun k z => OOD.draws z (OOD.offset k.val.1 k.val.2 - 1) ≠ (Fold.round k.val.1 (o.plan c z)).1)
+    (fun k => (carried o c k.val.1 k.val.2).weaken (fun _ h => h k.property))
   rw [pointCount] at pairs
   rw [Fintype.card_fin] at ones
-  refine (alpha.both ((ones.both pairs).both (headBound o c))).weaken ?_
-  rintro z ⟨a,⟨b,d⟩,e⟩
-  exact ⟨a,⟨b,fun i j => d ⟨i,j⟩⟩,e⟩
+  refine (alpha.both (ones.both pairs)).weaken ?_
+  rintro z ⟨a,b,d⟩
+  exact ⟨a,b,fun i j prev => d ⟨⟨i,j⟩,prev⟩⟩
+
+theorem points :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z) ∧
+      Offline.Head (o.plan c z).third) 1314 :=
+  ((scalarPoints o c).both (headBound o c)).weaken fun _ h => ⟨h.1.1,h.1.2,h.2⟩
 
 end Review.Fields.Tests

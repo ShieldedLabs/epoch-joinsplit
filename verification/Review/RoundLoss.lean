@@ -74,8 +74,8 @@ theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty 
   exact expect_le univ_nonempty fun a _ => q a
 
 theorem regular (eligible : Query.Sender.Eligible k.samples) :
-    (𝔼 y, loss (k.sender y) c) ≤ 1634 / 2^128 := by
-  have h : Bound (fun v : Winners × Draws OOD.count => (k.sender v.1).Pass c v.2) 1634 := by
+    (𝔼 y, loss (k.sender y) c) ≤ 1434 / 2^128 := by
+  have h : Bound (fun v : Winners × Draws OOD.count => (k.sender v.1).Pass c v.2) 1434 := by
     refine (conditional (folds k c) (fun y => points (k.sender y) c)).weaken ?_
     rintro ⟨y,z⟩ ⟨all,alpha,pts,head⟩
     obtain ⟨mid,last,one,two,three⟩ := all z
@@ -102,6 +102,7 @@ theorem testLoss_le : testLoss ≤ 1634 / 2^128 + positionLoss := by
   intro s _
   by_cases ok : Query.Sender.Eligible s.1
   · simp only [miss,ok,not_true,ite_false,add_zero]
+    refine le_trans (b := 1434 / (2:ℝ)^128) ?_ (by norm_num)
     exact regular _ _ ok
   simp only [miss,ok,not_false_eq_true,ite_true]
   refine le_trans (b := (1:ℝ)) ?_ (by norm_num)
