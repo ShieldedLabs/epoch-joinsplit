@@ -28,6 +28,13 @@ the distinguishing advantage is below 2⁻²³³.
 
 <!-- outer-privacy -->
 
+**Honest openings.** [The sender](../verification/Review/Commit.lean)
+hashes the RS leaves on the shared compression oracle before learning the
+sample. It prunes the tree to the requested positions and omits lane zero.
+For every sample, authentication of the honest folded values succeeds
+exactly when the coefficient of that lane is nonzero. This covers all three
+stage sizes. It does not establish that the remaining verifier checks pass.
+
 **Where the experiments differ.** Privacy fixes the positions, fold challenges
 and mixing scalars. It averages over independent out-of-domain points, mask
 weights and the multiplier. An oracle query hashes a whole leaf and a public
