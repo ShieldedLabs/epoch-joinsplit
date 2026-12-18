@@ -99,6 +99,13 @@ tag in order. A miss gets its own fresh answer. A hit uses the
 preselected answer. Exhaustion discards it. This preserves the joint
 distribution of the result and the entire log, including on refusal.
 
+**A full folding stage.** [Fields.stage](../verification/Review/FoldDraw.lean)
+draws every probe, fold scalar and closing weight in advance. The remaining
+work searches produce the same joint probability of release and any
+observation of the result and ordered log. This assumes the plan uses
+those draws and starts with the sender’s table, pins and mixed equation.
+At the last fold there are no closing weights. The next link supplies them.
+
 **Honest completeness.** Run the sender and public verifier on the same
 typed oracle. The equation may depend on the stamp and entry evaluations.
 It must be linear and true for every honest entry. A single attempt fails

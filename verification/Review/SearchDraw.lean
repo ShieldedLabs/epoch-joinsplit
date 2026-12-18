@@ -1,4 +1,4 @@
-import Review.FieldTrace
+import Review.Logged
 
 /-! Separate a winning payload from the work used to obtain it. This is
 an equality of expectations for arbitrary observations of the entire log,
@@ -38,26 +38,44 @@ theorem congr (ids : List I) (f g : SearchTape I m A → ℝ)
       obtain ⟨⟨rest,rfl⟩,failed⟩ := valid
       exact ⟨⟨rest,rfl⟩,by simpa only [List.forall_mem_cons] using And.intro miss failed⟩
 
-variable (c : Online.Context) (key : I → Online.Input c)
-  (decode : ∀ i, Online.Reply c (key i) ≃ Fin m × A)
-
-def failures (f : List (I × Fin m × A)) : Online.Log :=
-  f.map fun z : I × Fin m × A => ⟨⟨c,key z.1⟩,(decode z.1).symm z.2⟩
-
-theorem factor [Nonempty A] (structured : branch c ≠ none) (ids : List I) (h : Online.Log)
-    (pay : Online.Log → Option (I × A) → ℝ) :
-    independent (scope c (Search.find key decode ids).run) h pay =
-      𝔼 z : A, draw ids
-        (fun t => pay (h ++ liftLog c (t.log key decode z)) (some (t.winner,z)))
-        (fun f => pay (h ++ failures c key decode f) none) := by
-  induction ids generalizing h with
-  | nil => simp [Search.find,scope,independent,draw,failures]
+theorem average {Z : Type} [Fintype Z] [Nonempty Z] (ids : List I)
+    (pay : SearchTape I m A → Z → ℝ) :
+    draw ids (fun t => 𝔼 z, pay t z) (fun _ => 0) =
+      𝔼 z, draw ids (fun t => pay t z) (fun _ => 0) := by
+  induction ids generalizing pay with
+  | nil => simp [draw]
   | cons i ids ih =>
-    rw [Search.find,scope,independent,ite_eq_right structured]
+    simp only [draw]
+    conv_rhs => rw [expect_comm]
+    apply expect_congr rfl
+    intro b _
+    by_cases hb : b = 0
+    · simp only [ite_eq_left hb]
+    · simp only [ite_eq_right hb]
+      conv_rhs => rw [expect_comm]
+      apply expect_congr rfl
+      intro y _
+      exact ih (fun t z => pay ⟨(i,b,y) :: t.failed,t.winner⟩ z)
+
+variable {Q : Type} {O : Q → Type} [∀ q, Fintype (O q)] (key : I → Q)
+  (decode : ∀ i, O (key i) ≃ Fin m × A)
+
+def failures (f : List (I × Fin m × A)) : Log O :=
+  f.map fun z : I × Fin m × A => ⟨key z.1,(decode z.1).symm z.2⟩
+
+theorem factor [Nonempty A] (ids : List I) (pay : Log O → Option (I × A) → ℝ) :
+    logged (Search.find key decode ids).run pay =
+      𝔼 z : A, draw ids
+        (fun t => pay (t.log key decode z) (some (t.winner,z)))
+        (fun f => pay (failures key decode f) none) := by
+  induction ids generalizing pay with
+  | nil => simp [Search.find,logged,draw,failures]
+  | cons i ids ih =>
+    rw [Search.find,logged]
     let step := fun y : Fin m × A =>
-      let l := h ++ [⟨⟨c,key i⟩,(decode i).symm y⟩]
-      if y.1 = 0 then pay l (some (i,y.2))
-      else independent (scope c (Search.find key decode ids).run) l pay
+      let e : Entry O := ⟨key i,(decode i).symm y⟩
+      if y.1 = 0 then pay [e] (some (i,y.2))
+      else logged (Search.find key decode ids).run (fun l => pay (e :: l))
     refine (Fintype.expect_equiv (decode i) _ step ?_).trans ?_
     · intro y
       dsimp only [step]
@@ -70,10 +88,14 @@ theorem factor [Nonempty A] (structured : branch c ≠ none) (ids : List I) (h :
     intro b _
     by_cases tag : b = 0
     · subst b
-      simp [step,log,liftLog]
+      simp [step,log]
     · simp only [step,ite_eq_right tag,ih]
       rw [expect_comm]
-      simp only [log,failures,liftLog,List.cons_append,List.map_cons,List.append_assoc,
-        List.nil_append]
+      rfl
+
+theorem success [Nonempty A] (ids : List I) (pay : Log O → I × A → ℝ) :
+    released (Search.find key decode ids) pay =
+      𝔼 z : A, draw ids (fun t => pay (t.log key decode z) (t.winner,z)) (fun _ => 0) :=
+  factor key decode ids (fun l y => y.elim 0 (pay l))
 
 end Review.Fields.SearchTape
