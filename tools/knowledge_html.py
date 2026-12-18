@@ -90,6 +90,7 @@ mark();
 
 
 OUTER_ROUTES = {
+    "Freshness": ["Plays", "prefixOf", "challenges", "branch", "independent"],
     "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],

@@ -58,10 +58,10 @@ CHAPTERS = {
 }
 
 
-def chapter(module, name):
+def chapter(module, name, chapters=CHAPTERS):
     if module == "Spec.Recovery.Orchard" and re.fullmatch(r"s\d+|rounds|matrix", name.split(".")[-1]):
         return "Parameters"
-    matches = [key for key, modules in CHAPTERS.items() if module in modules.split()]
+    matches = [key for key, modules in chapters.items() if module in modules.split()]
     if len(matches) != 1:
         raise ValueError(f"Place {module} in exactly one chapter")
     return matches[0]
@@ -109,7 +109,7 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-OUTER = ("outer-knowledge", "outer-privacy")
+OUTER = ("outer-knowledge", "outer-privacy", "outer-fresh")
 
 
 def signatures(roots):
@@ -179,16 +179,20 @@ def excerpt(module, numbers, types, reader=None):
 
 def sections(reader, roots):
     types = context(reader, roots)
-    groups = {key: defaultdict(set) for key in CHAPTERS}
+    order_by_chapter = CHAPTERS
+    if reader == "outer":
+        order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
+                                Freshness="Review.Fresh library.Coding.Sampling")
+    groups = {key: defaultdict(set) for key in order_by_chapter}
     for root in roots:
         for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
-            key = "Knowledge" if mod == "Review.Outer" else chapter(mod, name)
+            key = chapter(mod, name, order_by_chapter)
             groups[key][mod].update(numbers)
     result, sizes = {}, {}
     for key, modules in groups.items():
-        order = CHAPTERS[key].split()
+        order = order_by_chapter[key].split()
         if reader == "outer":
-            order = [mod for mod in ["Review.Outer", *order] if mod in modules]
+            order = [mod for mod in order if mod in modules]
             if not modules:
                 continue
         elif key == "Parameters":
@@ -218,7 +222,8 @@ def render():
                                      "Bridge", "Weights", "Folds", "Encoding"}})
     review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
     outer_blocks, outer_sizes = sections("outer", OUTER)
-    if sum(outer_sizes.values()) != outer:
+    with_freshness = count(extraction | privacy | spans("outer-fresh"))
+    if sum(outer_sizes.values()) != with_freshness:
         raise ValueError("Outer reader does not match the union of the two statements")
     intro = (ROOT / "review/Outer.md").read_text()
     for root in OUTER:
@@ -231,7 +236,8 @@ def render():
 | Outer privacy | {count(privacy):,} |
 | Both outer results, counting shared lines once | {outer:,} |
 """
-    intro = intro.replace("<!-- Contents -->", counts + "\n" + contents)
+    extra = f"| Including the separate challenge freshness result | {with_freshness:,} |\n"
+    intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
     counts += f"""| Recovery knowledge through Encoding | {core:,} |
@@ -253,7 +259,7 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if core >= 500 or review >= 900 or outer > 1283 or full > 2585:
+    if core >= 500 or review >= 900 or outer > 1283 or full > 2585 or with_freshness > 1307:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 

@@ -1,6 +1,6 @@
 # Outer proof security review
 
-Start with the two statements below, printed by Lean. Follow the definitions
+Start with the statements below, printed by Lean. Follow the definitions
 in **Knowledge** and **Privacy**, then use the other chapters for the calls
 they make. Shared source lines appear once. Run `./check security` to rebuild
 this guide and the [Recovery reader](knowledge.md).
@@ -30,5 +30,20 @@ weights and the multiplier. An oracle query hashes a whole leaf and a public
 function combines child digests. Extraction permits queries to individual
 compression blocks. Both results use the same field and equation language.
 They leave Fiat–Shamir simulation and honest acceptance open.
+
+**Challenge freshness.** The separate result below applies to an adaptive
+algorithm whose structured query prefixes can each arise from the verifier
+on some proof. The proof may depend on earlier answers. Compression queries
+may be interleaved freely. If the first stamp is fresh, replacing structured
+challenges with independent draws and recording them on the shared log
+preserves every continuation, including one that reruns the verifier.
+
+For a uniform 256-bit value mapped injectively to first stamps after fixing
+the prior log, the probability that the two expectations differ is at most
+the log length divided by 2²⁵⁶. This does not establish that the sender
+generates such stamps or follows this query order. The privacy experiment
+also needs a simulation of the observable compression queries.
+
+<!-- outer-fresh -->
 
 <!-- Contents -->
