@@ -27,6 +27,12 @@ root, keys, four note frames and their callers, signed balance, both paths,
 binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
 groups and root copy addresses used in extraction.
 
+Both nullifier permutations use this assignment. Lean places their 128
+Poseidon rounds, two parents and 180 external arithmetic children. It
+proves the operand and return copies, including 97,920 round return bits,
+and connects the keys, rho values and permutation outputs to the input
+frames.
+
 The five Sinsemilla chains read the key and note messages from that same
 assignment and agree with all 510 result bits per caller. The lookup,
 positional and product frames inside the chains still have local witnesses.

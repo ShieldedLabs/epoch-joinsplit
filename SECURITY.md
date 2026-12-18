@@ -17,7 +17,8 @@ The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
 Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
-for the transaction, keys, notes, expansions, balance and paths. The five
+for the transaction, keys, notes, expansions, balance, paths and both
+Poseidon permutations with their arithmetic children. The five
 Sinsemilla chains share its caller inputs and result pins. Their internal
 witnesses still require physical placement.
 Constructing a single satisfying packed witness for every valid opening

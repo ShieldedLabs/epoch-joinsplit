@@ -103,7 +103,8 @@ open Ironwood.Recovery
 
 private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
-    (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex) :
+    (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
+    (nf : Nullifiers C m.groups ix.find) :
     IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies))) := do
   let g := m.groups
   let ports := ix.find
@@ -121,8 +122,24 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     let some parents := TransferInputs.certifyParents m paths prf note nd kd cm (keyLayout g) ports
       keys.down ok.1 root.copies root.flows root.published
       | throw (IO.userError "cannot construct the root and four note callers")
-    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm⟩
-    return ⟨⟨⟨plan,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid⟩⟩⟩
+    let some move := TransferInputs.openingMotion? m paths prf note nd kd cm (keyLayout g) ports
+      ok.1 root.copies root.flows root.published ports ok.2.1
+      | throw (IO.userError "cannot preserve the opening across child placements")
+    let some rounds := nf.rounds.ontoOpening? m (note := note) move.down
+      | throw (IO.userError "Poseidon rounds overlap the opening")
+    let some permutations := nf.parents.ontoOpening? m (note := note) move.down
+      | throw (IO.userError "Poseidon parents overlap the opening")
+    let some children := nf.arithmetic.extendOpening? m (note := note) move.down
+      | throw (IO.userError "Poseidon arithmetic overlaps the opening")
+    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,nf⟩
+    return ⟨⟨⟨plan,ok.2.2,by
+      intro s t valid
+      obtain ⟨start,original⟩ := TransferInputs.withNoteCalls parents.down ports ok.2.1 valid
+      obtain ⟨_,op,rs,_⟩ := rounds.down valid original
+      obtain ⟨_,op,rs,ps⟩ := permutations.down valid op rs
+      obtain ⟨W,op,rs,ps,cs,_⟩ := children.down valid op rs ps
+      have links := nf.links.copies op.1.rest.publicBytes.2.2.1 rs ps
+      exact ⟨W,op,rs,ps,cs,links.1,links.2,ps.boundary op.2.1 op.2.2.1 nf.model nf.boundary⟩⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
 set_option maxHeartbeats 3000000 in
@@ -258,9 +275,9 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "could not construct the 128 disjoint Poseidon round invocations")
   let some honestPermutations := PoseidonProof.PermutationBatch.load? honestRounds perm tuned
     | throw (IO.userError "could not build the two nullifier permutation parents")
-  let some _ := PoseidonProof.RoundConnections.load? honestPermutations ports
+  let some links := PoseidonProof.RoundConnections.load? honestPermutations ports
     | throw (IO.userError "inconsistent round arguments or returns on the constructed permutation parents")
-  let some (_ : PLift (PoseidonProof.boundaryChecks honestPermutations g ports=true)) :=
+  let some (boundary : PLift (PoseidonProof.boundaryChecks honestPermutations g ports=true)) :=
       (if ok : PoseidonProof.boundaryChecks honestPermutations g ports then some ⟨ok⟩ else none)
     | throw (IO.userError "inconsistent nullifier key, rho or Poseidon result on the constructed inputs")
   IO.println "Certified complete packed witnesses for the 128 Poseidon rounds at their compiled invocation addresses."
@@ -293,7 +310,10 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let writers : PoseidonProof.ArithmeticFamilies C := ⟨PoseidonProof.PortProduct.writer mw,PoseidonProof.PortProduct.writer sw,some fields.matrixWriter⟩
   let some poseidonArithmetic := PoseidonProof.ArithmeticBatch.load? honestPermutations writers arithmetic ports
     | throw (IO.userError "could not bind and jointly construct every external Poseidon arithmetic child")
-  unless poseidonArithmetic.covers arithmetic do throw (IO.userError "incomplete Poseidon arithmetic child coverage")
+  let nullifiers : Nullifiers C g ports ← if covered : poseidonArithmetic.covers arithmetic then
+      pure ⟨permutation,model.down,honestRounds,honestPermutations,links,boundary.down,
+        poseidonArithmetic,arithmetic,covered⟩
+    else throw (IO.userError "incomplete Poseidon arithmetic child coverage")
   let groups : PointFrame.AdditionGroups C := ⟨additionWriter,mw,sw⟩
   let some addresses := PointFrame.additionInvocations groups.parent.member.group.invocations calls
     | throw (IO.userError "missing validated-addition field invocation")
@@ -503,6 +523,6 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "missing note commitment coordinates")
   let prf : TransferPrf.Groups C :=
     ⟨comp.group,baseRed.group,scalarRed.group,comp.defn,baseRed.defn,scalarRed.defn⟩
-  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix
-  IO.println "Certified the transaction, key, note, balance, path and expansion frames on one packed witness."
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix nullifiers
+  IO.println "Certified the transaction, key, note, balance, path, expansion and Poseidon frames on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩
