@@ -47,65 +47,22 @@ pub const fn gf8_inv(a: u8) -> u8 {
     r
 }
 
-/// NEON `TBL` nibble table reducing bits `8..11` modulo `x^8 + x^4 + x^3 + x + 1`.
-pub const GF8_RED_LO_TBL: [u8; 16] = {
-    let mut t = [0u8; 16];
-    let mut n = 0usize;
-    while n < 16 {
-        let mut v = (n as u16) << 8;
-        let mut bit = 14isize;
-        while bit >= 8 {
-            if ((v >> bit) & 1) != 0 {
-                v ^= 0x11bu16 << (bit - 8);
-            }
-            bit -= 1;
-        }
-        t[n] = v as u8;
-        n += 1;
+/// A nibble contributes its value times a fixed power of x. For the high
+/// byte of a polynomial product, x^8 reduces to 0x1b in this field.
+const fn nibble_table(factor: u8) -> [u8; 16] {
+    let mut table = [0; 16];
+    let mut i = 0;
+    while i < table.len() {
+        table[i] = gf8_mul(i as u8, factor);
+        i += 1;
     }
-    t
-};
+    table
+}
 
-/// NEON `TBL` nibble table reducing bits `12..15` modulo `x^8 + x^4 + x^3 + x + 1`.
-pub const GF8_RED_HI_TBL: [u8; 16] = {
-    let mut t = [0u8; 16];
-    let mut n = 0usize;
-    while n < 16 {
-        let mut v = (n as u16) << 12;
-        let mut bit = 15isize;
-        while bit >= 8 {
-            if ((v >> bit) & 1) != 0 {
-                v ^= 0x11bu16 << (bit - 8);
-            }
-            bit -= 1;
-        }
-        t[n] = v as u8;
-        n += 1;
-    }
-    t
-};
-
-/// NEON `TBL` low-nibble table multiplying by `x^2` (`0x04`) in `GF(2^8)`.
-pub const GF8_X2_LO_TBL: [u8; 16] = {
-    let mut t = [0u8; 16];
-    let mut n = 0usize;
-    while n < 16 {
-        t[n] = gf8_mul(n as u8, 0x04);
-        n += 1;
-    }
-    t
-};
-
-/// NEON `TBL` high-nibble table multiplying by `x^2` (`0x04`) in `GF(2^8)`.
-pub const GF8_X2_HI_TBL: [u8; 16] = {
-    let mut t = [0u8; 16];
-    let mut n = 0usize;
-    while n < 16 {
-        t[n] = gf8_mul((n as u8) << 4, 0x04);
-        n += 1;
-    }
-    t
-};
+pub const GF8_RED_LO_TBL: [u8; 16] = nibble_table(0x1b);
+pub const GF8_RED_HI_TBL: [u8; 16] = nibble_table(gf8_mul(0x10, 0x1b));
+pub const GF8_X2_LO_TBL: [u8; 16] = nibble_table(0x04);
+pub const GF8_X2_HI_TBL: [u8; 16] = nibble_table(0x40);
 
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
@@ -218,37 +175,25 @@ pub fn friendly_coords() -> [F128; 7] {
 
 /// Find the canonical (numerically smallest `u64`) root of `T^8 + T^4 + T^3 + T + 1 = 0` in `GF(2^64)`.
 pub fn canonical_gf8_root_in_gf64() -> u64 {
-    let step = u64::MAX / 255;
-    let mut root0 = 0u64;
-    for cand in 2u64..512 {
-        let h = gf64_pow(cand, step);
-        for pow in 1..255u64 {
-            let r = gf64_pow(h, pow);
-            let r2 = gf64_mul(r, r);
-            let r3 = gf64_mul(r2, r);
-            let r4 = gf64_mul(r2, r2);
-            let r8 = gf64_mul(r4, r4);
-            if (r8 ^ r4 ^ r3 ^ r ^ 1) == 0 {
-                root0 = r;
-                break;
+    // Project into the order-255 group and scan the powers of each candidate.
+    // The eight conjugates of a root are all roots of the defining polynomial.
+    for cand in 2..512 {
+        let h = gf64_pow(cand, u64::MAX / 255);
+        let mut r = h;
+        while r != 1 {
+            let square = |x| gf64_mul(x, x);
+            let r2 = square(r);
+            let r4 = square(r2);
+            if square(r4) ^ r4 ^ gf64_mul(r2, r) ^ r ^ 1 == 0 {
+                return std::iter::successors(Some(r), |&x| Some(square(x)))
+                    .take(8)
+                    .min()
+                    .unwrap();
             }
-        }
-        if root0 != 0 {
-            break;
+            r = gf64_mul(r, h);
         }
     }
-    assert_ne!(
-        root0, 0,
-        "failed to find GF(2^8) root inside Monbijou GF(2^64)"
-    );
-
-    let mut min_root = root0;
-    let mut cur = root0;
-    for _ in 0..8 {
-        min_root = min_root.min(cur);
-        cur = gf64_mul(cur, cur);
-    }
-    min_root
+    panic!("failed to find GF(2^8) root inside Monbijou GF(2^64)")
 }
 
 /// Canonical `Monbijou` tower embedding `phi_8 : GF(2^8) -> GF(2^64) \subset GF(2^128)` and
@@ -278,21 +223,9 @@ impl Gf8Tower {
     fn build() -> Self {
         let alpha_8 = canonical_gf8_root_in_gf64();
         assert_eq!(alpha_8, ALPHA_8);
-        let mut basis8 = [0u64; 8];
-        let mut cur = 1u64;
-        for b in &mut basis8 {
-            *b = cur;
-            cur = gf64_mul(cur, alpha_8);
-        }
         let phi8 = std::array::from_fn(|v| phi8_byte(v as u8));
-        let mut conv64 = [[0u64; 256]; 8];
-        let mut x_pow = 1u64;
-        for m in 0..8usize {
-            for v in 0..256usize {
-                conv64[m][v] = gf64_mul(x_pow, phi8[v]);
-            }
-            x_pow = gf64_mul(x_pow, 2);
-        }
+        let basis8 = std::array::from_fn(|bit| phi8[1 << bit]);
+        let conv64 = std::array::from_fn(|m| phi8.map(|x| gf64_mul(1 << m, x)));
 
         let y_friendly = friendly_coords();
         let d_friendly = y_friendly
@@ -307,5 +240,29 @@ impl Gf8Tower {
             y_friendly,
             d_friendly,
         }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn nibble_tables_match_polynomial_division() {
+    fn reduce(mut p: u16) -> u8 {
+        for bit in (8..16).rev() {
+            if p & (1 << bit) != 0 {
+                p ^= 0x11b << (bit - 8);
+            }
+        }
+        p as u8
+    }
+    for byte in 0..256usize {
+        let (lo, hi) = (byte & 15, byte >> 4);
+        assert_eq!(
+            GF8_RED_LO_TBL[lo] ^ GF8_RED_HI_TBL[hi],
+            reduce((byte as u16) << 8)
+        );
+        assert_eq!(
+            GF8_X2_LO_TBL[lo] ^ GF8_X2_HI_TBL[hi],
+            reduce((byte as u16) << 2)
+        );
     }
 }
