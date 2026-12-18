@@ -69,17 +69,7 @@ impl RoundPoly {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn prng_u64(s: &mut u64) -> u64 {
-        *s ^= *s << 13;
-        *s ^= *s >> 7;
-        *s ^= *s << 17;
-        *s
-    }
-
-    fn prng_f128(s: &mut u64) -> F128 {
-        F128::new(prng_u64(s), prng_u64(s))
-    }
+    use crate::test_rng::prng_f128;
 
     #[test]
     fn precomputed_products_cover_both_limbs() {

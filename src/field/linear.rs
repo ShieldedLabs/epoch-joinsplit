@@ -318,3 +318,12 @@ impl GaloisTables {
         self.frob(x, (128 - (k & 127)) & 127)
     }
 }
+
+#[test]
+fn trace_dual_pairs_with_the_word_basis() {
+    for (j, &dual) in GaloisTables::global().tau.iter().enumerate() {
+        for i in 0..128 {
+            assert_eq!(dual.mul(F128::basis(i)).trace(), u8::from(i == j));
+        }
+    }
+}

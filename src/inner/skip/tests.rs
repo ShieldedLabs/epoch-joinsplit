@@ -1,47 +1,11 @@
 //! Check the actual 63-message skip against direct evaluation on each packet.
 use super::*;
 use crate::eq::eq_table;
-
-fn prng_u64(state: &mut u64) -> u64 {
-    *state ^= *state << 13;
-    *state ^= *state >> 7;
-    *state ^= *state << 17;
-    *state
-}
-
-fn prng_f128(state: &mut u64) -> F128 {
-    let lo = prng_u64(state);
-    let hi = prng_u64(state);
-    F128::new(lo, hi)
-}
+use crate::test_rng::{prng_f128, prng_u64};
 
 #[test]
-fn test_tower_embedding_and_friendly_eq_alignment() {
-    use crate::field::gf8::gf8_mul;
-    use crate::field::gf64_mul;
-
+fn friendly_eq_weights_match_the_tower_basis() {
     let st = SkipTables::global();
-
-    // 1. Canonical root `alpha_8` satisfies `T^8 + T^4 + T^3 + T + 1 = 0` in `GF(2^64)`:
-    let r = st.tower.phi8[0x02];
-    let r2 = gf64_mul(r, r);
-    let r3 = gf64_mul(r2, r);
-    let r4 = gf64_mul(r2, r2);
-    let r8 = gf64_mul(r4, r4);
-    assert_eq!(r8 ^ r4 ^ r3 ^ r ^ 1, 0);
-
-    // 2. `phi_8 : GF(2^8) -> GF(2^64)` is an exact ring homomorphism:
-    for a in 0..=255u8 {
-        for b in (0..=255u8).step_by(7) {
-            assert_eq!(
-                st.tower.phi8[gf8_mul(a, b) as usize],
-                gf64_mul(st.tower.phi8[a as usize], st.tower.phi8[b as usize])
-            );
-        }
-        assert_eq!(st.tower.phi8[a as usize], st.tower.conv64[0][a as usize]);
-    }
-
-    // 3. `EQ(y_friendly, inner) == d_friendly * alpha_8^a * X^b * Y^t` for all 128 inner indices:
     let eq_fr = eq_table(&friendly_eq_coords());
     assert_eq!(eq_fr.len(), BLOCK_PACKETS);
     for (inner, &weight) in eq_fr.iter().enumerate() {

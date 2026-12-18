@@ -402,10 +402,7 @@ pub(super) mod tests {
     pub struct Stream(pub u64);
     impl Stream {
         pub fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            crate::test_rng::prng_u64(&mut self.0).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         }
         pub fn below(&mut self, n: usize) -> usize {
             (self.next() >> 11) as usize % n

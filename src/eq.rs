@@ -408,6 +408,24 @@ mod tests {
     }
 
     #[test]
+    fn split_weights_reconstruct_the_boolean_table() {
+        let point: Vec<_> = (0..11).map(|i| F128::new(i + 3, i + 7)).collect();
+        // Exercise ordinary ratios and a zero denominator in either half.
+        for index in [None, Some(0), Some(10)] {
+            let mut input = point.clone();
+            if let Some(i) = index {
+                input[i] = F128::ONE;
+            }
+            let (bits, low, high) = split_eq_0inf(&input);
+            assert_eq!(low.len(), 1 << bits);
+            assert_eq!(high.len(), 1 << (input.len() - bits));
+            for (i, value) in eq_table_boolean(&input).into_iter().enumerate() {
+                assert_eq!(high[i >> bits].mul(low[i % low.len()]), value);
+            }
+        }
+    }
+
+    #[test]
     fn boolean_tiles_match_the_verifier_even_at_zero_and_one() {
         for dim in [0, 1, 9, 12, 15, 17] {
             let mut point: Vec<_> = (0..dim).map(|i| F128::new(i + 5, i + 2)).collect();

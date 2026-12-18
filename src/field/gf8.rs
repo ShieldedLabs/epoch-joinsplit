@@ -276,3 +276,27 @@ fn nibble_tables_match_polynomial_division() {
         );
     }
 }
+
+#[test]
+fn tower_embedding_preserves_products() {
+    let tower = Gf8Tower::global();
+    let r = tower.phi8[2];
+    let r2 = gf64_mul(r, r);
+    let r3 = gf64_mul(r2, r);
+    let r4 = gf64_mul(r2, r2);
+    let r8 = gf64_mul(r4, r4);
+    assert_eq!(r8 ^ r4 ^ r3 ^ r ^ 1, 0);
+
+    assert_eq!(tower.phi8, tower.conv64[0]);
+    for a in 0..=u8::MAX {
+        if a != 0 {
+            assert_eq!(gf8_mul(a, gf8_inv(a)), 1);
+        }
+        for b in 0..=u8::MAX {
+            assert_eq!(
+                tower.phi8[gf8_mul(a, b) as usize],
+                gf64_mul(tower.phi8[a as usize], tower.phi8[b as usize])
+            );
+        }
+    }
+}

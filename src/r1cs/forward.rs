@@ -458,12 +458,7 @@ mod tests {
         let mut seed = 0xda942042e4dd58b5u64;
         for chip in &circuit.defs {
             let words: Vec<_> = (0..chip.used_words)
-                .map(|_| {
-                    seed ^= seed << 13;
-                    seed ^= seed >> 7;
-                    seed ^= seed << 17;
-                    seed
-                })
+                .map(|_| crate::test_rng::prng_u64(&mut seed))
                 .collect();
             for side in [&chip.local_a, &chip.local_b, &chip.local_c] {
                 let (offsets, pins) = side.decode();
