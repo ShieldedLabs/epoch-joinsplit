@@ -18,7 +18,7 @@ set_option maxRecDepth 6500
 set_option synthInstance.maxSize 5000
 set_option maxHeartbeats 1200000
 
-private theorem chain {A B C : Type} (p : Check Online.Oracle A)
+theorem chain {A B C : Type} (p : Check Online.Oracle A)
     (f : A → Check Online.Oracle B) (g : B → Check Online.Oracle C) :
     ((p >>= f) >>= g) = (p >>= fun a => f a >>= g) := by
   simp only [Bind.bind,Check.bind,Algo.bind_assoc]
@@ -32,7 +32,7 @@ variable (test : Test Third.shape) {extra : ℝ} (avg : (𝔼 p, test.failure p)
 
 attribute [local irreducible] Tree.build
 include avg pos many in
-private theorem laterLoss (tree : FirstTree) (a : Stamp) (r : FirstResult) (h : Online.Log)
+theorem laterLoss (tree : FirstTree) (a : Stamp) (r : FirstResult) (h : Online.Log)
     (count : r.2.exit.count = First.shape.fresh 0) :
     loss (later ids w tree a r >>= fun z => require (test.valid z.2)) h ≤
       246 * unitLoss + extra := by
@@ -67,10 +67,10 @@ private theorem laterLoss (tree : FirstTree) (a : Stamp) (r : FirstResult) (h : 
   · change loss (require (test.valid z.result.exit)) _ ≤ 0
     simp only [loss,require,hz.1,ite_true,independent,refused,Option.elim_some,le_refl]
 
-def penalty (_ : Online.Log) (out : Option Attempt) : ℝ :=
+def penalty {A : Type} (_ : Online.Log) (out : Option (A × Terminal.Exit F)) : ℝ :=
   out.elim 1 fun z => if test.valid z.2 then 0 else 1
 
-private theorem observed (p : Check Online.Oracle Attempt) (h : Online.Log) :
+theorem observed {A : Type} (p : Check Online.Oracle (A × Terminal.Exit F)) (h : Online.Log) :
     independent p.run h (penalty test) =
       loss (p >>= fun z => require (test.valid z.2)) h := by
   unfold loss
@@ -149,6 +149,38 @@ private theorem trueClaim (x : Security.Public) (h : Online.Log) (d : Digest)
 
 private def fail (_ : Online.Log) (out : Option Exits) : ℝ := if out.isSome then 0 else 1
 
+theorem replayLoss {A : Type} (p : Check Online.Oracle (A × Terminal.Exit F))
+    (check : A → Check Online.Oracle Exits) (h : Online.Log)
+    (accepts : ∀ l a e, Pass l p (a,e) → Terminal.regular e → ∃ out, Pass l (check a) out) :
+    ((p >>= fun z => pure z.1) >>= check).run.expect h
+      (fun _ out => if out.isSome then 0 else 1) ≤ p.run.expect h (penalty Sender.solve) := by
+  let q := fun y : Option (A × Terminal.Exit F) => match y with
+    | none => Algo.done (O := Online.Oracle) (none : Option Exits)
+    | some z => (check z.1).run
+  have exec : ((p >>= fun z => pure z.1) >>= check).run =
+      p.run.bind q := by
+    rw [chain]
+    change (p.run.bind _) = _
+    apply congrArg (Algo.bind p.run)
+    funext y
+    cases y <;> rfl
+  rw [exec]
+  let f := fun l y => min ((q y).expect l fail) (penalty Sender.solve l y)
+  refine le_trans (Algo.expect_bind_of_replay p.run q h fail f ?_).le
+    (Algo.expect_mono _ _ _ _ (fun _ _ => min_le_right _ _))
+  rintro t (_|⟨proof,e⟩) hit
+  · exact (min_self _).symm
+  apply Eq.symm
+  apply min_eq_left
+  by_cases reg : Terminal.regular e
+  · obtain ⟨out,ok⟩ := accepts _ _ _ hit reg
+    change (check proof).run.expect _ fail ≤ _
+    rw [Algo.expect_of_replay _ _ (some out) ok]
+    simp [penalty,Sender.solve,reg,fail]
+  · have cap := (OuterProof.boundedDraws (check proof).run (h ++ t) fail
+      (by intro l y; unfold fail; split <;> simp)).1.2
+    simpa only [penalty,Option.elim_some,Sender.solve,reg,ite_false] using cap
+
 /-- A singular exit is charged only here. Acceptance runs the public
 verifier on the same oracle and the same proof returned by the sender. -/
 theorem completeness (x : Security.Public) (h : Online.Log) (honest : HonestClaim w claim) :
@@ -160,33 +192,9 @@ theorem completeness (x : Security.Public) (h : Online.Log) (honest : HonestClai
   refine le_trans ?_ bound
   apply expect_le_expect
   intro d _
-  let p := attempt full w claim x d
-  let q := fun y : Option Attempt => match y with
-    | none => Algo.done (O := Online.Oracle) (none : Option Exits)
-    | some z => (verifier basis z.1.1 z.1.2).run
-  have exec : (prove full w claim x d >>= fun z => verifier basis z.1 z.2).run =
-      p.run.bind q := by
-    rw [prove,chain]
-    change (p.run.bind _) = _
-    apply congrArg (Algo.bind p.run)
-    funext y
-    cases y <;> rfl
-  rw [exec]
-  let f := fun l y => min ((q y).expect l fail) (penalty Sender.solve l y)
-  refine le_trans (Algo.expect_bind_of_replay p.run q h fail f ?_).le
-    (Algo.expect_mono _ _ _ _ (fun _ _ => min_le_right _ _))
-  rintro t (_|⟨⟨s,proof⟩,e⟩) hit
-  · exact (min_self _).symm
-  apply Eq.symm
-  apply min_eq_left
-  by_cases reg : Terminal.regular e
-  · obtain ⟨valid,lin⟩ := trueClaim w claim x (h ++ t) d honest _ hit
-    obtain ⟨out,ok⟩ := replay full w claim x d (h ++ t) s proof e hit valid lin reg
-    change (verifier basis s proof).run.expect _ fail ≤ _
-    rw [Algo.expect_of_replay _ _ (some out) ok]
-    simp [penalty,Sender.solve,reg,fail]
-  · have cap := (OuterProof.boundedDraws (verifier basis s proof).run (h ++ t) fail
-      (by intro l y; unfold fail; split <;> simp)).1.2
-    simpa only [penalty,Option.elim_some,Sender.solve,reg,ite_false] using cap
+  apply replayLoss (attempt full w claim x d)
+  rintro l ⟨s,proof⟩ e hit reg
+  obtain ⟨valid,lin⟩ := trueClaim w claim x l d honest _ hit
+  exact replay full w claim x d l s proof e hit valid lin reg
 
 end Review.LinkShear.Honest

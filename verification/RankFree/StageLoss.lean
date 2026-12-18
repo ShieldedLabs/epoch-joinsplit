@@ -15,7 +15,7 @@ set_option maxHeartbeats 1000000
 
 variable {s : Schedule} {b : Shape}
 
-private theorem startLoss {D : Type} (O : D → Type) [∀ d, Fintype (O d)] [∀ d, Nonempty (O d)]
+theorem startLoss {D : Type} (O : D → Type) [∀ d, Fintype (O d)] [∀ d, Nonempty (O d)]
     (width : ℕ) (fit : width ≤ b.m) (test : Test b) (ids : List (Nonce b)) (depth : 0 < b.depth)
     (enough : 2^b.workBits * 128 ≤ ids.length)
     (claim : Binary.Sum F b.m b.depth) (points : Pins F b)
