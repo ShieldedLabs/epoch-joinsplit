@@ -1,13 +1,23 @@
 # Reviewing Recovery JoinSplit
 
-For a security review, follow [the review guide](../SECURITY.md) and read
-section 1 below for the transaction relation. You can stop before section 2.
+Run `./check security` from the repository root. Open `target/circuit.md`
+or the [offline HTML reader](../verification/README.md#circuit). Both show
+the definitions reached from the checked result, followed by the parameter
+tables. Lean checks the proof bodies.
 
-To understand how a satisfying circuit witness gives a valid transaction,
-continue to [the R1CS definition](Model.lean) and
-[the circuit soundness theorem](Proofs/Recovery/Soundness.lean).
+## 1. Which assignments satisfy the R1CS?
 
-## 1. What counts as a valid transaction?
+Read [R1CS.Satisfies](../verification/Review/R1CS.lean). The first `p` bits of
+the witness must equal the public input. The three matrices contain lists of
+bit indices. XOR the selected bits in each linear form, then check
+`(A w) AND (B w) = C w` for every constraint. This definition is independent
+of the application, circuit layout and proof system.
+
+## 2. Which transfers open the public bytes?
+
+Start with [Security.Opens](Security/Opening.lean). The statement has to
+encode to exactly the supplied 200 bytes. Then check the transaction rules
+and the domain of the five hashes.
 
 In [RecoveryJoinSplit.lean](Spec/RecoveryJoinSplit.lean), read `Statement`,
 `Transfer`, `Statement.encode` and `opens`.
@@ -24,37 +34,31 @@ For the underlying math, follow [Primitives](Spec/Recovery/Primitives.lean),
 [BLAKE2b](Spec/Recovery/Blake2b.lean), [BLAKE3](Spec/Blake3.lean) and
 [byte conventions](Spec/Bytes.lean). The spec imports no circuit or proof code.
 
-## 2. What counts as a satisfying R1CS witness?
+## 3. Does the bridge preserve each witness?
 
-Read through `Instance.Satisfies` in [Model.lean](Model.lean). A witness assigns
-64-bit words. Its public prefix must match, every bit lane must satisfy
-`(A W) AND (B W) = C W`, and every copy parity must be zero. Each linear form
-uses XOR. [PublicInput.lean](Circuit/PublicInput.lean) packs the constant one
-followed by 25 little-endian words from the 200 bytes.
+Read [publicInput and CheckedCircuit](../verification/Review/Circuit.lean).
+The public prefix consists of a 64-bit one and the 200 bytes, low bit first.
+For a single key and a single decoder, check both directions.
 
-The rest of Model.lean defines `ChipCircuit.toInstance`. It gives the exact
-matrices and copy constraints denoted by the compact circuit description.
+- **Soundness** starts with any satisfying assignment. Decoding that
+  assignment gives a transfer that opens the same public bytes.
+- **Completeness** starts with any valid transfer. Some satisfying assignment
+  decodes back to that very transfer. Different assignments may decode to it.
 
-## 3. What does the theorem guarantee?
+That completes the mathematical review. The [security boundary](../SECURITY.md)
+separates the circuit claim from acceptance of a serialized proof.
 
-For a certified circuit `C`, [`transferOfWitness_opens`](Proofs/Recovery/Soundness.lean)
-proves the following implication for **every** statement `s` and R1CS witness `W`.
+## Checking the concrete circuit
 
-```lean
-C.toInstance.Satisfies (Public.packFor cert.publicSize s.encode) W →
-  RecoveryJoinSplit.opens Orchard.parameters s (transferOfWitness cert W)
-```
-
-The [transfer reader](Proofs/Transaction/Transfer.lean) reads the spending key,
-both input notes and paths, and both output openings from the certified frame
-locations in `W`. It needs no statement or honest witness generator.
-`valid_of_satisfies` follows by using this transfer as the existential witness.
-
-For an arbitrary 200-byte input, `Ironwood.Recovery.sound` also proves that
-decoding succeeds and re-encoding the recovered statement gives those exact
-bytes. [The circuit review](Tests/Circuit.lean) checks the implication
-against the concrete reader and audits the axioms independently of the proof
-protocol.
+[loadCircuit](../verification/Review/Proof/Circuit.lean) returns the checked
+matrices, decoder and both proofs on success. Lean proves that these generic
+equations accept exactly the assignments accepted by the [compiled circuit](Model.lean).
+For each linear copy constraint, the first two forms are empty and the third
+is the copy parity. The [transfer reader](Proofs/Transaction/Transfer.lean)
+uses the certified witness locations. [Soundness](Proofs/Recovery/Soundness.lean)
+and [completeness](Proofs/Recovery/Completeness.lean) establish the two directions.
+[Tests/Circuit.lean](Tests/Circuit.lean) audits the underlying proofs independently
+of the proof protocol.
 
 To check **which circuit** this applies to, follow the shared
 [compilation function](Circuit/Recovery.lean) into [checkedRecovery](Proofs/Recovery/Check.lean).
@@ -68,8 +72,6 @@ that exact in-memory layout, then compares the encoding with the on-disk kernel.
 
 The [verification report](../docs/verification/circuit.md) gives the full reproduction
 commands, digest and axiom audit. SigHash binding belongs to the transcript.
-[Completeness](Proofs/Recovery/Completeness.lean) gives the converse. Every
-valid opening yields a satisfying assignment that decodes to the same transfer.
 Formal correspondence with Rust remains outside these results.
 
 ## Where to change or investigate something

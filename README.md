@@ -54,8 +54,9 @@ Rust and concrete hashing.
 
 ## Review the proofs
 
-Run `./check security` without preparing the circuit. For the circuit alone, read
-[`target/circuit.md`](verification/Review/Circuit.lean). For the protocol, open
+Run `./check security` without preparing the circuit. For the circuit alone, open
+`target/circuit.md` for the [R1CS, specification and witness bridge](lean/README.md).
+For the protocol, open
 **`target/guarantees.md`** and read through **Zero knowledge** for all three
 guarantees. The [verification guide](verification/README.md#recovery)
 maps each statement to its source and explains how to generate a standalone

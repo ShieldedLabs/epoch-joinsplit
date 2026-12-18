@@ -13,11 +13,18 @@ python3 -m pip install markdown-it-py Pygments
 
 ## Circuit
 
-Open `target/review/circuit.html` or `target/circuit.md`. The [result type](Review/Circuit.lean)
-relates the four binary matrices to the transfer opening predicate for every
-public input. Check both sides, including public input packing. The reader
-counts the Orchard parameter tables separately. Run `./check review` to
-check the concrete artifacts and compare the parameters.
+Open `target/review/circuit.html` or `target/circuit.md` and read three parts.
+
+1. [Binary R1CS](Review/R1CS.lean) defines satisfaction for arbitrary matrices.
+2. [JoinSplit](../lean/Security/Opening.lean) specifies which private transfers
+   open the public bytes. Follow the [transaction rules](../lean/Spec/RecoveryJoinSplit.lean)
+   and their dependencies.
+3. [The bridge](Review/Circuit.lean) fixes the public bit order and states
+   soundness and completeness with the same decoder.
+
+[The proof](Review/Proof/Circuit.lean) connects the compiled layout to this
+interface. The reader counts the Orchard parameter tables separately.
+Run `./check review` to check the concrete artifacts and compare the parameters.
 
 ## Recovery
 

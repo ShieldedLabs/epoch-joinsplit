@@ -1,5 +1,5 @@
 import Lean
-import Review.Circuit
+import Review.Proof.Circuit
 import Review.Protocol.Audit
 
 open Lean
@@ -10,7 +10,8 @@ set_option maxHeartbeats 0
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
 
-run_cmd auditAxioms [``Review.loadCircuit, ``Review.circuit_iff, ``Review.satisfies_iff,
+run_cmd auditAxioms [``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
+  ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 
 -- Follow the meaning of the public postcondition. Proof terms have
@@ -88,8 +89,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   if graph.size > 1 then
     IO.FS.writeFile s!"../target/{file}-graph.json" (toJson graph).compress
   if root == ``Review.loadCircuit then
-    for n in [``Review.Key.Satisfies, ``Ironwood.Security.Opens, ``Review.publicBits,
-        ``Ironwood.BinaryR1CS.parity] do
+    for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Ironwood.Security.Opens, ``Review.publicInput,
+        ``RecoveryJoinSplit.transferRules, ``RecoveryJoinSplit.Sequential.defined] do
       unless seen.contains n do throwError "{root} lost {n}"
   -- Check each guarantee separately. A dependency in another conjunct
   -- must not conceal a weaker game, even when the HTML reader is disabled.
@@ -125,6 +126,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   IO.FS.writeFile s!"../target/{file}-deps.txt" (data ++ "\n")
 
 run_cmd do
+  traceReview "r1cs" ``Review.R1CS.Satisfies
   traceReview "opening" ``Ironwood.Security.Opens
   traceReview "circuit" ``Review.loadCircuit
   traceReview "observer" ``Review.Protocol.Recovery.observerBound

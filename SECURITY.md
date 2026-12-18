@@ -20,11 +20,15 @@ inputs. The [example](examples/transfer.rs) generates fresh proving randomness.
 
 ## Circuit soundness and completeness
 
-The [circuit reader](verification/Review/Circuit.lean) states the equivalence for every public input.
-The [transaction relation](lean/Spec/RecoveryJoinSplit.lean) describes the
-public statement and what counts as a valid opening. Given a certificate and
-a satisfying assignment, [the theorem](lean/Proofs/Recovery/Soundness.lean)
-extracts such an opening. The [checker](lean/Proofs/Recovery/Check.lean)
+The [circuit reader](lean/README.md) starts with [binary R1CS](verification/Review/R1CS.lean)
+and the [transaction relation](lean/Security/Opening.lean).
+The [bridge](verification/Review/Circuit.lean) uses the same decoder for every
+public input. Every satisfying assignment decodes to a valid transfer for
+the supplied 200 bytes. Every valid transfer has a satisfying assignment
+that decodes to it. [Lean checks both directions](verification/Review/Proof/Circuit.lean)
+for the matrices returned by the loader.
+
+The [checker](lean/Proofs/Recovery/Check.lean)
 certifies a concrete layout and compares its encoding with the local circuit
 file. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
 the transcript. The Rust deployment loader checks a [second digest](fixtures/recovery/packed.blake3)
@@ -32,9 +36,7 @@ before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
-For every valid opening, Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
-with the correct public input that decodes to the original transfer.
-It satisfies **every gate and copy equation**. The checker covers all
+The checker covers all
 4,528 active frame invocations and all nonempty lanes of the 70,578
 stored copy ports. The [proof](docs/verification/circuit.md) also covers
 padding. The loader, serializer, allocator and Rust witness generator
