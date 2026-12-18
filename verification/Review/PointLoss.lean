@@ -80,29 +80,30 @@ private theorem fixedRound (i : Fin 13) (z : Draws OOD.count) :
   split_ifs <;> simp only [Fold.layer,Sender.plan,prepare,Fold.install,
     Fold.attach,Sender.base,Sender.withCodes,Sender.stage]
 
-private theorem carried (i : Fin 13) (j : OOD.Probe i) :
+private theorem carried (r : Fin 13 → F) (i : Fin 13) (j : OOD.Probe i) :
     Bound (fun z => (OOD.origin i.val j.val).fromFold + 1 = i.val →
-      OOD.draws z (OOD.offset i j - 1) ≠ (Fold.round i (o.plan c z)).1) 1 := by
+      OOD.draws z (OOD.offset i j - 1) ≠ r i) 1 := by
   have lt : OOD.offset i j - 1 < OOD.count := by
     have h := (OOD.valid i).2 j
     unfold OOD.Origin.Valid at h
     unfold OOD.offset
     omega
-  refine (atDraw (Fin.natAdd _ (Fin.castSucc ⟨_,lt⟩)) (Fold.round i (o.plan c 0)).1).weaken ?_
+  refine (atDraw (Fin.natAdd _ (Fin.castSucc ⟨_,lt⟩)) (r i)).weaken ?_
   intro z good _
-  rw [fixedRound,OOD.draws,OOD.stream,dite_eq_left lt]
+  rw [OOD.draws,OOD.stream,dite_eq_left lt]
   exact good
 
-theorem scalarPointsAt {I : Type} [Fintype I] (pick : I → Fin OOD.count) :
+theorem scalarPointsAt {I : Type} [Fintype I] (pick : I → Fin OOD.count) (r : Fin 13 → F) :
     Bound (fun z => Draws.alpha z ≠ 0 ∧
-      (∀ i, Draws.ordinary z (pick i) ≠ 1) ∧ OOD.Carried z (o.plan c z))
+      (∀ i, Draws.ordinary z (pick i) ≠ 1) ∧ ∀ i (j : OOD.Probe i),
+        (OOD.origin i.val j.val).fromFold + 1 = i.val → OOD.draws z (OOD.offset i j - 1) ≠ r i)
       (1 + (Fintype.card I + 48)) := by
   have alpha := atDraw (Fin.natAdd _ (Fin.last OOD.count)) 0
   have ones := Bound.all (fun j : I => fun z : Draws OOD.count =>
       Draws.ordinary z (pick j) ≠ 1) (fun j => atDraw (Fin.natAdd _ (pick j).castSucc) 1)
   have pairs := Bound.all (I := Carried)
-    (fun k z => OOD.draws z (OOD.offset k.val.1 k.val.2 - 1) ≠ (Fold.round k.val.1 (o.plan c z)).1)
-    (fun k => (carried o c k.val.1 k.val.2).weaken (fun _ h => h k.property))
+    (fun k z => OOD.draws z (OOD.offset k.val.1 k.val.2 - 1) ≠ r k.val.1)
+    (fun k => (carried r k.val.1 k.val.2).weaken (fun _ h => h k.property))
   rw [pointCount] at pairs
   rw [mul_one] at ones
   refine (alpha.both (ones.both pairs)).weaken ?_
@@ -111,9 +112,14 @@ theorem scalarPointsAt {I : Type} [Fintype I] (pick : I → Fin OOD.count) :
 
 theorem scalarPoints :
     Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z)) 1090 := by
-  have h := scalarPointsAt o c id
+  have h := scalarPointsAt id (fun i => (Fold.round i (o.plan c 0)).1)
   rw [Fintype.card_fin] at h
-  exact h
+  refine h.weaken ?_
+  rintro z ⟨a,b,d⟩
+  refine ⟨a,b,?_⟩
+  intro i j prev
+  rw [fixedRound]
+  exact d i j prev
 
 theorem points :
     Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z) ∧

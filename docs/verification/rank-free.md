@@ -23,7 +23,7 @@ in the two links. See the [basis and dual](../../src/outer/shear.rs).
 
 The [prover](../../src/outer/protocol.rs) accepts low-bit pairs. Its
 privacy checks compare field elements, as specified by
-[Pass](../../verification/RankFree/Privacy.lean). The prover knows the
+[Checks](../../verification/RankFree/Privacy.lean). The prover knows the
 terminal word and sends its last 96 values. Only the
 [verifier](../../src/outer/terminal.rs) solves the 32 equations for the
 omitted values. A singular system can therefore yield a published proof
