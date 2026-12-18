@@ -1,5 +1,8 @@
 # Recovery JoinSplit with one ideal compression function
 
+This page and the translated Rust driver describe RSM3. See the
+[RSM4 prototype](rank-free.md) for the changed encoding and proof boundaries.
+
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Prepared.lean) covers successful calls

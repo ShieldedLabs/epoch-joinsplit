@@ -1,4 +1,7 @@
-# Recovery JoinSplit privacy
+# Recovery JoinSplit privacy in RSM3
+
+For the current Rust prototype see [RSM4](rank-free.md) and the
+[sample audit](#sampling-the-rust-sender) below.
 
 Start with [the Lean audit](../../verification/AuditPrivacy.lean).
 [Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
@@ -121,9 +124,10 @@ lane by a multiple of the polynomial vanishing at the new positions.
 A nonsingular maximal minor is [equivalent](../../verification/Review/RankCriterion.lean)
 to being able to prescribe all old readings by low corrections in the
 unreserved lanes without affecting any new openings. This is the condition
-in the Lean sender. Rust tests independence by elimination.
-Agreement of that optimization with the matrix specification is tested
-against dense elimination and remains outside the Lean theorem.
+in the RSM3 Lean sender. The
+[old prover](https://github.com/ShieldedLabs/epoch-joinsplit/blob/5384071b1751cb88270e15053da2f583f1e5affc/src/outer/protocol.rs#L393)
+used [elimination](https://github.com/ShieldedLabs/epoch-joinsplit/blob/5384071b1751cb88270e15053da2f583f1e5affc/src/outer/query.rs#L8-L22)
+after the final opening.
 
 [Readings](../../verification/Privacy/Readings.lean) shows that zero
 openings stay zero after folding and identifies the reserved lanes.
@@ -134,39 +138,16 @@ the final implication from matching field views to matching local
 readings. The [offline calculation](../../benchmarks/offline-privacy/README.md)
 checks the dimensions independently.
 
-The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
-terminal reconstruction and [query positions](../../src/outer/query.rs).
-The first fold at each transition absorbs all 56 or 38 previous queries.
-A pair differing only in the low bit would give identical suffixes. The
-prover skips such nonces while sampling the first two position lists.
-The verifier processes 56, 38 and 11 positions as before. Only multiproof
-path lengths depend on subtree sharing.
-
-For a uniform set of k positions among N, the probability of no such
-pair is the product of `(N-2i)/(N-i)` for i from 0 to k-1. This predicts
-about 0.15% and 0.27% extra nonce search work respectively. These are
-estimates for the two searches alone. A dependent position matrix,
-including a reading already determined by a full band of new openings,
-causes a public refusal. The ideal privacy bound includes such refusals.
-
-The separate [typed outer experiment](../../review/Guarded.md) samples
-uniform distinct positions without skipping pairs. Lean bounds honest
-refusal or rejection there by 9.216% with an empty prior log. The bound
-does not estimate the Rust sender’s refusal rate.
-
-The sender never constructs the OOD or sumcheck rank systems. There is no
-verifier-side privacy check. Earlier mask layouts use a different
-parameter digest and incompatible proofs.
-
-After `./check prepare`, run `./check placement`, `./check privacy`
-and `./check reference` for the placement, fixture, privacy audit and
-separate knowledge audit.
+RSM3 also skipped nonces with low-bit pairs in the first two samples.
+The [typed outer experiment](../../review/Guarded.md) instead draws
+uniform distinct positions. Its 9.216% bound on honest refusal or rejection
+with an empty prior log is an upper bound for that guarded model.
+It gives no measured Rust failure rate.
 
 ## Sampling the Rust sender
 
 After `./check prepare`, run `./check privacy-sample`. Replay a run with
-`JOINSPLIT_AUDIT_SEED=<printed hex> ./check privacy-sample`. All sampling
-and large matrix operations live in test builds.
+`JOINSPLIT_AUDIT_SEED=<printed hex> ./check privacy-sample`. The dense privacy replay runs only in tests.
 
 * [Placement](../../src/composition/recovery.rs) uses the pinned witness
   with fresh pads and masks. The test derives every mask address from
@@ -175,8 +156,8 @@ and large matrix operations live in test builds.
   Separately, `./check placement` sends a deterministic address table
   to [Lean](../../verification/CheckPlacement.lean).
 * The [sample](../../src/outer/privacy_audit.rs) freezes the public coins,
-  once with ordinary positions and once with clustered positions
-  including a pair at the last stage. It runs the outer sender with a random difference adjusted
+  once with ordinary positions and once with consecutive positions
+  starting at zero in every stage, with no retries. It runs the outer sender with a random difference adjusted
   in one coordinate to preserve the claim. It solves for 2,696 mask
   coefficients and runs the sender again. The two executions must agree
   on all 2,248 transmitted fields, every full opened leaf and the entire

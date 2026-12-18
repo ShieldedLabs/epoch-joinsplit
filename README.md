@@ -1,7 +1,7 @@
 # Epoch JoinSplit
 
 > **Experimental RSM4 branch.** The Rust sender and verifier use the
-> [new RS bases](verification/RankFree/ShearedCode.lean). The end-to-end
+> [new RS bases](docs/verification/rank-free.md) with no prover rank test. The end-to-end
 > security results below describe RSM3. They do not certify RSM4.
 
 A research implementation of **Orchard Recovery JoinSplit**. The circuit checks
@@ -116,8 +116,8 @@ these readers and `system.md` also have HTML versions with expandable signatures
 See the [single-oracle guide](docs/verification/compression.md) for shared
 compression and production correspondence. The [ideal privacy audit](verification/AuditPrivacy.lean)
 bounds advantage below 2⁻²³³ for up to 2¹²⁸ leaf queries with ideal challenges
-and indexed leaf hashing. Its prover uses 2,696 masks and two
-[position matrices](src/outer/query.rs). The [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
+and indexed leaf hashing. That RSM3 result uses 2,696 masks and two
+[position matrices](verification/Privacy/PositionRank.lean). The [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
 checks field disclosures and hidden leaves on individual challenge tapes.
 
 </details>

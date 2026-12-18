@@ -1,7 +1,7 @@
 # Verification boundary
 
 > **Experimental RSM4 branch.** The Rust sender and verifier use the
-> [new RS bases](verification/RankFree/ShearedCode.lean). The end-to-end
+> [new RS bases](docs/verification/rank-free.md) with no prover rank test. The end-to-end
 > security results below describe RSM3. They do not certify RSM4.
 
 This is research software. Do not use it to protect funds or private
@@ -174,9 +174,8 @@ bounds prior leaf queries and `b` bounds subsequent ones. With at most
 `2^128` total leaf queries this is below `2^-233` per attempt. The field term
 averages over uniform OOD coordinates, mask weights and the mask multiplier.
 An exceptional field draw can go undetected. The theorem gives no
-honest rejection bound. The [implementation review](docs/verification/rank.md)
-still needs to relate Rust to this sender, including the optimized
-position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
+honest rejection bound. The [RSM3 argument](docs/verification/rank.md) relies on position
+checks that the RSM4 prototype removes. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
 remain outside this privacy result.
 
 For both high-level guarantees, run `./check security` and follow
