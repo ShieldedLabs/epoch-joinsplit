@@ -13,9 +13,9 @@ set_option maxHeartbeats 500000
 
 variable {A B : Type}
 
-/-- The public trial identifier is independent of the raw commitment. -/
-private theorem commute (p : Algo Online.Oracle A) (h : Online.Log)
-    (pay : Digest → Online.Log → A → ℝ) :
+/-- An independent draw can be made before any oracle computation. -/
+theorem commute {Z : Type} [Fintype Z] (p : Algo Online.Oracle A) (h : Online.Log)
+    (pay : Z → Online.Log → A → ℝ) :
     (𝔼 d, p.expect h (pay d)) = p.expect h fun l t => 𝔼 d, pay d l t := by
   induction p generalizing h with
   | done => rfl
