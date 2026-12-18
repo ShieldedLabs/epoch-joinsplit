@@ -21,18 +21,21 @@ example (w : Fin 2 → Bool) :
     k.Satisfies Fin.elim0 w ↔ w 0 = w 1 := by
   simp [Review.R1CS.Satisfies, List.foldr]
 
-run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.loadCircuit,
+run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.recovery_faithful,
+  ``Review.solves_iff_satisfies, ``Review.Protocol.Recovery.loadSession_reads_circuit,
   ``Review.decode_from_words, ``Review.circuit_sound, ``Review.circuit_complete,
-  ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
+  ``Review.circuit_iff, ``Review.toR1CS_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 
 -- Check the executable path separately from the mathematical definitions.
 run_cmd do
   let env ← getEnv
   for (name, required) in [
-      (``Review.loadCircuit, [``Review.loadRecovery, ``Review.checkedCircuit]),
-      (``Review.Protocol.Recovery.loadSession, [``Review.loadRecovery, ``Review.checkedCircuit]),
-      (``Review.loadRecovery, [``checkedDimensions]),
+      (``Review.readCircuit, [``checkedDimensions, ``Review.toR1CS]),
+      (``Review.recovery_faithful, [``Review.readCircuit, ``Review.checkedCircuit]),
+      (``Review.Protocol.Recovery.loadSession, [``checkedDimensions, ``Review.recoveryFile, ``Review.checkedCircuit]),
+      (``Review.Protocol.Recovery.Session.witnessKnowledge, [``Review.solves_iff_satisfies]),
+      (``Review.Protocol.Recovery.Session.honestAcceptance, [``Review.satisfies_iff]),
       (``checkedDimensions, [``checkedRecovery]),
       (``checkedRecovery, [``Ironwood.R1CS.Circuit.JoinSplit.compiledRecovery,
         ``Ironwood.Recovery.certify, ``matchesArtifact, ``Ironwood.R1CS.Circuit.Export.encodeKernel])] do
@@ -40,15 +43,6 @@ run_cmd do
     for dependency in required do
       unless decl.getUsedConstantsAsSet.contains dependency do
         throwError "{name} lost {dependency}"
-  -- Section 4 counts the loader functions in Check.lean separately from
-  -- the definitions in the mathematical statement of circuit_sound.
-  let mut ranges := #[]
-  for name in [``checkedDimensions, ``checkedRecovery, ``matchesArtifact] do
-    let some pos ← findDeclarationRanges? name | throwError "Missing source range for {name}"
-    let some idx := env.getModuleIdxFor? name | throwError "Missing module for {name}"
-    let mod := env.header.moduleNames[idx]!
-    ranges := ranges.push s!"{mod} {pos.range.pos.line} {pos.range.endPos.line} {name}"
-  IO.FS.writeFile "../target/circuit-loader-deps.txt" (String.intercalate "\n" ranges.toList ++ "\n")
 
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
@@ -56,13 +50,13 @@ run_cmd do
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := [``Review.loadCircuit, ``Review.Protocol.Recovery.load, ``Review.Protocol.Recovery.loadSession].contains root
-  let contract := decl.isTheorem || loader
+  let signatureOnly := [``Review.Protocol.Recovery.load, ``Review.Protocol.Recovery.loadSession].contains root
+  let contract := decl.isTheorem || signatureOnly
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
         if root == ``Review.Protocol.Recovery.loadSession then
           (opts.setBool `pp.funBinderTypes true).setBool `pp.proofs true
-        else if loader then opts.setBool `pp.funBinderTypes true else opts) do
+        else if signatureOnly then opts.setBool `pp.funBinderTypes true else opts) do
       let fmt ← PrettyPrinter.ppSignature root
       pure (fmt.fmt.pretty 100)
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
@@ -87,6 +81,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     if [`Init,`Lean,`Std,`Mathlib,`Batteries,`Qq,`Aesop].any (·.isPrefixOf mod) then continue
     let some c := env.find? n | throwError "No definition for {n}"
     if c.isTheorem then continue
+    -- This claim holds for whatever matrices the reader returns. The
+    -- session must provably return those matrices and respect Satisfies.
+    -- Audit the reader's implementation and the two linking proofs above.
+    if root == ``Review.recovery_faithful && n == ``Review.readCircuit then
+      for d in c.type.getUsedConstantsAsSet do pending := pending.push d
+      continue
     if root == ``Review.Protocol.Recovery.loadSession &&
         [`Review.Protocol.Simulation, `Review.Simulation, `Review.Rank].any (·.isPrefixOf mod) then
       throwError "The contract depends on proof machinery {n} in {mod}"
@@ -96,7 +96,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
     let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
     for d in deps do pending := pending.push d
-    if [``Review.IronwoodJoinSplit.Satisfies, ``Review.loadCircuit, ``Review.Protocol.Recovery.loadSession].contains root then
+    if [``Review.IronwoodJoinSplit.Satisfies, ``Review.recovery_faithful, ``Review.Protocol.Recovery.loadSession].contains root then
       graph := graph.push (owner n, deps.toList.toArray.map owner)
     if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
@@ -127,8 +127,9 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   if root == ``Review.R1CS.Satisfies then
     for n in [``Review.R1CS.a, ``Review.R1CS.b, ``Review.R1CS.c, ``Review.R1CS.copy] do
       unless seen.contains n do throwError "{root} lost {n}"
-  if root == ``Review.loadCircuit then
-    for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Review.publicInput,
+  if root == ``Review.recovery_faithful then
+    for n in [``Review.RecoveryBridge, ``Review.recoveryFile, ``Review.readCircuit,
+        ``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Review.publicInput,
         ``Review.IronwoodJoinSplit.AuxiliaryInput, ``Review.IronwoodJoinSplit.Satisfies, ``Ironwood.Security.Opens,
         ``RecoveryJoinSplit.transferRules, ``RecoveryJoinSplit.Sequential.defined] do
       unless seen.contains n do throwError "{root} lost {n}"
@@ -177,8 +178,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 run_cmd do
   traceReview "r1cs" ``Review.R1CS.Satisfies
   traceReview "opening" ``Review.IronwoodJoinSplit.Satisfies
-  traceReview "circuit" ``Review.loadCircuit
-  traceReview "circuit-sound" ``Review.circuit_sound
+  traceReview "bridge" ``Review.CheckedCircuit
+  traceReview "circuit" ``Review.recovery_faithful
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession
   -- Trace each conclusion independently, then check the union against loadSession.

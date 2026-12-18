@@ -1,23 +1,23 @@
 import Security.Opening
-import Proofs.Recovery.Check
-import Review.Key
 
 /-! # Recovery JoinSplit
 
 For the same 200 public bytes, do satisfying bit assignments decode to
 exactly the transfers allowed by the specification?
 
-The only upstream project dependency of Sections 1–3 is the IronwoodJoinSplit
-specification via `Security.Opening`. `./check security` counts definition
-lines, excluding theorem proofs, comments, blank lines and standard libraries.
+This file imports only the specification and its parameters through
+`Security.Opening`. Section 4 states what must hold for the reader's output.
 
-| Sections 1–3 | Definition lines | Parameter lines |
+| All four sections | Definition lines | Parameter lines |
 | --- | ---: | ---: |
-| This file | 28 | 0 |
+| This file | 41 | 0 |
 | Specification | 317 | 1,125 |
-| Total | 345 | 1,125 |
+| Total | 358 | 1,125 |
 
-Run `./check parameters` to compare the Orchard tables with the pinned data. -/
+`./check security` counts distinct definition lines in the claim, excluding
+proofs, comments, blank lines and libraries. This count covers the circuit
+claim. It excludes the reader and decoder implementations, the proof system
+and the separate Rust correspondence checks. -/
 namespace Review
 open Ironwood.Security RecoveryJoinSplit
 
@@ -49,7 +49,10 @@ def R1CS.Satisfies {p : Nat} (k : R1CS p) (x : Fin p → Bool) (w : k.Witness) :
 
 /-! ## 2. What is the IronwoodJoinSplit statement?
 
-The primary input is a public statement `s` encoded as 200 bytes `x`.
+The primary input is a public statement `s`. `Statement.encode` writes the
+anchor (32 bytes), two nullifiers (64), two commitment coordinates (64),
+net value (8) and signature hash (32), giving 200 bytes `x` in that order.
+
 The auxiliary input is the private witness `t`, a transfer with a spending
 key, two inputs and two outputs.
 
@@ -77,14 +80,27 @@ A single decoder must meet both conditions for every public input `x`.
 * Completeness. Every valid transfer for `x` has a satisfying assignment that
   decodes back to that transfer. -/
 
-/-- Encode 1 in 64 bits, then append each byte of `x`, low bit first. -/
-def publicInput (x : Public) (j : Fin (64 + 200 * 8)) : Bool :=
-  if j.val < 64 then decide (j.val = 0)
-  else
-    let i := j.val - 64
-    (x[i / 8]'(by omega)).toBitVec.getLsbD (i % 8)
+abbrev constantWordBits := 64
+abbrev statementBytes := 200
+abbrev bitsPerByte := 8
+abbrev publicInputBits := constantWordBits + statementBytes * bitsPerByte
 
-structure CheckedCircuit (k : R1CS (64 + 200 * 8)) where
+/-- Return bit `j` of the public prefix. The first word encodes 1 so gates
+can select bit 0 for a constant one. Bits 1 through 63 are zero. The 200
+statement bytes follow, low bit first within each byte. Together they
+occupy the first 208 bytes (1,664 bits) of the witness. -/
+def publicInput (x : Public) (j : Fin publicInputBits) : Bool :=
+  if j.val < constantWordBits then decide (j.val = 0)
+  else
+    let statementBit := j.val - constantWordBits
+    let byteIndex := statementBit / bitsPerByte
+    let bitInByte := statementBit % bitsPerByte
+    have inBounds : byteIndex < statementBytes := by
+      dsimp [byteIndex, statementBit, publicInputBits, constantWordBits, statementBytes, bitsPerByte] at *
+      omega
+    (x[byteIndex]'inBounds).toBitVec.getLsbD bitInByte
+
+structure CheckedCircuit (k : R1CS publicInputBits) where
   decode : k.Witness → IronwoodJoinSplit.AuxiliaryInput
   sound : ∀ x w, k.Satisfies (publicInput x) w →
     IronwoodJoinSplit.Satisfies x (decode w)
@@ -93,9 +109,16 @@ structure CheckedCircuit (k : R1CS (64 + 200 * 8)) where
 
 /-! ## 4. Is the Recovery circuit faithful to the specification?
 
-Yes. For the certified Recovery matrices, `circuit_sound` and `circuit_complete`
-prove both directions in `verification/Review/Proof/Circuit.lean`.
-`circuit_iff` states the result in terms of witness existence.
+For every successful read of this file, the returned matrices have a
+decoder satisfying both parts of Section 3. The theorem `recovery_faithful`
+in `Review/Proof/Circuit.lean` proves this for the concrete `readCircuit`.
+
+Two proofs connect this claim to the proof system.
+* `loadSession_reads_circuit` in `Review/ProofSystem.lean` proves that a
+  successful session uses exactly the matrices returned by this read.
+* `solves_iff_satisfies` in `Review/Proof/Circuit.lean` proves that the
+  proof system's witness relation agrees with Section 1 on every assignment,
+  including the public prefix and copy constraints.
 
 `decode` unpacks a transfer already present in the witness. The certified
 layout fixes where to read the spending key, two input notes and two output
@@ -106,34 +129,13 @@ See `TransferProof.transfer` in `lean/Proofs/Transaction/Transfer.lean`.
 342 fixed 64-bit words suffice. Four hold the key. Each input uses 18 for
 the note and 130 for its path, and each output uses 21. `decode_from_words`
 proves that assignments agreeing on these words decode identically.
-This bounds the witness data needed. It gives no runtime bound.
+This bounds the witness data needed. It gives no runtime bound. -/
 
-Two more imports identify the circuit. Counts here cover the functions
-and types used directly in each file.
+def recoveryFile : System.FilePath := "circuits/recovery.iwk"
 
-* `Review.Key` (11 lines) supplies the matrices and their indexing.
-* `Proofs.Recovery.Check` (21 lines) loads the certified layout and checks
-  its encoding against `circuits/recovery.iwk` byte for byte at runtime.
-
-Following `circuit_sound` through the certificate, matrices and decoder
-reaches 4,028 definition lines in total, including the specification.
-This separate count excludes the parameter tables and runtime file check. -/
-
-def loadRecovery := checkedDimensions "circuits/recovery.iwk"
-
-/-- Give each gate and each copy equation a single index in its own matrix. -/
-noncomputable def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
-  witnessBits := Ironwood.Composition.N * 128
-  publicFits := by decide
-  constraints := 64 * 2^21
-  copies := 64 * 2^17
-  a := linearize k.a
-  b := linearize k.b
-  c := linearize k.c
-  copy := linearize k.copy
-
-/-- `checkedCircuit` supplies the decoder and both proofs for these matrices. -/
-abbrev RecoveryBridge {C : Ironwood.R1CS.ChipCircuit} (cert : Ironwood.Boundary.Certified C) :=
-  CheckedCircuit (key cert.dimensions).r1cs
+/-- `.ok` means the read succeeded. `before` and `after` are the IO states. -/
+def RecoveryBridge (readCircuit : System.FilePath → IO (R1CS publicInputBits)) : Prop :=
+  ∀ before after k, readCircuit recoveryFile before = .ok k after →
+    Nonempty (CheckedCircuit k)
 
 end Review

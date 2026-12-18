@@ -234,6 +234,7 @@ if __name__ == "__main__":
         "Binary R1CS with copies": ["R1CS.Satisfies"],
         "Specification": ["IronwoodJoinSplit.Satisfies", "Opens", "opens", "transferRules", "Sequential.defined"],
         "Witness bridge": ["publicInput", "CheckedCircuit"],
+        "Recovery circuit": ["RecoveryBridge", "recoveryFile"],
     })
     render("guarantees", RECOVERY, RECOVERY_ROUTES)
     render("components", RECOVERY_COMPONENTS, RECOVERY_COMPONENT_ROUTES)

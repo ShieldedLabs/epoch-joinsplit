@@ -1,9 +1,12 @@
 # Recovery JoinSplit circuit verification
 
 [Circuit.lean](../../verification/Review/Circuit.lean) relates binary R1CS with
-linear copy constraints to the JoinSplit specification. Section 4 identifies
-`circuits/recovery.iwk`. [The key](../../verification/Review/Key.lean) comes
-from the certified layout.
+linear copy constraints to the JoinSplit specification. Section 4 selects
+`circuits/recovery.iwk`. [`recovery_faithful`](../../verification/Review/Proof/Circuit.lean)
+covers every successful read. [`loadSession_reads_circuit`](../../verification/Review/ProofSystem.lean)
+proves that the session uses those exact matrices. [`solves_iff_satisfies`](../../verification/Review/Proof/Circuit.lean)
+proves that the proof system and circuit agree on every witness, including
+the public prefix and copy constraints.
 
 **Soundness is proved for the certified spending-key circuit.**
 [`Ironwood.Recovery.sound`](../../lean/Proofs/Recovery/Soundness.lean) takes

@@ -6,6 +6,8 @@ import Boundary.Fit
 /-! # From a satisfying assignment to a proof and back
 
 One checked session fixes the circuit, the placement and the typed verifier.
+`loadSession_reads_circuit` identifies the matrices. `solves_iff_satisfies`
+identifies the witness relation used by extraction and honest proving.
 The prover receives a witness. The verifier receives only the public statement
 and the proof. Extraction additionally uses the recorded oracle answers. -/
 noncomputable section
@@ -25,13 +27,13 @@ structure Session where
   width : circuit.publicWords = 26
   placement : Placement.Checked
   covers : Placement.covers placement.data circuit
-  bridge : CheckedCircuit (key dims).r1cs
+  bridge : CheckedCircuit (toR1CS circuit dims)
 
 namespace Session
 variable (s : Session)
 
-/-- The exact key certified by s.bridge.sound and s.bridge.complete. -/
-def r1cs := (key s.dims).r1cs
+/-- The binary constraints certified by s.bridge.sound and s.bridge.complete. -/
+def r1cs := toR1CS s.circuit s.dims
 
 /-- Pack the same bits into 64-bit words for the honest prover. -/
 def prove (x : Security.Public) (w : s.r1cs.Witness) (pads : Privacy.Bridge.Seeds)
@@ -76,8 +78,7 @@ theorem witnessKnowledge : s.WitnessKnowledge := by
               s.r1cs.Satisfies (publicInput v.statement) w ∧
                 IronwoodJoinSplit.Satisfies v.statement (s.bridge.decode w))
   intro v sol
-  have sat := (satisfies_iff s.dims v.statement (s.extract v) s.width).mpr
-    (Boundary.satisfies s.dims s.width v.statement _ sol)
+  have sat := (solves_iff_satisfies s.dims v.statement _).mp sol
   exact ⟨sat, s.bridge.sound _ _ sat⟩
 
 end Session
@@ -88,7 +89,7 @@ def loadSession : IO {s : Session //
     s.HonestAcceptance ∧ s.WitnessKnowledge ∧
     (∀ layout, Knowledge (key s.dims) layout) ∧
     Complete s.dims s.width ∧ ZeroKnowledge s.dims s.width} := do
-  let ⟨layout, kernel⟩ ← loadRecovery
+  let ⟨layout, kernel⟩ ← checkedDimensions recoveryFile
   let some ⟨p, covered⟩ := Placement.fit? layout.circuit
     | throw (IO.userError "no checked covering placement for the Recovery circuit")
   let s : Session := {
@@ -102,5 +103,26 @@ def loadSession : IO {s : Session //
   let honest := complete kernel
   return ⟨s, s.honestAcceptance honest, s.witnessKnowledge,
     sound kernel, honest, zeroKnowledge kernel⟩
+
+/-- Starting from the same file read, the session uses exactly the R1CS
+covered by `recovery_faithful`. A failed placement cannot produce a session. -/
+theorem loadSession_reads_circuit {before after result}
+    (ok : loadSession before = .ok result after) :
+    readCircuit recoveryFile before = .ok result.val.r1cs after := by
+  unfold loadSession at ok
+  obtain ⟨⟨l, cert⟩, mid, read, built⟩ := bind_ok ok
+  change EST.bind (checkedDimensions recoveryFile)
+    (fun data => EST.pure (toR1CS data.1.circuit data.2.dimensions)) before = _
+  unfold EST.bind
+  rw [read]
+  cases fit : Placement.fit? l.circuit with
+  | none =>
+    simp only [fit] at built
+    contradiction
+  | some placement =>
+    obtain ⟨p, cover⟩ := placement
+    simp only [fit] at built
+    cases built
+    rfl
 
 end Review.Protocol.Recovery
