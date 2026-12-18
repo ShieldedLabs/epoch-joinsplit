@@ -1,3 +1,4 @@
+import Privacy.Carry
 import Privacy.Response
 import Privacy.Sumcheck
 
@@ -45,17 +46,15 @@ variable {n : ℕ} {keep : Finset Index}
 /-- The only local question is about a difference invisible to the
 observer. If it reaches a fold as a fixed-exit change, which readings
 of its odd prefix must vanish? -/
-structure Steps (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan)
-    (z : Draws n) : Prop where
-  count : 128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) =
-    Fintype.card ↥keep + 126
-  known : ∀ m, p.view (scatter m) = 0 → (output p keep m).2 = 0 →
+def LocalZero (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan)
+    (z : Draws n) : Prop :=
+  ∀ m, p.view (scatter m) = 0 → (output p keep m).2 = 0 →
     ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).read v = 0 ∧ (blocks i).probe z v = 0
 
 variable {c : Claim}
 
-private theorem Steps.detect (s : Steps keep blocks p z)
+private theorem LocalZero.detect (s : LocalZero keep blocks p z)
     (eq : Equations p c) (links : Links p keep) (m : Masks) (h : output p keep m = 0) :
     terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).measure p z v = 0 := by
@@ -68,7 +67,7 @@ private theorem Steps.detect (s : Steps keep blocks p z)
     exact congrFun (congrFun (congrArg (fun y : View => y.2.2.2.2) view)
       Fin.elim0) ((Ironwood.Coding.index 7).symm a)
   intro i v layer
-  obtain ⟨direct,points⟩ := s.known m view (congrArg Prod.snd h) i v layer
+  obtain ⟨direct,points⟩ := s m view (congrArg Prod.snd h) i v layer
   refine Prod.ext direct ?_
   funext j
   change (blocks i).residual z p v j = 0
@@ -129,10 +128,11 @@ abbrev Targets (blocks : ∀ i, Block n i) := (Fin 128 → F) × (∀ i, Coordin
 terminal words. Then consider the last fold where the targets differ.
 Earlier changes vanish there and later changes cancel, leaving just
 one fixed-exit difference. -/
-theorem Steps.solve (s : Steps keep blocks p z)
-    (eq : Equations p c) (links : Links p keep)
+theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p z)
+    (closed : a.Closed) (shape : ∀ i, (blocks i).positions.carried = a.carried i)
+    (eq : Equations p c) (links : Links p a.keep)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
-    Function.Surjective (output p keep) := by
+    Function.Surjective (output p a.keep) := by
   choose lift hit using fun i => (blocks i).ontoBoth (good i)
   let part := fun (y : Targets blocks) i => Fold.change i p (lift i (y.2 i))
   let make := fun (y : Targets blocks) => Fold.finish p y.1 + ∑ i, part y i
@@ -141,8 +141,8 @@ theorem Steps.solve (s : Steps keep blocks p z)
   apply (Fintype.bijective_iff_injective_and_card _).2
   refine ⟨?_,?_⟩
   · intro x y h
-    change output p keep (make x) = output p keep (make y) at h
-    have diff : output p keep (make x - make y) = output p keep (make x) - output p keep (make y) := by
+    change output p a.keep (make x) = output p a.keep (make y) at h
+    have diff : output p a.keep (make x - make y) = output p a.keep (make x) - output p a.keep (make y) := by
       simp [output,lane]
       exact ⟨rfl,rfl,rfl⟩
     rw [h,sub_self] at diff
@@ -168,6 +168,6 @@ theorem Steps.solve (s : Steps keep blocks p z)
   · unfold Targets
     rw [output_size,Fintype.card_prod,Fintype.card_fun,Fintype.card_pi]
     simp only [Coordinates,Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,
-      ← pow_add,Finset.prod_pow_eq_pow_sum,s.count]
+      ← pow_add,Finset.prod_pow_eq_pow_sum,a.count blocks closed shape]
 
 end Ironwood.Privacy.RS.Query

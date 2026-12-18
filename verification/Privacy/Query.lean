@@ -37,23 +37,26 @@ def Fill (p : Plan) (keep : Finset Index) :=
 
 structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → Bool) (c : Claim) where
   encoders : ∀ z, Encoders (prepare base z)
-  keep : Finset Index
-  links : ∀ z, release z = true → Links (prepare base z) keep
+  pattern : Pattern
+  closed : pattern.Closed
+  covered : ∀ z, release z = true → pattern.CoveredLinks (prepare base z)
   alpha : ∀ z, release z = true → Draws.alpha z ≠ 0
   equations : ∀ z, release z = true → Equations (prepare base z) c
   fold : ∀ i : Fin 13, Block n i
-  steps : ∀ z, release z = true → Steps keep fold (prepare base z) z
+  shape : ∀ i, (fold i).positions.carried = pattern.carried i
+  localZero : ∀ z, release z = true → LocalZero pattern.keep fold (prepare base z) z
 
 theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
     {c : Claim} (cert : Certificate base release c) (z) (pass : release z = true)
-    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs (prepare base) z)) : Fill (prepare base z) cert.keep := by
+    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs (prepare base) z)) : Fill (prepare base z) cert.pattern.keep := by
   intro y a
-  have steps := cert.steps z pass
+  have invisible := cert.localZero z pass
   let tail := fun (k : ℕ) (j : Fin 3) (i : Fin k) => if i.val = 0 then a j else 0
   have rank (i) : ¬∀ cols, (((cert.fold i).actual (prepare base z) z).submatrix id cols).det = 0 := by
     rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
     exact good i
-  obtain ⟨m,h⟩ := steps.solve (cert.equations z pass) (cert.links z pass) rank
+  obtain ⟨m,h⟩ := invisible.solve cert.closed cert.shape (cert.equations z pass)
+    (cert.pattern.links (cert.covered z pass)) rank
     (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
   obtain ⟨one,rest⟩ := Prod.mk.inj rest
@@ -64,11 +67,11 @@ theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n 
 /-!
 ## Human review · constructing the thirteen blocks
 
-Check the inherited readings, position test, draw labels and Steps against the sender. Lean constructs
+Check the inherited readings, position test, draw labels and LocalZero against the sender. Lean constructs
 the local matrices and proves the required minors and probability bound.
 No rank or nonvanishing assumption is needed for the OOD or sumcheck forms.
 
-### What does Steps.count compare?
+### What does Pattern.count compare?
 
 Repack the wire and the three high tails per stage into fold coordinates.
 The direct part has 1,751 nonzero lanes (15·56 + 15·38 + 31·11),
@@ -77,10 +80,13 @@ and 128 terminal entries. The remaining 274 forms are the two sumcheck
 values per fold, anchor slopes, fresh differences and incoming projections.
 Before filtering, 2,099 + 274 = 2,247 + 126. Omitting k inherited
 readings subtracts k from both the direct count and the wire count.
-Steps.solve chooses a prefix for each local target. Suppose two choices
+Carry.step counts one representative for each distinct suffix and one
+carry for each pair. Pattern.count sums this identity up to the last
+fold, where the sender requires the carry set to be empty.
+LocalZero.solve chooses a prefix for each local target. Suppose two choices
 give the same output. Replay forces equal terminal words. At the last
 fold where the targets differ, later choices cancel and earlier changes
-have vanished. Only a fixed-exit change remains. Steps.known asks that
+have vanished. Only a fixed-exit change remains. LocalZero asks that
 its direct and OOD readings vanish. The sumcheck readings already vanish
 by replay. This contradicts a difference in the targets. Counting now
 gives surjectivity.
@@ -109,7 +115,7 @@ first. Fold.change then lifts each change through earlier folds using
 only their even slots, dividing by 1+r each time. Fold.terminal_finish
 and Fold.terminal_change verify the result at the terminal word.
 Fold.later proves that later fold inputs stay fixed. Check the local
-readings in Steps.known.
+readings in LocalZero.
 
 ### Carrying inherited RS readings · src/outer/query.rs
 
@@ -174,7 +180,7 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors. This gives the OOD part of Steps.known.
+by these factors. This gives the OOD part of LocalZero.
 
 ### Why the local inputs are uniform
 
@@ -274,7 +280,7 @@ theorem Certificate.exception (cert : Certificate base release c) :
   rintro z _ ⟨pass,h⟩
   by_contra! no
   exact h (sufficient (cert.encoders z).ordered (cert.equations z pass)
-    (cert.links z pass) (cert.solve z pass no))
+    (cert.pattern.links (cert.covered z pass)) (cert.solve z pass no))
 
 def error (a b : ℕ) : ℝ := ((a:ℝ) + b) / 2^384 + 13 * ((2:ℝ)^19 / 2^256)
 

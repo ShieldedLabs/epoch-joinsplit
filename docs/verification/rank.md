@@ -86,7 +86,11 @@ these inputs are uniform before refusal, even when the shift depends on
 the OOD points. [Propagation](../../verification/Privacy/Propagation.lean)
 follows the masks across both stage boundaries, proves that all 128
 terminal values can be set and checks that a local change leaves every
-later fold input fixed. [Backwards](../../verification/Privacy/Backwards.lean)
+later fold input fixed. [Carry](../../verification/Privacy/Carry.lean)
+counts the surviving query suffixes. Each pair contributes one current
+reading and one carry. When the last carry set is empty, the count
+matches the retained wire and reserved coefficients.
+[Backwards](../../verification/Privacy/Backwards.lean)
 chooses a prefix for each local target. If two choices give the same output,
 replay forces equal terminal words. At the last differing fold all later
 choices cancel, leaving a single fixed-exit change to check.

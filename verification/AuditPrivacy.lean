@@ -109,8 +109,9 @@ RS identity Covered for every omitted link. At each fold check that
 * Fold.Positions.old gives the inherited readings and the position
   checker establishes Fold.PositionTest,
 * the OOD labels and base coefficients match the sender,
-* Steps.count matches the number of retained coordinates, and
-* Steps.known holds for a mask change with zero view and zero reserved
+* the position data use the surviving suffixes from Carry.live and
+  reject any carry after the final fold of each stage, and
+* LocalZero holds for a mask change with zero view and zero reserved
   tails. Whenever it reaches a fold as a fixed-exit change, the direct
   and OOD readings of its odd prefix must vanish.
 
@@ -137,7 +138,10 @@ The local rank argument below is independent of the low coefficients.
 #print Query.Block.residual
 #print Query.Block.inputs
 #print Query.translate
-#print Query.Steps
+#print Query.Pattern.keep
+#print Query.Pattern.carried
+#print Query.Pattern.Closed
+#print Query.LocalZero
 #print Query.output
 #print Crossing.deficient
 #print Offline.Encoders
@@ -189,7 +193,8 @@ checked placement supplies the required bridge equation.
 #check Crossing.Pencils.doubled
 #check Crossing.Pencils.certificate
 #check Crossing.squared
-#check Query.Steps.solve
+#check Query.Pattern.count
+#check Query.LocalZero.solve
 #print Query.Reserve
 #print Query.Fill
 #check Query.Certificate.solve
@@ -226,7 +231,7 @@ run_cmd auditAxioms [
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
-  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Pattern.count, ``Query.LocalZero.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]
