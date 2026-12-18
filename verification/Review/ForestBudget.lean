@@ -27,7 +27,7 @@ private theorem calls {Q A B : Type} {O : Q → Type} [∀ k, Fintype (O k)]
     have := le_sup (f := fun i => maxCalls (next i)) hx
     omega
 
-private theorem hashing (iv : Digest) (c : BitVec 64) (n : ℕ) (last : Bool)
+theorem hashing (iv : Digest) (c : BitVec 64) (n : ℕ) (last : Bool)
     (b : Fin n → Block) : maxCalls (Blocks.hash Leaf.flags iv c n last b) ≤ n := by
   induction n generalizing last with
   | zero => exact le_rfl
@@ -36,7 +36,7 @@ private theorem hashing (iv : Digest) (c : BitVec 64) (n : ℕ) (last : Bool)
     refine calls _ _ (ih _ _) (fun _ => ?_)
     simp [compress,maxCalls]
 
-private theorem buildBound (leaf : ℕ → Algo Answer Digest) (n i b : ℕ)
+theorem buildBound (leaf : ℕ → Algo Answer Digest) (n i b : ℕ)
     (cap : ∀ j, maxCalls (leaf j) ≤ b) :
     maxCalls (Tree.build LaneCodec.iv leaf n i) ≤ (b+1)*2^n-1 := by
   induction n generalizing i with
