@@ -28,6 +28,11 @@ run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
+  if decl.isTheorem then
+    let sig ← Elab.Command.liftTermElabM do
+      let fmt ← PrettyPrinter.ppSignature root
+      pure (fmt.fmt.pretty 100)
+    IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
   let mut pending := if decl.isTheorem || root == ``Review.load then
     decl.type.getUsedConstantsAsSet.toList.toArray else #[root]
   let mut seen : NameSet := {}

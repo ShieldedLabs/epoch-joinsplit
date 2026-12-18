@@ -109,26 +109,27 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-def groups():
-    result = {key: defaultdict(set) for key in CHAPTERS}
-    for mod, name, numbers in declarations(TARGET / "security-deps.txt"):
-        result[chapter(mod, name)][mod].update(numbers)
-    return result
+OUTER = ("outer-knowledge", "outer-privacy")
 
 
-def context():
+def signatures(roots):
+    return {d["name"]: d for root in roots
+            for d in json.loads((TARGET / f"{root}-types.json").read_text())}.values()
+
+
+def context(reader, roots):
     types = defaultdict(dict)
-    for decl in json.loads((TARGET / "security-types.json").read_text()):
+    for decl in signatures(roots):
         types[decl["module"]][decl["line"]] = (decl["name"].rpartition(".")[0], decl["signature"])
     result = ["# Lean signatures", "Use these to resolve section variables and implicit arguments."]
     for mod, entries in sorted(types.items()):
         sigs = [sig for _, (_, sig) in sorted(entries.items())]
         result.extend([f"## {mod}", "````lean\n" + "\n\n".join(sigs) + "\n````"])
-    (TARGET / "knowledge-types.md").write_text("\n\n".join(result) + "\n")
+    (TARGET / f"{reader}-types.md").write_text("\n\n".join(result) + "\n")
     return types
 
 
-def excerpt(module, numbers, types):
+def excerpt(module, numbers, types, reader=None):
     path = source(module)
     lines = path.read_text().splitlines()
     if max(numbers) > len(lines):
@@ -172,26 +173,41 @@ def excerpt(module, numbers, types):
         raise ValueError(f"Incomplete source span in {module}")
     link = "../" + str(path.relative_to(ROOT)) + f"#L{min(numbers)}"
     anchor = module.lower().replace(".", "")
-    info = f" · [types](knowledge-types.md#{anchor})" if types else ""
+    info = f" · [types]({reader}-types.md#{anchor})" if types else ""
     return count, f"[{module}]({link}){info} · {count}\n\n````lean\n" + "\n".join(block) + "\n````"
 
 
-def render(groups):
-    types = context()
-    guide = (ROOT / "review/Knowledge.md").read_text()
-    sections = {}
-    sizes = {}
+def sections(reader, roots):
+    types = context(reader, roots)
+    groups = {key: defaultdict(set) for key in CHAPTERS}
+    for root in roots:
+        for mod, name, numbers in declarations(TARGET / f"{root}-deps.txt"):
+            key = "Knowledge" if mod == "Review.Outer" else chapter(mod, name)
+            groups[key][mod].update(numbers)
+    result, sizes = {}, {}
     for key, modules in groups.items():
-        order = list(dict.fromkeys(CHAPTERS[key].split() + list(modules)))
+        order = CHAPTERS[key].split()
+        if reader == "outer":
+            order = [mod for mod in ["Review.Outer", *order] if mod in modules]
+            if not modules:
+                continue
+        elif key == "Parameters":
+            order = list(modules)
         if not modules or set(order) != set(modules):
             raise ValueError(f"Stale chapter {key}, check {set(order) ^ set(modules)}")
         size, pieces = 0, []
         for mod in order:
-            n, block = excerpt(mod, modules[mod], types[mod])
+            n, block = excerpt(mod, modules[mod], types[mod], reader)
             size += n
             pieces.append(block)
         sizes[key] = size
-        sections[key] = "\n\n".join(pieces)
+        result[key] = "\n\n".join(pieces)
+    return result, sizes
+
+
+def render():
+    blocks, sizes = sections("knowledge", ["security"])
+    guide = (ROOT / "review/Knowledge.md").read_text()
     knowledge = spans("review")
     extraction = spans("outer-knowledge")
     privacy = spans("outer-privacy")
@@ -201,12 +217,24 @@ def render(groups):
                   chapter(m, "") in {"Knowledge", "Verifier", "Requests", "Trials",
                                      "Bridge", "Weights", "Folds", "Encoding"}})
     review = count({(m, i) for m, i in knowledge if chapter(m, "") not in {"Transfer", "Hashes"}})
+    outer_blocks, outer_sizes = sections("outer", OUTER)
+    if sum(outer_sizes.values()) != outer:
+        raise ValueError("Outer reader does not match the union of the two statements")
+    intro = (ROOT / "review/Outer.md").read_text()
+    for root in OUTER:
+        statement = (TARGET / f"{root}-statement.txt").read_text()
+        intro = intro.replace(f"<!-- {root} -->", f"```lean\n{statement}```")
+    contents = " · ".join(f"[{k}](#{k.lower()}) ({v})" for k, v in outer_sizes.items())
     counts = f"""| Reading scope | Definition lines |
 | --- | ---: |
 | Outer extraction | {count(extraction):,} |
 | Outer privacy | {count(privacy):,} |
 | Both outer results, counting shared lines once | {outer:,} |
-| Recovery knowledge through Encoding | {core:,} |
+"""
+    intro = intro.replace("<!-- Contents -->", counts + "\n" + contents)
+    chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
+    (TARGET / "outer.md").write_text(intro + chapters)
+    counts += f"""| Recovery knowledge through Encoding | {core:,} |
 | Recovery knowledge outside the application specification | {review:,} |
 | **Both Recovery guarantees including the specification** | **{full:,}** |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
@@ -219,7 +247,7 @@ def render(groups):
         marker = f"<!-- {key} -->"
         if guide.count(marker) != 1:
             raise ValueError(f"Missing or duplicate {marker}")
-        guide = guide.replace(marker, sections[key])
+        guide = guide.replace(marker, blocks[key])
         counts += f"[{key}](#{key.lower()}) ({size}) · "
     if guide.count("<!-- Contents -->") != 1:
         raise ValueError("Missing or duplicate contents table")
@@ -230,4 +258,4 @@ def render(groups):
 
 
 if __name__ == "__main__":
-    render(groups())
+    render()

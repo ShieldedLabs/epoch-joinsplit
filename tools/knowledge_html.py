@@ -1,7 +1,6 @@
 """Optional offline reader. Requires markdown-it-py and Pygments."""
 
 from html import escape, unescape
-import json
 import re
 
 from markdown_it import MarkdownIt
@@ -9,7 +8,7 @@ from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
-from knowledge import TARGET
+from knowledge import OUTER, TARGET, signatures
 
 # Each stop must identify exactly one declaration in the audited excerpts.
 ROUTES = {
@@ -90,19 +89,27 @@ mark();
 """
 
 
-def render():
+OUTER_ROUTES = {
+    "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
+    "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
+    "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
+    "Simulation": ["Sender.advantage", "release", "Pass", "plan", "real", "simulateFrom", "dummy"],
+}
+
+
+def render(reader, roots, paths):
     md = MarkdownIt("commonmark").enable("table")
-    source = (TARGET / "knowledge.md").read_text()
-    signatures = (TARGET / "knowledge-types.md").read_text()
-    types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", signatures, re.M))
+    source = (TARGET / f"{reader}.md").read_text()
+    inferred = (TARGET / f"{reader}-types.md").read_text()
+    types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", inferred, re.M))
     links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
-    source = re.sub(r"^\[Guarantees\]\(#guarantees\).*?$", "", source, flags=re.M)
+    source = re.sub(r"^\[\w+\]\(#\w+\) \(\d+\).*?$", "", source, flags=re.M)
     intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
     body = [md.render(intro)]
     menu = ['<a href="#start">Overview</a>']
     body.append('<dl id="route">')
     stops = set()
-    for label, names in ROUTES.items():
+    for label, names in paths.items():
         stops.update(names)
         trail = " → ".join(f'<a href="#{anchor(name)}">{escape(name)}</a>' for name in names)
         body.append(f"<dt>{escape(label)}</dt><dd>{trail}</dd>")
@@ -114,7 +121,7 @@ def render():
               "Transfer": "Application specification"}
     # Tie the reading links to the elaborated declarations. Only link a
     # call when the enclosing Lean definition actually depends on it.
-    declarations = json.loads((TARGET / "review-types.json").read_text())
+    declarations = signatures(roots)
     routes = {}
     for name in stops:
         matches = [d for d in declarations if d["name"].endswith("." + name)
@@ -191,15 +198,19 @@ def render():
             body.append(md.render(tail))
     if stops != found:
         raise ValueError(f"Missing reading links to {stops - found}")
-    if len(links) != len(chapters)//2 - 1 or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
+    if set(links) != set(chapters[::2]) - {"Audit boundary"} or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
         raise ValueError("Incomplete reader")
+    title = escape(source.splitlines()[0].removeprefix("# "))
+    other = "knowledge" if reader == "outer" else "outer"
+    body[0] = body[0].replace(f'href="{other}.md"', f'href="{other}.html"')
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recovery JoinSplit security review</title><style>{CSS}</style>
+<title>{title}</title><style>{CSS}</style>
 <main><nav aria-label="Chapters">{''.join(menu)}</nav><article id="start">{''.join(body)}</article></main>
 <script>{SCRIPT}</script></html>"""
-    (TARGET / "knowledge.html").write_text(document)
+    (TARGET / f"{reader}.html").write_text(document)
 
 
 if __name__ == "__main__":
-    render()
+    render("knowledge", ["review"], ROUTES)
+    render("outer", OUTER, OUTER_ROUTES)

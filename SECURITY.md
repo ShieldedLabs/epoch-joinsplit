@@ -83,7 +83,7 @@ position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
 remain outside this privacy result.
 
 For both high-level guarantees, run `./check security` and follow
-the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
+the [outer](review/Outer.md) or [Recovery](review/Knowledge.md) guide. The [reference audit](verification/AuditTyped.lean)
 expands the internal construction for maintainers. See the
 [compression](verification/AuditCompression.lean) and [Rust](verification/AuditRust.lean)
 audits for the exact single-oracle statements. The raw-compression privacy
