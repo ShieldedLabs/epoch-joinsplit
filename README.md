@@ -134,7 +134,7 @@ checks field disclosures and hidden leaves on individual challenge tapes.
 | `./check placement` | Exports one Rust allocation and checks its addresses in Lean against the pinned circuit and mask layout. Run after preparation. |
 | `./check privacy` | Audits the ideal privacy theorem, fold dimensions, query checks and fixture replay after preparation. |
 | `./check privacy-sample` | Samples two tapes and solves for matching masks and three independent hidden changes. Run after preparation. |
-| `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |
+| `./check proofs` | Builds the verification package, audits circuit, inner, knowledge and privacy theorems and lists [Drift dependencies](docs/verification/drift.md). |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the Recovery schedule and calculates wire costs with Python 3. |
 

@@ -3,7 +3,7 @@ import Boundary.Placement
 /-! Circuit addresses shared by the typed protocol, byte verifier and privacy proof. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 
 namespace Simulator.Flow.Tagged
 def messages {A : Type} : (n : ℕ) → (Fin n → A) → Messages A n
@@ -34,7 +34,7 @@ def layout : Layout where
   c := p.slot (N+11)
 
 theorem address {i : ℕ} (hi : i < size) (used : p.entry i ≠ N) :
-    Commitment.Address.flat (p.slot i).1 (p.slot i).2 = p.entry i := by
+    Drift.Address.flat (p.slot i).1 (p.slot i).2 = p.entry i := by
   rw [← Mask.address_val,Prod.mk.eta,slot,Equiv.apply_symm_apply]
   exact Nat.mod_eq_of_lt (p.occupied hi used).1.2.2
 

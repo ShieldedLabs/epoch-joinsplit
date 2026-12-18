@@ -4,12 +4,12 @@ import Ironwood.Commitment.Opening
 of the leaf layout. Hash each restored sample when its leaf is visited. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Binary FiatShamir.Blake3 Inner Outer Commitment Projection LaneCodec
+open Drift Binary FiatShamir.Blake3 Inner Outer Commitment Projection LaneCodec
 
 variable {b n : ℕ} (stage : BitVec 16) (width : 2^b = n*4)
 
 def leaf (base : ℕ) (v : Cube b GF128) :=
-  let lane i j := bits (v ((Coding.index b).symm (Fin.cast width.symm (finProdFinEquiv (i,j)))))
+  let lane i j := bits (v ((Drift.Coding.index b).symm (Fin.cast width.symm (finProdFinEquiv (i,j)))))
   -- Four 128-bit lanes fill one compression block.
   let block i := ((lane i 0,lane i 1),(lane i 2,lane i 3))
   -- Bind each leaf to both the stage and its position in the tree.

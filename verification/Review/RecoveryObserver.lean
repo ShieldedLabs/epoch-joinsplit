@@ -7,7 +7,7 @@ games include refusals, keep cached compression and expose the proof
 to the same observer on the populated oracle. Both still use the witness. -/
 noncomputable section
 namespace Review.RecoveryObserver
-open DriftLab Ironwood Boundary Privacy.RS Privacy.RS.Concrete OuterProof
+open Drift Ironwood Boundary Privacy.RS Privacy.RS.Concrete OuterProof
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators
 set_option synthInstance.maxSize 5000

@@ -7,7 +7,7 @@ scaled forms and public constants. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition.Layout
-open DriftLab Ironwood.Inner Form
+open Drift Ironwood.Inner Form
 open scoped Classical
 
 def pairs : (n : ℕ) → (w : SC.Coins GF128 n) → (p : Messages (Slot × Slot) n) →

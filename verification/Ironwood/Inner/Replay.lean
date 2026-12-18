@@ -10,7 +10,7 @@ for additive unmasking without any knowledge of a commitment or pad layout. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Binary R1CS Finset
+open Drift Binary R1CS Finset
 open scoped Classical
 
 structure Scalars (F : Type) (n : ℕ) where
@@ -126,7 +126,7 @@ transposed bit functional. -/
 theorem replay (h : H) (m : Scalars F (7+s+t)) :
     let r := reply H F N s t later
     let src := source I fixed G.nodes
-    let orc := DriftLab.Inner.oracle (H := H) (N := N) (b := 7+s+t) G.nodes (extra (H := H) F s t later)
+    let orc := Drift.Inner.oracle (H := H) (N := N) (b := 7+s+t) G.nodes (extra (H := H) F s t later)
     let point := full P (s := s) (t := t) (o (.prior (.later (.inr (.inl h)))))
     let k := ((h,point),m.skip)
     let z := (o (.prior (.skip k))).val

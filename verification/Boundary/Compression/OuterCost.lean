@@ -4,7 +4,7 @@ import Boundary.Compression.OuterStage
 and the extra preparation compression in the same call bound. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Lane
-open DriftLab Folding Security FieldStream Ironwood.Inner
+open Drift Folding Security FieldStream Ironwood.Inner
 open Ironwood.Outer
 open scoped Classical
 set_option maxHeartbeats 800000

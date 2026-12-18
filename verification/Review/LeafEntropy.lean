@@ -5,20 +5,20 @@ masked. Varying these masks shifts the corresponding evaluations at
 every position by three independent field elements. -/
 noncomputable section
 namespace Review.Root
-open DriftLab Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS Composition
+open Drift Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS Composition
 open Privacy.RS.Concrete (scatter S₁)
 open FiatShamir.Blake3 (Digest Block Answer)
 open scoped Privacy.Bridge Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000
 set_option maxHeartbeats 550000
-open Privacy.Mask Commitment.Address
+open Privacy.Mask Drift.Address
 
-private def lane (i : Fin 3) : Bits 4 := (Coding.index 4).symm ⟨i.val,by omega⟩
+private def lane (i : Fin 3) : Bits 4 := (Drift.Coding.index 4).symm ⟨i.val,by omega⟩
 private def zero : Bits 16 := fun _ => false
 
 private theorem reservedLane (i : Fin 3) : marked 13 (flat (lane i) zero) := by
-  have hz : Coding.index 16 zero = 0 := by
+  have hz : Drift.Coding.index 16 zero = 0 := by
     apply Fin.ext
     change (∑ j : Fin 16, (finTwoEquiv.symm false).val * 2 ^ j.val) = 0
     simp [show (finTwoEquiv.symm false).val = 0 by rfl]
@@ -27,8 +27,8 @@ private theorem reservedLane (i : Fin 3) : marked 13 (flat (lane i) zero) := by
   fin_cases i <;> decide
 
 private def values (a : Secret) (pair : Bits 4 × Bits 16) : F :=
-  if h : (Coding.index 4 pair.1).val < 3 ∧ pair.2 = zero then
-    a ⟨(Coding.index 4 pair.1).val,h.1⟩ else 0
+  if h : (Drift.Coding.index 4 pair.1).val < 3 ∧ pair.2 = zero then
+    a ⟨(Drift.Coding.index 4 pair.1).val,h.1⟩ else 0
 
 attribute [local irreducible] Weights.slot
 

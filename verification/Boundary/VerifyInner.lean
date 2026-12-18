@@ -4,7 +4,7 @@ import Boundary.InnerRounds
 Neither the coefficients nor any challenge is supplied. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Ironwood.Inner Ironwood.Composition Check InnerCheck
+open Drift Ironwood.Inner Ironwood.Composition Check InnerCheck
 open scoped Classical
 set_option maxHeartbeats 650000
 set_option maxRecDepth 6500

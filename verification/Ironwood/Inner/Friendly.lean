@@ -1,6 +1,6 @@
 module
 public import Ironwood.Inner.Tower
-public import Ironwood.Coding.Index
+public import Drift.Binary.Index
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.FinCases
 import Mathlib.Algebra.CharP.Two
@@ -9,12 +9,12 @@ Adapted from Ironwood Protocols/Field and Protocols/Inner/R1csToBit. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Finset Polynomial DriftLab DriftLab.R1CS
+open Finset Polynomial Drift Drift.R1CS
 open scoped Classical
 set_option maxHeartbeats 4000000
 
 /-- Use the same little-endian index for byte lanes, the RS basis and Merkle leaves. -/
-abbrev lsbEquiv := Ironwood.Coding.index
+abbrev lsbEquiv := Drift.Coding.index
 
 theorem lsbEquiv_val (k : ℕ) (v : Fin k → Bool) :
     (lsbEquiv k v).val = ∑ i : Fin k, if v i then 2 ^ i.val else 0 := by

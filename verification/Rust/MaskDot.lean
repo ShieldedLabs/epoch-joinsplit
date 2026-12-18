@@ -9,7 +9,7 @@ namespace Ironwood.Verifier.Rust.MaskRuns
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit.outer.layout epoch_joinsplit.field.gf128
 open Ironwood.Inner Ironwood.Privacy.Mask Ironwood.Boundary.Simulator.Flow
-open Ironwood.Commitment.Address
+open Drift.Address
 open scoped Classical
 set_option maxHeartbeats 450000
 set_option maxRecDepth 5000
@@ -89,8 +89,8 @@ private theorem loop_eq {it} (h : walks it addresses) {s : Slice F128}
 
 theorem scattered : (terms w v).sum =
     Outer.Equation.dot (Weights.place w) (fun i j => v (flat i j)) := by
-  let p (x : DriftLab.Binary.Bits 4 × DriftLab.Binary.Bits 16) := marked 13 (flat x.1 x.2)
-  let f (x : DriftLab.Binary.Bits 4 × DriftLab.Binary.Bits 16) :=
+  let p (x : Drift.Binary.Bits 4 × Drift.Binary.Bits 16) := marked 13 (flat x.1 x.2)
+  let f (x : Drift.Binary.Bits 4 × Drift.Binary.Bits 16) :=
     Weights.place w x.1 x.2 * v (flat x.1 x.2)
   have base : Outer.Equation.dot (Weights.place w) (fun i j => v (flat i j)) = ∑ x, f x := by
     rw [Fintype.sum_prod_type]; rfl

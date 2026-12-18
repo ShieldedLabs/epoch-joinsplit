@@ -6,7 +6,7 @@ import Boundary.Compression.BridgeGame
 runs on the same oracle, including all earlier first answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Front
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Ironwood.Composition (InnerTape)
 open Verifier.Recovery (Frame)
 open scoped Classical
@@ -52,13 +52,13 @@ def after := Channel.log f m (Entry.trace f d x a)
 def packet : Entry.Result := some (Bridge.resume f (child d x a f),here d x a f,high d x a f)
 
 theorem enters {l : RawLog} {k : End} (ok : Sampling.Consistent f m)
-    (run : Table.play f (Raw.program (game d x a I k)) m = (l,true)) :
+    (run : Drift.Table.play f (Raw.program (game d x a I k)) m = (l,true)) :
     outcome f d x a.root a.answers (Entry.nonce a) = packet d x a f ∧
-    Table.play f (Raw.program (Tagged.body a (Bridge.resume f (child d x a f)) (high d x a f)
+    Drift.Table.play f (Raw.program (Tagged.body a (Bridge.resume f (child d x a f)) (high d x a f)
       (fun out t => Crossing.game (input a I out t) (k (here d x a f) t)))) (after d x a f m) =
         (l,true) := by
   rw [game,chain_play,entry,Entry.public_eq,Entry.fields_eq,Entry.play _ _ _ _ _ ok] at run
-  change Table.play f (Raw.program (begin a I k (outcome f d x a.root a.answers (Entry.nonce a))))
+  change Drift.Table.play f (Raw.program (begin a I k (outcome f d x a.root a.answers (Entry.nonce a))))
     (after d x a f m) = (l,true) at run
   have h := Entry.frames f d x a.root a.answers (Entry.nonce a)
   dsimp only at h
@@ -126,7 +126,7 @@ def continuation (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog) :=
   let v := Crossing.v c g.table
   let alpha := (Crossing.result c g.table).2
   Live g cv (cont x g.stamp g.pin v alpha) ∧ Sampling.Consistent g.table p ∧
-  Table.play g.table (Raw.program (k g.pin.points t cv v alpha)) p = (g.raw,true)
+  Drift.Table.play g.table (Raw.program (k g.pin.points t cv v alpha)) p = (g.raw,true)
 
 structure Replayed (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog) : Prop where
   matched : Matched g.table g.domain x a.root a.answers (Entry.nonce a) g.raw g.ideal
@@ -147,7 +147,7 @@ structure Replayed (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog) : Prop wh
 variable {g x a circ k cont}
 
 theorem replays (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game g.domain x a (circ x) k)) m = (g.raw,true))
+    (run : Drift.Table.play g.table (Raw.program (game g.domain x a (circ x) k)) m = (g.raw,true))
     (len : g.raw.length < 2^128) (start_eq : g.start = driver circ cont)
     (stamp_eq : g.stamp = branch g.table g.domain x a.root g.raw)
     (pin_eq : g.pin = pin (here g.domain x a g.table) a.answers) :

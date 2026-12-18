@@ -6,7 +6,7 @@ import Review.Terminal
 as there are tags. A block fails with probability at most one half. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Binary Folding Ironwood Boundary Check Online Outer Inner Finset
+open Drift Binary Folding Ironwood Boundary Check Online Outer Inner Finset
 open Review.OuterProof
 open scoped Classical BigOperators
 set_option maxRecDepth 6000
@@ -48,7 +48,7 @@ theorem startRisk {D : Type} (O : D → Type) [∀ d, Fintype (O d)] [∀ d, Non
     risk (rounds O ids b.depth (Folding.start claim points y) t) pay ≤
       b.depth * (unitLoss + unitLoss) + test.failure points + d := by
   have c : cost b ids ≤ unitLoss + unitLoss := add_le_add_left (searchLoss enough) _
-  have aux {n : ℕ} (x : State GF128 b n) (nz : Commitment.Projection.coefficient x.path ≠ 0)
+  have aux {n : ℕ} (x : State GF128 b n) (nz : Drift.Projection.coefficient x.path ≠ 0)
       (t : Table GF128 b.m n) (pay : Result b n → ℝ) (cap : ∀ z, pay z ≤ 1)
       (ok : ∀ z, test.ready z.exit → pay z ≤ d) (hn : 0 < n) :
       risk (rounds O ids n x t) pay ≤
@@ -83,7 +83,7 @@ theorem terminalRisk (u : TableAt Third.schedule) (tree : Tree Third.schedule.lo
 
 theorem nextRisk [Nonempty (Sample s)] (layout : Split s b) (u : TableAt s)
     (tree : Tree s.logN) (r : Stage s) (ids : List Link.Trial) (nonces : List (Nonce b))
-    (many : 2^queryBits * 128 ≤ ids.length) (nz : Commitment.Projection.coefficient r.exit.path ≠ 0)
+    (many : 2^queryBits * 128 ≤ ids.length) (nz : Drift.Projection.coefficient r.exit.path ≠ 0)
     (test : Test b) (depth : 0 < b.depth) (enough : 2^b.workBits * 128 ≤ nonces.length)
     {loss d : ℝ} (avg : (𝔼 p, test.failure p) ≤ loss) (pos : 0 ≤ d)
     (pay : Next s b → ℝ) (cap : ∀ z, pay z ≤ 1)

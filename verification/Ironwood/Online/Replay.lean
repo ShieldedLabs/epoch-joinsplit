@@ -8,7 +8,7 @@ word reads inside the corresponding reduction. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Inner Commitment Binary Folding
+open Drift Outer Outer.Family Inner Commitment Binary Folding
 open Routes (Closed)
 open scoped Classical
 
@@ -60,7 +60,7 @@ structure Disclosure (p : Schedule) where
 variable (L : Link GF128 p.Position K p.shape b p.queries)
     (fmt : Layout (Cube p.shape.depth GF128)) (a : Stamp)
     (h : Commitment.History)
-    (l : DriftLab.Log (Link.Oracle Closed GF128 p.Position p.shape b p.queries))
+    (l : Drift.Log (Link.Oracle Closed GF128 p.Position p.shape b p.queries))
     (x : State GF128 p.shape 0) (m : LinkMessage b) (o : Disclosure p) (y : State GF128 b 0)
 
 /-- Pin the successor, sample and authenticate the predecessor, then mix

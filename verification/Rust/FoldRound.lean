@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 6500
 
@@ -46,8 +46,8 @@ theorem round {r w} (aligned : Wire.Aligned origin r w) (f : Channel.Table)
       Framing.Stored (Channel.empty b) after.channel ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane s O) (go : Lane.Then s n X)
           l, Sampling.Consistent f l →
-        Table.play f (Raw.program (lane.oneGame x cv w go)) (Channel.log f l c.oracle) =
-        Table.play f (Raw.program (go b u y)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (lane.oneGame x cv w go)) (Channel.log f l c.oracle) =
+        Drift.Table.play f (Raw.program (go b u y)) (Channel.log f l after.oracle) := by
   obtain ⟨head,width,k,header,points,answers,coins,r₁,r₂,c₁,c₂,c₃,
     add,read,ask,mul,reply,amount,draw,update⟩ := calls f cfg run
   have size : head.val = 2+s.anchors := by rw [sum add,param.anchors]; rfl

@@ -12,7 +12,7 @@ The final theorem combines them for any stage shape. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Budget
-open DriftLab Binary Folding Coding Finset
+open Drift Binary Folding Coding Finset
 open scoped Classical BigOperators
 
 variable {F I : Type} [Field F] [Fintype F] [Fintype I] {s : Shape} {n : ℕ}

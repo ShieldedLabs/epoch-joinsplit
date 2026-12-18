@@ -3,8 +3,8 @@ import Boundary.InnerSoundness
 
 /-! Audit the Recovery soundness chain without a commitment or continuation. -/
 run_cmd auditAxioms [
-  ``DriftLab.Scope.sound,
-  ``DriftLab.Reduction.compose_eq_invoke,
+  ``Drift.Scope.sound,
+  ``Drift.Reduction.compose_eq_invoke,
   ``Ironwood.Inner.tagged_sound,
   ``Ironwood.Inner.price_eq,
   ``Ironwood.Boundary.satisfies,

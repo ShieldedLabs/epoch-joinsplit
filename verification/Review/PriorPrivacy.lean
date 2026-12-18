@@ -5,7 +5,7 @@ state across the commitment. Its first phase has no input from the
 sender. Interchanging their calls preserves the entire observation. -/
 noncomputable section
 namespace Review.Fields.Guard
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators

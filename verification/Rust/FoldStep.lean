@@ -7,7 +7,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab Folding
+open Drift Folding
 open Anchors (Values)
 open Draw (post)
 set_option maxHeartbeats 1300000

@@ -6,7 +6,7 @@ game sees the sorted set alone. The replay selects the permutation
 of the same set already reserved in the ideal sample. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
 open scoped Classical
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 6800
@@ -76,12 +76,12 @@ def Checked (g : Context) (q : Chosen s b) : Prop :=
 theorem reserved (small : price s x.count < 2^64)
     (entry : ((r.lane a).localLog g.ideal).lookup .entry = some p)
     (live : Live g cv (selector L r a x p go)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (reserve fmt root L r x p next cv w)) m =
+    (run : Drift.Table.play g.table (Raw.program (reserve fmt root L r x p next cv w)) m =
       (g.raw,some out)) :
     ∃ (q : Chosen s b) (d : Digest) (t : WireIn) (l : RawLog),
       Checked fmt root L r a x g q ∧ Wire.linear q.start ∧ q.start.ok ∧
       Live g d (go q.start) ∧ Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (next d t q.start)) l = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (next d t q.start)) l = (g.raw,some out) := by
   dsimp only [reserve] at run
   split at run
   · cases (show (none : Option X) = some out from congrArg Prod.snd run)

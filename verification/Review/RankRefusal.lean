@@ -5,7 +5,7 @@ import Review.RankObserver
 may then affect release, but only through a bounded prior log. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
+open Drift Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
 open Privacy.RS.Concrete (scatter)
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators

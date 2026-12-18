@@ -5,7 +5,7 @@ one entry, even when it repeats a key. Work with a local log until the
 caller supplies the online context and the previous history. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary OuterProof Finset
+open Drift Ironwood Boundary OuterProof Finset
 open scoped Classical BigOperators
 
 variable {Q A B : Type} {O : Q → Type} [∀ q, Fintype (O q)]

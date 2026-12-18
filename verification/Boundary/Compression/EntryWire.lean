@@ -4,7 +4,7 @@ import Boundary.Compression.EntryBinding
 bytes. There is no absorb call between the last public words and the root. -/
 noncomputable section
 namespace Ironwood.Boundary.Entry
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment Ironwood.Verifier.Query
+open Drift FiatShamir.Blake3 Ironwood.Commitment Ironwood.Verifier.Query
 open Channel (Bytes limb pack u32)
 set_option maxHeartbeats 1000000
 

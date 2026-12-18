@@ -5,7 +5,7 @@ form. This also covers an empty input. A partial final block remains in
 the channel until the squeeze. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open scoped Classical
 set_option maxHeartbeats 560000
 set_option maxRecDepth 4800
@@ -49,17 +49,17 @@ theorem burst_cost {q : ℕ} (fit : xs.length ≤ 64) (cap : ∀ z, (next z).wit
 variable (f : Channel.Table) {m : RawLog}
 
 theorem play_read (b : Block) (ok : Sampling.Consistent f m) :
-    Table.play f (Raw.program (FieldStream.read b 0 (n+1) next)) m =
-    Table.play f (Raw.program (next (stream f b n))) (recorded f m b n) := by
+    Drift.Table.play f (Raw.program (FieldStream.read b 0 (n+1) next)) m =
+    Drift.Table.play f (Raw.program (next (stream f b n))) (recorded f m b n) := by
   rw [read_eq f _ _ _ _ ok,trace_eq]
   simp only [recorded,counters,List.range_eq_range',Nat.zero_add]
   rfl
 
 theorem burst_play (fit : xs.length ≤ 56) {b : Block}
     (eq : Channel.block ⟨cv,xs,[]⟩ bits i = b) (ok : Sampling.Consistent f m) :
-    Table.play f (Raw.program (burst cv xs bits i next)) m =
-    Table.play f (Raw.program (next (stream f b n))) (recorded f m b n) := by
-  change Table.play f _ (Channel.log f m (Channel.empty cv).calls) = _
+    Drift.Table.play f (Raw.program (burst cv xs bits i next)) m =
+    Drift.Table.play f (Raw.program (next (stream f b n))) (recorded f m b n) := by
+  change Drift.Table.play f _ (Channel.log f m (Channel.empty cv).calls) = _
   rw [burst,Channel.receive_eq f _ _ _ ok,Channel.chunk _ _ _ (by simp [Channel.empty]; omega)]
   simp only [Channel.empty,List.nil_append,eq]
   exact play_read next f b ok

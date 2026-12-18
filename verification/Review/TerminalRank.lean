@@ -1,11 +1,11 @@
-import Review.Rank
+import Drift.Probability.Proofs.Rank
 import Review.Folds
 
 /-! The 27 surviving anchors and five fresh probes are independent
 uniform evaluations on a 7-variable column. Only 32 entries are hidden. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Ironwood Outer Inner Binary Folding Terminal Finset
+open Drift Ironwood Outer Inner Binary Folding Terminal Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 5000
@@ -20,29 +20,29 @@ private def pad : Head GF128 →ₗ[GF128] Column GF128 where
     funext j i
     change Fin.append (u+v) (0 : Tail GF128) _ = Fin.append u (0 : Tail GF128) _ +
       Fin.append v (0 : Tail GF128) _
-    generalize Ironwood.Coding.index 7 i = k
+    generalize Drift.Coding.index 7 i = k
     induction k using Fin.addCases (m := 32) (n := 96) <;> simp
   map_smul' a u := by
     funext j i
     change Fin.append (a • u) (0 : Tail GF128) _ = a * Fin.append u (0 : Tail GF128) _
-    generalize Ironwood.Coding.index 7 i = k
+    generalize Drift.Coding.index 7 i = k
     induction k using Fin.addCases (m := 32) (n := 96) <;> simp
 
 private def read (z : Z) : Head GF128 →ₗ[GF128] GF128 :=
   (Equation.dot (weight z)).comp pad
 
 private theorem collision (u : Head GF128) (nz : u ≠ 0) :
-    DriftLab.Coding.chance (fun z => read z u = 0) ≤ 7 / 2^128 := by
+    Drift.Coding.chance (fun z => read z u = 0) ≤ 7 / 2^128 := by
   have h : pad u ≠ 0 := by
     intro eq
     rw [← map_zero pad] at eq
     change Terminal.join u 0 = Terminal.join (0 : Head GF128) 0 at eq
     apply nz
     simpa only [split_join] using congrArg (fun t => (Terminal.split t).1) eq
-  have bound := DriftLab.Coding.eval_zero (pad u) h
+  have bound := Drift.Coding.eval_zero (pad u) h
   rw [card_gf128] at bound
   simp only [Nat.cast_pow,Nat.cast_ofNat,Nat.cast_zero,zero_add] at bound
-  change DriftLab.Coding.chance (fun z : Z => eval z (pad u) = 0) ≤ 7 / 2^128
+  change Drift.Coding.chance (fun z : Z => eval z (pad u) = 0) ≤ 7 / 2^128
   exact bound
 
 private def system (p : Fin 27 → Z) (z : Fin 5 → Z) :=
@@ -57,7 +57,7 @@ private theorem splitSample {A B C : Type} [DecidableEq A] [DecidableEq B] [Fint
   exact h.symm
 
 private theorem indicator {A : Type} [Fintype A] (p : A → Prop) :
-    DriftLab.Coding.chance (fun a => ¬p a) = 𝔼 a, if ¬p a then (1 : ℝ) else 0 := by
+    Drift.Coding.chance (fun a => ¬p a) = 𝔼 a, if ¬p a then (1 : ℝ) else 0 := by
   apply expect_congr rfl
   intro a _
   by_cases h : p a <;> simp [h]
@@ -68,7 +68,7 @@ private theorem square :
   let base : I → Head GF128 →ₗ[GF128] GF128 := fun i => LinearMap.proj (e i)
   have start : Function.Bijective (fun v i => base i v) :=
     (e.symm.arrowCongr (Equiv.refl GF128)).bijective
-  have h := Rank.singular base read start (by positivity : (0:ℝ) ≤ 7 / 2^128) collision
+  have h := Drift.Rank.singular base read start (by positivity : (0:ℝ) ≤ 7 / 2^128) collision
   rw [indicator] at h
   rw [splitSample (A := Fin 27) (B := Fin 5) (C := Z)] at h
   unfold system

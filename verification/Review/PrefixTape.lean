@@ -7,7 +7,7 @@ remaining dependence of the bridge proof and trial log on that mask is
 through the weighted sum disclosed by the outer field view. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
+open Drift Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
 open Privacy.RS.Concrete (scatter)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

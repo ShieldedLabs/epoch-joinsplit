@@ -6,7 +6,7 @@ oracle cache. A repeated query has one admissible reply. Its weight
 cancels the uniform sampling factor in the independent log. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary OuterProof Finset
+open Drift Ironwood Boundary OuterProof Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 set_option synthInstance.maxSize 5000

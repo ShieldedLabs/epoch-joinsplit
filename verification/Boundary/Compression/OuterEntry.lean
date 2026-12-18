@@ -5,7 +5,7 @@ and root. The selector recovers these directly from the raw family,
 before reading points or any of the subsequent anchor answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner
+open Drift Folding Security FieldStream Speculation Ironwood.Inner
 open Ironwood.Outer
 open Verifier.Recovery (familyStamp)
 open scoped Classical
@@ -103,11 +103,11 @@ theorem replay {g : Context} {cv : Digest} {w : WireIn} {z : X} {m : RawLog}
     {next : Online.Stamp → Pins GF128 s → Flow}
     {go : Digest → Digest → WireIn → Pins GF128 s → Game (Option X)}
     (pos : Live g cv (r.ask next)) (ok : Sampling.Consistent g.table m)
-    (play : Table.play g.table (Raw.program (game s cv w go)) m = (g.raw,some z)) :
+    (play : Drift.Table.play g.table (Raw.program (game s cv w go)) m = (g.raw,some z)) :
     ∃ (a : Online.Stamp) (p : Pins GF128 s) (c : Digest) (v : WireIn) (l : RawLog),
       ((r.lane a).localLog g.ideal).lookup .entry = some p ∧ Live g c (next a p) ∧
       Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (go a.root c v p)) l = (g.raw,some z) := by
+      Drift.Table.play g.table (Raw.program (go a.root c v p)) l = (g.raw,some z) := by
   unfold game at play
   split at play
   · cases (show (none : Option X) = some z from congrArg Prod.snd play)
@@ -118,7 +118,7 @@ theorem replay {g : Context} {cv : Digest} {w : WireIn} {z : X} {m : RawLog}
     let p := (Split.points s.m s.depth s.anchors).read g.table (anchor a)
     let l := recorded g.table m (anchor a) (Split.points s.m s.depth s.anchors).more
     have pre := extends_log g.table (Raw.program (go d (Bridge.resume g.table (anchor a)) v p)) l
-    change Table.play g.table (Raw.program (go d (Bridge.resume g.table (anchor a)) v p)) l = _ at play
+    change Drift.Table.play g.table (Raw.program (go d (Bridge.resume g.table (anchor a)) v p)) l = _ at play
     rw [play] at pre
     obtain ⟨look,after⟩ := r.read cv d pos (Logged.of_recorded ok pre)
     exact ⟨a,p,Bridge.resume g.table (anchor a),v,l,look,after,g.consistent.before pre,play⟩

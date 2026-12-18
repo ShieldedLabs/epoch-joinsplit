@@ -3,7 +3,7 @@ import Privacy.Wire
 /-! Where can a change of masks reach after the first eight folds? -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Concrete DriftLab.Binary Polynomial Ironwood.Commitment.Address Ironwood.Coding
+open Concrete Drift.Binary Polynomial Drift.Address Drift.Coding
 open Mask (marked count even_slot odd_slot)
 open scoped Classical
 set_option synthInstance.maxSize 4096

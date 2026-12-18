@@ -4,7 +4,7 @@ import Boundary.Compression.SkipBytes
 Calls need not have appeared there for the first time. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open scoped Classical
 set_option maxHeartbeats 460000
 set_option maxRecDepth 5200

@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open Ironwood.Inner Ironwood.Verifier.Arithmetic DriftLab.Binary
+open Ironwood.Inner Ironwood.Verifier.Arithmetic Drift.Binary
 set_option maxHeartbeats 1200000
 
 def linkTerm (n : ℕ) (rs : List F128) (a : Cube 7 F128) (l : Link) :=
@@ -47,7 +47,7 @@ def StoredLink (s : Outer.Schedule) (n : ℕ) (rs : List F128) (l : Link) :=
 theorem StoredLink.value {code : outer.encoder.Encoder}
     (table : Table s.shape.m s.logN code.domain) (fits : s.shape.m ≤ s.logN)
     (dim : s.shape.m = n+7) (pos : 0 < s.queries)
-    (v : Slice F128) (a : Cube 7 F128) (data : v.val = List.ofFn (a ∘ (Coding.index 7).symm))
+    (v : Slice F128) (a : Cube 7 F128) (data : v.val = List.ofFn (a ∘ (Drift.Coding.index 7).symm))
     (folds : Slice F128) (h : StoredLink s n folds.val l) :
     l.value code v folds ⦃ z => z = linkTerm n folds.val a l ⦄ := by
   obtain ⟨depth,p,small,w,order,draw⟩ := h

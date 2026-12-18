@@ -6,7 +6,7 @@ solve the public bridge equation. No circuit certificate, witness
 satisfaction or allocation check appears in this theorem. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open Drift.Core Ironwood.Composition Ironwood.Inner Bridge
+open Drift.Probability IdealLeaf Ironwood.Composition Ironwood.Inner Bridge
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -24,7 +24,7 @@ structure PublicTape where
 namespace PublicTape
 variable (e : PublicTape) (L : Layout) (I : Circuit)
   (l : Log (Trees.Oracle F)) (D : Seeds → Query.Draws Query.OOD.count → View → Trees.Observer F)
-  (abort : ℝ) (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
+  (abort : ℝ) (w : Drift.Binary.Bits (N*128)) (t : Seeds → Word)
 
 def claim (y : Seeds) : Claim :=
   let form := L.mixed I (response (e.inner.plan I) e.u y) e.a e.d

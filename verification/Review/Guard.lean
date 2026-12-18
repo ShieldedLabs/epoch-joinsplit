@@ -5,7 +5,7 @@ from the three multiproofs. Refuse if the position matrices fail the
 rank test. This makes no further oracle calls and never retries. -/
 noncomputable section
 namespace Review.Fields.Guard
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators

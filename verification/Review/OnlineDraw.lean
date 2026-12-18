@@ -5,7 +5,7 @@ import Review.Prefixes
 online history through the raw commitment calls. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

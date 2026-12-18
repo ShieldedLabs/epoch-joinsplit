@@ -9,7 +9,7 @@ namespace Ironwood.Verifier.Rust.Fold
 open Aeneas Aeneas.Std
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator.Flow
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 6800
 

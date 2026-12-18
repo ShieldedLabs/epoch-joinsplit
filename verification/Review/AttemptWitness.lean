@@ -6,7 +6,7 @@ the honest messages for the tape it actually used. The checked circuit
 and placement then imply the bridge equation for the committed word. -/
 noncomputable section
 namespace Review.Attempt
-open DriftLab Ironwood Boundary Check Composition OuterProof Outer Online
+open Drift Ironwood Boundary Check Composition OuterProof Outer Online
 open FiatShamir.Blake3 (Digest)
 open Outer.Family (slice)
 open scoped Classical BigOperators

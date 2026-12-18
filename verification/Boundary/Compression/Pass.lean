@@ -4,7 +4,7 @@ import Boundary.Compression.Live
 sumcheck exclusions are functions of the public packet point alone. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 180000
 set_option maxRecDepth 5500

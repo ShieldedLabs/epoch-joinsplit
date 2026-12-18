@@ -8,7 +8,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.OuterMerkle
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.codec
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key Game)
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
@@ -49,8 +49,8 @@ theorem resume_eq (f : Channel.Table) {X : Type}
     (state : Channel.State) (ss : List Security.Digest) (w : WireIn)
     (calls : List Key) {l : Speculation.RawLog} (consistent : Sampling.Consistent f l) :
     let out := Channel.absorb f {state with calls := calls} (ss.flatMap Entry.rootBytes)
-    Table.play f (Raw.program (resume go state ss w)) (Channel.log f l calls) =
-      Table.play f (Raw.program (go w out)) (Channel.log f l out.calls) := by
+    Drift.Table.play f (Raw.program (resume go state ss w)) (Channel.log f l calls) =
+      Drift.Table.play f (Raw.program (go w out)) (Channel.log f l out.calls) := by
   unfold resume
   rw [← Wire.receive_reset (go w) (same w) state calls]
   exact Channel.receive_eq f _ {state with calls := calls} _ consistent

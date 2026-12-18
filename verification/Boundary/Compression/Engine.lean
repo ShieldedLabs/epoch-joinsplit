@@ -2,7 +2,7 @@ import Boundary.Compression.Tail
 
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tail
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Verifier.Recovery (Frame)
 open scoped Classical
 set_option maxHeartbeats 260000
@@ -48,9 +48,9 @@ theorem limits (bound : Bounded finish u) (d : Digest) (circ : Public → Compos
 variable {f : Channel.Table} {m l : RawLog}
 
 theorem read {X : Type} (p : Game X) (ok : Sampling.Consistent f m) :
-    (Table.play f (Raw.program p) m).2 = (Table.play f (Raw.program p) []).2 := by
+    (Drift.Table.play f (Raw.program p) m).2 = (Drift.Table.play f (Raw.program p) []).2 := by
   have fixed (p : Game X) : ∀ h j, Sampling.Consistent f h → Sampling.Consistent f j →
-      (Table.play f (Raw.program p) h).2 = (Table.play f (Raw.program p) j).2 := by
+      (Drift.Table.play f (Raw.program p) h).2 = (Drift.Table.play f (Raw.program p) j).2 := by
     induction p with
     | done => intros; rfl
     | ask k next ih =>
@@ -60,13 +60,13 @@ theorem read {X : Type} (p : Game X) (ok : Sampling.Consistent f m) :
   exact fixed p _ _ ok (by intro k y hit; contradiction)
 
 theorem consumed {input : Input} (ok : Sampling.Consistent f m)
-    (run : Table.play f (Raw.program (Front.chain (consume input.remaining.size)
+    (run : Drift.Table.play f (Raw.program (Front.chain (consume input.remaining.size)
       (finish u input))) m = (l,true)) :
-    ∃ z, Table.play f (Raw.program (finish u input)) m = (l,some (input.remaining.size,z)) ∧
-      (Table.play f (Raw.program (finish u input)) []).2 = some (input.remaining.size,z) := by
+    ∃ z, Drift.Table.play f (Raw.program (finish u input)) m = (l,some (input.remaining.size,z)) ∧
+      (Drift.Table.play f (Raw.program (finish u input)) []).2 = some (input.remaining.size,z) := by
   rw [Front.chain_play] at run
   rw [← read _ ok]
-  generalize Table.play f (Raw.program (finish u input)) m = p at run ⊢
+  generalize Drift.Table.play f (Raw.program (finish u input)) m = p at run ⊢
   obtain ⟨r,_|⟨n,z⟩⟩ := p
   · cases (show false = true from congrArg Prod.snd run)
   have h : (r,(n == input.remaining.size)) = (l,true) := run
@@ -81,7 +81,7 @@ end Ironwood.Boundary.Simulator.Flow.Tail
 transition stages the pending answers before the first nonce is read.
 Subsequent phases use only their own incoming messages. -/
 namespace Ironwood.Boundary.Simulator.Flow.Machine
-open DriftLab Security FieldStream Speculation Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Speculation Ironwood.Inner Ironwood.Privacy
 open Verifier.Recovery (Frame Engine Trace)
 open Ironwood.Commitment
 open scoped Classical
@@ -169,7 +169,7 @@ variable (finish : Tail) (u : Setup)
 
 def exit : State → ByteArray → Option (ℕ × State)
   | .ready a cv v alpha,π =>
-    (Table.play f (Raw.program (finish u ⟨a.x,a.root,a.pin,cv,v,alpha,π⟩)) []).2.map
+    (Drift.Table.play f (Raw.program (finish u ⟨a.x,a.root,a.pin,cv,v,alpha,π⟩)) []).2.map
       (fun p => (p.1,.done p.2))
   | _,_ => none
 

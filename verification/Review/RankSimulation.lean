@@ -7,7 +7,7 @@ identifier returns a refusal on the prior oracle. The observer can
 choose all sender inputs using the answers obtained before the attempt. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
+open Drift Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
 open Privacy.RS.Concrete (scatter)
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators

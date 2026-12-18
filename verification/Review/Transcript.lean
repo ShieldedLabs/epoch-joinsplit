@@ -5,7 +5,7 @@ order. It can be checked without an oracle table, just as the independent
 challenge experiment can answer each call without a lookup. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Inner Binary Folding
+open Drift Ironwood Boundary Outer Inner Binary Folding
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
 open scoped Classical
 set_option synthInstance.maxSize 5000

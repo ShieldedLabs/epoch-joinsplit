@@ -5,7 +5,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.PadSum
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 composition.bridge composition.layout
-open Ironwood.Composition DriftLab
+open Ironwood.Composition Drift
 open Native (mac mul_ok xor_eq)
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 6500
@@ -34,7 +34,7 @@ theorem eval {l : CompositionLayout} {L : Layout} (place : Placed l L)
     (hw : MaskRuns.Values h 128 word) (he : MaskRuns.Values eq 8192 coeff)
     (b : Batched) (same : l.addr_pad_sumcheck.len = b.base.l_sumcheck.len) :
     b.eval_pads_and_helpers l h eq ⦃ y => y =
-      total L (fun i j => MaskRuns.pull word coeff (Commitment.Address.flat i j)) b ⦄ := by
+      total L (fun i j => MaskRuns.pull word coeff (Drift.Address.flat i j)) b ⦄ := by
   unfold Batched.eval_pads_and_helpers
   apply spec_bind (Native.powerOfTwo _ (by rw [place.depth]; decide))
   intro n hn

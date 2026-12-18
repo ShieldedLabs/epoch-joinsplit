@@ -6,7 +6,7 @@ the same compression oracle. A safe extended log certifies that any
 chaining value used by the observer was already explained at its cut. -/
 noncomputable section
 namespace Review.Raw
-open DriftLab FiatShamir.Blake3 Ironwood Commitment Finset
+open Drift FiatShamir.Blake3 Ironwood Commitment Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 
@@ -70,8 +70,8 @@ theorem hashLength (iv : Digest) (c : BitVec 64) (n : ℕ) (last : Bool)
     specialize ih false (Fin.init bs)
     generalize trace t (Blocks.hash Leaf.flags iv c n false (Fin.init bs)) h = l at *
     unfold trace compress
-    rw [Table.play]
-    split <;> simp only [Table.play,List.length_append,List.length_singleton] <;> omega
+    rw [Drift.Table.play]
+    split <;> simp only [Drift.Table.play,List.length_append,List.length_singleton] <;> omega
 
 def fee (n : ℕ) : ℝ := 2 * ((n:ℝ) * (n + (1:ℝ))) / 2^256
 

@@ -5,7 +5,7 @@ import Boundary.Compression.OuterAuthenticate
 absorbing the siblings. Recover one weight trial across that cut. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap
 open scoped Classical
 set_option maxHeartbeats 1050000
 set_option maxRecDepth 6200
@@ -66,7 +66,7 @@ theorem received (small : price s z.prior.1.count < 2^64)
     (len : ss.length = Opening.siblings (sorted z.sample.2))
     (pre : Channel.log g.table m (absorbed s g.table cv y f).calls <+: l)
     (stable : Sampling.Consistent g.table l)
-    (run : Table.play g.table (Raw.program (draw s z.prior.1 next
+    (run : Drift.Table.play g.table (Raw.program (draw s z.prior.1 next
       (absorbed s g.table cv y f) ss w)) l = (g.raw,some out)) :
     ∃ (id : Link.Trial) (c : Link.Mix z) (d : Digest) (v : WireIn) (u : RawLog),
       w.nonce (2^32) = some (id.1,v) ∧
@@ -75,7 +75,7 @@ theorem received (small : price s z.prior.1.count < 2^64)
       c.1 = 0 ∧ Live g d (go (y ∘ slot z.sample.2)
         (c.1,c.2 ∘ LinkWeights.order z.prior.1 z.sample.2)) ∧
       Sampling.Consistent g.table u ∧
-      Table.play g.table (Raw.program (next v d c)) u = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (next v d c)) u = (g.raw,some out) := by
   have start : absorbed s g.table cv y f = Channel.absorb g.table (Channel.empty cv)
       (Entry.fields (List.ofFn y) ++ Entry.fields (List.ofFn f)) := (Channel.append ..).symm
   dsimp only [draw] at run

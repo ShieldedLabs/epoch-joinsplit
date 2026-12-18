@@ -4,7 +4,7 @@ import Boundary.Compression.OuterPath
 The nonce comes from the high limb of the pending tagged block. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Ironwood.Inner Ironwood.Outer
+open Drift Folding Security FieldStream Ironwood.Inner Ironwood.Outer
 open scoped Classical
 set_option maxRecDepth 5500
 set_option maxHeartbeats 690000

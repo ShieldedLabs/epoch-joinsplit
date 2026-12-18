@@ -7,7 +7,7 @@ mixing coefficients and the weighted sum before starting work search.
 A zero scalar at the winning nonce refuses the attempt. -/
 noncomputable section
 namespace Review.Batching
-open DriftLab Ironwood Inner Boundary Check Composition
+open Drift Ironwood Inner Boundary Check Composition
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 5000

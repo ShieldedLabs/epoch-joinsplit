@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner.SC
-open DriftLab Binary Sumcheck Finset Polynomial
+open Drift Binary Sumcheck Finset Polynomial
 open scoped Classical
 
 variable {H W E F : Type} [Field F] {n b : ℕ}

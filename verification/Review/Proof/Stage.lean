@@ -3,7 +3,7 @@ import Review.Proof.Merkle
 
 noncomputable section
 namespace Review.Stage
-open Ironwood Outer DriftLab Binary Binary.View
+open Ironwood Outer Drift Binary Binary.View
 open scoped Classical
 set_option maxHeartbeats 600000
 variable {U : Type} {l : U → Commitment.History} {g : Bank U}
@@ -28,7 +28,7 @@ private theorem member_iff (x : U) (i : s.Position) :
       fun h => congrFun h Fin.elim0⟩
 
 def answer (x : U) :=
-  Coding.Decode.batch (s := s.shape) (s.view c.encode (w x)) c.read (p x) (t x)
+  Drift.Coding.Decode.batch (s := s.shape) (s.view c.encode (w x)) c.read (p x) (t x)
 
 def masked (j : Bits s.shape.depth) (x : U) (i : s.Position) :=
   if i ∈ keep c w p t x then lane w x i j else 0

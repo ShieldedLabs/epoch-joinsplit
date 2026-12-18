@@ -6,8 +6,8 @@ compression oracle. A fixed challenge plan determines the openings,
 but the observer may issue arbitrary adaptive compression queries. -/
 noncomputable section
 namespace Review.Forest
-open DriftLab Ironwood Privacy.RS Privacy.RS.Concrete Finset
-open Drift.Core (Draw)
+open Drift Ironwood Privacy.RS Privacy.RS.Concrete Finset
+open Drift.Probability (Draw)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

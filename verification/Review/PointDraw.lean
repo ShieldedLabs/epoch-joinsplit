@@ -5,7 +5,7 @@ The privacy proof reads their coordinates from a single uniform tape.
 Every interval ends exactly where the next one starts. -/
 noncomputable section
 namespace Review.Fields.PointDraw
-open DriftLab Ironwood Outer Binary Folding
+open Drift Ironwood Outer Binary Folding
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query OOD Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

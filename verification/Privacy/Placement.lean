@@ -6,7 +6,7 @@ bridge helpers in one word. The public address checks are independent
 of both the witness and the challenges. -/
 noncomputable section
 namespace Ironwood.Privacy.Bridge
-open Ironwood.Inner Ironwood.Composition DriftLab
+open Ironwood.Inner Ironwood.Composition Drift
 open scoped Classical
 
 private def atIndex {A : Type} : (n : ℕ) → Messages A n → Fin n → A

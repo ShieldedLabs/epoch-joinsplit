@@ -5,7 +5,7 @@ The entry key has already been consumed when the first fold starts.
 Every raw compression call keeps its shared lookup behavior. -/
 noncomputable section
 namespace Review.Attempt
-open DriftLab Ironwood Boundary Check Composition OuterProof Outer Online
+open Drift Ironwood Boundary Check Composition OuterProof Outer Online
 open FiatShamir.Blake3 (Digest)
 open Outer.Family (slice)
 open scoped Classical BigOperators
@@ -55,7 +55,7 @@ theorem challenges (pay : Digest → Online.Log → Option Reference.Proof → �
       intro k used _
       cases e : l.lookup k with
       | none => rfl
-      | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) used).elim)
+      | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) used).elim)
   have run (d : Digest) :
       (prove L I w make x d).run = (firstTree w).bind (fun t =>
         (send L I w make t (Reference.stamp x ⟨d,t.digest⟩)).run) := by

@@ -9,7 +9,7 @@ Charge a later raw answer that hits any such public root. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Commitment
+open Drift Outer Outer.Family Commitment
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 
@@ -25,15 +25,15 @@ def fee (h : Log) : Entry Oracle → ℝ
   | ⟨⟨.raw,_⟩,_⟩ => ((guessesAt h).card : ℝ) / 2^256
   | _ => 0
 
-def hits := DriftLab.Log.sumFresh hit
-def exposure := DriftLab.Log.sumFresh fee
+def hits := Drift.Log.sumFresh hit
+def exposure := Drift.Log.sumFresh fee
 
 theorem hits_append (l : Log) (e : Entry Oracle) :
-    hits (l ++ [e]) = hits l + hit l e := by simp [hits,DriftLab.Log.sumFresh]
+    hits (l ++ [e]) = hits l + hit l e := by simp [hits,Drift.Log.sumFresh]
 
 theorem hits_nonneg (l : Log) : 0 ≤ hits l := by
   induction l using List.reverseRecOn with
-  | nil => simp [hits,DriftLab.Log.sumFresh]
+  | nil => simp [hits,Drift.Log.sumFresh]
   | append_singleton l e ih =>
     rw [hits_append]
     refine add_nonneg ih ?_
@@ -43,12 +43,12 @@ theorem hits_nonneg (l : Log) : 0 ≤ hits l := by
 
 def guesses : Allowance exposure where
   value := hits
-  empty := by simp [hits,DriftLab.Log.sumFresh]
+  empty := by simp [hits,Drift.Log.sumFresh]
   nonneg := hits_nonneg
   drift := by
     rintro l _ ⟨b,i⟩ _
     have step (e : Entry Oracle) : exposure (l ++ [e]) = exposure l + fee l e := by
-      simp [exposure,DriftLab.Log.sumFresh]
+      simp [exposure,Drift.Log.sumFresh]
     simp only [hits_append,step,Finset.expect_sub_distrib,Finset.expect_add_distrib,
       Fintype.expect_const]
     cases b <;> simp only [hit,fee,Fintype.expect_const,add_zero,le_refl]

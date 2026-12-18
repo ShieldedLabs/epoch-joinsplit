@@ -6,7 +6,7 @@ raw oracle and work tapes remain random. The sender still makes each
 commitment and records all its queries in the original order. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators

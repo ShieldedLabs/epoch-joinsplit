@@ -11,16 +11,16 @@ ideal log. Raw compression trials and structured trials are counted together. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Outer.Family Online Finset
+open Drift Outer.Family Online Finset
 open scoped Classical
 
 private theorem weighted {Q : Type} {O : Q → Type} (r : Q → ℝ)
-    (le : ∀ i, r i ≤ 1 / 2^128) (l : DriftLab.Log O) :
-    DriftLab.Log.weightedCount r l ≤ (l.length : ℝ) / 2^128 := by
+    (le : ∀ i, r i ≤ 1 / 2^128) (l : Drift.Log O) :
+    Drift.Log.weightedCount r l ≤ (l.length : ℝ) / 2^128 := by
   induction l with
-  | nil => simp [DriftLab.Log.weightedCount]
+  | nil => simp [Drift.Log.weightedCount]
   | cons e l ih =>
-    change r e.input + DriftLab.Log.weightedCount r l ≤ _
+    change r e.input + Drift.Log.weightedCount r l ≤ _
     rw [List.length_cons,Nat.cast_add,Nat.cast_one,add_div,add_comm]
     exact add_le_add ih (le _)
 
@@ -89,7 +89,7 @@ private theorem roots (h : Online.Log) : (exposed h).card ≤ 3*h.length := by
 private theorem guesses (h : Online.Log) :
     exposure h ≤ 2 * (h.length : ℝ) * (h.length + 1) / 2^256 := by
   induction h using List.reverseRecOn with
-  | nil => simp [exposure,DriftLab.Log.sumFresh]
+  | nil => simp [exposure,Drift.Log.sumFresh]
   | append_singleton h e ih =>
     have cap : ((guessesAt h).card : ℝ) ≤ 3 * h.length := by
       exact_mod_cast (card_filter_le _ _).trans (roots h)
@@ -99,7 +99,7 @@ private theorem guesses (h : Online.Log) :
       | raw => exact div_le_div_of_nonneg_right cap (by positivity)
       | _ => simp only [Online.fee]; positivity
     rw [show exposure (h ++ [e]) = exposure h + Online.fee h e by
-          simp [exposure,DriftLab.Log.sumFresh],List.length_append,List.length_singleton,
+          simp [exposure,Drift.Log.sumFresh],List.length_append,List.length_singleton,
         Nat.cast_add,Nat.cast_one]
     apply (add_le_add ih single).trans
     rw [← add_div]

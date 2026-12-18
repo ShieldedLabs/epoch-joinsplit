@@ -6,7 +6,7 @@ uses only residual bits of the actual raw counters. Closing queries
 may depend on earlier CVs fixed by the current ancestry. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5500

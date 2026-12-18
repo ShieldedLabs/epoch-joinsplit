@@ -8,7 +8,7 @@ The code-specific work is three scalar error-and-erasure decoders. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Binary Outer Outer.Family Inner Commitment
+open Drift Binary Outer Outer.Family Inner Commitment
 open FiatShamir.Blake3 (Digest)
 open Routes (Closed)
 

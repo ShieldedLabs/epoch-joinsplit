@@ -4,7 +4,7 @@ import Boundary.Compression.Collect
 online even when an adversary has not read the earlier counters. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 950000
 set_option maxRecDepth 6000

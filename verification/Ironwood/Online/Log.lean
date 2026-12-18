@@ -11,7 +11,7 @@ A speculative query to a later stage freezes its ancestors too. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Inner Commitment
+open Drift Outer Outer.Family Inner Commitment
 open FiatShamir.Blake3 (Digest)
 open scoped Classical
 
@@ -79,7 +79,7 @@ instance inhabited (c : Context) (k : Input c) : Nonempty (Reply c k) := by
   cases c <;> simp only [Reply] <;> infer_instance
 
 abbrev Oracle := Family.Oracle Reply
-abbrev Log := DriftLab.Log Oracle
+abbrev Log := Drift.Log Oracle
 
 abbrev raw (l : Log) : Commitment.History := slice l .raw
 

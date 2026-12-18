@@ -24,7 +24,7 @@ CHAPTERS = {
     "Bridge": """Ironwood.Composition.Layout Ironwood.Composition.Bridge
         Ironwood.Inner.Replay Ironwood.Inner.Sumcheck Ironwood.Inner.Switch""",
     "Weights": """Ironwood.Privacy.Inversion.Mask Ironwood.Privacy.Algebra.Coordinates
-        Ironwood.Privacy.Algebra.Order Ironwood.Commitment.Address""",
+        Ironwood.Privacy.Algebra.Order Drift.Binary.Address""",
     "Folds": """Ironwood.Outer.Wire Ironwood.Outer.Disclosure Ironwood.Outer.Opening
         Ironwood.Outer.Pin Ironwood.Outer.Reconstruct""",
     "Encoding": "Boundary.Equations Ironwood.Outer.Certified Ironwood.Outer.Batch",
@@ -33,41 +33,42 @@ CHAPTERS = {
     "Release": """Privacy.Positions Privacy.Folds Privacy.Interpolation
         Privacy.Local Privacy.Crossing Privacy.Replay Privacy.Current
         Privacy.Install Privacy.Propagation""",
-    "Trees": """Privacy.Forest Privacy.Leaves Drift.Core.LeafTree Drift.Core.Spec.Merkle
-        Drift.Core.Spec.ROM""",
+    "Trees": """Privacy.Forest Privacy.Leaves Privacy.Ideal.Tree Privacy.Ideal.Oracle
+        Drift.Data.BitPath Drift.Probability.Draw""",
     "Placement": """Boundary.Placement Proofs.Recovery.Coverage Boundary.Layout
         Boundary.PrivacyPlacement Privacy.Placement Boundary.Witness""",
     "Sender": """Ironwood.Privacy.Simulation.Inner Ironwood.Privacy.Simulation.Bridge
         Ironwood.Privacy.Simulation.Plain Ironwood.Privacy.Algebra.Folded
         Ironwood.Composition.Claim Ironwood.Composition.Form Ironwood.Inner.Completeness
-        Ironwood.Inner.Reduction Ironwood.Linear examples.BoundIdentity examples.Inner""",
+        Ironwood.Inner.Reduction Ironwood.Linear Drift.Sumcheck.BoundIdentity Drift.Sumcheck.Inner""",
     "Circuit": "Boundary.Circuit Proofs.Recovery.Dimensions Circuit.PublicInput Model",
-    "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon library.Coding.Probes",
+    "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon Drift.Coding.Probes",
     "Schedule": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
         Ironwood.Outer.Profile Ironwood.Inner.Friendly Ironwood.Inner.Concrete Ironwood.Inner.Skip""",
-    "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Ironwood.Commitment.Projection Ironwood.Commitment.Layout
+    "Merkle": """Boundary.Authentication Ironwood.Commitment.Opening Drift.Folding.Projection Ironwood.Commitment.Layout
         Ironwood.Commitment.Leaf Ironwood.Commitment.Tree Ironwood.Commitment.TreeLog Ironwood.Commitment.History""",
     "Computation": "Review.Cost",
-    "Probability": "library.Core Boundary.Program Ironwood.Outer.Family Ironwood.Outer.Join library.FiatShamir.Blake3",
-    "Tables": "library.Binary library.Agreement Ironwood.Coding.Index",
-    "Drift": "examples.LaneSkip examples.Sumcheck examples.R1CS examples.Frobenius examples.Folding",
+    "Probability": "Drift.Core.Oracle Drift.FiatShamir.Compression Drift.Core.Reduction Boundary.Program Ironwood.Outer.Family Drift.Oracle.Join",
+    "Tables": "Drift.Binary.Tables Drift.Binary.Index",
+    "Drift": """Drift.Sumcheck.Constraints Drift.Sumcheck.Round Drift.Sumcheck.Switch Drift.Folding.Claims
+        Drift.Sumcheck.LaneSkip Drift.Sumcheck.Protocol Drift.Sumcheck.R1CS Drift.Sumcheck.Frobenius""",
     "Field": "Ironwood.Inner.Tower",
-    "Interface": "Security.Opening Review.Payload Spec.Bytes",
+    "Interface": "Security.Opening Review.Payload Drift.Data.Bits Drift.Data.Bytes Spec.Bytes",
     "Transfer": "Spec.RecoveryJoinSplit Spec.Recovery.Primitives Spec.Recovery.Orchard",
     "Hashes": "Spec.Blake3 Spec.Recovery.Blake2b",
     "Parameters": "",
 }
 
 
-# Preserve exact chapter membership for the pinned package and the split modules.
-DRIFT_REVIEW = DRIFT / "library/Review"
-if DRIFT_REVIEW.is_dir():
-    CHAPTERS["Probability"] = """library.Review.Oracle library.Review.Compression
-        library.Core Boundary.Program Ironwood.Outer.Family Ironwood.Outer.Join"""
-    CHAPTERS["Tables"] = "library.Review.Binary Ironwood.Coding.Index"
-    CHAPTERS["Drift"] = """library.Review.Constraints library.Review.Sumcheck
-        library.Review.Frobenius library.Review.Folding examples.LaneSkip
-        examples.Sumcheck examples.R1CS examples.Frobenius"""
+# The consumer constrains only its own verifier's definition dependencies.
+# Unrelated protocols and proofs can be added to Drift independently.
+VERIFIER_INTERFACES = {
+    "Drift.Core.Oracle", "Drift.Oracle.Join", "Drift.FiatShamir.Compression",
+    "Drift.Data.Bits", "Drift.Data.Bytes",
+    "Drift.Binary.Tables", "Drift.Binary.Index", "Drift.Binary.Address",
+    "Drift.Sumcheck.Constraints", "Drift.Sumcheck.Round", "Drift.Sumcheck.Switch",
+    "Drift.Folding.Claims", "Drift.Folding.Projection",
+}
 
 
 def chapter(module, name, chapters=CHAPTERS):
@@ -82,7 +83,7 @@ def chapter(module, name, chapters=CHAPTERS):
 def source(module):
     base = module.split(".")[0]
     project = {"Review", "Boundary", "Ironwood", "Privacy"}
-    if base in {"examples", "library", "Drift"}:
+    if base == "Drift":
         folder = DRIFT
     else:
         folder = ROOT / ("verification" if base in project else "lean")
@@ -278,13 +279,10 @@ def system_chapters():
     """Partition the elaborated type of loadVerifier, down to source lines."""
     spec, cost, equations = spans("opening"), spans("cost"), spans("equations")
     games, checked, verifier = spans("games"), spans("recovery-system"), spans("system-verifier")
-    # When Drift provides a review folder, the verifier may reach exactly
-    # those Drift modules, with no excursions into reductions or proofs.
-    if DRIFT_REVIEW.is_dir():
-        expected = {f"library.Review.{p.stem}" for p in DRIFT_REVIEW.glob("*.lean")}
-        reached = {m for m, _ in verifier if from_drift(m)}
-        if reached != expected:
-            raise ValueError(f"Drift review boundary changed: {sorted(reached ^ expected)}")
+    reached = {m for m, _ in verifier if from_drift(m)}
+    unexpected = reached - VERIFIER_INTERFACES
+    if unexpected:
+        raise ValueError(f"Unexpected Drift dependencies in verifier: {sorted(unexpected)}")
     if not (spec | cost | equations) < games < checked <= verifier:
         raise ValueError("Missing Recovery statement dependencies")
     arrays = {(mod, i) for mod, name, lines in declarations(TARGET / "opening-deps.txt")
@@ -312,9 +310,8 @@ def sections(reader, roots):
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
                                 Prover="""Review.Prove Review.First Review.Trial Review.Commit
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
-        if DRIFT_REVIEW.is_dir():
-            # Only the concrete senders need the honest cubic and packet.
-            order_by_chapter["Sender"] += " library.Binary examples.Folding"
+        # Only the concrete senders need the honest cubic and packet.
+        order_by_chapter["Sender"] += " Drift.Binary.Prover Drift.Folding.Stage"
     if reader == "recovery":
         order_by_chapter = {
             "Guarantees": order_by_chapter.pop("Guarantees"),

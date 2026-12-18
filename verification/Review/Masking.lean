@@ -5,8 +5,8 @@ the full field disclosure using any public solution of the equation.
 The observer can query the very same block compression oracle. -/
 noncomputable section
 namespace Review.Forest
-open DriftLab Ironwood Inner Privacy.RS Commitment Finset
-open Drift.Core (Draw)
+open Drift Ironwood Inner Privacy.RS Commitment Finset
+open Drift.Probability (Draw)
 open scoped Classical BigOperators
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000

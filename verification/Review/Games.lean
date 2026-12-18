@@ -4,7 +4,7 @@ import Review.Once
 identifier. The only change is how structured queries are answered. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Online
+open Drift Ironwood Boundary Online
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option maxRecDepth 6000

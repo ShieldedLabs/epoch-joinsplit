@@ -5,7 +5,7 @@ import Review.TerminalRank
 entry points, so average over those points only at the stage boundary. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Binary Folding Ironwood Outer Inner Boundary Finset Commitment.Projection
+open Drift Binary Folding Ironwood Outer Inner Boundary Finset Drift.Projection
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

@@ -5,7 +5,7 @@ The private pin already exists then. Its value is checked against all
 11 public counters only in the completed entry trace. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment FieldStream
+open Drift FiatShamir.Blake3 Ironwood.Commitment FieldStream
 open scoped Classical
 set_option maxHeartbeats 900000
 set_option maxRecDepth 5000

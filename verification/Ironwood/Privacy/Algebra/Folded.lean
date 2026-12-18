@@ -5,7 +5,7 @@ import Mathlib.Tactic.Module
 @[expose] public section
 noncomputable section
 namespace Ironwood.Privacy.Mask
-open DriftLab Binary Ironwood.Commitment.Address
+open Drift Binary Drift.Address
 open scoped Classical
 variable {F Ω : Type} [Field F] [AddCommGroup Ω] [Module F Ω] {m n k : ℕ}
 

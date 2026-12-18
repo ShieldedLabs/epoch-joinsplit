@@ -4,7 +4,7 @@ import Boundary.MaskedPath
 work tag and challenge are drawn. Each pad reads the same answer. -/
 noncomputable section
 namespace Ironwood.Boundary.InnerCheck
-open DriftLab Ironwood.Inner Ironwood.Composition Check
+open Drift Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000

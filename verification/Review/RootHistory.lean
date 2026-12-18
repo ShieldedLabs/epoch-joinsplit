@@ -6,7 +6,7 @@ reply hitting an old input or by using old blocks all the way down
 the left spine. The prior cache need not be collision free. -/
 noncomputable section
 namespace Review.Root
-open DriftLab Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS
+open Drift Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS
 open Privacy.RS.Concrete (scatter S₁)
 open FiatShamir.Blake3 (Digest Block Answer)
 open scoped Privacy.Bridge Classical BigOperators

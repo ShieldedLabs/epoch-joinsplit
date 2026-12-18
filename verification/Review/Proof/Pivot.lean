@@ -2,7 +2,7 @@ import Review.Proof.Matrix
 
 noncomputable section
 namespace Review.Solver
-open Ironwood Ironwood.Coding.Decode Polynomial
+open Ironwood Drift.Coding.Decode Polynomial
 open scoped Classical
 variable {U : Type} {l : U → Commitment.History} {g : Bank U} {n m k : ℕ}
 
@@ -64,14 +64,14 @@ theorem leaf (i : F) {keep : U → Prop} [DecidablePred keep]
     ((u.constPoly.pair c).pair (.fixed (0,X-C i))).pair (cw.fst.pair right)
   have base : Small 1 (fun x => (idle x).mat) := by
     intro x
-    simp [idle,Ironwood.Coding.Decode.Matrix.unit,Ironwood.Coding.Decode.Matrix.Bounded,
-      Ironwood.Coding.Decode.Matrix.Fits]
+    simp [idle,Drift.Coding.Decode.Matrix.unit,Drift.Coding.Decode.Matrix.Bounded,
+      Drift.Coding.Decode.Matrix.Fits]
   have smallB : Small 1 (fun x => (b x).mat) := by
     intro x
-    simp [b,Ironwood.Coding.Decode.Matrix.Bounded,Ironwood.Coding.Decode.Matrix.Fits]
+    simp [b,Drift.Coding.Decode.Matrix.Bounded,Drift.Coding.Decode.Matrix.Fits]
   have smallR : Small 1 (fun x => (r x).mat) := by
     intro x
-    simp [r,Ironwood.Coding.Decode.Matrix.Bounded,Ironwood.Coding.Decode.Matrix.Fits]
+    simp [r,Drift.Coding.Decode.Matrix.Bounded,Drift.Coding.Decode.Matrix.Fits]
   have choose {a b : U → Change F} {p : U → Prop} [DecidablePred p]
       (sa : Small 1 (fun x => (a x).mat)) (sb : Small 1 (fun x => (b x).mat)) :
       Small 1 (fun x => (if p x then a x else b x).mat) := by

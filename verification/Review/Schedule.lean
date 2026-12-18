@@ -4,7 +4,7 @@ import Review.Prove
 keys, and entries, positions, mixing and fold keys are disjoint. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Folding Ironwood Boundary Check Online Outer Inner
+open Drift Folding Ironwood Boundary Check Online Outer Inner
 open Review.OuterProof
 open scoped Classical
 set_option maxRecDepth 6000

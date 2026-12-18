@@ -1,5 +1,12 @@
 import Checks
 import Proofs.Recovery.Check
+import Security.Recovery
+
+-- Check the compiled dependency graph of both independent entry points.
+run_cmd do
+  for m in (← Lean.getEnv).header.moduleNames do
+    if (`Drift).isPrefixOf m then throwError "Circuit or specification imports {m}"
+
 open Ironwood.R1CS Ironwood.R1CS.Circuit.JoinSplit
 open PositionalPorts.CachedDouble
 

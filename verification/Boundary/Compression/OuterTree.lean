@@ -6,7 +6,7 @@ Every prefix of an executed game can be certified against the final log,
 including repeated leaf blocks and parents shared with other openings. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tree
-open DriftLab Security Speculation
+open Drift Security Speculation
 open Ironwood.Commitment (Layout compress treeLog)
 open scoped Classical
 set_option maxHeartbeats 740000
@@ -33,7 +33,7 @@ theorem unchanged (g : Context) (k : Key) (flag : k.2.2.2.2.toNat ≤ 4) :
 
 def Certifies (g : Context) (p : Game X) (x : X) (fact : Prop) :=
   ∀ ⦃m l : RawLog⦄ ⦃y : X⦄, Sampling.Consistent g.table m →
-    Table.play g.table (Raw.program p) m = (l,y) → l <+: g.raw → y = x ∧ fact
+    Drift.Table.play g.table (Raw.program p) m = (l,y) → l <+: g.raw → y = x ∧ fact
 
 variable {p : Game X} {x : X} {P Q : Prop}
 
@@ -46,10 +46,10 @@ theorem Certifies.chain {next : X → Game Y} {y : Y}
     Certifies g (Front.chain next p) y Q := by
   intro m l z ok run cut
   rw [Front.chain_play] at run
-  obtain ⟨u,v,e⟩ : ∃ u v, Table.play g.table (Raw.program p) m = (u,v) :=
+  obtain ⟨u,v,e⟩ : ∃ u v, Drift.Table.play g.table (Raw.program p) m = (u,v) :=
     ⟨_,_,rfl⟩
   rw [e] at run
-  change Table.play g.table (Raw.program (next v)) u = _ at run
+  change Drift.Table.play g.table (Raw.program (next v)) u = _ at run
   have pre := extends_log g.table (Raw.program (next v)) u
   rw [run] at pre
   obtain ⟨rfl,h⟩ := first ok e (pre.trans cut)

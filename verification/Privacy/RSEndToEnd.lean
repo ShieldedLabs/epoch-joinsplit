@@ -7,9 +7,9 @@ noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.PublicTape
 open Ironwood.Composition Bridge
 variable (e : PublicTape) (L : Layout) (I : Circuit)
-  (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
+  (w : Drift.Binary.Bits (N*128)) (t : Seeds → Word)
 
-theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
+theorem correct (ok : Drift.R1CS.statement I (fun _ => w) () w)
     (placed : Placed L I (e.inner.proof I w).2 t) (p : Seeds) :
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
     (e.claim L I y).lhs (t p) = (e.claim L I y).rhs := by
@@ -65,7 +65,7 @@ theorem firstClaim (y : Seeds) (o : Sender) (z : Draws OOD.count) (mu : F) :
 end Ironwood.Privacy.RS.Concrete.PublicTape
 
 namespace Ironwood.Boundary
-open Drift.Core Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
+open Drift.Probability IdealLeaf Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 open Ironwood.Privacy.Bridge Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096

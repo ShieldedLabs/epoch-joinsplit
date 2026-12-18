@@ -6,7 +6,7 @@ the commitment safety bound. Charge these calls on the same online log,
 including branches where the first phase chooses its next query adaptively. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary OuterProof Outer Commitment Finset
+open Drift Ironwood Boundary OuterProof Outer Commitment Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000

@@ -9,7 +9,7 @@ has to obey the fresh-query rule. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner R1CS
+open Drift Ironwood.Inner R1CS
 open scoped Classical
 
 def read (p : Pads) (e : Entry Draw) : Entry Trial :=

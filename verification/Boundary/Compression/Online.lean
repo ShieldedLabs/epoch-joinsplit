@@ -8,7 +8,7 @@ structured draw. Residual bits are supplied by one actual raw ideal
 query at that very key, even on a malformed or abandoned branch. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Security Ironwood.Online Speculation
+open Drift Ironwood.Security Ironwood.Online Speculation
 open scoped Classical BigOperators
 set_option maxHeartbeats 800000
 set_option maxRecDepth 5000
@@ -83,7 +83,7 @@ theorem Tracks.emit {l : RawLog} {h : Online.Log} (ok : Tracks l h)
     simp [Log.lookup,other]
 
 def value (g : Algo Raw.O X) (l : RawLog) (c : Codec) (pay : RawLog × X → ℝ) :=
-  𝔼 t : Tape, pay (Table.play (applyTable c t) g l)
+  𝔼 t : Tape, pay (Drift.Table.play (applyTable c t) g l)
 
 private theorem resample (k : Security.Key) (pay : Tape → ℝ) :
     (𝔼 t, pay t) = 𝔼 a : Security.Answer, 𝔼 t, pay (Function.update t k a) := by
@@ -106,7 +106,7 @@ theorem fresh_value {k : Security.Key} (next : Security.Answer → Algo Raw.O X)
   intro a _
   apply Finset.expect_congr rfl
   intro t _
-  rw [Table.play,miss]
+  rw [Drift.Table.play,miss]
   simp only [applyTable,Function.update_self]
   apply congrArg pay
   apply invisible
@@ -121,11 +121,11 @@ theorem evaluate (rule : Rule) (g : Algo Raw.O X) (l : RawLog) (h : Online.Log)
     (c : Codec) (ok : Tracks l h) (pay : RawLog × X → ℝ) :
     (execute rule g l h c).expect h (fun _ => pay) = value g l c pay := by
   induction g generalizing l h c with
-  | done x => simp [execute,Algo.expect,value,Table.play]
+  | done x => simp [execute,Algo.expect,value,Drift.Table.play]
   | query k next ih =>
     rw [execute]
     cases seen : l.lookup k with
-    | some a => simpa only [value,Table.play,seen] using ih a l h c ok
+    | some a => simpa only [value,Drift.Table.play,seen] using ih a l h c ok
     | none =>
       have emit (u : Online.Log) (d : Codec) (track : Tracks l u) :
           (Algo.query (O := Online.Oracle) (rawKey k) fun a =>
@@ -139,7 +139,7 @@ theorem evaluate (rule : Rule) (g : Algo Raw.O X) (l : RawLog) (h : Online.Log)
       | none => exact emit h c ok
       | some o =>
         rw [Algo.expect,o.fresh]
-        refine Eq.trans ?_ (o.law fun t => pay (Table.play t (.query k next) l))
+        refine Eq.trans ?_ (o.law fun t => pay (Drift.Table.play t (.query k next) l))
         apply Finset.expect_congr rfl
         intro a _
         exact emit _ _ (ok.draw o.structured a)
@@ -147,7 +147,7 @@ theorem evaluate (rule : Rule) (g : Algo Raw.O X) (l : RawLog) (h : Online.Log)
 theorem law (rule : Rule) (g : Algo Raw.O X) (pay : RawLog × X → ℝ) :
     (execute rule g [] [] identity).expect [] (fun _ => pay) =
       g.expect [] (fun l x => pay (l,x)) := by
-  rw [evaluate rule g _ _ _ (by simp [Tracks,Log.lookup]),Table.law]
+  rw [evaluate rule g _ _ _ (by simp [Tracks,Log.lookup]),Drift.Table.law]
   unfold value
   apply Finset.expect_congr (by ext; simp)
   intro t _

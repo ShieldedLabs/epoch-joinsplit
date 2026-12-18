@@ -7,7 +7,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native.SwitchBasis
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit.field.gf128 epoch_joinsplit.field.linear
-open Ironwood.Inner Ironwood.Inner.Dual DriftLab
+open Ironwood.Inner Ironwood.Inner.Dual Drift
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6200
 

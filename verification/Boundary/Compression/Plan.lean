@@ -4,7 +4,7 @@ import Boundary.Compression.Steps
 The response family is only supplied when it is about to be queried. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open Sequence (State Msg FState)
 open scoped Classical
 set_option maxHeartbeats 1050000

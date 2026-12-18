@@ -5,14 +5,14 @@ predicate. Keep the probability of failing that test explicit when
 passing from the filtered comparison to the original experiment. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500
 set_option maxHeartbeats 1500000
-open Drift.Core (Draw)
+open Drift.Probability (Draw)
 
 theorem uniformMean {A : Type} [Fintype A] [Nonempty A] (f : A → ℝ) :
     (Draw.uniform A).mean f = 𝔼 a, f a := by

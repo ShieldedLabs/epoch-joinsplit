@@ -1,7 +1,7 @@
 module
 
 public import Ironwood.Commitment.Layout
-public import Ironwood.Commitment.Projection
+public import Drift.Folding.Proofs.Projection
 public import Ironwood.Outer.Terminal
 
 /-!
@@ -13,7 +13,7 @@ word. Links and the terminal check use the same replacement.
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab Binary Folding FiatShamir.Blake3 Ironwood.Outer Projection
+open Drift Binary Folding FiatShamir.Blake3 Ironwood.Outer Projection
 
 variable {F : Type} [Field F] {s : Schedule} {l : History} {root : Digest}
 

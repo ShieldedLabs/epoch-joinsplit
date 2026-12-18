@@ -6,7 +6,7 @@ public import Ironwood.Composition.Tape
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition.InnerTape
-open DriftLab Ironwood.Inner Ironwood.Privacy R1CS
+open Drift Ironwood.Inner Ironwood.Privacy R1CS
 open scoped Classical
 variable (t : InnerTape) (I : Circuit)
 

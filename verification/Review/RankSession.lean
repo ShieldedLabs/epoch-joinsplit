@@ -6,7 +6,7 @@ with Secure and the high-level verifier. All randomness below is local
 to one attempt or comes from the shared typed random oracle. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary Fields Finset
+open Drift Ironwood Boundary Fields Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators
 set_option synthInstance.maxSize 5000

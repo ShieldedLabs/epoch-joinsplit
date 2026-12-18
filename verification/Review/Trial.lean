@@ -7,7 +7,7 @@ public trial identifier independently. It occupies the existing state field
 of the typed stamp. No uniformity assumption on the Merkle root is needed. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Online Outer Inner
+open Drift Ironwood Boundary Online Outer Inner
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option maxRecDepth 6000
@@ -126,7 +126,7 @@ theorem trialBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
     (fun d => ¬Fresh h (stamp d)) (fun _ ok => not_not.mpr ok)
   rw [FiatShamir.Blake3.stateSize,Nat.cast_pow,Nat.cast_ofNat] at hit
   apply le_trans _ hit
-  unfold DriftLab.Coding.chance
+  unfold Drift.Coding.chance
   apply average
   intro d
   by_cases good : Fresh h (stamp d)
@@ -145,7 +145,7 @@ theorem entryBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
   have miss : l.lookup ⟨.first a,.entry⟩ = none := by
     cases e : l.lookup ⟨.first a,.entry⟩ with
     | none => rfl
-    | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) rfl).elim
+    | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) rfl).elim
   simp only [entry,Algo.expect,independent,branch,reduceCtorEq,ite_false,miss]
 
 end Review.OuterProof

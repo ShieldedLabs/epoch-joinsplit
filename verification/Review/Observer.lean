@@ -5,7 +5,7 @@ initial state and can make further adaptive calls on the populated oracle,
 including after a refusal. Only the oracle interpreter accesses the log. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Online Finset
+open Drift Ironwood Boundary Online Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option maxRecDepth 6500

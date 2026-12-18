@@ -5,7 +5,7 @@ import Privacy.Translation
 and the private changes used to solve the two sumcheck equations. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Concrete Drift.Core
+open Concrete Drift.Probability
 open scoped Classical
 set_option maxRecDepth 4096
 set_option synthInstance.maxSize 4096

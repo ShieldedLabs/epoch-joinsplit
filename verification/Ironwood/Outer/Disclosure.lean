@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Adaptive
-public import examples.Proofs.Disclosure
-public import examples.Proofs.Decoder
+public import Drift.Folding.Proofs.Disclosure
+public import Drift.Folding.Disclosure
 import Mathlib.Algebra.Order.BigOperators.Expect
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -11,7 +11,7 @@ Only the analysis uses the candidate. A missing candidate earns no credit. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical BigOperators
 
 /-- One successful tag in a uniform set of T tags. -/

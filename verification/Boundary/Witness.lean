@@ -23,9 +23,9 @@ theorem words_unpack (w : Witness C.numWords) : words d (unpackWords w) = w := b
 
 theorem statement_of_satisfies (size : C.publicWords = 26) (x : Security.Public)
     (w : Witness C.numWords) (sat : C.Satisfies (Public.packFor size x) w) :
-    DriftLab.R1CS.statement (binary d x) (fun _ => unpackWords w) () (unpackWords w) := by
+    Drift.R1CS.statement (binary d x) (fun _ => unpackWords w) () (unpackWords w) := by
   have eq (f : PacketRow) (k : Fin 64) :
-      (evalPacketRow w f).getLsbD k.val = DriftLab.R1CS.parity (unpackWords w) (flatten (f k)) := by
+      (evalPacketRow w f).getLsbD k.val = Drift.R1CS.parity (unpackWords w) (flatten (f k)) := by
     have h := lane d (unpackWords w) f k
     rw [words_unpack] at h
     exact h

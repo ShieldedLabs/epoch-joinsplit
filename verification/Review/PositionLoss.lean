@@ -6,7 +6,7 @@ import Review.RoundLoss
 avoids an independence assumption at the middle commitment. -/
 noncomputable section
 namespace Review.Fields.Tests
-open DriftLab Ironwood Outer Finset
+open Drift Ironwood Outer Finset
 open Privacy.RS Privacy.RS.Concrete
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

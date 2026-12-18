@@ -4,7 +4,7 @@ import Review.Forest
 scan independently of the disclosure plan. -/
 noncomputable section
 namespace Review.Forest
-open DriftLab Binary Ironwood Commitment Inner Privacy.RS Boundary.Reference Finset
+open Drift Binary Ironwood Commitment Inner Privacy.RS Boundary.Reference Finset
 open FiatShamir.Blake3 (Digest Block Answer)
 open Review.OuterProof
 open scoped Classical BigOperators

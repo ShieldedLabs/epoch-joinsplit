@@ -6,7 +6,7 @@ only their own queries, and the two links use exactly their adjacent words. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Inner Commitment Routes
+open Drift Outer Outer.Family Inner Commitment Routes
 open scoped Classical
 
 structure Setup where
@@ -25,13 +25,13 @@ abbrev right := RS.secondLink (two l b) (three l c) s.second
 abbrev finish := Terminal.finish Closed (RS.finalView (three l c))
   (RS.terminalDecoder (three l c))
 
-def charge : (i : Context) → DriftLab.Log (Reply i) → ℝ
+def charge : (i : Context) → Drift.Log (Reply i) → ℝ
   | .raw => Commitment.cost
   | .inner .. | .bridge .. => fun _ => 0
-  | .first _ => DriftLab.Log.weightedCount price
-  | .second .. => DriftLab.Log.weightedCount Link.rate
-  | .third .. => DriftLab.Log.weightedCount Link.rate
-  | .terminal .. => DriftLab.Log.weightedCount Terminal.rate
+  | .first _ => Drift.Log.weightedCount price
+  | .second .. => Drift.Log.weightedCount Link.rate
+  | .third .. => Drift.Log.weightedCount Link.rate
+  | .terminal .. => Drift.Log.weightedCount Terminal.rate
 
 def guard : Allowance Commitment.cost where
   value h := if Safe LaneCodec.iv h then 0 else 1
@@ -55,7 +55,7 @@ def terminalProof (z : Third.schedule.Word GF128) :=
 
 /-- A component spends nothing on another component's queries. -/
 def unused {Q : Type} {O : Q → Type} [DecidableEq Q]
-    [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] : Allowance (fun _ : DriftLab.Log O => 0) :=
+    [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] : Allowance (fun _ : Drift.Log O => 0) :=
   ⟨fun _ => 0,rfl,fun _ => le_rfl,by simp [HasDrift]⟩
 
 def localAt (ok : Valid s) (l : Log) : (i : Context) → Allowance (charge i)

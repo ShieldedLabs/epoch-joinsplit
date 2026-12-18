@@ -5,7 +5,7 @@ still have their original failure probabilities. The observer receives
 all the answers for the successful path in their original order. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Inner Binary Folding
+open Drift Ironwood Boundary Outer Inner Binary Folding
 open Privacy.RS Privacy.RS.Concrete Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

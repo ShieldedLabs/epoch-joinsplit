@@ -7,7 +7,7 @@ on which pad the extractor will use. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner
+open Drift Ironwood.Inner
 open scoped Classical
 
 -- IWK1 has word, packet and port logarithms 21, 21 and 17.

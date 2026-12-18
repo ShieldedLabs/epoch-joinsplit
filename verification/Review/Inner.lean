@@ -7,7 +7,7 @@ Every interpretation sees the same challenge. Only its zero-pad state
 is needed for the coefficients sent to the bridge. -/
 noncomputable section
 namespace Review
-open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck DriftLab
+open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck Drift
 
 abbrev Matrix (n : ℕ) := Fin 64 → Binary.Bits n → List (Fin (N*128))
 structure Key where

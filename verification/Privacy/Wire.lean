@@ -11,7 +11,7 @@ Equations.replay recovers all omitted coordinates.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open Drift.Core DriftLab Binary Ironwood.Composition
+open Drift.Probability Drift Binary Ironwood.Composition
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -66,13 +66,13 @@ def linkLane {s : Outer.Schedule} (c : Coins s) (j : Fin (2^s.shape.depth)) :
     Leaf s →ₗ[F] F :=
   if j.val = 0 then
     ∑ i : Bits s.shape.depth, basis (c.r ∘ Fin.rev) i • (LinearMap.proj i : Leaf s →ₗ[F] F)
-  else LinearMap.proj ((Ironwood.Coding.index _).symm j)
+  else LinearMap.proj ((Drift.Coding.index _).symm j)
 
 def independent (p : Plan) : View →ₗ[F] Wire where
   toFun v := Sum.elim (stage (s := S₁) (linkLane p.first) v.2.1)
     (Sum.elim (stage (s := S₂) (linkLane p.second) v.2.2.1)
-      (Sum.elim (stage (s := S₃) (fun j => LinearMap.proj ((Ironwood.Coding.index 5).symm j.succ)) v.2.2.2.1)
-        (fun j => v.2.2.2.2 Fin.elim0 ((Ironwood.Coding.index 7).symm ⟨32 + j.val, by omega⟩))))
+      (Sum.elim (stage (s := S₃) (fun j => LinearMap.proj ((Drift.Coding.index 5).symm j.succ)) v.2.2.2.1)
+        (fun j => v.2.2.2.2 Fin.elim0 ((Drift.Coding.index 7).symm ⟨32 + j.val, by omega⟩))))
   map_add' := by
     intro x y
     funext i

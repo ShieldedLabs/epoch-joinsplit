@@ -11,7 +11,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow Ironwood.Outer
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 open scoped Classical
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 7500
@@ -33,10 +33,10 @@ theorem disclose {code : outer.encoder.Encoder}
     ∃ (z : Terminal.Exit F128) (h : Last.Column), ∃ u t,
       Chain off out z Third.shape.depth x d ∧ out.target = z.ordinary.target + correction off out ∧
       out.folds.val = d.folds.val ++ Verifier.Leaf.draws z.path ∧ out.links = d.links ∧
-      word.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm) ∧
+      word.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm) ∧
       Wire.Aligned origin last u ∧ First.Tracks t after ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane Third.shape O) (finish : Terminal.Exit F128 → Last.End X),
-        Table.play f (Raw.program (lane.game (fun v w y => Last.game (Format.vector 96)
+        Drift.Table.play f (Raw.program (lane.game (fun v w y => Last.game (Format.vector 96)
           y (OuterMerkle.toDigest e.root) (finish y) v w) Third.shape.depth cv w x))
           (Channel.log f l c.oracle) =
         (Channel.log f l after.oracle,if z.ordinary.holds h then some (finish z u h) else none) := by
@@ -59,7 +59,7 @@ theorem disclose {code : outer.encoder.Encoder}
   obtain ⟨v,m,take,data,aligned',tracked⟩ := Wire.following_fields move f initial _ read
   have sent : tail.deref.val = List.ofFn v := by simp only [alloc.vec.Vec.deref,Slice.from_val,data]
   obtain ⟨h,recovers,packed⟩ := Gauss.reconstruct exit count sent solve
-  have wordData : word.deref.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm) := by
+  have wordData : word.deref.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm) := by
     simp only [alloc.vec.Vec.deref,Slice.from_val,packed]
   rw [← Format.vector_bytes] at tracked
   have coins := stageFolds (x := z) (d := d) seen slice

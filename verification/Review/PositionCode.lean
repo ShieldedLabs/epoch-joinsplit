@@ -7,7 +7,7 @@ reads these slots at twice their index. -/
 noncomputable section
 namespace Review.Fields.Tests
 open Ironwood Privacy.RS Privacy.RS.Offline Privacy.RS.Concrete
-open Query.Fold Polynomial Ironwood.Coding
+open Query.Fold Polynomial Drift.Coding
 open scoped Classical
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 4000
@@ -98,7 +98,7 @@ theorem roots (ord : Ordered code) (k : Fin n) (v : Fin n → F) (nz : v ≠ 0)
     apply eq_of_natDegree_lt_card_of_eval_eq _ _
       (code.points.injective.comp (Subtype.val_injective (p := (· ∈ zeros))))
     · intro x
-      rw [eval_zero]
+      rw [Polynomial.eval_zero]
       exact (mem_filter.mp x.property).2
     rw [Fintype.card_coe,natDegree_zero,max_eq_left (Nat.zero_le _)]
     exact deg.trans_lt many

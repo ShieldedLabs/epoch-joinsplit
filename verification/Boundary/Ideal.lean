@@ -4,7 +4,7 @@ import Ironwood.Composition.Budget
 charges the distinct entries in the log, including speculative queries. -/
 noncomputable section
 namespace Ironwood.Boundary.Reference
-open DriftLab Ironwood.Composition Ironwood.Online
+open Drift Ironwood.Composition Ironwood.Online
 open scoped Classical
 variable {X : Type}
 

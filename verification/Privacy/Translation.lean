@@ -5,7 +5,7 @@ any function of the untouched coins. The shift can depend on every
 preserved coordinate. There is no conditioning on successful release. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Drift.Core Crossing
+open Drift.Probability Crossing
 open scoped Classical
 
 variable {n p q : ℕ} (labels : Fin (p+q) ↪ Fin n)

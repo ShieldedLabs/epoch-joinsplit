@@ -5,14 +5,14 @@ same uniform tape used by the sender. No independence between tests
 is needed. -/
 noncomputable section
 namespace Review.Fields.Tests
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 4000
 set_option maxHeartbeats 650000
-open Query DriftLab.Coding
+open Query Drift.Coding
 attribute [local irreducible] Finset.expect
 open Outer.Terminal
 

@@ -5,7 +5,7 @@ by independent draws. Record the draws on the same log so a subsequent
 observer can repeat any query. Raw compression always uses the shared oracle. -/
 noncomputable section
 namespace Review.OuterProof
-open Ironwood Boundary Outer Outer.Family Online DriftLab Check
+open Ironwood Boundary Outer Outer.Family Online Drift Check
 open scoped Classical BigOperators
 set_option maxRecDepth 6000
 set_option maxHeartbeats 1000000
@@ -108,7 +108,7 @@ private theorem replace (a : Stamp) (p : Algo Online.Oracle A) (pay : Online.Log
       have miss : h.lookup k = none := by
         cases hit : h.lookup k with
         | none => rfl
-        | some x => exact False.elim ((clear _ (DriftLab.Log.mem_of_lookup hit) keyed.1).ne keyed.2.1.symm)
+        | some x => exact False.elim ((clear _ (Drift.Log.mem_of_lookup hit) keyed.1).ne keyed.2.1.symm)
       rw [miss]
       apply Finset.expect_congr rfl
       intro x _
@@ -175,7 +175,7 @@ private theorem rawPhase {a : Stamp} {n : ℕ} (p : Check (Online.Reply .raw) A)
   | done => exact fun _ _ => rfl
   | query k f ih => exact ⟨n,by simp [next,branch],ih⟩
 
-open DriftLab.Folding Inner
+open Drift.Folding Inner
 
 private theorem roundsPhase {q : Shape} {D : Type} (O : D → Type) (tail : ℕ)
     (step : Outer.Key GF128 q D → ℕ → Option ℕ)
@@ -320,7 +320,7 @@ open FiatShamir.Blake3 (Digest)
 theorem stale {U : Type} [Fintype U] (h : Online.Log) (x : U → Stamp)
     (distinct : Function.Injective x)
     (bad : U → Prop) (ok : ∀ d, Fresh h (x d) → ¬bad d) :
-    DriftLab.Coding.chance bad ≤ (h.length : ℝ) / Fintype.card U := by
+    Drift.Coding.chance bad ≤ (h.length : ℝ) / Fintype.card U := by
   let seen := (h.map fun e => branch e.input.1).toFinset
   have size : (Finset.univ.filter bad).card ≤ h.length := by
     apply le_trans (b := seen.card) _ (List.toFinset_card_le _ |>.trans (by simp))
@@ -332,7 +332,7 @@ theorem stale {U : Type} [Fintype U] (h : Online.Log) (x : U → Stamp)
       exact ok d (fun e mem eq => absent
         (List.mem_toFinset.mpr (List.mem_map.mpr ⟨e,mem,eq⟩))) failed
     · exact fun _ _ _ _ eq => distinct (Option.some.inj eq)
-  rw [DriftLab.Coding.chance_eq]
+  rw [Drift.Coding.chance_eq]
   exact div_le_div_of_nonneg_right (Nat.cast_le.mpr size) (by positivity)
 
 /-- For a uniform 256-bit value that determines distinct first stamps
@@ -342,7 +342,7 @@ theorem priorQueries (h : Online.Log) (x : Digest → Statement)
     (distinct : Function.Injective fun d => (x d).first)
     (sender : Digest → Algo Online.Oracle A) (plays : ∀ d, Plays (x d) (sender d))
     (pay : Digest → Online.Log → A → ℝ) :
-    DriftLab.Coding.chance (fun d =>
+    Drift.Coding.chance (fun d =>
       (sender d).expect h (pay d) ≠ independent (sender d) h (pay d)) ≤
       (h.length : ℝ) / 2^256 := by
   have bound := stale h (fun d => (x d).first) distinct

@@ -5,7 +5,7 @@ import Ironwood.Privacy.Simulation.Inner
 same ciphertext. Query evidence is shared across all pads. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Privacy
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 1400000
 set_option maxRecDepth 6000

@@ -5,7 +5,7 @@ import Ironwood.Verifier.Recovery
 digest and the field values returned by the fixed-size parser. -/
 noncomputable section
 namespace Ironwood.Boundary.Entry
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment Ironwood.Verifier
+open Drift FiatShamir.Blake3 Ironwood.Commitment Ironwood.Verifier
 open R1CS.Circuit.JoinSplit
 open Channel (Bytes)
 set_option maxHeartbeats 800000

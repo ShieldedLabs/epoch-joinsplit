@@ -7,7 +7,7 @@ bits and all field values are sampled before applying the filters.
 Changing pads relabels the clear request but preserves those raw values. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner FieldStream
+open Drift Ironwood.Inner FieldStream
 open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 4500

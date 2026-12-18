@@ -6,7 +6,7 @@ sum. The same nonce search now has exactly the same key for every trial. -/
 noncomputable section
 namespace Review.Batching
 open Fields Finset
-open DriftLab Ironwood Boundary Inner InnerCheck Composition Check
+open Drift Ironwood Boundary Inner InnerCheck Composition Check
 open Privacy.RS
 open Privacy.RS.Concrete (scatter)
 open scoped Privacy.Bridge Classical BigOperators
@@ -36,7 +36,7 @@ theorem weighted (r : Privacy.Bridge.Seeds) (weights : Masks) :
   intro i _
   apply sum_congr rfl
   intro j _
-  by_cases marked : Privacy.Mask.marked 13 (Commitment.Address.flat i j)
+  by_cases marked : Privacy.Mask.marked 13 (Drift.Address.flat i j)
   · have eq := p.rsInstall w r m ⟨(i,j),marked⟩
     congr 1
     refine eq.trans ?_

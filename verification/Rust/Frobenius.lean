@@ -17,7 +17,7 @@ open scoped Classical
 set_option maxHeartbeats 1100000
 set_option maxRecDepth 6000
 
-open DriftLab (Messages)
+open Drift (Messages)
 abbrev Rho := Aeneas.Std.Array F128 7#usize
 
 attribute [local irreducible] Tagged.fb Tagged.game play

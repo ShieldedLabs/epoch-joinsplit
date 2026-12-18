@@ -6,7 +6,7 @@ one choice of the secret. Charge the safety of the compression history once,
 including the hidden prefixes appended after the observer stops. -/
 noncomputable section
 namespace Review.Raw.Leaves
-open DriftLab FiatShamir.Blake3 Ironwood Commitment Finset
+open Drift FiatShamir.Blake3 Ironwood Commitment Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 set_option maxHeartbeats 600000

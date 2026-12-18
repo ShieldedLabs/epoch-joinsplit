@@ -5,7 +5,7 @@ challenge experiment. The continuation sees both complete histories.
 A failed search contributes zero, with no conditioning on release. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
+open Drift Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
 open Privacy.RS.Concrete (scatter)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

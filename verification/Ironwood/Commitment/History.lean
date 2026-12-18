@@ -1,6 +1,6 @@
 module
 
-public import library.FiatShamir.Proofs
+public import Drift.FiatShamir.Proofs.Compression
 import Mathlib.Algebra.Order.BigOperators.Expect
 import Mathlib.Tactic.Linarith
 
@@ -13,7 +13,7 @@ of the block. The same event protects every root, including failed attempts.
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 open scoped Classical BigOperators
 
 abbrev Key := Digest × Input

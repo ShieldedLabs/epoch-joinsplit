@@ -7,7 +7,7 @@ in a state on a progressively smaller table. Keep the exit weights separate
 since they come from the link draw, outside the closing fold. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Binary Folding Ironwood Outer Inner Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
+open Drift Binary Folding Ironwood Outer Inner Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

@@ -4,7 +4,7 @@ import Privacy.Pencils
 Fold numbers run forward. The schedule indexes points by remaining depth. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Concrete Crossing DriftLab.Binary Ironwood.Coding
+open Concrete Crossing Drift.Binary Drift.Coding
 
 structure Fold where
   prefixSize : ℕ
@@ -69,7 +69,7 @@ theorem binary {b m : ℕ} (fit : m < 2^b) :
       funext i
       cases i using Fin.cases <;> simp [Nat.testBit_succ]
     rw [pow_succ] at fit
-    rw [e,Ironwood.Commitment.Address.cons_index,ih (by omega),Nat.testBit_zero]
+    rw [e,Drift.Address.cons_index,ih (by omega),Nat.testBit_zero]
     simp
     split <;> omega
 
@@ -144,7 +144,7 @@ def matrix (i : Fin 13) (c : (recovery i).Corrections) :=
 /-- Every fold, every fixed choice of corrections, independent local coins.
 The sender must still relate its disclosures and coins to this matrix. -/
 theorem rankLoss (i : Fin 13) (c : (recovery i).Corrections) :
-    (Drift.Core.Draw.uniform (Input (recovery i).size)).prob (deficient (matrix i c)) ≤
+    (Drift.Probability.Draw.uniform (Input (recovery i).size)).prob (deficient (matrix i c)) ≤
       (2:ℝ)^19 / 2^256 :=
   squared _ (pencils (valid i) ((recovery i).directions (valid i) c)).certificate
     ((recovery i).size_bound (valid i))

@@ -6,7 +6,7 @@ import Ironwood.Commitment.TreeLog
 ordered tree log is identical, including the answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical
 set_option maxHeartbeats 600000
 set_option maxRecDepth 5000
@@ -118,7 +118,7 @@ theorem Walk.group (walk : Walk plan.rule l h c)
   simp only [family_key]
   exact fun e mem _ => absent.mp fresh e mem
 
-def decode (c : Codec) (e : DriftLab.Entry Answer) : DriftLab.Entry Answer :=
+def decode (c : Codec) (e : Drift.Entry Answer) : Drift.Entry Answer :=
   ⟨e.input,c e.input e.output⟩
 
 theorem Walk.projection (walk : Walk plan.rule l h c) :

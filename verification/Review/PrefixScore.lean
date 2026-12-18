@@ -4,7 +4,7 @@ import Review.PrefixTape
 EntryLogs binds both search histories to the actual stamp and entry pin. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
+open Drift Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
 open Privacy.RS.Concrete (scatter)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

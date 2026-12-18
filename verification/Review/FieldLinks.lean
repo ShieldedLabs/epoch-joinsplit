@@ -5,7 +5,7 @@ Position searches also log the auxiliary sampling tape. The tests for
 release depend only on the reconstructed exit states. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Outer Inner Binary Folding Boundary
+open Drift Ironwood Outer Inner Binary Folding Boundary
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
 open scoped Classical
 set_option synthInstance.maxSize 5000
@@ -51,7 +51,7 @@ theorem follow (layout : Sender.Split s t.shape) (tree : OuterProof.Tree s.logN)
     (depth : s.shape.depth = 4) (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
     (code : a.c.code = Outer.RS.Additive.code (s := s) (Outer.RS.domain s small) fits)
     (column : layout (Running.out a.c a.t w) = b.t w)
-    (coeff : Commitment.Projection.coefficient x.exit.path ≠ 0)
+    (coeff : Drift.Projection.coefficient x.exit.path ≠ 0)
     (sample : pos.Valid ids) (draw : weights.Valid ids)
     (sent : Sent (Outside s t) b (link O a (disclose a.c a.t w) x (b := t.shape) layout)
       nonces w y) :
@@ -114,7 +114,7 @@ def finalLog (x : State F Third.shape 0) (pos : Sampling S₃) (aux : Link.Tape)
 theorem finish (x : Transcript (Outside S₂ S₃) S₃ S₃.shape.depth)
     (tree : OuterProof.Tree S₃.logN) (ids : List Link.Trial)
     (pos : Sampling S₃) (aux : Link.Tape) (valid : pos.Valid ids)
-    (ready : Terminal.regular x.exit ∧ Commitment.Projection.coefficient x.exit.path ≠ 0) :
+    (ready : Terminal.regular x.exit ∧ Drift.Projection.coefficient x.exit.path ≠ 0) :
     let p := o.plan c z
     let d := p.view w
     Trace (Sender.terminal (p.last w) tree (x.result (third o c z) w) ids).run

@@ -6,7 +6,7 @@ weights all belong to the same routed log. Record the raw family
 on each sample or weight trial, without changing the wire nonce. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer
 open scoped Classical
 set_option maxHeartbeats 580000
 set_option maxRecDepth 4700
@@ -70,14 +70,14 @@ theorem sampled {X : Type} {go : Continue s X} {after : Opened s b → Flow}
     {y : Fin b.anchors → GF128} {i : Option Link.Attempt}
     (live : Live g cv (r.samples a x p after))
     (ok : Sampling.Consistent g.table m)
-    (play : Table.play g.table (Raw.program
+    (play : Drift.Table.play g.table (Raw.program
       (Query.game (Format.vector b.anchors) r.width go s.queries cv y i)) m = (g.raw,some z)) :
     ∃ (id : Link.Trial) (v : Link.Reservation s.Position s.queries) (d : Digest) (l : RawLog),
       i = some id.1 ∧
       ((r.lane a).localLog g.ideal).lookup (.outside (.positions (x,⟨p,y⟩) id)) = some v ∧
       (Link.reveal v).1 = 0 ∧ Live g d (after ⟨(x,⟨p,y⟩),id.1,Link.reveal v⟩) ∧
       Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (go d (Finset.univ.map (Link.reveal v).2))) l =
+      Drift.Table.play g.table (Raw.program (go d (Finset.univ.map (Link.reveal v).2))) l =
         (g.raw,some z) := by
   let _ : Nonempty (Fin s.queries ↪ PositionSwap.Candidate s.logN) := ⟨Fin.castLEEmb r.fits⟩
   obtain ⟨n,eq,u,l,look,tag,active,stable,done⟩ := Query.replay (Format.vector b.anchors)

@@ -6,7 +6,7 @@ commitment traces where the sender hashes. All remaining keys, answers
 and proof fields are computed from the public view and the work tapes. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Outer Inner Binary Folding Boundary
+open Drift Ironwood Outer Inner Binary Folding Boundary
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
 open OuterProof (Tree Trials)
 open Commitment
@@ -70,9 +70,9 @@ structure Released (out : Output) (t : Links out) (ids : List Link.Trial) : Prop
   sample₃ : t.pos₃.Valid ids
   weights₁ : t.mix₁.Valid ids
   weights₂ : t.mix₂.Valid ids
-  left : Commitment.Projection.coefficient out.1.exit.path ≠ 0
-  right : Commitment.Projection.coefficient out.2.1.exit.path ≠ 0
-  terminal : Terminal.regular out.2.2.exit ∧ Commitment.Projection.coefficient out.2.2.exit.path ≠ 0
+  left : Drift.Projection.coefficient out.1.exit.path ≠ 0
+  right : Drift.Projection.coefficient out.2.1.exit.path ≠ 0
+  terminal : Terminal.regular out.2.2.exit ∧ Drift.Projection.coefficient out.2.2.exit.path ≠ 0
 
 variable (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
   (a : Online.Stamp) (tree : Tree S₁.logN) (middle : Tree S₂.logN) (last : Tree S₃.logN)

@@ -5,7 +5,7 @@ response on publication lies between zero and the publication probability.
 Both use exactly the same search failures and rank check. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof Fields Finset Privacy.RS
+open Drift Ironwood Boundary Outer Binary Folding OuterProof Fields Finset Privacy.RS
 open Privacy.RS.Concrete Commitment
 open FiatShamir.Blake3 (Digest Answer)
 open scoped Privacy.Bridge Classical BigOperators

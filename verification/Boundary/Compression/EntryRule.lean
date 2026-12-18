@@ -5,7 +5,7 @@ guess missing parent points from a partial counter log. They are exactly
 the earlier structured reply at the parent's first occurrence. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical
 set_option maxHeartbeats 800000
 set_option maxRecDepth 5000
@@ -41,7 +41,7 @@ theorem repeated {d : Digest} {l : History} {h : Online.Log} {c : Codec} {k : Ke
     entryRule d l h c k = none := by simp [entryRule,hit,guard,old]
 
 variable (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest)
-    (v : Entry.Values) (n : BitVec 64) {l t : History} {e : DriftLab.Entry Answer}
+    (v : Entry.Values) (n : BitVec 64) {l t : History} {e : Drift.Entry Answer}
     {h : Online.Log} {c : Codec}
 
 theorem entry_rule (good : ¬Entry.Bad d (l ++ [e] ++ t))

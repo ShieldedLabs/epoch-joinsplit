@@ -5,7 +5,7 @@ after seeing the entry evaluations. Only the roots and wire messages
 are published. A failed search or singular reconstruction returns none. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Folding Ironwood Boundary Online Outer Inner Check
+open Drift Folding Ironwood Boundary Online Outer Inner Check
 open FiatShamir.Blake3 (Digest)
 open scoped Classical
 set_option maxRecDepth 6500

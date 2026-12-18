@@ -5,7 +5,7 @@ field tape before searching for any nonces. The participant still sees
 the same history on release, including the auxiliary sampling tapes. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Binary Folding
+open Drift Ironwood Boundary Outer Binary Folding
 open Privacy.RS Privacy.RS.Concrete Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
@@ -20,7 +20,7 @@ private theorem guard {Q : Type} {O : Q → Type} [∀ q, Fintype (O q)]
 variable (ids : List Link.Trial)
 
 def endWork (x : State F S₃.shape 0) (use : Link.Tape → Sampling S₃ → ℝ) :=
-  if Terminal.regular x ∧ Commitment.Projection.coefficient x.path ≠ 0 then
+  if Terminal.regular x ∧ Drift.Projection.coefficient x.path ≠ 0 then
     𝔼 aux, SearchTape.draw ids (use aux) (fun _ => 0)
   else 0
 
@@ -79,7 +79,7 @@ abbrev MixTape (s : Schedule) (x : State F s.shape 0) :=
 
 def linkWork (x : State F s.shape 0)
     (use : Link.Tape → Sampling s → MixTape s x → Attempts t → ℝ) :=
-  if Commitment.Projection.coefficient x.path ≠ 0 then
+  if Drift.Projection.coefficient x.path ≠ 0 then
     𝔼 aux, SearchTape.draw ids (fun i => SearchTape.draw ids (fun j =>
       work (s := t) nonces t.shape.depth (use aux i j)) (fun _ => 0)) (fun _ => 0)
   else 0

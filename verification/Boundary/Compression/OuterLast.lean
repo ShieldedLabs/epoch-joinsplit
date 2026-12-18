@@ -7,7 +7,7 @@ suffix. The verifier computes its own scalars. On the final path it
 still absorbs all consumed siblings before testing the running claim. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Last
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
 open Outer.Terminal
 open scoped Classical
 set_option maxHeartbeats 1000000
@@ -69,7 +69,7 @@ theorem cost (cv : Digest) (w : WireIn) (e : Pos) :
 variable {g : Context} {cv : Digest} {w : WireIn} {m : RawLog} {out : X}
 
 theorem authenticated (e : Pos) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (authenticate x root h finish cv w (sorted e))) m =
+    (run : Drift.Table.play g.table (Raw.program (authenticate x root h finish cv w (sorted e))) m =
       (g.raw,some out)) :
     ∃ (o : Commitment.Opening GF128 Third.schedule) (v : WireIn),
       (o.check Commitment.LaneCodec.third root x.path e (values h ∘ e)).replay (Online.raw g.ideal) =
@@ -79,7 +79,7 @@ theorem authenticated (e : Pos) (ok : Sampling.Consistent g.table m)
     (state := Channel.empty cv) ok run
   unfold check at done
   have effect {u : Channel.State} {bs : Channel.Bytes}
-      {k : Option X} (play : Table.play g.table
+      {k : Option X} (play : Drift.Table.play g.table
         (Raw.program (Channel.receive (fun _ => .done k) u bs)) l = (g.raw,some out)) :
       k = some out := by
     clear done cut

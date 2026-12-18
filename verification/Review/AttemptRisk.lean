@@ -5,7 +5,7 @@ actual inner program's refusal probability, three field losses for
 the bridge and 255 for the outer folds. Count the prior log once. -/
 noncomputable section
 namespace Review.Attempt
-open DriftLab Ironwood Boundary Check Composition OuterProof Outer Online
+open Drift Ironwood Boundary Check Composition OuterProof Outer Online
 open FiatShamir.Blake3 (Digest)
 open Outer.Family (slice)
 open scoped Classical BigOperators

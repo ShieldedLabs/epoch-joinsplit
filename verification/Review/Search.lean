@@ -5,7 +5,7 @@ import Mathlib.Tactic.Ring
 is an observable refusal. The verifier needs only the winning nonce. -/
 noncomputable section
 namespace Review.Search
-open DriftLab Ironwood.Boundary Finset
+open Drift Ironwood.Boundary Finset
 open scoped Classical BigOperators
 
 variable {Q I A : Type} {O : Q → Type} {m : ℕ} [NeZero m]

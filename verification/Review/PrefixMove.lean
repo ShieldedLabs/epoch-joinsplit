@@ -7,7 +7,7 @@ acquire the actual commitment and entry evaluations only at insertion.
 The private word for the outer stages still uses the recovered seeds. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
+open Drift Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
 open Privacy.RS.Concrete (scatter)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

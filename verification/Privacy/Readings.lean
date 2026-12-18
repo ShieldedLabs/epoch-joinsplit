@@ -5,7 +5,7 @@ import Privacy.Backwards
 the odd coefficients are precisely the local prefix supplied to the solver. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Fold
-open Concrete Offline Ironwood.Coding Ironwood.Commitment.Address
+open Concrete Offline Drift.Coding Drift.Address
 open scoped Classical
 set_option maxRecDepth 4096
 set_option synthInstance.maxSize 4096

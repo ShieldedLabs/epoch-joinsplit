@@ -4,7 +4,7 @@ import Ironwood.Commitment.TreeLog
 Each insertion follows 256 bits. A later entry overwrites an earlier one,
 matching the reference lookup even on histories with collisions. -/
 namespace Ironwood.Boundary.Index
-open DriftLab.FiatShamir.Blake3 Commitment
+open Drift.FiatShamir.Blake3 Commitment
 
 private def bits {n : ℕ} (x : BitVec n) := List.ofFn fun i : Fin n => x.getLsbD i.val
 
@@ -69,7 +69,7 @@ structure Reverse where
   trie : Trie := .empty
   edges : ℕ := 0
 
-def add (t : Reverse) (e : DriftLab.Entry Answer) : Reverse :=
+def add (t : Reverse) (e : Drift.Entry Answer) : Reverse :=
   if isTree e.input then
     let (trie,n) := t.trie.write e.input (bits (pack e.output.1))
     ⟨trie,t.edges + n⟩
@@ -79,7 +79,7 @@ def build (l : History) : Reverse := l.foldl add {}
 
 def Reverse.producer (t : Reverse) (d : Digest) := t.trie.read (bits (pack d))
 
-private theorem append (l : History) (e : DriftLab.Entry Answer) :
+private theorem append (l : History) (e : Drift.Entry Answer) :
     build (l ++ [e]) = add (build l) e := by simp [build]
 
 theorem edges (l : History) : (build l).edges = 256 * (treeLog l).length := by

@@ -6,7 +6,7 @@ answers there preserves the addresses. Charge only calls made in the
 experiment with independent coins. -/
 noncomputable section
 namespace Review.Raw
-open DriftLab FiatShamir.Blake3 Ironwood Commitment Finset
+open Drift FiatShamir.Blake3 Ironwood Commitment Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 

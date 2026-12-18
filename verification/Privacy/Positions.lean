@@ -6,7 +6,7 @@ interpolate the new openings. Only the low part of the unreserved lanes
 is needed to absorb the inherited readings. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Fold
-open Offline Concrete Ironwood.Coding
+open Offline Concrete Drift.Coding
 open scoped Classical
 set_option maxRecDepth 4096
 

@@ -7,7 +7,7 @@ conditional on the inner message and the bridge challenges being supplied
 by the caller. It does not simulate them or sample their oracle calls. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer OuterProof Composition
+open Drift Ironwood Boundary Outer OuterProof Composition
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators

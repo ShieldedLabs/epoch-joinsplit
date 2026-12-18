@@ -4,7 +4,7 @@ import Review.Schedule
 Raw queries keep their normal lookup behavior, even across stages. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Check Online Outer Sender
+open Drift Ironwood Boundary Check Online Outer Sender
 open scoped Classical
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000
@@ -35,19 +35,19 @@ theorem replaceOnce (p : Algo Online.Oracle A) (h : Online.Log)
         intro y _
         apply ih _ _ _ (ok y)
         intro i avail structured
-        rw [DriftLab.Log.lookup_append,fresh i avail structured]
+        rw [Drift.Log.lookup_append,fresh i avail structured]
         by_cases eq : k = i
         · subst i
           exact (structured raw).elim
-        · simp [DriftLab.Log.lookup,eq]
+        · simp [Drift.Log.lookup,eq]
     · rw [ite_eq_right raw] at ok ⊢
       rw [fresh k ok.1 raw]
       apply Finset.expect_congr rfl
       intro y _
       apply ih _ _ _ (ok.2 y)
       intro i avail structured
-      rw [DriftLab.Log.lookup_append,fresh i avail.1 structured]
-      simp [DriftLab.Log.lookup,Ne.symm avail.2]
+      rw [Drift.Log.lookup_append,fresh i avail.1 structured]
+      simp [Drift.Log.lookup,Ne.symm avail.2]
 
 private theorem more (p : Algo Online.Oracle A) {P Q : Request → Prop}
     (ok : once P p) (le : ∀ k, P k → Q k) : once Q p := by
@@ -181,6 +181,6 @@ theorem senderDraws (tree : FirstTree) (a : Stamp) (h : Online.Log) (fresh : Fre
   intro k used _
   cases e : h.lookup k with
   | none => rfl
-  | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) used).elim
+  | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) used).elim
 
 end Review.OuterProof

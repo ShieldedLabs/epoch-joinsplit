@@ -7,7 +7,7 @@ An entry lists the bit addresses XORed together. The layout can be
 chosen arbitrarily before the prover runs. The prover cannot supply it. -/
 noncomputable section
 namespace Review
-open Ironwood Boundary Reference Composition Online Security DriftLab
+open Ironwood Boundary Reference Composition Online Security Drift
 open scoped Classical
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000

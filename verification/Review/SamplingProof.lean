@@ -4,7 +4,7 @@ import Review.Sampler
 simulator. Every random choice here precedes the call to the observer. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof Fields Finset Privacy.RS
+open Drift Ironwood Boundary Outer Binary Folding OuterProof Fields Finset Privacy.RS
 open Privacy.RS.Concrete Commitment
 open FiatShamir.Blake3 (Digest Answer)
 open scoped Privacy.Bridge Classical BigOperators

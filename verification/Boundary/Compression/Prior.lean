@@ -5,7 +5,7 @@ first inner or bridge trial of a pin. A private trial cannot name a
 stamp for which the corresponding first raw input is still missing. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment Outer.Family Composition.Adaptive
+open Drift FiatShamir.Blake3 Ironwood.Commitment Outer.Family Composition.Adaptive
 open scoped Classical
 set_option maxHeartbeats 700000
 set_option maxRecDepth 5000

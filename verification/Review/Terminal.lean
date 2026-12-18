@@ -4,7 +4,7 @@ import Review.Link
 recovered uniquely or if the opening would divide by zero. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Binary Ironwood Boundary Check Online Outer Inner
+open Drift Binary Ironwood Boundary Check Online Outer Inner
 open Review.OuterProof
 open scoped Classical
 set_option maxRecDepth 6000
@@ -18,7 +18,7 @@ variable (u : TableAt Third.schedule) (tree : Tree Third.schedule.logN)
     (r : Stage Third.schedule) (ids : List Link.Trial)
 
 def terminal : Check EndOracle Last := do
-  require (Terminal.regular r.exit ∧ Commitment.Projection.coefficient r.exit.path ≠ 0)
+  require (Terminal.regular r.exit ∧ Drift.Projection.coefficient r.exit.path ≠ 0)
   let tail := (Terminal.split r.column).2
   let (i,pos,_) ← Search.find (O := EndOracle) (fun i => .inl (r.exit,tail,i))
     (m := 2^queryBits) (fun _ => Equiv.refl (Link.Reservation Third.schedule.Position

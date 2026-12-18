@@ -6,7 +6,7 @@ holds before normalizing by the probability that the searches succeed. -/
 noncomputable section
 namespace Review.InnerSender
 open Fields Finset
-open DriftLab Ironwood Boundary Inner InnerCheck Composition Check
+open Drift Ironwood Boundary Inner InnerCheck Composition Check
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 5000

@@ -5,7 +5,7 @@ raw family identity, never the continuation index. Different counter
 orders therefore refer to exactly the same masked trial. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Ironwood.Verifier.Query
+open Drift Security FieldStream Ironwood.Verifier.Query
 open scoped Classical
 set_option maxHeartbeats 950000
 set_option maxRecDepth 5000

@@ -9,7 +9,7 @@ No honest relation between the helpers is assumed. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner Ironwood.Linear
+open Drift Ironwood.Inner Ironwood.Linear
 open scoped Classical
 
 structure Opening where

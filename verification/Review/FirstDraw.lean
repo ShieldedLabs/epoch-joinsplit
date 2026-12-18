@@ -5,7 +5,7 @@ equation after the public entry evaluations. Hold every later challenge
 fixed. The continuation can read the entire prior and current log. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Boundary Outer Binary Folding
+open Drift Ironwood Boundary Outer Binary Folding
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

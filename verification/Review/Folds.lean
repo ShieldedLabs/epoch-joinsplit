@@ -5,7 +5,7 @@ import Ironwood.Online.Replay
 search stops the attempt. Only successful nonces go into the proof. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Ironwood Outer Inner Online Binary Folding Ironwood.Boundary Check
+open Drift Ironwood Outer Inner Online Binary Folding Ironwood.Boundary Check
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 5000
@@ -49,7 +49,7 @@ def rounds (ids : List (Nonce s)) : (n : ℕ) → State GF128 s n → Table GF12
 /-- An honest release is accepted by the actual public folding algorithm
 on the same log. Its exit is linear, all evaluations hold individually,
 and the private column is the projection along the verifier's path. -/
-theorem correct (ids : List (Nonce s)) (l : DriftLab.Log (Outer.Answer GF128 s O))
+theorem correct (ids : List (Nonce s)) (l : Drift.Log (Outer.Answer GF128 s O))
     (original : Table GF128 s.m s.depth) (x : State GF128 s n)
     (t : Table GF128 s.m n) (r : Result s n)
     (path : x.path.apply original = t) (exact : x.exact t) (linear : Wire.linear x)
@@ -91,7 +91,7 @@ succeeds. The remaining mass goes to refusal, including on the last fold
 where there is no mixing vector. -/
 theorem workLaw (x : State GF128 s (n+1)) (a : Packet GF128 s)
     (p : Points GF128 s n) (e : Folding.Reply GF128 s n)
-    (l : DriftLab.Log (Outer.Answer GF128 s O))
+    (l : Drift.Log (Outer.Answer GF128 s O))
     (fresh : ∀ i, l.lookup (.close x a default p e i) = none)
     [Fintype (Weights GF128 n (s.fresh n))] [Nonempty (Weights GF128 n (s.fresh n))]
     (pay : GF128 × Weights GF128 n (s.fresh n) → ℝ) (abort : ℝ) :

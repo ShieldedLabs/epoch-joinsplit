@@ -6,7 +6,7 @@ path the sender consumes a fresh key per trial. Only the winning key is
 needed for verification, but all replies stay observable on the log. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Ironwood Outer Inner Online Binary Folding Ironwood.Boundary Check
+open Drift Ironwood Outer Inner Online Binary Folding Ironwood.Boundary Check
 open Review.OuterProof
 open scoped Classical
 set_option synthInstance.maxSize 5000
@@ -106,8 +106,8 @@ theorem draws {A : Type} (c : Context) (structured : branch c ≠ none)
     intro y _
     refine ih y _ _ (tail y) ?_
     intro k available
-    rw [DriftLab.Log.lookup_append,fresh k available.1]
+    rw [Drift.Log.lookup_append,fresh k available.1]
     have ne : (⟨c,i⟩ : Request) ≠ ⟨c,k⟩ := by simpa using Ne.symm available.2
-    simp [DriftLab.Log.lookup,ne]
+    simp [Drift.Log.lookup,ne]
 
 end Review.Sender

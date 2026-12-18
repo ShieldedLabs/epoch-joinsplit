@@ -1,4 +1,4 @@
-import Ironwood.Table
+import Drift.Oracle.Proofs.Table
 import Ironwood.Commitment.History
 import Boundary.Ideal
 
@@ -7,7 +7,7 @@ table gives the answers of the shared oracle, including repeated calls.
 The chronological log is needed only to bound the information exposed. -/
 noncomputable section
 namespace Review.Raw
-open DriftLab FiatShamir.Blake3 Ironwood Commitment
+open Drift FiatShamir.Blake3 Ironwood Commitment
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 
@@ -25,15 +25,15 @@ theorem bind (p : Algo Answer A) (f : A → Algo Answer B) :
   | done => rfl
   | query _ _ ih => simp only [Algo.bind,eval,ih]
 
-def trace (p : Algo Answer A) (h : History := []) := (Table.play t p h).1
+def trace (p : Algo Answer A) (h : History := []) := (Drift.Table.play t p h).1
 
 theorem trace_bind (p : Algo Answer A) (f : A → Algo Answer B) (h : History) :
-    trace t (p.bind f) h = trace t (f (Table.play t p h).2) (trace t p h) := by
+    trace t (p.bind f) h = trace t (f (Drift.Table.play t p h).2) (trace t p h) := by
   unfold trace
   induction p generalizing h with
   | done => rfl
   | query k next ih =>
-    simp only [Algo.bind,Table.play]
+    simp only [Algo.bind,Drift.Table.play]
     cases h.lookup k <;> exact ih _ _
 
 theorem extendsLog (p : Algo Answer A) (h : History) : h <+: trace t p h := by
@@ -41,7 +41,7 @@ theorem extendsLog (p : Algo Answer A) (h : History) : h <+: trace t p h := by
   | done => exact List.prefix_refl _
   | query k next ih =>
     unfold trace
-    rw [Table.play]
+    rw [Drift.Table.play]
     split
     · exact ih _ _
     · exact (List.prefix_append _ _).trans (ih _ _)
@@ -57,7 +57,7 @@ theorem length (p : Algo Answer A) (h : History) :
       have := Finset.le_sup (f := fun i => Boundary.Reference.maxCalls (next i)) (Finset.mem_univ i)
       exact (ih i l).trans (by omega)
     unfold trace
-    rw [Table.play]
+    rw [Drift.Table.play]
     split
     · exact step _ _ (by omega)
     · exact step _ _ (by simp)
@@ -67,7 +67,7 @@ def Agrees (h : History) := ∀ k a, h.lookup k = some a → a = t k
 theorem empty : Agrees t [] := by simp [Agrees,Log.lookup]
 
 theorem ran (p : Algo Answer A) (h : History) (ok : Agrees t h) :
-    Agrees t (trace t p h) ∧ (Table.play t p h).2 = eval t p ∧
+    Agrees t (trace t p h) ∧ (Drift.Table.play t p h).2 = eval t p ∧
     p.replay (trace t p h) = some (eval t p) := by
   induction p generalizing h with
   | done => exact ⟨ok,rfl,rfl⟩
@@ -95,9 +95,9 @@ theorem ran (p : Algo Answer A) (h : History) (ok : Agrees t h) :
         simp only [Option.or_none]
         exact ok j a
       · exact ok j a
-    have step : Table.play t (.query k next) h = Table.play t (next (t k)) l := by
+    have step : Drift.Table.play t (.query k next) h = Drift.Table.play t (next (t k)) l := by
       unfold l
-      rw [Table.play]
+      rw [Drift.Table.play]
       cases eq : h.lookup k with
       | none => rfl
       | some a => simp [ok _ _ eq]
@@ -119,11 +119,11 @@ theorem filled (h : History) : Agrees (fill h t) h := by
   simp [fill,hit]
 
 private theorem play_fill (p : Algo Answer A) (h l : History) (pre : h <+: l) :
-    Table.play (fill h t) p l = Table.play t p l := by
+    Drift.Table.play (fill h t) p l = Drift.Table.play t p l := by
   induction p generalizing l with
   | done => rfl
   | query k next ih =>
-    rw [Table.play,Table.play]
+    rw [Drift.Table.play,Drift.Table.play]
     cases eq : l.lookup k with
     | some a => exact ih a l pre
     | none =>
@@ -140,8 +140,8 @@ private theorem tableLaw {Q : Type} {O : Q → Type} [DecidableEq Q] [Fintype Q]
     [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
     (p : Algo O A) (h : Log O) (pay : Log O → A → ℝ) (inst : Fintype (∀ i, O i)) :
     let _ := inst
-    p.expect h pay = 𝔼 f, Function.uncurry pay (Table.play f p h) := by
-  rw [Table.law]
+    p.expect h pay = 𝔼 f, Function.uncurry pay (Drift.Table.play f p h) := by
+  rw [Drift.Table.law]
   congr 1
   exact congrArg (@Finset.univ _) (Subsingleton.elim _ _)
 

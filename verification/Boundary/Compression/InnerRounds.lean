@@ -4,7 +4,7 @@ import Boundary.Compression.InnerRun
 indices count down just as in the two recursive Drift reductions. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
 open scoped Classical
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 6000

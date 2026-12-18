@@ -5,7 +5,7 @@ an equality of expectations for arbitrary observations of the entire log,
 including the case where the search exhausts every candidate. -/
 noncomputable section
 namespace Review.Fields.SearchTape
-open DriftLab Ironwood Boundary OuterProof Finset
+open Drift Ironwood Boundary OuterProof Finset
 open scoped Classical BigOperators
 variable {I A : Type} {m : ℕ} [NeZero m] [Fintype A]
 

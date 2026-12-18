@@ -19,7 +19,7 @@ are just static coefficient arrays. They have no arithmetic gates.
 @[expose] public section
 noncomputable section
 namespace Review
-open Ironwood Ironwood.Inner DriftLab.FiatShamir.Blake3 Polynomial
+open Ironwood Ironwood.Inner Drift.FiatShamir.Blake3 Polynomial
 open scoped Classical
 
 abbrev F := GF128
@@ -64,7 +64,7 @@ inductive Cost (log : X → Commitment.History) :
       Cost log g a n → Cost log g b m → Cost log g c k →
       Cost log g (fun x => a x * b x + c x) (n+m+k+1)
   | eq {a b : X → F} : Cost log g a n → Cost log g b m → Cost log g (fun x => a x = b x) (n+m+1)
-  | unpush {p : X → DriftLab.Binary.Path F b (j+1)} {r : X → F} :
+  | unpush {p : X → Drift.Binary.Path F b (j+1)} {r : X → F} :
       Cost log g (fun x => (p x).push (r x)) n → Cost log g (fun x => (p x,r x)) n
   | inv {a : X → F} : Cost log g a n → Cost log g (fun x => (a x)⁻¹) (n+1)
   | coeff {p : X → Poly} (i : ℕ) : Cost log g p n → Cost log g (fun x => (p x).coeff i) n

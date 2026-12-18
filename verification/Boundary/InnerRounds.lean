@@ -5,7 +5,7 @@ round. Each state below is a function of the pads, never a supplied
 witness. The sumcheck evaluation point is public at every round. -/
 noncomputable section
 namespace Ironwood.Boundary.InnerCheck
-open DriftLab Ironwood.Inner Ironwood.Composition Check
+open Drift Ironwood.Inner Ironwood.Composition Check
 open scoped Classical
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 6000

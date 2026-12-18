@@ -1,5 +1,5 @@
 module
-public import Ironwood.Accounting
+public import Drift.Oracle.Proofs.Allowance
 import Mathlib.Algebra.Order.BigOperators.Expect
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
@@ -9,7 +9,7 @@ The choice is then immutable, including on abandoned branches. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Family
-open DriftLab Finset
+open Drift Finset
 open scoped Classical BigOperators
 
 variable {C : Type} {K : C → Type} (O : ∀ c, K c → Type)

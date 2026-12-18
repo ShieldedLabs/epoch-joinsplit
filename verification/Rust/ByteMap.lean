@@ -9,7 +9,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native.ByteTable
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit.field.gf128 epoch_joinsplit.field.linear
-open Ironwood.Commitment Ironwood.Inner DriftLab
+open Ironwood.Commitment Ironwood.Inner Drift
 open scoped Classical
 set_option maxHeartbeats 900000
 set_option maxRecDepth 6000

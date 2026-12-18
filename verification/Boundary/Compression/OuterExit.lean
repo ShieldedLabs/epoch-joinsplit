@@ -5,7 +5,7 @@ links and terminal disclosure. The decoder needs none of the reserved
 positions or weight order. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Pipe
-open DriftLab Folding Security Speculation Ironwood.Inner Outer Binary
+open Drift Folding Security Speculation Ironwood.Inner Outer Binary
 open scoped Classical
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6900
@@ -13,7 +13,7 @@ set_option synthInstance.maxSize 7200
 
 theorem stage {s : Shape} {I : Type} [Fintype I]
     (v : Binary.View GF128 I s.m s.depth) (bad : Pins GF128 s → Prop)
-    (l : DriftLab.Log (Outer.Answer GF128 s Routes.Closed))
+    (l : Drift.Log (Outer.Answer GF128 s Routes.Closed))
     (claim : Binary.Sum GF128 s.m s.depth) (p : Pins GF128 s) (y : Fin s.anchors → GF128)
     (ms : Wire.Rounds GF128 s s.depth) (x : State GF128 s 0)
     (entry : l.lookup .entry = some p)
@@ -47,7 +47,7 @@ def Left (l : Online.Log) (msg : Online.LinkMessage Second.shape)
 
 theorem fromB (valid : y.ok) (lin : Wire.linear y) (size : y.count = Second.shape.fresh 0)
     (pos : Live g cv (visitB u a b y)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (second u a.root b.root x cv w y)) m =
+    (run : Drift.Table.play g.table (Raw.program (second u a.root b.root x cv w y)) m =
       (g.raw,some out)) :
     ∃ (c : Online.Stamp) (z : C) (msg : Online.LinkMessage Third.shape)
       (o : Online.Disclosure Second.schedule) (last : Terminal.Message GF128)
@@ -69,13 +69,13 @@ theorem fromB (valid : y.ok) (lin : Wire.linear y) (size : y.count = Second.shap
 
 theorem fromA (valid : x.ok) (lin : Wire.linear x) (size : x.count = First.shape.fresh 0)
     (pos : Live g cv (visitA u a x)) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (first u a.root cv w x)) m =
+    (run : Drift.Table.play g.table (Raw.program (first u a.root cv w x)) m =
       (g.raw,some out)) :
     ∃ (b : Online.Stamp) (y : B) (msg : Online.LinkMessage Second.shape)
       (o : Online.Disclosure First.schedule) (d : Digest) (v : WireIn) (l : RawLog),
       Left u a b x g.ideal msg o y ∧ y.ok ∧ Wire.linear y ∧ y.count = Second.shape.fresh 0 ∧
       Live g d (visitB u a b y) ∧ Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (second u a.root b.root x d v y)) l = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (second u a.root b.root x d v y)) l = (g.raw,some out) := by
   unfold first at run
   erw [Linkage.game_eq _ _ _ _ (Linkage.second a)] at run
   have small : Linkage.price First.schedule x.count < 2^64 := by rw [size]; decide

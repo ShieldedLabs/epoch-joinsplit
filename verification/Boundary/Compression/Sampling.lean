@@ -5,7 +5,7 @@ import Ironwood.Verifier.Prefix
 The read order matters because extraction receives the first-answer log. -/
 noncomputable section
 namespace Ironwood.Boundary.Sampling
-open DriftLab Ironwood.Security Ironwood.Verifier.Query Counters
+open Drift Ironwood.Security Ironwood.Verifier.Query Counters
 open scoped Classical
 
 variable {b : ℕ} (h : b ≤ 64) (k : ℕ) (block : Block)
@@ -63,9 +63,9 @@ def trace (l : Log Raw.O) (i : ℕ) : ℕ → Log Raw.O
 
 theorem ask {X : Type} (q : Key) (next : Answer → Game X)
     (l : Log Raw.O) (ok : Consistent f l) :
-    Table.play f (Raw.program (.ask q next)) l =
-      Table.play f (Raw.program (next (f q))) (record f l q) := by
-  rw [Raw.program,Table.play,record]
+    Drift.Table.play f (Raw.program (.ask q next)) l =
+      Drift.Table.play f (Raw.program (next (f q))) (record f l q) := by
+  rw [Raw.program,Drift.Table.play,record]
   cases e : l.lookup q with
   | some x => simp [ok q x e]
   | none => simp
@@ -74,14 +74,14 @@ private theorem play_loop (l : Log Raw.O) (ok : Consistent f l)
     (i : ℕ) (seen : Replies) (prefixEq : Agree i seen ((group f).1 block))
     (le : i ≤ blocks h k ((group f).1 block)) :
     let z := (group f).1 block
-    Table.play f (Raw.program (loop h k block i seen)) l =
+    Drift.Table.play f (Raw.program (loop h k block i seen)) l =
       (trace block f l i (blocks h k z - i),draw h k z) := by
   let z := (group f).1 block
   rw [loop]
   by_cases stop : blocks h k seen ≤ i
   · obtain ⟨used,eq⟩ := locality h k prefixEq stop
     rw [ite_eq_left stop]
-    simp [Raw.program,Table.play,eq,trace,show blocks h k ((group f).1 block) - i = 0 by omega]
+    simp [Raw.program,Drift.Table.play,eq,trace,show blocks h k ((group f).1 block) - i = 0 by omega]
   have lt : i < blocks h k z := by
     by_contra! early
     have eq := (locality h k (z := z) (w := seen) (fun j x => (prefixEq j x).symm) early).1
@@ -110,7 +110,7 @@ termination_by 9-i
 
 theorem play (l : Log Raw.O) (ok : Consistent f l) :
     let z := (group f).1 block
-    Table.play f (Raw.program (game h k block)) l =
+    Drift.Table.play f (Raw.program (game h k block)) l =
       (trace block f l 0 (blocks h k z),draw h k z) :=
   play_loop h k block f l ok 0 _ (fun _ e => False.elim (by omega)) (Nat.zero_le _)
 
@@ -120,15 +120,15 @@ def trial (a : Game Block) :=
   (Raw.program a).bind fun chosen => Raw.program (game h k chosen)
 
 private theorem continueWith (a : Game Block) (l : Log Raw.O) (ok : Consistent f l) :
-    let before := Table.play f (Raw.program a) l
+    let before := Drift.Table.play f (Raw.program a) l
     let z := (group f).1 before.2
-    Table.play f (trial h k a) l =
+    Drift.Table.play f (trial h k a) l =
       (trace before.2 f before.1 0 (blocks h k z),draw h k z) := by
   induction a generalizing l with
   | done x => exact play h k x f l ok
   | ask q next ih =>
     dsimp only
-    rw [ask f _ _ l ok,trial,Raw.program,Algo.bind,Table.play]
+    rw [ask f _ _ l ok,trial,Raw.program,Algo.bind,Drift.Table.play]
     cases e : l.lookup q with
     | some x =>
       have known := ok q x e
@@ -140,9 +140,9 @@ private theorem continueWith (a : Game Block) (l : Log Raw.O) (ok : Consistent f
       exact ih _ _ fresh
 
 theorem adaptive (a : Game Block) :
-    let before := Table.play f (Raw.program a) []
+    let before := Drift.Table.play f (Raw.program a) []
     let z := (group f).1 before.2
-    Table.play f (trial h k a) [] =
+    Drift.Table.play f (trial h k a) [] =
       (trace before.2 f before.1 0 (blocks h k z),draw h k z) :=
   continueWith h k f a [] (by simp [Consistent,Log.lookup])
 

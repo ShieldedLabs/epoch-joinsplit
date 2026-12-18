@@ -6,7 +6,7 @@ of inputs. Center the observation at refusal so that only releases
 need a change of variables. The outer commitment still uses the witness. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
+open Drift Ironwood Boundary Composition Fields Finset Privacy.RS Privacy.Bridge
 open Privacy.RS.Concrete (scatter)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
@@ -35,7 +35,7 @@ abbrev Follow := Digest → Option Reference.Proof → Algo Online.Oracle Bool
 
 
 variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] in
-def yes (l : DriftLab.Log O) (p : Algo O Bool) :=
+def yes (l : Drift.Log O) (p : Algo O Bool) :=
   p.expect l fun _ b => if b then 1 else 0
 
 def delta (observe : Follow) (d : Digest) (l : Online.Log) (proof : Reference.Proof) :=

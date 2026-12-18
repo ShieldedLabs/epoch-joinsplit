@@ -47,10 +47,10 @@ theorem query {r w} (aligned : Aligned origin r w) (f : Channel.Table)
       ∀ {X : Type} (go : Security.Digest → WireIn → (Fin k ↪ Fin (2^b)) → Game (Option X))
         l, Sampling.Consistent f l →
         let offer := w.nonce (2^32)
-        Table.play f (Raw.program (Flow.Query.game fmt (by omega : b ≤ 64)
+        Drift.Table.play f (Raw.program (Flow.Query.game fmt (by omega : b ≤ 64)
           (fun y => Flow.ordered k (go y ((offer.map Prod.snd).getD w)))
           k cv msg (offer.map Prod.fst))) (Channel.log f l prior) =
-        Table.play f (Raw.program (go d u pos)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (go d u pos)) (Channel.log f l after.oracle) := by
   subst b k
   let state := Channel.absorb f (Channel.empty cv) (fmt.bytes msg)
   let full := {state with calls := c.oracle}

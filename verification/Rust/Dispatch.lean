@@ -46,7 +46,7 @@ theorem finalFields {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
         intro j _ hj
         simp only [List.length_cons,List.length_nil] at hj
         interval_cases j <;> simp
-      change nonceAt xs 2002 = (UInt32.ofNat (Recovery.little (proof xs) 2002 2 (by rw [size]; omega))).toNat
+      change nonceAt xs 2002 = (UInt32.ofNat (Drift.Data.readLE (proof xs) 2002 2 (by rw [size]; omega))).toNat
       rw [number,two]
       simp [nonceAt,bytes,little,show 2002 < xs.length by omega,
         show 2003 < xs.length by omega]

@@ -5,7 +5,7 @@ entire observation using the field disclosure and the three trees.
 The observer can still query the same compression history. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary OuterProof Fields Finset Privacy.RS
+open Drift Ironwood Boundary OuterProof Fields Finset Privacy.RS
 open Composition Outer Commitment
 open Privacy.RS.Concrete (scatter)
 open FiatShamir.Blake3 (Digest)

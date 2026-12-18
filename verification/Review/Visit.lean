@@ -5,7 +5,7 @@ sender has already seen its own pins and rolls. Changing anything later
 preserves both its reply and its entire local query log. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Outer Binary Folding Privacy.RS Privacy.RS.Concrete
+open Drift Ironwood Outer Binary Folding Privacy.RS Privacy.RS.Concrete
 open scoped Classical
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6000

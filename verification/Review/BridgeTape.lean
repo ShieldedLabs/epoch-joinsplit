@@ -6,7 +6,7 @@ includes all unsuccessful work trials before the winning nonce. -/
 noncomputable section
 namespace Review.Batching
 open Fields Finset
-open DriftLab Ironwood Boundary Inner InnerCheck Composition Check
+open Drift Ironwood Boundary Inner InnerCheck Composition Check
 open Privacy.RS
 open Privacy.RS.Concrete (scatter)
 open scoped Privacy.Bridge Classical BigOperators

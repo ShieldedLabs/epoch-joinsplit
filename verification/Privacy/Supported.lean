@@ -5,7 +5,7 @@ import Boundary.Witness
 allocation supply a supported assignment for honest replay. -/
 noncomputable section
 namespace Ironwood.Boundary.Placement.Checked
-open Ironwood.Composition Ironwood.Privacy Ironwood.Inner DriftLab
+open Ironwood.Composition Ironwood.Privacy Ironwood.Inner Drift
 
 variable (p : Checked)
 
@@ -27,6 +27,6 @@ theorem supported {n : ℕ} (w : Ironwood.R1CS.Witness n) :
   have zero : unpackWords (trim p.data w) (finProdFinEquiv (i,j)) = false := by
     change (trim p.data w).bit k _ = false
     simp [Ironwood.R1CS.Witness.bit,trim,off]
-  simp [zero,DriftLab.R1CS.bit]
+  simp [zero,Drift.R1CS.bit]
 
 end Ironwood.Boundary.Placement.Checked

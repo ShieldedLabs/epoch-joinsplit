@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Oracle
-public import Ironwood.Accounting
-public import library.Coding.Inherited
+public import Drift.Oracle.Proofs.Allowance
+public import Drift.Coding.Proofs.Inherited
 import Mathlib.Tactic.Linarith
 
 /-! Entry in two moves. A pin is a public vector of points and answers.
@@ -9,7 +9,7 @@ Its candidate set makes sense before there is any incoming linear claim. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical
 
 structure Pin (F : Type) (s : Shape) where

@@ -6,7 +6,7 @@ The flag separates these calls from their own prefixes and the counters
 distinguish positions. No independence of different leaf contents is needed. -/
 noncomputable section
 namespace Review.Raw
-open DriftLab FiatShamir.Blake3 Ironwood Commitment Finset
+open Drift FiatShamir.Blake3 Ironwood Commitment Finset
 open scoped Classical BigOperators
 set_option maxRecDepth 5000
 

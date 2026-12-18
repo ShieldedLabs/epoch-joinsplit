@@ -7,7 +7,7 @@ import Privacy.RSView
 then prune the cached tree after the verifier chooses its sample. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Binary FiatShamir.Blake3 Ironwood Outer Inner Commitment Projection
+open Drift Binary FiatShamir.Blake3 Ironwood Outer Inner Commitment Projection
 open scoped Classical
 set_option maxRecDepth 4096
 set_option synthInstance.maxSize 4096

@@ -5,7 +5,7 @@ determines the new table. Only the sampled symbols of that column and
 the omitted-lane openings appear on the wire. -/
 noncomputable section
 namespace Review.Sender
-open DriftLab Binary Folding Ironwood Boundary Check Online Outer Inner
+open Drift Binary Folding Ironwood Boundary Check Online Outer Inner
 open Review.OuterProof
 open scoped Classical
 set_option maxRecDepth 6000
@@ -78,7 +78,7 @@ def weights (ids : List Link.Trial) (z : Link.Opened GF128 s.Position s.shape b 
 variable (ids : List Link.Trial) (nonces : List (Nonce b))
 
 def next : Check (transition s b) (Next s b) := do
-  require (Commitment.Projection.coefficient r.exit.path ≠ 0)
+  require (Drift.Projection.coefficient r.exit.path ≠ 0)
   let t := layout r.column
   let points ← ask (O := transition s b) .entry
   let y := fun j => eval (points j) t
@@ -94,7 +94,7 @@ def next : Check (transition s b) (Next s b) := do
 between the two work searches. Each hash is already in the committed tree. -/
 theorem nextCorrect
     (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracle A)
-    (h : Online.Log) (l : DriftLab.Log (transition s b))
+    (h : Online.Log) (l : Drift.Log (transition s b))
     (read : ∀ {A} (p : Check (transition s b) A) y, Pass h (port p) y ↔ Pass l p y)
     (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4)

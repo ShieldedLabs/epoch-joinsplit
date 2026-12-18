@@ -7,7 +7,7 @@ original slice. Relate their unread bytes, including the end check. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Wire
 variable {origin : ByteArray}
-open Aeneas Aeneas.Std Result ControlFlow WP DriftLab
+open Aeneas Aeneas.Std Result ControlFlow WP Drift
 open epoch_joinsplit epoch_joinsplit.codec epoch_joinsplit.transcript
 open Ironwood.Boundary Simulator.Flow EntryCodec
 set_option maxHeartbeats 1000000
@@ -77,7 +77,7 @@ theorem nonce {r w} (h : Aligned origin r w) {v : U64} {next : WireReader}
   have len := congrArg List.length rest
   simp only [List.length_drop] at len
   have enough : w.offset+4 ≤ w.bytes.size := by rw [same,size]; omega
-  have eq : Recovery.little w.bytes w.offset 4 enough = v.val := by
+  have eq : Drift.Data.readLE w.bytes w.offset 4 enough = v.val := by
     simp only [same,number,rest,val]
   refine ⟨⟨w.bytes,w.offset+4⟩,?_,?_,enough,orig,xs,same,?_⟩
   · simp only [WireIn.nonce,dite_eq_left enough,eq,dite_eq_left lt]; rfl
@@ -96,7 +96,7 @@ theorem positions {r w} (h : Aligned origin r w) (f : Channel.Table)
       Positions.wire small p = v.val ∧
       Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Channel.positionGame (by omega : stage.log_n.val ≤ 64)
+        Drift.Table.play f (Raw.program (Channel.positionGame (by omega : stage.log_n.val ≤ 64)
           stage.queries.val (BitVec.ofNat 64 i.val) s)) (Channel.log f l s.calls) =
           (Channel.log f l after.oracle,some (d,p)) := by
   unfold outer.exchange.read_and_verify_positions at run

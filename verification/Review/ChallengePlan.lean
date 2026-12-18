@@ -6,7 +6,7 @@ All position and link draws can be held fixed. The three closing tapes
 then fix the public sender, leaving a uniform privacy tape. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Outer Binary Folding Privacy.RS Privacy.RS.Concrete
+open Drift Ironwood Outer Binary Folding Privacy.RS Privacy.RS.Concrete
 open Privacy.RS.Query Finset
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

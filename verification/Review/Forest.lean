@@ -5,7 +5,7 @@ import Review.Commit
 Use exactly the unopened positions of the public disclosure plan. -/
 noncomputable section
 namespace Review.Forest
-open DriftLab Binary Ironwood Commitment Inner Privacy.RS Privacy.RS.Concrete
+open Drift Binary Ironwood Commitment Inner Privacy.RS Privacy.RS.Concrete
 open FiatShamir.Blake3 (Digest Block Answer)
 open Review.OuterProof
 open scoped Classical BigOperators

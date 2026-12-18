@@ -5,7 +5,7 @@ The exit supplies (1-r) U + r V. Their determinant is (1+s)r - s,
 which is exactly the public projection check. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Fold
-open Concrete Offline Ironwood.Coding Ironwood.Commitment.Address DriftLab.Binary
+open Concrete Offline Drift.Coding Drift.Address Drift.Binary
 open scoped Classical
 set_option maxRecDepth 4096
 set_option synthInstance.maxSize 4096

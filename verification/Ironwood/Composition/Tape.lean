@@ -7,7 +7,7 @@ The public coefficients can therefore be calculated on ciphertext. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Ironwood.Inner Ironwood.Composition R1CS
+open Drift Ironwood.Inner Ironwood.Composition R1CS
 open scoped Classical
 
 structure InnerTape where
@@ -67,7 +67,7 @@ theorem invariant (n : ℕ) (x y : State n) (m k : SC.Coins GF128 n) (h : Same x
       ((y.y 0,(t.step n (y.y 0)).val),t.sc n r k)
     exact Prod.ext (congrArg (fun z => (z 0,(t.step n (z 0)).val)) h.point) next.1
 
-abbrev switchOracle := DriftLab.Inner.oracle (H := Unit) (N := N) (b := 21)
+abbrev switchOracle := Drift.Inner.oracle (H := Unit) (N := N) (b := 21)
   gf128Grid.nodes (extra (H := Unit) GF128 10 4 closed)
 
 def rho : (k : ℕ) → Messages GF128 k

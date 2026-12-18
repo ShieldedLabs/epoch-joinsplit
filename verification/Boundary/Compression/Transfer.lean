@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linarith
 security experiment. The hypotheses must be discharged before release. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab
+open Drift
 open scoped Classical
 
 structure View where

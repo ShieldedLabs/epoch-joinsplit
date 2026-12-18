@@ -5,7 +5,7 @@ that hits one of the previously named digests. In the remaining case
 the leftmost leaf is predictable from the prior cache. -/
 noncomputable section
 namespace Review.Root
-open DriftLab Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS
+open Drift Binary Ironwood Boundary OuterProof Commitment Finset Privacy.RS
 open Privacy.RS.Concrete (scatter S₁)
 open FiatShamir.Blake3 (Digest Block Answer)
 open scoped Privacy.Bridge Classical BigOperators

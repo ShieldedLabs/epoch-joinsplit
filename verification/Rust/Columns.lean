@@ -6,7 +6,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native.Columns
 open Aeneas Aeneas.Std Result WP Finset
 open epoch_joinsplit.field.gf128 epoch_joinsplit.frobenius.evaluate
-open Ironwood.Inner Ironwood.Commitment DriftLab
+open Ironwood.Inner Ironwood.Commitment Drift
 open Convolution (get Coeff)
 open scoped Classical
 set_option maxHeartbeats 1100000

@@ -37,7 +37,7 @@ def Chaining (w : CV) (z : Stream) :=
 def cvLimb (cv : CV) (j : Fin 4) : Limb :=
   Fin.ofNat _ (pair (cv.val[2*j.val]'(by scalar_tac)) (cv.val[2*j.val+1]'(by scalar_tac)))
 
-def digest (cv : CV) : DriftLab.FiatShamir.Blake3.Digest :=
+def digest (cv : CV) : Drift.FiatShamir.Blake3.Digest :=
   (halves.symm (cvLimb cv 0,cvLimb cv 1), halves.symm (cvLimb cv 2,cvLimb cv 3))
 
 theorem cv_eq {cv : CV} {s : Stream} (h : Chaining cv s) : digest cv = s.1 := by

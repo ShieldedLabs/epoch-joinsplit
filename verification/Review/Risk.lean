@@ -4,7 +4,7 @@ import Review.Search
 A refusal costs one. On success the caller supplies the remaining risk. -/
 noncomputable section
 namespace Review
-open DriftLab Ironwood.Boundary Finset
+open Drift Ironwood.Boundary Finset
 open scoped Classical BigOperators
 
 variable {Q A B : Type} {O : Q → Type} [∀ q, Fintype (O q)]

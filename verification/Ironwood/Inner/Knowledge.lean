@@ -9,7 +9,7 @@ sound consumer. No commitment, bridge, encoding or folding parameters occur. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Binary R1CS
+open Drift Binary R1CS
 open scoped Classical
 
 variable {H D : Type} {N s t : ℕ}
@@ -33,7 +33,7 @@ theorem public_reduction (other : H → Bits (N*128)) (P : Prefix F)
     (nodes : LaneSkip.Nodes F) (B : Frobenius.Basis F) :
     (protocol P I fixed nodes later B).reduce = (protocol P I other nodes later B).reduce := by
   let r := reply H F N s t later
-  let o := DriftLab.Inner.oracle (H := H) (N := N) (b := 7+s+t) nodes (extra (H := H) F s t later)
+  let o := Drift.Inner.oracle (H := H) (N := N) (b := 7+s+t) nodes (extra (H := H) F s t later)
   have sc (j : ℕ) :
       (Sumcheck.rounds (source I fixed nodes) (Replies (H := H) (b := 7+s+t) nodes r) j).reduce =
       (Sumcheck.rounds (source I other nodes) (Replies (H := H) (b := 7+s+t) nodes r) j).reduce := by

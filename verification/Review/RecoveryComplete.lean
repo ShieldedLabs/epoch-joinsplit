@@ -4,7 +4,7 @@ import Review.InnerHonest
 Any fixed honest randomness for the pads, helpers and mask works. -/
 noncomputable section
 namespace Review
-open DriftLab Ironwood Boundary Privacy.RS Privacy.RS.Concrete
+open Drift Ironwood Boundary Privacy.RS Privacy.RS.Concrete
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500

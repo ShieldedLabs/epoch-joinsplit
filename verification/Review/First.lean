@@ -6,7 +6,7 @@ depend on the stamp and entry evaluations. Recovery additionally runs the
 inner and bridge oracles between the entry query and these folds. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Online Outer Inner Check
+open Drift Ironwood Boundary Online Outer Inner Check
 open Outer.Family (slice)
 open Outer.Routes (Closed)
 open scoped Classical
@@ -71,7 +71,7 @@ theorem firstBound (distinct : ids.Nodup) (x : Security.Public) (h : Online.Log)
   have miss (i : Online.Input (.first a)) : l.lookup ⟨.first a,i⟩ = none := by
     cases e : l.lookup ⟨.first a,i⟩ with
     | none => rfl
-    | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) rfl).elim
+    | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) rfl).elim
   simp only [first,localFirst,scope,Algo.expect,independent,branch,reduceCtorEq,ite_false,miss]
   apply Finset.expect_congr rfl
   intro points _
@@ -81,9 +81,9 @@ theorem firstBound (distinct : ids.Nodup) (x : Security.Public) (h : Online.Log)
     rintro _ _ eq _ rfl
     cases eq
   · intro i ne
-    rw [DriftLab.Log.lookup_append,miss]
+    rw [Drift.Log.lookup_append,miss]
     have neq : (⟨.first a,.entry⟩ : Request) ≠ ⟨.first a,i⟩ := by simpa using Ne.symm ne
-    simp [DriftLab.Log.lookup,neq]
+    simp [Drift.Log.lookup,neq]
 
 /-- All four folds with the full 19-bit nonce range, including refusal.
 The observation may depend on failed nonce queries and all private outputs. -/

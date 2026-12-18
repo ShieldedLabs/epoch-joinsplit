@@ -5,7 +5,7 @@ can query the populated oracle after release or refusal. The simulator
 scores only releases, so we charge all real refusals. -/
 noncomputable section
 namespace Review.Prefix
-open DriftLab Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
+open Drift Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
 open Privacy.RS.Concrete (scatter)
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators

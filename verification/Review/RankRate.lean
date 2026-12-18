@@ -5,7 +5,7 @@ import Review.RootFresh
 pass rate even after queries made with the session identifier in hand. -/
 noncomputable section
 namespace Review.Prefix.Rank
-open DriftLab Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
+open Drift Ironwood Boundary OuterProof Fields Finset Privacy.RS Composition
 open Privacy.RS.Concrete (scatter)
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators
@@ -67,7 +67,7 @@ private theorem fixed (cap : h.length ≤ 2^63) :
       intro k used _
       cases e : l.lookup k with
       | none => rfl
-      | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) used).elim
+      | some y => exact (fresh _ (Drift.Log.mem_of_lookup e) used).elim
     exact abs_nonpos_iff.mpr (sub_eq_zero.mpr same)
   · obtain ⟨a,b⟩ := boundedDraws (go tree) l pay (by intro _ _; unfold pay; split <;> simp)
     exact abs_sub_le_iff.mpr ⟨(sub_le_self _ b.1).trans a.2,(sub_le_self _ a.1).trans b.2⟩

@@ -4,14 +4,14 @@ import Review.TestLoss
 overlapping coordinates of the same random tape. -/
 noncomputable section
 namespace Review.Fields.Tests
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 4000
 set_option maxHeartbeats 650000
-open Query DriftLab.Coding
+open Query Drift.Coding
 attribute [local irreducible] Finset.expect
 
 variable {A B I : Type} [Fintype A] [Fintype B] [Fintype I] {n m : ℕ}
@@ -74,8 +74,8 @@ theorem atIndex [dec : DecidableEq I] {D : I → Type} [∀ i, Fintype (D i)] [�
 
 theorem avoid (a : F) : Bound (fun r => r ≠ a) 1 := by
   unfold Bound
-  have h := Drift.Core.Draw.prob_uniform_eq a
-  rw [Drift.Core.Draw.prob,uniformMean,Inner.card_gf128,Nat.cast_pow,Nat.cast_ofNat] at h
+  have h := Drift.Probability.Draw.prob_uniform_eq a
+  rw [Drift.Probability.Draw.prob,uniformMean,Inner.card_gf128,Nat.cast_pow,Nat.cast_ofNat] at h
   rw [Nat.cast_one,one_div,← h]
   apply expect_le_expect
   intro x _

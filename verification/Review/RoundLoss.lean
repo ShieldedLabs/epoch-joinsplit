@@ -5,14 +5,14 @@ Each inherited reading excludes at most one value of its closing
 scalar. Positions are fixed before we average over those scalars. -/
 noncomputable section
 namespace Review.Fields.Tests
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000
 set_option maxRecDepth 4000
 set_option maxHeartbeats 240000
-open Query DriftLab.Coding
+open Query Drift.Coding
 attribute [local irreducible] Finset.expect
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance

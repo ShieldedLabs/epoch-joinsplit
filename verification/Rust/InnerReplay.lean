@@ -7,7 +7,7 @@ import Boundary.Compression.Front
 raw game to the bridge with exactly the challenges returned by Rust. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.InnerReplay
-open Aeneas Aeneas.Std Result WP DriftLab
+open Aeneas Aeneas.Std Result WP Drift
 open epoch_joinsplit epoch_joinsplit.transcript epoch_joinsplit.field.gf128
 open epoch_joinsplit.inner epoch_joinsplit.inner.replay epoch_joinsplit.inner.skip
 open Ironwood.Inner Ironwood.Boundary FieldStream Simulator Simulator.Flow
@@ -42,7 +42,7 @@ theorem inner_pow : PowMatches composition.recovery.INNER := by
   exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 attribute [local irreducible] Tagged.game Tagged.sc Tagged.fb Tagged.body
-  Front.chain Front.begin Channel.log Raw.program Table.play Crossing.game
+  Front.chain Front.begin Channel.log Raw.program Drift.Table.play Crossing.game
 
 theorem transcript_eq (f : Channel.Table) {a : Recovery.Frame} {proof : InnerProof}
     {responses : composition.bridge.Responses} (hmatch : Matches a proof responses)
@@ -52,7 +52,7 @@ theorem transcript_eq (f : Channel.Table) {a : Recovery.Frame} {proof : InnerPro
     (run : verify_inner_transcript (methods f) 21#usize proof pow c = ok (.Ok chals,after)) :
     ∃ t out, Represents chals t out ∧ Clean out after ∧
       ∀ (I : Composition.Circuit) (next : Front.End) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Front.chain (Front.begin a I next)
+        Drift.Table.play f (Raw.program (Front.chain (Front.begin a I next)
           (Entry.innerGame (Entry.nonce a) p s))) (Channel.log f l s.calls) =
           play f l after (Crossing.game (Front.input a I out t) (next p t)) := by
   obtain ⟨initBits,skipBits,scBits,mixBits,fbBits⟩ := hpow

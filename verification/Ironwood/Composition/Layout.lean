@@ -8,7 +8,7 @@ words are restored from the instance. Unused private words read as zero. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Binary R1CS Ironwood.Inner
+open Drift Binary R1CS Ironwood.Inner
 open scoped Classical
 
 abbrev Slot := Bits 4 × Bits 16

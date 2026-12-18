@@ -7,7 +7,7 @@ Repeated positions always fail, so requiring distinct positions can
 only improve the probability of success. -/
 noncomputable section
 namespace Review.Fields.Tests
-open DriftLab Ironwood Outer Finset
+open Drift Ironwood Outer Finset
 open Privacy.RS Privacy.RS.Concrete
 open scoped Classical BigOperators
 set_option synthInstance.maxSize 5000

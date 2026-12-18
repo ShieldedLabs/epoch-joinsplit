@@ -7,7 +7,7 @@ It receives the first commitment and entry pin in its oracle context.
 The bridge, all three outer stages and the verifier run on the same log. -/
 noncomputable section
 namespace Review.Attempt
-open DriftLab Ironwood Boundary Check Composition OuterProof Outer Online
+open Drift Ironwood Boundary Check Composition OuterProof Outer Online
 open FiatShamir.Blake3 (Digest)
 open Outer.Family (slice)
 open scoped Classical BigOperators

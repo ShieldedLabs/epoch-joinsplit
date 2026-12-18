@@ -6,7 +6,7 @@ coefficient moves forward with the column since the split preserves dot
 products. -/
 noncomputable section
 namespace Review.Fields
-open DriftLab Ironwood Outer Inner Binary Folding
+open Drift Ironwood Outer Inner Binary Folding
 open Privacy.RS Privacy.RS.Concrete Privacy.RS.Query
 open scoped Classical
 set_option synthInstance.maxSize 5000

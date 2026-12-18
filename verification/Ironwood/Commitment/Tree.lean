@@ -11,7 +11,7 @@ The extractor takes no proof or sample as input.
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 
 inductive Proof (α : Type) : ℕ → Type
   | hidden {n} (digest : Digest) : Proof α n

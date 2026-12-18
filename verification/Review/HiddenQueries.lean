@@ -5,7 +5,7 @@ no effect on the second algorithm's result distribution. Both use
 the same lazy oracle, which need not have a finite key space. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Finset
+open Drift Finset
 open scoped BigOperators
 
 variable {K A B C : Type} {O : K → Type} [DecidableEq K]

@@ -5,7 +5,7 @@ import Review.StageRisk
 their usual lookup rule. No probability is charged for a commitment. -/
 noncomputable section
 namespace Review.OuterProof
-open DriftLab Ironwood Boundary Check Online Outer Inner Sender Finset
+open Drift Ironwood Boundary Check Online Outer Inner Sender Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators
 set_option maxRecDepth 6500

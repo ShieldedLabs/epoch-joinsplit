@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Fold
 public import Ironwood.Outer.Adaptive
-public import Ironwood.Accounting
+public import Drift.Oracle.Proofs.Allowance
 
 /-! The probe pays for the whole family of attempts. The endpoint reply
 and the nonce each select one of the continuations already covered.
@@ -9,7 +9,7 @@ See `step_sound` for the composition in protocol order. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical
 
 variable {F I D : Type} [Field F] {s : Shape} (O : D → Type)

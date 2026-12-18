@@ -1,14 +1,14 @@
 import Security.Verifier
-import library.FiatShamir.Blake3
-import library.Lemmas
+import Drift.FiatShamir.Compression
+import Drift.Core.Proofs.Lemmas
 import Mathlib.Algebra.Order.BigOperators.Expect
 
-/-! The raw game in the specification has exactly DriftLab's random
+/-! The raw game in the specification has exactly Drift's random
 compression semantics. This change of presentation does not assign independent
 answers to structured trials. That requires a Fiat–Shamir argument. -/
 noncomputable section
 namespace Ironwood.Boundary.Raw
-open DriftLab Ironwood.Security
+open Drift Ironwood.Security
 open scoped Classical
 
 abbrev O := FiatShamir.Blake3.Answer

@@ -8,7 +8,7 @@ multiple contributions to one address add without a disjointness premise. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open DriftLab Binary Ironwood.Inner Finset
+open Drift Binary Ironwood.Inner Finset
 open scoped Classical
 
 structure Form (f : Word → GF128) where

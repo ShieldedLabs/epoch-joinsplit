@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
-open DriftLab Folding
+open Drift Folding
 open Draw (bind_eq_ok post)
 set_option maxHeartbeats 1400000
 set_option maxRecDepth 7300
@@ -77,8 +77,8 @@ def Finished (origin : ByteArray) (offset : F128) (f : Channel.Table) (d : Defer
     Wire.Aligned origin reader u ∧ Framing.Stored (Channel.empty b) after.channel ∧
     ∀ {D X : Type} {O : D → Type} (lane : Lane shape O) (go : Lane.Then shape 0 X)
         l, Sampling.Consistent f l →
-      Table.play f (Raw.program (lane.game go n cv w x)) (Channel.log f l c.oracle) =
-      Table.play f (Raw.program (go b u y)) (Channel.log f l after.oracle)
+      Drift.Table.play f (Raw.program (lane.game go n cv w x)) (Channel.log f l c.oracle) =
+      Drift.Table.play f (Raw.program (go b u y)) (Channel.log f l after.oracle)
 
 include p lim in
 private theorem sequence (size : dim.val = s.shape.m + s.shape.depth)

@@ -6,7 +6,7 @@ refer to that system. The simulator has no access to the witness, observer
 state or continuation when it draws a proof and an oracle table. -/
 noncomputable section
 namespace Review
-open DriftLab Ironwood Boundary Finset Prefix
+open Drift Ironwood Boundary Finset Prefix
 open FiatShamir.Blake3 (Digest)
 open scoped Privacy.Bridge Classical BigOperators
 set_option synthInstance.maxSize 5000
@@ -39,17 +39,17 @@ def System.failure (p : Placement.Checked) (x : Security.Public) (w : Flat) :=
     out.elim 1 fun proof => (sys.verify p.layout x proof).expect l fun _ z => if z.isSome then 0 else 1
 
 def System.real (p : Placement.Checked) (x : Security.Public) (w : Flat)
-    (h : DriftLab.Log O) (after : Digest → Option P → Algo O Bool) :=
+    (h : Drift.Log O) (after : Digest → Option P → Algo O Bool) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect h fun l out => yes l (after d out)
 
 /-- The loader fixes the answer family O, the proof type P and the projection
 of the shared log onto its compression entries. No party chooses these. -/
-structure System.Secure (sys : System O P) (raw : DriftLab.Log O → Commitment.History) : Prop where
+structure System.Secure (sys : System O P) (raw : Drift.Log O → Commitment.History) : Prop where
   knowledge : ∀ layout, Knowledge raw (sys.verify layout)
   sound : ∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t
   complete : ∀ x t, Security.Opens x t → ∃ w, sys.key.Satisfies x (kept sys.placement w)
   acceptance : ∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000
-  zeroKnowledge : ∃ sim : Placement.Checked → Security.Public → (h : DriftLab.Log O) → Digest → Rank.Sampler P h,
+  zeroKnowledge : ∃ sim : Placement.Checked → Security.Public → (h : Drift.Log O) → Digest → Rank.Sampler P h,
     ∀ {A : Type} (start : Algo O A) (place : A → Placement.Checked)
       (input : A → Security.Public) (wit : A → Flat) (observe : A → Digest → Option P → Algo O Bool),
       (∀ a, sys.key.Satisfies (input a) (kept (place a) (wit a))) →

@@ -7,7 +7,7 @@ import Mathlib.Algebra.BigOperators.Fin
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab R1CS Binary Finset
+open Drift R1CS Binary Finset
 open scoped Classical
 
 def gf128FriendlyPrefix : Prefix GF128 := ⟨monbijouFriendlyPt,monbijouFriendlyPt_linIndep⟩

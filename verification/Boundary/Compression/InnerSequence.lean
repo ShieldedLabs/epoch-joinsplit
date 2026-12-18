@@ -4,7 +4,7 @@ import Boundary.Compression.InnerRounds
 Each stage uses the verifier's state obtained from the preceding stages. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
+open Drift Ironwood.Inner Ironwood.Composition Ironwood.Privacy FieldStream
 open scoped Classical
 set_option maxHeartbeats 1800000
 set_option maxRecDepth 6500

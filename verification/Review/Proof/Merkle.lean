@@ -5,7 +5,7 @@ so a failed comparison masks the output even if the remaining reads run.
 Charging each lane its own path avoids assuming a cache or shared work. -/
 noncomputable section
 namespace Review.Tree
-open Ironwood Commitment DriftLab FiatShamir.Blake3 Binary
+open Ironwood Commitment Drift FiatShamir.Blake3 Binary
 open scoped Classical
 set_option maxHeartbeats 600000
 variable {U A : Type} {l : U → History} {g : Bank U} {d : U → Digest}
@@ -130,7 +130,7 @@ theorem read (id : BitVec 16) (b n : ℕ) (width : 2^b = n*4)
   apply path _ _ _ _ _ _ hd
   rcases pick with rfl|⟨j,rfl⟩
   · exact .one
-  · let k := finProdFinEquiv.symm ((finCongr width) (Coding.index b j))
+  · let k := finProdFinEquiv.symm ((finCongr width) (Drift.Coding.index b j))
     exact .read k.1 k.2
 
 end Review.Tree

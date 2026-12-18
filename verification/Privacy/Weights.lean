@@ -95,10 +95,10 @@ theorem normalized (base : Input n → Plan) (j : Fin 2) (l : Fin (recovery i).f
 The omitted higher coefficients are zero. -/
 def probe (v : Fin (recovery i).prefixSize → F) (j : Fin (recovery i).probes) :=
   reading (fun u =>
-    if h : (Ironwood.Coding.index (recovery i).bits u).val < (recovery i).prefixSize
+    if h : (Drift.Coding.index (recovery i).bits u).val < (recovery i).prefixSize
     then v ⟨_,h⟩ else 0) (b.point z j)
 
-open Ironwood.Coding in
+open Drift.Coding in
 theorem probe_direction (plan : Draws n → Plan)
     (j : Fin (recovery i).probes) (l : Fin (recovery i).free) :
     b.probe z (direction i b.corrections l) j =

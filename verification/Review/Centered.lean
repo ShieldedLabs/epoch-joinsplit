@@ -6,7 +6,7 @@ vanishes on ineligible positions. On eligible positions apply privacy
 twice, once for the release and once for the observer after refusal. -/
 noncomputable section
 namespace Review.Fields.Guard
-open DriftLab Ironwood Boundary Outer Binary Folding OuterProof
+open Drift Ironwood Boundary Outer Binary Folding OuterProof
 open Privacy.RS Privacy.RS.Concrete Finset
 open FiatShamir.Blake3 (Digest)
 open scoped Classical BigOperators

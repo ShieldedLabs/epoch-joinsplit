@@ -7,7 +7,7 @@ nor the prover's messages. It must recover a table satisfying the equation
 and agreeing with the first commitment as frozen at first exposure. -/
 noncomputable section
 namespace Review.OuterProof
-open Ironwood Boundary Outer Outer.Family Online DriftLab Check
+open Ironwood Boundary Outer Outer.Family Online Drift Check
 open scoped Classical
 set_option maxRecDepth 6500
 set_option maxHeartbeats 1200000
@@ -37,7 +37,7 @@ structure Observation where
 
 private theorem outer_le (h : Online.Log) : Online.bound h ≤ Composition.ceiling h.length := by
   have nonneg {Q : Type} {O : Q → Type} (r : Q → ℝ) (pos : ∀ i, 0 ≤ r i)
-      (l : DriftLab.Log O) : 0 ≤ DriftLab.Log.weightedCount r l := by
+      (l : Drift.Log O) : 0 ≤ Drift.Log.weightedCount r l := by
     induction l with
     | nil => exact le_refl 0
     | cons e l ih => exact add_nonneg (pos e.input) ih

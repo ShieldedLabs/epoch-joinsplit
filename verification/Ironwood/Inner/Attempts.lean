@@ -1,6 +1,6 @@
 module
 public import Ironwood.Inner.Certificate
-public import Ironwood.Accounting
+public import Drift.Oracle.Proofs.Allowance
 import Mathlib.Algebra.Order.BigOperators.Expect
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
@@ -13,7 +13,7 @@ an admissible draw or one of the excluded points. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner.Attempts
-open DriftLab Coding Finset
+open Drift Coding Finset
 open scoped Classical BigOperators
 
 abbrev Label := List UInt64 × UInt64
