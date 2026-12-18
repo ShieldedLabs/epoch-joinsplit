@@ -45,7 +45,7 @@ def selectAt (f : Policy) (h : Online.Log) (a : Stamp) (p : EntryPin) :=
 end Adaptive
 open Adaptive
 
-variable (f : Policy) (s : Setup) (I : Circuit) (L : Layout) (l : Online.Log)
+variable (f : Policy) (s : Setup) (codes : Codes) (I : Circuit) (L : Layout) (l : Online.Log)
 
 /-- The default prices speculative branches with no candidate.
 A successful extraction proves that the option was populated. -/
@@ -60,11 +60,11 @@ def charge : (i : Context) → DriftLab.Log (Reply i) → ℝ
 def localAt : (i : Context) → Allowance (charge i)
   | .inner a p =>
     let (I,L) := selectAt f l a p
-    let w := L.opening I (candidate s l a p)
+    let w := L.opening I (candidate (codes a) l a p)
     innerAccount I w.words w.pads
   | .bridge a p =>
     let (I,L) := selectAt f l a p
-    (bridgeLoss (L.opening I (candidate s l a p))).account
+    (bridgeLoss (L.opening I (candidate (codes a) l a p))).account
   | .raw => unused
   | .first .. => unused
   | .second .. => unused
@@ -73,26 +73,26 @@ def localAt : (i : Context) → Allowance (charge i)
 
 theorem stable {i j : Context} {k : Input i} (x : Reply i k)
     (active : i = j ∨ slice l j ≠ []) (a : Stamp) (p : EntryPin) (mem : a.root ∈ j.roots) :
-    candidate s (l ++ [⟨⟨i,k⟩,x⟩]) a p = candidate s l a p := by
+    candidate (codes a) (l ++ [⟨⟨i,k⟩,x⟩]) a p = candidate (codes a) l a p := by
   unfold candidate one Online.root
   rw [frozen l x active mem]
 
 def book : Book charge where
-  localAt := localAt f s
+  localAt := localAt f codes
   stable := by
     intro h i k x j active
     cases j with
     | inner a p | bridge a p =>
       simp only [localAt, selectAt, prior_fixed h x active a p (by simp),
-        stable s h x active a p (by simp [Context.roots])]
+        stable codes h x active a p (by simp [Context.roots])]
       rfl
     | _ => rfl
 
-variable {s}
+variable {s codes}
 
-def Adaptive.account (ok : Valid s) := (Online.account ok).add (book f s).combined
+def Adaptive.account (ok : ∀ a, Valid (codes a)) := (Online.account ok).add (book f codes).combined
 
-abbrev account (ok : Valid s) := Adaptive.account (fun _ _ _ => (I,L)) ok
+abbrev account (ok : Valid s) := Adaptive.account (codes := fun _ => s) (fun _ _ _ => (I,L)) (fun _ => ok)
 
 def bound := Online.bound l + Book.total charge l
 

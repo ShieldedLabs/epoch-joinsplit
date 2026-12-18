@@ -58,16 +58,22 @@ def unused {Q : Type} {O : Q → Type} [DecidableEq Q]
     [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] : Allowance (fun _ : DriftLab.Log O => 0) :=
   ⟨fun _ => 0,rfl,fun _ => le_rfl,by simp [HasDrift]⟩
 
-def localAt (ok : Valid s) (l : Log) : (i : Context) → Allowance (charge i)
+/-- The first stamp fixes both codes before any stage query. Every
+later context contains that same stamp, including speculative queries. -/
+abbrev Codes := Stamp → Setup
+
+variable {codes : Codes}
+
+def localAt (ok : ∀ a, Valid (codes a)) (l : Log) : (i : Context) → Allowance (charge i)
   | .raw => guard
   | .inner .. => unused
   | .bridge .. => unused
-  | .first a => firstProof ok (one l a)
-  | .second a b => secondProof ok (one l a) (two l b)
-  | .third _ b c => thirdProof s (two l b) (three l c)
+  | .first a => firstProof (ok a) (one l a)
+  | .second a b => secondProof (ok a) (one l a) (two l b)
+  | .third a b c => thirdProof (codes a) (two l b) (three l c)
   | .terminal _ _ c => terminalProof (three l c)
 
-def book (ok : Valid s) : Book charge where
+def book (ok : ∀ a, Valid (codes a)) : Book charge where
   localAt := localAt ok
   stable := by
     intro l i k x j active
