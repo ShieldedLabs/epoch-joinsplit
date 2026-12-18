@@ -44,9 +44,23 @@ theorem bounded {q : ℕ} (cap : ∀ y, Reference.maxCalls (observe y) ≤ q)
   refine ⟨Post.coins (observe y),fun u => Post.run (observe y) u h,fun u => (Post.budget _ u h).trans (cap _),?_⟩
   exact fun r => Post.law (observe y) (resumeLog_split h r) (fun yes => if yes then 1 else 0)
 
+/-- Recovery enforces each local release test in the sender's order.
+The standalone comparison supplies its field test at the top level. -/
+def gate (active : Bool) (ok : Prop) (v : ℝ) :=
+  if active then if ok then v else 0 else v
+
+theorem gateMixed {q : ℕ} (active : Bool) (ok : Prop) {f : History → ℝ}
+    (hf : Mixed q f) : Mixed q (fun r => gate active ok (f r)) := by
+  cases active
+  · exact hf
+  by_cases h : ok
+  · simpa only [gate,ite_true,h] using hf
+  · simpa only [gate,ite_true,h,ite_false] using (Mixed.refuse (q := q))
+
 /-- Only the two carry equations use the basis. The closing weights,
 sample indices, tree paths and tape order are shared across bases. -/
-def watch (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) (r : History) :=
+def playback (guarded : Bool) (pay : Online.Log → Outcome → ℝ)
+    (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) :=
   let a := Reference.stamp input ⟨id,tree.digest⟩
   let claim := initial o c z d.1
   let codes := setup (Honest.scalar id)
@@ -54,36 +68,57 @@ def watch (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) 
   let two := Fields.second o c z codes
   let three := Fields.third o c z codes
   work (s := S₁) ids.first S₁.shape.depth fun u =>
+    gate guarded (accepted 9 one S₁.shape.depth le_rfl [] ∧ suffix 9 one.c.anchors) <|
     let x := render Routes.Closed one claim d.2.1 u
+    gate guarded (suffix 5 two.c.anchors) <|
     transition (s := S₁) (t := S₂) ids.link ids.second x.exit fun aux i f v =>
+      gate guarded (accepted 5 two S₂.shape.depth le_rfl (outgoing x.exit)) <|
       let next := Fields.link Routes.Closed one d.2.1 x (b := Second.shape)
         (Link.splitColumn F 4 12) codes.first.encode
       let y := render (Outside S₁ S₂) two next d.2.2.1 v
+      gate guarded (suffix 2 three.c.anchors) <|
       transition (s := S₂) (t := S₃) ids.link ids.third y.exit fun aux' j g w =>
+        gate guarded (accepted 2 three S₃.shape.depth le_rfl (outgoing y.exit)) <|
         let endClaim := Fields.link (Outside S₁ S₂) two d.2.2.1 y (b := Third.shape)
           (Link.splitColumn F 5 7) codes.second.encode
         let e := render (Outside S₂ S₃) three endClaim d.2.2.2.1 w
         finishWork ids.link fun aux'' k =>
           let out := (x,y,e)
           let t : Links out := ⟨i,j,k,aux,aux',aux'',f,g⟩
-          resume observe (l ++ calls o c z a mid last d out t [] [] [] codes)
-            (⟨a,claim⟩,Fields.proof o c z a tree mid last d out t codes) r
+          pay (l ++ calls o c z a mid last d out t [] [] [] codes)
+            (⟨a,claim⟩,Fields.proof o c z a tree mid last d out t codes)
 
-theorem watchMixed {q : ℕ} (cap : ∀ y, Reference.maxCalls (observe y) ≤ q)
+def watchAt (guarded : Bool) (d : Concrete.View) (tree : Tree 20) (mid : Tree 18)
+    (last : Tree 17) (r : History) :=
+  playback o c z ids input id l guarded (fun h y => resume observe h y r) d tree mid last
+
+def watch := watchAt o c z ids input id l observe false
+
+theorem watchMixedAt (guarded : Bool) {q : ℕ} (cap : ∀ y, Reference.maxCalls (observe y) ≤ q)
     (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) :
-    Mixed q (watch o c z ids input id l observe d tree mid last) := by
-  unfold watch
+    Mixed q (watchAt o c z ids input id l observe guarded d tree mid last) := by
+  unfold watchAt playback
   apply Mixed.stage
   intro u
+  apply gateMixed
+  apply gateMixed
   apply mixed
   intro aux i f v
+  apply gateMixed
+  apply gateMixed
   apply mixed
   intro aux' j g w
+  apply gateMixed
   unfold finishWork
   apply Mixed.average
   intro aux''
   apply Mixed.search
   exact fun _ => bounded observe cap _ _
+
+theorem watchMixed {q : ℕ} (cap : ∀ y, Reference.maxCalls (observe y) ≤ q)
+    (d : Concrete.View) (tree : Tree 20) (mid : Tree 18) (last : Tree 17) :
+    Mixed q (watch o c z ids input id l observe d tree mid last) :=
+  watchMixedAt o c z ids input id l observe false cap d tree mid last
 
 end Replay
 
