@@ -12,31 +12,40 @@ set_option synthInstance.maxSize 5000
 set_option maxRecDepth 6500
 
 structure System where
-  equations : R1CS.Instance
-  width : equations.publicWords = 26
-  send : Placement.Checked → Security.Public → R1CS.Witness equations.numWords →
+  key : Key
+  send : Placement.Checked → Security.Public → Flat →
     Privacy.Bridge.Seeds → Privacy.RS.Masks → Digest → Algo Online.Oracle (Option Reference.Proof)
   verify : Composition.Layout → Verifier Reference.Proof
 
+/-- Read the same four binary matrices as the verifier. -/
+def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
+  (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
+  (∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)) ∧
+  (∀ i j, R1CS.parity w (k.copy i j) = false)
+
+def kept (p : Placement.Checked) (w : Flat) : Flat :=
+  fun j => if Placement.live p.data (j.val / 64) then w j else false
+
 variable (sys : System)
 
-def System.failure (p : Placement.Checked) (x : Security.Public) (w : R1CS.Witness sys.equations.numWords) :=
+def System.failure (p : Placement.Checked) (x : Security.Public) (w : Flat) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect [] fun l out =>
     match out with
     | none => 1
     | some proof => (sys.verify p.layout x proof).expect l fun _ z => if z.isSome then 0 else 1
 
-def System.real (p : Placement.Checked) (x : Security.Public) (w : R1CS.Witness sys.equations.numWords)
+def System.real (p : Placement.Checked) (x : Security.Public) (w : Flat)
     (h : Online.Log) (after : Follow) :=
   𝔼 r, 𝔼 m, 𝔼 d, (sys.send p x w r m d).expect h fun l out => yes l (after d out)
 
 def System.Secure : Prop :=
   (∀ layout, Knowledge (sys.verify layout)) ∧
-  (∀ (p : Placement.Checked) x w, p.Satisfies sys.equations sys.width x w → sys.failure p x w ≤ 9216 / 100000) ∧
+  (∀ x w, sys.key.Satisfies x w → ∃ t, Security.Opens x t) ∧
+  (∀ p x w, sys.key.Satisfies x (kept p w) → sys.failure p x w ≤ 9216 / 100000) ∧
   ∃ sim : Placement.Checked → Security.Public → (h : Online.Log) → Digest → Rank.Sampler h,
     ∀ {A : Type} (start : Algo Online.Oracle A) (place : A → Placement.Checked)
-      (input : A → Security.Public) (wit : A → R1CS.Witness sys.equations.numWords) (observe : A → Follow),
-      (∀ a, (place a).Satisfies sys.equations sys.width (input a) (wit a)) →
+      (input : A → Security.Public) (wit : A → Flat) (observe : A → Follow),
+      (∀ a, sys.key.Satisfies (input a) (kept (place a) (wit a))) →
       ∀ q, Reference.maxCalls start + q ≤ 2^63 →
       (∀ a d out, Reference.maxCalls (observe a d out) ≤ q) →
       |start.expect [] (fun h a => sys.real (place a) (input a) (wit a) h (observe a)) -
@@ -47,17 +56,83 @@ set_option maxHeartbeats 400000
 attribute [local irreducible] Finset.expect Review.prove Review.check
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C)
 
-def recovery (width : C.publicWords = 26) : System where
-  equations := C.toInstance
-  width := width
-  send p x w r m d := (prove dims p x w r m d).run.bind fun out => .done (Rank.release out)
+def recovery : System where
+  key := key dims
+  send p x w r m d :=
+    (prove dims p x (Boundary.words dims w) r m d).run.bind fun out => .done (Rank.release out)
   verify := verify (key dims)
 
-variable (width : C.publicWords = 26) (p : Placement.Checked) (x : Security.Public)
-  (w : R1CS.Witness (recovery dims width).equations.numWords)
+variable (p : Placement.Checked) (x : Security.Public) (w : Flat)
+
+open Composition Inner in
+theorem satisfies_iff (width : C.publicWords = 26) :
+    (key dims).Satisfies x w ↔
+      C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor width x) (Boundary.words dims w) := by
+  let v := Frobenius.pack gf128TraceBasis w
+  have bits_eq : bits v = w := Frobenius.unpack_pack gf128TraceBasis w
+  constructor
+  · rintro ⟨pub,gates,copies⟩
+    have ok : Solves (binary dims x) v := by
+      rw [solves_iff,bits_eq]
+      refine ⟨⟨?_,?_⟩,gates,copies⟩
+      · exact (pub ⟨0, by decide⟩ (by decide)).trans (by simp [publicBits])
+      · intro j hj
+        change j.val ≤ 26*64-1 at hj
+        exact (pub j (by omega)).trans (congrFun (publicBits_eq x) j)
+    have h := Boundary.satisfies dims width x v ok
+    rwa [bits_eq] at h
+  intro sat
+  have eq : unpackWords (Boundary.words dims w) = w := by
+    funext j
+    have bound : j.val/64 < C.numWords := by
+      have : j.val < 2^20 * 128 := j.isLt
+      rw [dims.words]
+      omega
+    simp only [unpackWords,R1CS.Witness.bit,dite_eq_left bound,Boundary.words]
+    rw [R1CS.getLsbD_pack64 _ ⟨j.val%64,by omega⟩]
+    congr 1
+    exact Fin.ext (by dsimp; omega)
+  have h := statement_of_satisfies dims width x _ sat
+  rw [eq] at h
+  refine ⟨?_,h.2⟩
+  intro j hj
+  rw [publicBits_eq]
+  exact h.1.2.2 j (show j.val ≤ 26*64-1 by omega)
+
+theorem kept_words :
+    Boundary.words dims (kept p w) = Placement.trim p.data (Boundary.words dims w) := by
+  funext i
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  simp only [Placement.trim,Boundary.words]
+  rw [R1CS.getLsbD_pack64 _ ⟨j,hj⟩]
+  simp only [kept, show (64*i.val+j)/64 = i.val by omega]
+  split
+  · rw [R1CS.getLsbD_pack64 _ ⟨j,hj⟩]
+  · simp
+
+variable (cert : Certified C)
+
+theorem retained_iff :
+    (key cert.dimensions).Satisfies x (kept p w) ↔
+      p.Satisfies C.toInstance cert.certificate.publicSize x (Boundary.words cert.dimensions w) := by
+  rw [satisfies_iff _ _ _ cert.certificate.publicSize,kept_words]
+  rfl
+
+/-- Existing packed callers use the same sender on exactly the same values. -/
+theorem recovery_packed (v : R1CS.Witness C.numWords) (covers : Placement.covers p.data C)
+    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor cert.certificate.publicSize x) v) :
+    (recovery cert.dimensions).key.Satisfies x (kept p (unpackWords v)) ∧
+    ∀ r m d, (recovery cert.dimensions).send p x (unpackWords v) r m d =
+      (prove cert.dimensions p x v r m d).run.bind fun out => .done (Rank.release out) := by
+  constructor
+  · apply (retained_iff p x _ cert).mpr
+    rw [words_unpack]
+    exact p.of_cover cert x v covers sat
+  · simp [recovery,words_unpack]
 
 theorem recovery_failure :
-    (recovery dims width).failure p x w = Rank.failure x p dims w := by
+    (recovery dims).failure p x w = Rank.failure x p dims (Boundary.words dims w) := by
   simp only [System.failure,recovery,Rank.failure,Bind.bind,Check.bind,Check.need,Algo.expect_bind]
   iterate 3 apply expect_congr rfl; intro _ _
   apply congrArg
@@ -69,23 +144,28 @@ theorem recovery_failure :
     cases Rank.release (some proof) <;> rfl
 
 theorem recovery_real (h : Online.Log) (after : Follow) :
-    (recovery dims width).real p x w h after = Rank.executed x p (Rank.guarded after) dims w h := by
+    (recovery dims).real p x w h after = Rank.executed x p (Rank.guarded after) dims (Boundary.words dims w) h := by
   simp only [System.real,recovery,Algo.expect_bind,Rank.executed,Rank.guarded]
   rfl
 
 theorem recovery_secure (cert : Certified C) :
-    (recovery cert.dimensions cert.certificate.publicSize).Secure := by
+    (recovery cert.dimensions).Secure := by
   let parent : Privacy.Trees.Parent := fun a _ => a
-  refine ⟨sound cert,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+  refine ⟨sound cert,?_,?_,fun p x h d => Rank.sampler x p cert.dimensions h parent d,?_⟩
+  · intro x w ok
+    have sat := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp ok
+    obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat
+    exact ⟨t,s,enc,rules⟩
   · intro p x w ok
     rw [recovery_failure]
-    exact Rank.acceptance x p w cert ok
+    exact Rank.acceptance x p _ cert ((retained_iff p x w cert).mp ok)
   intro A start place input wit observe valid q budget cap
   simp only [recovery_real,← Rank.simulate_eq]
-  exact Rank.adaptiveInputs parent cert start place input wit observe valid q budget cap
+  exact Rank.adaptiveInputs parent cert start place input (fun a => Boundary.words cert.dimensions (wit a))
+    observe (fun a => (retained_iff _ _ _ cert).mp (valid a)) q budget cap
 
 def loadSystem : IO {sys : System // sys.Secure} := do
   let ⟨_, cert⟩ ← checkedDimensions
-  return ⟨recovery cert.dimensions cert.certificate.publicSize,recovery_secure cert⟩
+  return ⟨recovery cert.dimensions,recovery_secure cert⟩
 
 end Review
