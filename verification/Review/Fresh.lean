@@ -317,14 +317,14 @@ theorem adaptiveChallenges (x : Statement) (sender : Algo Online.Oracle A) (play
 
 open FiatShamir.Blake3 (Digest)
 
-private theorem stale {U : Type} [Fintype U] (h : Online.Log) (x : U → Statement)
-    (distinct : Function.Injective fun d => (x d).first)
-    (bad : U → Prop) (ok : ∀ d, Fresh h (x d).first → ¬bad d) :
+theorem stale {U : Type} [Fintype U] (h : Online.Log) (x : U → Stamp)
+    (distinct : Function.Injective x)
+    (bad : U → Prop) (ok : ∀ d, Fresh h (x d) → ¬bad d) :
     DriftLab.Coding.chance bad ≤ (h.length : ℝ) / Fintype.card U := by
   let seen := (h.map fun e => branch e.input.1).toFinset
   have size : (Finset.univ.filter bad).card ≤ h.length := by
     apply le_trans (b := seen.card) _ (List.toFinset_card_le _ |>.trans (by simp))
-    apply Finset.card_le_card_of_injOn (fun d => some (x d).first)
+    apply Finset.card_le_card_of_injOn (fun d => some (x d))
     · intro d hd
       change d ∈ Finset.univ.filter bad at hd
       have failed := (Finset.mem_filter.mp hd).2
@@ -345,7 +345,7 @@ theorem priorQueries (h : Online.Log) (x : Digest → Statement)
     DriftLab.Coding.chance (fun d =>
       (sender d).expect h (pay d) ≠ independent (sender d) h (pay d)) ≤
       (h.length : ℝ) / 2^256 := by
-  have bound := stale h x distinct
+  have bound := stale h (fun d => (x d).first) distinct
     (fun d => (sender d).expect h (pay d) ≠ independent (sender d) h (pay d))
     (fun d fresh diff => diff (adaptiveChallenges (x d) (sender d) (plays d) h fresh (pay d)))
   rwa [FiatShamir.Blake3.stateSize,Nat.cast_pow,Nat.cast_ofNat] at bound

@@ -51,9 +51,14 @@ preserves every continuation, including one that reruns the verifier.
 
 For a uniform 256-bit value mapped injectively to first stamps after fixing
 the prior log, the probability that the two expectations differ is at most
-the log length divided by 2²⁵⁶. This does not establish that the sender
-generates such stamps or follows this query order. The privacy experiment
-also needs a simulation of the observable compression queries.
+the log length divided by 2²⁵⁶. [The first sender step](../verification/Review/Trial.lean) hashes the masked
+table and samples a uniform 256-bit state for the typed stamp. Replacing
+the first entry query by an independent draw changes any continuation with
+values in [0,1] by at most that bound, even when it retains the tree and
+sees the resulting log. This uses a random public trial identifier, with
+no assumption that a hash-derived identifier is uniform. Later nonce
+searches need their own analysis. Simulation of the observable compression
+queries remains open.
 
 <!-- outer-fresh -->
 
