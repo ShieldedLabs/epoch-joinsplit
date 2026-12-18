@@ -1,6 +1,7 @@
 """Build the reader from Lean's declaration ranges, with no source allow-by-default."""
 
 from collections import defaultdict
+from graphlib import TopologicalSorter
 from pathlib import Path
 import json
 import re
@@ -117,6 +118,45 @@ GUARDED = ("outer-guarded", "outer-knowledge")
 def signatures(roots):
     return {d["name"]: d for root in roots
             for d in json.loads((TARGET / f"{root}-types.json").read_text())}.values()
+
+
+def longest_path(root):
+    """Count source declarations along a path, traversing generated helpers for free."""
+    edges = json.loads((TARGET / f"{root}-graph.json").read_text())
+    names = {d["id"]: d for d in json.loads((TARGET / f"{root}-types.json").read_text())}
+    graph = defaultdict(set)
+    for name, deps in edges:
+        graph[name].update(deps)
+    # The Lean walk doesn't expand imported libraries or theorem proofs.
+    for name, deps in graph.items():
+        deps.intersection_update(graph)
+        deps.discard(name)
+    paths = {}
+    for name in TopologicalSorter(graph).static_order():
+        tail = max((paths[d] for d in graph[name]), key=lambda p: (len(p), p), default=[])
+        paths[name] = [name, *tail] if name in names else tail
+    return [names[n] for n in paths[edges[0][0]]]
+
+
+def review_paths():
+    """The line budget alone cannot detect a long chain of short definitions."""
+    report = ["# Longest paths from the Recovery statements",
+              "Each step follows a dependency in a Lean type or definition. "
+              "Constructors count with their type. The walk follows generated helpers "
+              "without counting them as reading steps. Ties show one longest path."]
+    for root, name, limit in [("recovery-system", "loadSystem", 24),
+                              ("system-verifier", "loadVerifier", 25),
+                              ("recovery-session", "loadSession", 31)]:
+        path = longest_path(root)
+        if not path or len(path) > limit:
+            raise ValueError(f"Review depth for {name} is {len(path)}. Inspect {[d['name'] for d in path]}")
+        report.append(f"## `{name}` · {len(path)} definitions")
+        steps = []
+        for i, d in enumerate(path, 1):
+            file = source(d["module"]).relative_to(ROOT)
+            steps.append(f"{i}. [`{d['name']}`](../{file}#L{d['line']})")
+        report.append("\n".join(steps))
+    (TARGET / "system-paths.md").write_text("\n\n".join(report) + "\n")
 
 
 def context(reader, roots):
@@ -295,7 +335,8 @@ def reader_links(text):
     for title in ("Knowledge", "Outer", "Guarded", "Recovery", "System"):
         for prefix in ("", "../review/"):
             text = text.replace(f"]({prefix}{title}.md)", f"]({title.lower()}.md)")
-    return text.replace("`target/system-verifier.md`", "[`system-verifier.md`](system-verifier.md)")
+    return (text.replace("`target/system-verifier.md`", "[`system-verifier.md`](system-verifier.md)")
+            .replace("`target/system-paths.md`", "[`system-paths.md`](system-paths.md)"))
 
 
 def write_reader(reader, roots, summary):
@@ -354,6 +395,7 @@ def render():
     added = count(spans("outer-guarded") - spans("security"))
     if guarded > 2414 or added > 263:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
+    review_paths()
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
     if system > 890 or not contract <= spans("system-verifier"):

@@ -115,6 +115,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     IO.FS.writeFile s!"../target/{file}-statement.txt" (sig ++ "\n")
   let mut pending := if contract then
     decl.type.getUsedConstantsAsSet.toList.toArray else #[root]
+  -- A constructor and its inductive type form a cycle in Lean. Read them
+  -- as one declaration, keeping dependencies from every constructor.
+  let owner := fun n => match env.find? n with
+    | some (.ctorInfo c) => c.induct.toString
+    | _ => n.toString
+  let mut graph := #[(root.toString, pending.map owner)]
   let mut seen : NameSet := {}
   let mut spans := #[]
   let mut signatures := #[]
@@ -131,9 +137,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     -- A finite enumeration and a decision procedure for equality are
     -- unique up to equality. Their implementations cannot affect the game.
     let target := c.type.getForallBody
-    if target.isAppOf ``Fintype || target.isAppOf ``DecidableEq then
-      for d in c.type.getUsedConstantsAsSet do pending := pending.push d
-      continue
+    let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
+    let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
+    for d in deps do pending := pending.push d
+    if [``Review.loadSystem, ``Review.loadVerifier, ``Review.loadSession].contains root then
+      graph := graph.push (owner n, deps.toList.toArray.map owner)
+    if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
     let pos ← findDeclarationRanges? n
     let a := pos.map (fun p => p.range.pos.line) |>.getD 0
@@ -151,11 +160,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
           for d in f.getUsedConstantsAsSet do calls := calls.insert d
       let uses := calls.toList.map fun d => (privateToUserName d).toString
       signatures := signatures.push (Json.mkObj [
-        ("module", toJson mod.toString), ("line", toJson a),
+        ("module", toJson mod.toString), ("line", toJson a), ("id", toJson n.toString),
         ("name", toJson (privateToUserName n).toString), ("signature", toJson sig),
         ("uses", toJson (uses.mergeSort (· < ·)))])
     spans := spans.push s!"{mod} {a} {b} {n}"
-    for d in c.getUsedConstantsAsSet do pending := pending.push d
+  if graph.size > 1 then
+    IO.FS.writeFile s!"../target/{file}-graph.json" (toJson graph).compress
   -- A smaller result must still expose the games. The exact algorithm
   -- belongs in the second reader, with the same games and matrix key.
   if root == ``Review.loadSystem || root == ``Review.loadVerifier then

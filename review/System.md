@@ -47,7 +47,8 @@ remaining chapters give the extractor model, typed oracle, messages,
 placement rules, mathematical types and transfer specification.
 The [audit](../verification/AuditReview.lean) skips theorem proofs,
 standard libraries and the bodies of finite enumerations and equality
-decisions. It checks the axioms separately.
+decisions. It checks the axioms separately. Open `target/system-paths.md`
+to follow the longest chain of definitions from each statement.
 
 The native certificate checker and file reads remain trusted. The typed
 oracle has separate structured and compression domains.
