@@ -5,6 +5,12 @@ files. Each fresh prover process reads `circuits/recovery.bin`, checks its
 digest, decodes the operand programs and derives the copy wiring. The offline
 conversion from the Lean export is excluded.
 
+## Recorded results
+
+The [results index](results/README.md) compares four proof pairings on
+iPhone 16 and MacBook Air M4. It links to the raw launches, phase timings,
+six-worker follow-up and earlier experiments.
+
 ## Epoch and Hinoki
 
 The [comparison runner](comparison/README.md) measures Epoch and Hinoki

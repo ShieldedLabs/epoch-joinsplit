@@ -5,14 +5,10 @@ Orchard implementation. The [runner](reproduce.py) measures one system
 at a time. See the [verification boundary](../../SECURITY.md) for the
 assumptions behind the Epoch results.
 
-## Four proof pairings
+[Recorded results](../results/README.md) · [Worker medians](../results/measurements.csv) · [Per-launch data](../results/runs.csv)
 
-The [Recovery JoinSplit slides](crossed/Recovery-JoinSplit-Four-Pairings.pdf)
-compare Hinoki and binary-field R1CS with both mixing and placement on
-iPhone 16 and Mac Air M4. The [data guide](crossed/study/mixing-sweep/README.md)
-identifies the worker sweeps behind each pairing and explains the timing
-boundaries. See the [experiment and replay instructions](crossed/README.md)
-for the benchmark revisions and experimental schedules.
+The instructions below measure this checkout. The [crossed experiment](crossed/README.md)
+uses pinned historical revisions to compare placement and mixing.
 
 ## Getting Hinoki
 
@@ -128,7 +124,7 @@ The decoder reads the circuit on a pool worker.
   **Verification** starts with proof bytes and a prepared key. Both use the
   same worker count as preparation.
 - **First proof** is the sum of preparation and proving within each launch.
-  Take the median of those sums for the worker charts. The timers exclude
+  Take the median of those sums for each worker count. The timers exclude
   process startup and prior circuit export. File caches can persist.
 - **Proof size and memory** use all worker counts for a device and profile.
   We report the median proof length and maximum proving footprint, including
@@ -137,12 +133,3 @@ The decoder reads the circuit on a pool worker.
   preparation and reads it before verification. The Android driver does
   the same with the peak resident set size, which also counts file-backed
   pages and is not a physical footprint. One MB is 1,000,000 bytes.
-
-## Earlier measurements
-
-[Four-slide comparison and data](current/README.md) · [Earlier slides](Epoch-benchmarks.pdf) · [Summaries](summary.csv) · [Worker medians](measurements.csv) · [Individual launches](runs.csv)
-
-These measurements cover previous experimental schedules. For their
-commands and hardware details, use the [archived instructions](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/README.md)
-and [runner](https://github.com/ShieldedLabs/epoch-joinsplit/blob/399e696db6c1e9cad3033171967ba977734b798a/benchmarks/comparison/reproduce.py).
-The current runner uses a single Recovery schedule.

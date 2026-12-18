@@ -1,0 +1,261 @@
+sweep,device,profile,workers,trial,prior_cpu_pct,thermal_before,thermal_after,low_power,cooldown_seconds
+crossed,iPhone 16,R1CS + Mixing Fast,6,0,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,1,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,4,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,6,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,8,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,10,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,1,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,4,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,6,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,8,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,10,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,1,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,4,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,6,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,8,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,10,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,1,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,4,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,6,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,8,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,10,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,1,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,4,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,6,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,8,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Fast,10,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,0,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,1,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,4,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,8,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,10,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,1,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,4,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,8,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,10,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,1,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,4,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,8,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,10,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,1,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,4,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,8,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,10,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,1,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,4,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,6,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,8,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing Compact,10,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,0,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,1,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,4,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,8,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,10,1,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,1,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,4,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,8,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,10,2,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,1,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,4,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,8,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,10,3,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,1,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,4,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,8,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,10,4,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,1,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,4,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,6,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,8,5,,0,0,False,0
+crossed,iPhone 16,R1CS + Mixing,10,5,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,0,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,1,1,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,4,1,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,1,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,8,1,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,10,1,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,1,2,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,4,2,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,2,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,8,2,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,10,2,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,1,3,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,4,3,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,3,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,8,3,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,10,3,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,1,4,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,4,4,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,4,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,8,4,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,10,4,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,1,5,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,4,5,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,6,5,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,8,5,,0,0,False,0
+crossed,iPhone 16,Hinoki + Placement,10,5,,0,0,False,0
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,0,19.87,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,1,1,17.58,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,4,1,17.16,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,1,16.06,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,8,1,14.78,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,10,1,15.92,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,1,2,19.05,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,4,2,17.88,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,2,17.05,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,8,2,16.11,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,10,2,16.61,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,1,3,16.56,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,4,3,14.45,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,3,17.77,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,8,3,19.27,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,10,3,19.44,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,1,4,16.94,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,4,4,16.23,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,4,19.37,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,8,4,14.14,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,10,4,16.25,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,1,5,16.23,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,4,5,16.28,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,6,5,12.94,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,8,5,16.96,,,,
+crossed,MacBook Air M4,R1CS + Mixing Fast,10,5,13.07,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,0,17.61,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,1,1,14.98,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,4,1,15.12,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,1,16.45,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,8,1,16.83,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,10,1,16.67,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,1,2,16.67,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,4,2,15.28,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,2,17.33,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,8,2,19.03,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,10,2,16.8,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,1,3,16.69,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,4,3,15.28,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,3,16.97,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,8,3,19.47,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,10,3,17.38,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,1,4,16.09,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,4,4,14.95,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,4,18.54,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,8,4,14.31,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,10,4,16.25,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,1,5,15.04,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,4,5,14.69,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,6,5,15.89,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,8,5,14.69,,,,
+crossed,MacBook Air M4,R1CS + Mixing Compact,10,5,15.26,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,0,19.37,,,,
+crossed,MacBook Air M4,R1CS + Mixing,1,1,15.55,,,,
+crossed,MacBook Air M4,R1CS + Mixing,4,1,16.69,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,1,17.47,,,,
+crossed,MacBook Air M4,R1CS + Mixing,8,1,15.64,,,,
+crossed,MacBook Air M4,R1CS + Mixing,10,1,16.47,,,,
+crossed,MacBook Air M4,R1CS + Mixing,1,2,19.5,,,,
+crossed,MacBook Air M4,R1CS + Mixing,4,2,15.09,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,2,13.98,,,,
+crossed,MacBook Air M4,R1CS + Mixing,8,2,15.59,,,,
+crossed,MacBook Air M4,R1CS + Mixing,10,2,15.56,,,,
+crossed,MacBook Air M4,R1CS + Mixing,1,3,19.7,,,,
+crossed,MacBook Air M4,R1CS + Mixing,4,3,18.64,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,3,16.72,,,,
+crossed,MacBook Air M4,R1CS + Mixing,8,3,18.35,,,,
+crossed,MacBook Air M4,R1CS + Mixing,10,3,16.64,,,,
+crossed,MacBook Air M4,R1CS + Mixing,1,4,17.44,,,,
+crossed,MacBook Air M4,R1CS + Mixing,4,4,16.97,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,4,16.33,,,,
+crossed,MacBook Air M4,R1CS + Mixing,8,4,16.17,,,,
+crossed,MacBook Air M4,R1CS + Mixing,10,4,17.36,,,,
+crossed,MacBook Air M4,R1CS + Mixing,1,5,16.58,,,,
+crossed,MacBook Air M4,R1CS + Mixing,4,5,15.51,,,,
+crossed,MacBook Air M4,R1CS + Mixing,6,5,18.11,,,,
+crossed,MacBook Air M4,R1CS + Mixing,8,5,15.95,,,,
+crossed,MacBook Air M4,R1CS + Mixing,10,5,19.03,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,0,18.51,,,,
+crossed,MacBook Air M4,Hinoki + Placement,1,1,16.34,,,,
+crossed,MacBook Air M4,Hinoki + Placement,4,1,18.41,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,1,19.93,,,,
+crossed,MacBook Air M4,Hinoki + Placement,8,1,14.38,,,,
+crossed,MacBook Air M4,Hinoki + Placement,10,1,17.8,,,,
+crossed,MacBook Air M4,Hinoki + Placement,1,2,14.62,,,,
+crossed,MacBook Air M4,Hinoki + Placement,4,2,14.67,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,2,17.8,,,,
+crossed,MacBook Air M4,Hinoki + Placement,8,2,16.75,,,,
+crossed,MacBook Air M4,Hinoki + Placement,10,2,16.19,,,,
+crossed,MacBook Air M4,Hinoki + Placement,1,3,18.38,,,,
+crossed,MacBook Air M4,Hinoki + Placement,4,3,18.7,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,3,17.53,,,,
+crossed,MacBook Air M4,Hinoki + Placement,8,3,15.38,,,,
+crossed,MacBook Air M4,Hinoki + Placement,10,3,16.67,,,,
+crossed,MacBook Air M4,Hinoki + Placement,1,4,18.33,,,,
+crossed,MacBook Air M4,Hinoki + Placement,4,4,16.0,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,4,19.73,,,,
+crossed,MacBook Air M4,Hinoki + Placement,8,4,16.81,,,,
+crossed,MacBook Air M4,Hinoki + Placement,10,4,14.45,,,,
+crossed,MacBook Air M4,Hinoki + Placement,1,5,19.53,,,,
+crossed,MacBook Air M4,Hinoki + Placement,4,5,16.42,,,,
+crossed,MacBook Air M4,Hinoki + Placement,6,5,14.86,,,,
+crossed,MacBook Air M4,Hinoki + Placement,8,5,18.2,,,,
+crossed,MacBook Air M4,Hinoki + Placement,10,5,14.81,,,,
+buffered,iPhone 16,Hinoki + Mixing,6,0,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,1,1,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,4,1,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,6,1,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,8,1,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,10,1,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,1,2,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,4,2,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,6,2,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,8,2,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,10,2,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,1,3,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,4,3,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,6,3,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,8,3,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,10,3,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,1,4,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,4,4,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,6,4,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,8,4,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,10,4,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,1,5,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,4,5,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,6,5,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,8,5,,0,0,False,0
+buffered,iPhone 16,Hinoki + Mixing,10,5,,0,0,False,0
+buffered,MacBook Air M4,Hinoki + Mixing,6,0,16.78,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,1,1,16.72,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,4,1,12.46,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,6,1,17.28,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,8,1,15.0,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,10,1,13.1,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,1,2,14.59,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,4,2,14.05,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,6,2,13.76,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,8,2,8.88,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,10,2,19.83,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,1,3,9.24,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,4,3,15.97,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,6,3,12.58,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,8,3,8.6,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,10,3,10.05,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,1,4,16.12,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,4,4,10.98,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,6,4,12.11,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,8,4,13.72,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,10,4,18.5,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,1,5,19.18,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,4,5,13.6,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,6,5,5.61,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,8,5,14.64,,,,
+buffered,MacBook Air M4,Hinoki + Mixing,10,5,7.92,,,,

@@ -25,30 +25,18 @@ structure Stage (view : Word →ₗ[F] Y) (d b : ℕ) where
 namespace Stage
 variable {view : Word →ₗ[F] Y} {d b : ℕ} (s : Stage view d b)
 
-/-- A leaf is known if the field messages determine the entire tuple.
-This includes leaves recovered indirectly, even across stage boundaries. -/
-def Known (i : BitPath d) := ∀ v, view v = 0 → s.encode v i = 0
+/-- Every unopened leaf distinguishes all triples of hidden scalars. -/
+def Moves (v : Secret → Word) := ∀ i, ¬s.opened i → Function.Injective (fun a => s.encode (v a) i)
 
-theorem opened_known {i} (h : s.opened i) : s.Known i :=
-  fun v hv => s.disclosed v hv i h
-
-/-- Every undetermined tuple distinguishes all triples of hidden scalars. -/
-def Moves (v : Secret → Word) := ∀ i, ¬s.Known i → Function.Injective (fun a => s.encode (v a) i)
-
-def knownLeaves := Finset.univ.filter s.Known
-
-/-- The simulator uses its own masked word. At a known address any word
-with the same field messages gives exactly the same oracle input. -/
-def visible (x : Word) (i : BitPath d) := if s.Known i then s.encode x i else 0
+def visible (x : Word) (i : BitPath d) := if s.opened i then s.encode x i else 0
 
 theorem visible_eq {x z : Word} (eq : view x = view z) : s.visible x = s.visible z := by
   funext i
   unfold visible
   split
-  · rename_i known
-    have zero := known (x-z) (by rw [map_sub,eq,sub_self])
-    rw [map_sub,Pi.sub_apply,sub_eq_zero] at zero
-    exact zero
+  · rename_i hi
+    have zero := s.disclosed (x-z) (by rw [map_sub,eq,sub_self]) i hi
+    simpa [sub_eq_zero] using zero
   · rfl
 
 def key (tag : ℕ) (i : BitPath d) (w : Cube b F) : Leaf F := (tag,⟨d,i⟩,⟨b,w⟩)
@@ -60,13 +48,12 @@ variable (tag : ℕ) (x : Word) (v : Secret → Word) (hv : ∀ a, view (v a) = 
 
 def tree (hv : ∀ a, view (v a) = 0) : Tree F Secret tag d where
   opened := s.opened
-  known := s.Known
   real a i := key tag i (s.encode (x + v a) i)
   publicLeaf i := key tag i (s.visible x i)
   stage _ _ := rfl
   distinct _ _ _ h := (inj h).1
   agrees a i hi := by
-    rw [visible,ite_eq_left hi,map_add,Pi.add_apply,hi (v a) (hv a),add_zero]
+    rw [visible,ite_eq_left hi,map_add,Pi.add_apply,s.disclosed (v a) (hv a) i hi,add_zero]
 
 set_option maxRecDepth 4096 in
 theorem rare (move : s.Moves v) : (s.tree tag x v hv).Rare (Draw.uniform Secret) := by

@@ -2,11 +2,11 @@ import Privacy.RSJoint
 import Boundary.PrivacyPlacement
 
 /-! Recovery instance of joint privacy. The checked allocation and
-satisfying assignment establish the bridge equation for every seed. -/
+satisfying assignment establish the bridge equation for every seed and mask. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.PublicTape
 open Ironwood.Composition Bridge
-variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
+variable (e : PublicTape) (L : Layout) (I : Circuit)
   (w : DriftLab.Binary.Bits (N*128)) (t : Seeds → Word)
 
 theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
@@ -27,23 +27,27 @@ open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
-/-- No witness, assignment or transfer enters the right-hand experiment.
-This uses the ideal challenge tape and an ideal leaf oracle. -/
+/-- Recovery privacy for one attempt with ideal challenges and indexed
+leaf hashing. Fix the public transaction and any satisfying assignment.
+The observer's acceptance probability changes by at most Query.error
+when the sender is replaced by PublicTape.simulate, which receives no
+witness. Query.budget makes this strictly less than 2⁻²³³ for up to
+2¹²⁸ prior and subsequent leaf queries combined. -/
 theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
     (x : Security.Public) (w : R1CS.Witness C.numWords) (coverage : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
-    {Ω : Type} {n : ℕ} (coins : Draw Ω) (run : Ω → PublicTape n)
-    (audit : ∀ z, (run z).Audited p.layout (binary kernel.dimensions x))
+    {Ω : Type} (coins : Draw Ω) (run : Ω → PublicTape)
     (l : Log (Trees.Oracle F))
-    (after : Ω → Seeds → (Fin n → F) → Concrete.View → Trees.Observer F) (abort : ℝ)
+    (after : Ω → Seeds → Query.Draws Query.OOD.count → Concrete.View → Trees.Observer F) (abort : ℝ)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y r v, Trees.Limited b (after z y r v)) :
     let I := binary kernel.dimensions x
-    |coins.mean (fun z => (run z).real I l (after z) abort (p.rsBits w) (p.rsWord w)) -
+    |coins.mean (fun z => (run z).real p.layout I l (after z) abort (p.rsBits w) (p.rsWord w)) -
       coins.mean (fun z => (run z).simulate p.layout I l (after z) abort)| ≤
         Query.error a b :=
   Tape.average _ _ _ fun z =>
-    (run z).joint p.layout _ l (after z) abort _ _ (audit z)
-      (fun _ seed => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
-        (p.rsPlaced kernel x w coverage sat _) seed) prior (cap z)
+    (run z).joint p.layout _ l (after z) abort _ _
+      (fun _ seed m => (run z).correct p.layout _ _ (fun a => p.rsWord w a + scatter m)
+        (p.rsStatement kernel x w coverage sat)
+        (p.rsMasked (p.rsPlaced kernel x w coverage sat _) (fun _ => m)) seed) prior (cap z)
 
 end Ironwood.Boundary

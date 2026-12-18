@@ -3,9 +3,9 @@ from pathlib import Path
 from statistics import median, mean
 import sys
 
-out = Path(__file__).resolve().parents[1]
-out.mkdir(exist_ok=True)
 root = Path(sys.argv[1])
+out = root / "results"
+out.mkdir(exist_ok=True)
 devices = {"iphone": "iPhone 16", "mac": "MacBook Air M4"}
 systems = {
     "fast": "R1CS + Mixing Fast",

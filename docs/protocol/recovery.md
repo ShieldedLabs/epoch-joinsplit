@@ -75,19 +75,23 @@ schedule in the typed Fiat–Shamir model.
 
 The [sender check](../../src/outer/query.rs)
 uses the three public position lists. Failure returns an error and no
-proof. There is no retry loop. The verifier need not rerun this check.
+proof. During the existing nonce search the prover skips samples
+with two positions differing only in bit zero in the first two stages.
+Their suffixes must be distinct because all inherited readings enter
+the first fold of the next stage. A failed position check after sampling
+does not restart proving. The verifier checks the submitted nonce as usual.
 The sender requires a nonzero mask multiplier and invertible terminal
 system. Each fold must differ from zero, one and the head of each
-incoming projected point. For folds in the 64-bit subfield, the sender
-also checks each inherited coordinate for a singular projection.
+incoming projected point. At each stage transition the sender checks for singular inherited
+projections when the first fold challenge is in the 64-bit subfield.
 The sender rejects OOD coordinates equal to one. The prefix counts are
 `520,260,130,69 / 520,260,130,65 / 272,144,88,60,50`. Changing them
 changes the parameter digest even with the same wire tag.
 
 The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean)
 uses ideal challenges and an ideal indexed leaf oracle. Parent hashing
-can be any public deterministic function for privacy. The [rank
-argument](../verification/rank.md) is part of the review boundary.
+can be any public deterministic function for privacy. Lean proves the [rank
+argument](../verification/rank.md) for the mathematical sender.
 
 ## Packing
 

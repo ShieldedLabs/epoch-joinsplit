@@ -86,6 +86,9 @@ case "${1:-}" in
         lake --wfail build Boundary.Placement
         lake env lean -DwarningAsError=true --run CheckPlacement.lean "$tmp/table"
         ;;
+    privacy-sample)
+        cargo test --release --locked --lib outer::privacy_audit::containment -- --exact --ignored --nocapture
+        ;;
     privacy)
         python3 benchmarks/offline-privacy/check.py
         cargo test --release --locked --lib outer::query
@@ -122,7 +125,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|compression|rust|placement|privacy|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|compression|rust|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

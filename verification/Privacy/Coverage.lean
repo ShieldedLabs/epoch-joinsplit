@@ -69,8 +69,44 @@ theorem covers_iff : p.Covers c ↔
     have mem : f (p.view (scatter m)) ∈ S.map f := ⟨_,⟨m,rfl⟩,rfl⟩
     rwa [h,Submodule.mem_bot] at mem
 
+/-- Development audit only. On a fixed tape that violates containment,
+one uniform claim-preserving difference admits an exact match with
+probability at most 2⁻¹²⁸. This gives no bound on unsampled tapes. -/
+theorem falsePass (bad : ¬p.Covers c) :
+    (Draw.uniform (LinearMap.ker c.form)).prob
+      (fun x => ∃ m, p.view (scatter m) = p.view x.val) ≤ 1 / 2^128 := by
+  rw [covers_iff] at bad
+  push Not at bad
+  obtain ⟨f,kills,v,hv,nz⟩ := bad
+  let K := LinearMap.ker c.form
+  let w : K := ⟨v,hv⟩
+  let g : K →ₗ[F] F := (f.comp p.view).comp K.subtype
+  have ne : g w ≠ 0 := nz
+  -- Exchange a fresh scalar for the separating functional.
+  let swap := fun z : K × F => (z.1 + z.2 • w, g z.1)
+  have inj : Function.Injective swap := by
+    rintro ⟨x,a⟩ ⟨y,b⟩ h
+    obtain ⟨left,right⟩ := Prod.mk.inj h
+    have e := congrArg g left
+    rw [map_add,map_add,map_smul,map_smul,right,add_right_inj] at e
+    have ab : a = b := mul_right_cancel₀ ne e
+    subst b
+    exact Prod.ext (add_right_cancel left) rfl
+  let e := Equiv.ofBijective swap ((Fintype.bijective_iff_injective_and_card _).2 ⟨inj,rfl⟩)
+  refine ((Draw.uniform K).prob_mono (Q := fun x => g x = 0) ?_).trans ?_
+  · rintro x _ ⟨m,hm⟩
+    change f (p.view x.val) = 0
+    rw [← hm,kills]
+  calc
+    _ = (Draw.uniform (K × F)).prob (fun z => g z.1 = 0) :=
+      (Draw.mean_uniform_fst (fun x => if g x = 0 then 1 else 0)).symm
+    _ = (Draw.uniform (K × F)).prob (fun z => z.2 = 0) :=
+      (Tape.permutation e (fun z => if z.2 = 0 then 1 else 0)).symm
+    _ = (Draw.uniform F).prob (fun a => a = 0) := Draw.prob_uniform_snd (Ω := K) (fun a : F => a = 0)
+    _ ≤ _ := by rw [Draw.prob_uniform_eq,Ironwood.Inner.card_gf128,Nat.cast_pow,Nat.cast_ofNat,one_div]
+
 /-- A mask translation handles the field messages. Three private coordinates
-preserve the messages and vary independently at every undetermined leaf. -/
+preserve the messages and vary independently at every unopened leaf. -/
 structure Private : Prop where
   fields : p.Covers c
   leaves : p.tape.Protected

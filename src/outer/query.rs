@@ -1,5 +1,5 @@
 //! Honest sender only. At a fixed stage exit and fixed opened leaves,
-//! the low free coefficients must cover the inherited readings left after exact reconstruction.
+//! the low free coefficients must cover all previous queries.
 //! See Privacy/Query.lean for the fold-by-fold argument.
 use super::encoder::{Encoder, domain::Domain};
 use crate::{eq, field::gf64_mul as mul};
@@ -22,71 +22,21 @@ pub(super) fn check(codes: &[Encoder; 3], samples: &[Vec<usize>; 3]) -> Result<(
 }
 
 // At a fixed exit the inherited coefficient on V is s + r/(1+r).
-// It can vanish only in the small field. Check even the readings that
-// pairing or interpolation will later remove, so this test needs no state.
+// It can vanish only in the small field. Only the first fold absorbs old queries.
 pub(super) fn projects(d: &Domain, old: &[usize], folds: &[crate::F128]) -> bool {
-    folds.iter().enumerate().all(|(i, &r)| {
-        r.hi() != 0
-            || old.iter().all(|&x| {
-                let s = d.coords(x, i, i + 1)[0];
-                mul(s ^ 1, r.lo()) != s
-            })
-    })
+    let r = folds[0];
+    r.hi() != 0
+        || old.iter().all(|&x| {
+            let s = d.coords(x, 0, 1)[0];
+            mul(s ^ 1, r.lo()) != s
+        })
 }
 
-// On [h, 2h) with h a power of two, the highest active normalized
-// coordinate is 1 and all higher ones vanish in both bases. The h new
-// readings interpolate every old reading in this band. Zero stands alone.
-// The positions are sorted and distinct, so testing the endpoints suffices.
-fn covered(block: usize, ys: &[usize]) -> bool {
-    if block == 0 {
-        return ys.first() == Some(&0);
-    }
-    let h = 1usize << block.ilog2();
-    if h > ys.len() {
-        return false;
-    }
-    let j = ys.partition_point(|&y| y < h);
-    ys.get(j) == Some(&h) && ys.get(j + h - 1) == Some(&(2 * h - 1))
-}
-
-// Two readings whose positions differ in this bit give one reading on
-// each endpoint. Pass one to the next fold and keep one on the odd half.
-// A lone reading needs just the odd half once the folded word is fixed.
+// At the first fold of the new stage, each old position supplies a
+// single reading on the odd half. Three lanes protect hidden leaves.
 fn link<const H: usize>(d: &Domain, w: usize, xs: &[usize], ys: &[usize]) -> bool {
-    let mut live: Vec<_> = xs
-        .iter()
-        .copied()
-        .filter(|&x| !covered(x / w, ys))
-        .collect();
-    for i in 0..w.ilog2() as usize {
-        if live.is_empty() {
-            return true;
-        }
-        let bit = 1 << i;
-        let mut carry = Vec::new();
-        let mut reps = Vec::new();
-        for x in live {
-            let a = x & !bit;
-            if reps.last() == Some(&a) {
-                carry.push(a);
-            } else {
-                reps.push(a);
-            }
-        }
-        let coords: Vec<_> = reps.iter().map(|&x| d.coords(x, i + 1, i + 2)[0]).collect();
-        let lanes = w >> (i + 1);
-        let ok = if i == 0 {
-            independent(&coords, weights::<H>(d, w, &reps, ys), lanes - 3)
-        } else {
-            independent(&coords, weights::<1>(d, w, &reps, ys), lanes)
-        };
-        if !ok {
-            return false;
-        }
-        live = carry;
-    }
-    live.is_empty()
+    let coords: Vec<_> = xs.iter().map(|&x| d.coords(x, 1, 2)[0]).collect();
+    independent(&coords, weights::<H>(d, w, xs, ys), w / 2 - 3)
 }
 
 // Multiply by Y + root in the normalized subspace basis.
@@ -232,68 +182,24 @@ mod tests {
     fn only_singular_subfield_projections_fail() {
         let code = Encoder::new(0, STAGES[0]);
         let d = &code.domain;
-        for i in 0..4 {
-            let x = 53;
-            let s = d.coords(x, i, i + 1)[0];
-            let bad = mul(s, gf64_inv(s ^ 1).unwrap());
-            let mut r = [F128::new(7, 1); 4];
-            r[i] = F128::from_gf64(bad);
-            assert!(!projects(d, &[x], &r));
-            r[i] = F128::from_gf64(bad ^ 1);
-            assert!(projects(d, &[x], &r));
-        }
+        let x = 53;
+        let s = d.coords(x, 0, 1)[0];
+        let bad = mul(s, gf64_inv(s ^ 1).unwrap());
+        let mut r = [F128::new(7, 1); 4];
+        r[0] = F128::from_gf64(bad);
+        assert!(!projects(d, &[x], &r));
+        r[0] = F128::from_gf64(bad ^ 1);
+        assert!(projects(d, &[x], &r));
     }
 
     #[test]
-    fn every_covered_reading_is_in_the_span_of_openings() {
-        let codes: [_; 3] = array::from_fn(|i| Encoder::new(i as u16, STAGES[i]));
-        for pair in codes.windows(2) {
-            let old = &pair[0];
-            let new = &pair[1];
-            let w = new.shape.width();
-            let start = w.ilog2() as usize;
-            let n = new.shape.k;
-            let form = |d: &Domain, x, offset| {
-                let coords = d.coords(x, offset, d.tw.len());
-                assert_eq!(1 << coords.len(), n);
-                basis(&coords, n)
-                    .into_iter()
-                    .map(F128::from_gf64)
-                    .collect::<Vec<_>>()
-            };
-            for h in [0, 1, 2, 4, 8, 16, 32] {
-                let ys: Vec<_> = (h..h + h.max(1)).collect();
-                if ys.len() > new.shape.queries {
-                    break;
-                }
-                let mut span: Vec<_> = ys.iter().map(|&y| form(&new.domain, y, 0)).collect();
-                assert!(echelon(&mut span, n));
-                for &b in &ys {
-                    assert!(covered(b, &ys));
-                    for missing in 0..ys.len() {
-                        let mut partial = ys.clone();
-                        partial.remove(missing);
-                        partial.push(2 * h + 1);
-                        assert!(!covered(b, &partial));
-                    }
-                    let mut augmented = span.clone();
-                    augmented.push(form(&old.domain, b * w, start));
-                    assert!(!echelon(&mut augmented, n));
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn pairs_pass_down_to_the_next_fold() {
+    fn paired_positions_have_identical_suffixes() {
         let codes: [_; 3] = std::array::from_fn(|i| Encoder::new(i as u16, STAGES[i]));
         let [d, e, _] = codes.each_ref().map(|c| &c.domain);
         let ys = (1..=38).map(|i| 127 * i).collect::<Vec<_>>();
-        // The first odd half sees identical functionals. Their other
-        // independent constraint is on the folded word.
         assert!(!dense::<12>(d, e, 16, &[32, 33], &ys));
-        assert!(link::<12>(d, 16, &[32, 33], &ys));
-        assert!(link::<12>(d, 16, &[32, 33, 34, 35], &ys));
+        assert!(!link::<12>(d, 16, &[32, 33], &ys));
+        assert!(!link::<12>(d, 16, &[32, 33, 34, 35], &ys));
     }
 
     #[test]
@@ -317,20 +223,18 @@ mod tests {
                 v
             });
             let [a, b, c] = &mut pos;
-            if a.windows(2).all(|x| x[0] / 2 != x[1] / 2) && !a.iter().any(|x| covered(x / 16, b)) {
-                assert_eq!(link::<12>(d, 16, a, b), dense::<12>(d, e, 16, a, b));
-            }
-            if b.windows(2).all(|x| x[0] / 2 != x[1] / 2) && !b.iter().any(|x| covered(x / 32, c)) {
-                assert_eq!(link::<3>(e, 32, b, c), dense::<3>(e, f, 32, b, c));
-            }
-            check(&codes, &pos).unwrap();
-            // This single overlap propagates through both links.
+            let first = dense::<12>(d, e, 16, a, b);
+            let second = dense::<3>(e, f, 32, b, c);
+            assert_eq!(link::<12>(d, 16, a, b), first);
+            assert_eq!(link::<3>(e, 32, b, c), second);
+            assert_eq!(check(&codes, &pos).is_ok(), first && second);
+            // A complete overlap forces a dependent reading.
             for xs in &mut pos {
                 xs[0] = 0;
             }
             assert!(!dense::<12>(d, e, 16, &pos[0], &pos[1]));
             assert!(!dense::<3>(e, f, 32, &pos[1], &pos[2]));
-            check(&codes, &pos).unwrap();
+            assert!(check(&codes, &pos).is_err());
         }
         // Clustered positions force a dependence without an overlapping zero.
         let mut pos = STAGES.map(|s| (1..=s.queries).map(|i| 123 * i).collect::<Vec<_>>());

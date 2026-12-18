@@ -18,6 +18,11 @@ pub(super) struct Running {
 }
 
 impl Running {
+    #[cfg(test)]
+    pub(super) fn coefficients(&self) -> &[F128] {
+        &self.claim.q
+    }
+
     pub fn start(
         mut claim: LinearClaim,
         masks: MaskWeights<'_>,

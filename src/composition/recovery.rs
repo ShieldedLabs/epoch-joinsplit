@@ -330,6 +330,8 @@ impl RecoveryKey<'_> {
         let mut io = Exchange {
             channel: self.channel(public)?,
             wire: Vec::with_capacity(MAX_PROOF_BYTES),
+            #[cfg(test)]
+            audit: None,
         };
 
         let mut word = PhaseBuffer::zeroed_field(outer::WORD_LEN);
@@ -381,6 +383,61 @@ mod tests {
     use crate::recovery::parse_public_words;
 
     const VECTOR: &str = include_str!("../../fixtures/recovery/proof.txt");
+
+    impl RecoveryCircuit {
+        // A real bridge claim for the fixed-tape outer audit. The independent
+        // inner challenge seed keeps this experiment separate from Fiat–Shamir.
+        pub(crate) fn audit_claim(seed: &[u8; 32]) -> Result<PhaseBuffer<F128>, String> {
+            let kernel = KernelCircuit::load("circuits/recovery.iwk")?;
+            let public = parse_public_words(include_bytes!("../../fixtures/recovery/public.bin"))?;
+            let private = include_bytes!("../../fixtures/recovery/private.bin");
+            let compiled = Self::compile(kernel)?;
+            let c = &compiled.circuit;
+            let layout = &compiled.layout;
+            let mut word = PhaseBuffer::zeroed_field(outer::WORD_LEN);
+            compiled.masks.fill_masks_from_seed(&mut word, seed);
+            write_private(c, &public, private, F128::words_mut(&mut word))?;
+            let pads = InnerPads::from_seed(c.packet_log as usize, seed);
+            layout.write_inner_pads(&pads, &mut word);
+            let helpers = bridge::Helpers::commit(seed, layout, &pads, &mut word);
+            let packed = pack_witness_f128(&public);
+            let mut channel = ChainedChannel::new(blake3::derive_key("audit inner", seed));
+            let inner = prove_inner(
+                c,
+                WitnessView::committed(&word, &packed),
+                &pads,
+                INNER,
+                &mut channel,
+            );
+            let (claim, _) = bridge::prove(
+                c,
+                layout,
+                &packed,
+                &inner.proof.wire(&inner.chals),
+                inner.q_full,
+                &pads,
+                helpers,
+                &mut channel,
+            )?;
+            assert_eq!(crate::field::dot(&claim.q, &word), claim.target);
+            // Derive addresses directly from the odd prefixes and terminal
+            // slots, independently of the allocator's run iterator.
+            let mut stream = crate::blinding::BlindingStream::outer(seed);
+            let counts = outer::MaskSchedule::COUNTS;
+            let expected = (0..outer::WORD_LEN).filter(|&i| {
+                let d = i.trailing_zeros() as usize;
+                d >= counts.len() || i >> (d + 1) < counts[d]
+            });
+            let mut marked = compiled.masks.marked_addresses();
+            for i in expected {
+                assert_eq!(marked.next(), Some(i));
+                assert_eq!(word[i], stream.next_field(), "mask placement at {i}");
+                assert_eq!(claim.q[i], F128::ZERO, "claim reads mask at {i}");
+            }
+            assert_eq!(marked.next(), None);
+            Ok(claim.q)
+        }
+    }
 
     #[test]
     fn domain_seed_matches_fixture() {
