@@ -213,21 +213,31 @@ def sections(reader, roots):
     return result, sizes
 
 
-def agreement_appendix(shared):
-    """Show only what the pointwise bridge adds to the outer reader."""
-    root = "outer-agreement"
-    types = context(root, [root])
-    added = spans(root) - shared
-    size = count(added)
-    statement = (TARGET / f"{root}-statement.txt").read_text()
-    title = "# Reconstructing a successful outer attempt"
-    note = ("Read with the [outer reader](outer.md). These are the "
-            f"{size:,} additional definition lines reachable from this statement.")
-    blocks = [title, note, f"```lean\n{statement}```"]
-    for mod, lines in sorted(modules(added).items()):
-        blocks.append(excerpt(mod, lines, types[mod], root)[1])
-    (TARGET / f"{root}.md").write_text("\n\n".join(blocks) + "\n")
-    return size
+def appendices(shared):
+    """Follow the intermediate theorems in order, displaying each definition once."""
+    previous = ["[outer reader](outer.md)"]
+    rows = []
+    for root, title, limit in [
+        ("outer-agreement", "Reconstructing a successful attempt", 169),
+        ("outer-law", "Drawing the field challenges by stage", 174),
+        ("outer-draw", "Using the compiled Recovery equation", 228),
+    ]:
+        types = context(root, [root])
+        added = spans(root) - shared
+        shared = shared | added
+        size = count(added)
+        statement = (TARGET / f"{root}-statement.txt").read_text()
+        note = (f"Read after {', '.join(previous)}. This appendix adds {size:,} "
+                "definition lines reachable from the following statement.")
+        blocks = [f"# {title}", note, f"```lean\n{statement}```"]
+        for mod, lines in sorted(modules(added).items()):
+            blocks.append(excerpt(mod, lines, types[mod], root)[1])
+        (TARGET / f"{root}.md").write_text("\n\n".join(blocks) + "\n")
+        if size > limit:
+            raise ValueError(f"Appendix budget exceeded. See target/{root}.md.")
+        previous.append(f"[{title}]({root}.md)")
+        rows.append(f"| Additional lines for {previous[-1]} | {size:,} |\n")
+    return "".join(rows)
 
 
 def render():
@@ -248,7 +258,6 @@ def render():
     with_prover = count(prover)
     shared = prover | spans("outer-observer")
     with_observer = count(shared)
-    appendix = agreement_appendix(shared)
     if sum(outer_sizes.values()) != with_observer:
         raise ValueError("Outer reader does not match the union of the theorem statements")
     intro = (ROOT / "review/Outer.md").read_text().replace("](Knowledge.md)", "](knowledge.md)")
@@ -265,7 +274,7 @@ def render():
     extra = f"| Including replay of the standalone outer prover | {with_replay:,} |\n"
     extra += f"| Including challenge replacement and completeness | {with_prover:,} |\n"
     extra += f"| Including the adaptive observer comparison | {with_observer:,} |\n"
-    extra += f"| Additional definitions in the [agreement appendix](outer-agreement.md) | {appendix:,} |\n"
+    extra += appendices(shared)
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
@@ -289,8 +298,6 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if appendix > 169:
-        raise ValueError("Agreement appendix budget exceeded. See target/outer-agreement.md.")
     if with_observer > 1367:
         raise ValueError("Outer observer review budget exceeded. See target/outer.md.")
     if with_prover > 1359 or with_replay > 1344:
