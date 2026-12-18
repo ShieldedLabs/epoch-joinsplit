@@ -35,7 +35,8 @@ def folds {D : Type} {O : D → Type} {q : Shape}
 def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracle A)
     (join : Table GF128 b.m b.depth → Table GF128 s.shape.m 0)
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4) (a : Stamp)
-    (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s) :
+    (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s)
+    (enc : s.Column GF128 → s.Position → GF128 := fun t i => encode t i.val) :
     Check Online.Oracle (State GF128 b b.depth) := do
   let (values,positionId,weightId,_) := m.1
   let points ← port (ask (O := transition s b) .entry)
@@ -51,7 +52,7 @@ def link (port : ∀ {A : Type}, Check (transition s b) A → Check Online.Oracl
   -- Only authenticated values may enter the new weighted equation.
   let coins ← port (ask (O := transition s b) (.outside (.weights z weightId)))
   require (coins.1 = 0)
-  let claim := carry (s := s) (b := b) (fun t i => encode t i.val) join x sample.2 o.values coins.2
+  let claim := carry (s := s) (b := b) enc join x sample.2 o.values coins.2
   pure (Folding.start claim points values)
 
 def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
@@ -69,16 +70,19 @@ def close (a b c : Stamp) (z : Terminal.Exit GF128) (m : Terminal.Message GF128)
   pure col
 
 def verifyStages (a b c : Stamp) (points : Pins GF128 First.shape)
-    (claim : Claim) (m : Stages) : Check Online.Oracle Exits := do
+    (claim : Claim) (m : Stages)
+    (enc₁ : First.schedule.Column GF128 → First.Position → GF128 := fun t i => encode t i.val)
+    (enc₂ : Second.schedule.Column GF128 → Second.Position → GF128 := fun t i => encode t i.val) :
+    Check Online.Oracle Exits := do
   let first := Folding.start (s := First.shape) claim points m.entryValues
   let x ← atKey (.first a) (folds (O := Closed) first m.firstRounds)
   -- The first exit has 16 address bits. Split them into 4 lane and 12 position bits.
   let second ← link (s := First.schedule) (b := Second.shape) (atKey (.second a b))
-    (unsplit 4 12) (n := 4) 0 rfl a x m.second m.open₁
+    (unsplit 4 12) (n := 4) 0 rfl a x m.second m.open₁ enc₁
   let y ← atKey (.second a b) (folds second m.second.2)
   -- Split the second exit’s 12 bits into 5 lane and 7 position bits.
   let third ← link (s := Second.schedule) (b := Third.shape) (atKey (.third a b c))
-    (unsplit 5 7) (n := 4) 1 rfl b y m.third m.open₂
+    (unsplit 5 7) (n := 4) 1 rfl b y m.third m.open₂ enc₂
   let z ← atKey (.third a b c) (folds third m.third.2)
   let col ← close a b c z m.last m.open₃
   -- On acceptance expose three roots, three challenge paths and the last column.
@@ -94,8 +98,8 @@ theorem link_ok (port : ∀ {A : Type}, Check (transition s b) A → Check Onlin
     {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*4) (a : Stamp)
     (x : State GF128 s.shape 0) (m : LinkMessage b) (o : Disclosure s) (y : State GF128 b 0)
     {start : State GF128 b b.depth}
-    (code : (fun t (i : s.Position) => encode t i.val) = L.old.encode)
-    (ok : Pass l (link port L.layout.symm id width a x m o) start)
+    {enc : s.Column GF128 → s.Position → GF128} (code : enc = L.old.encode)
+    (ok : Pass l (link port L.layout.symm id width a x m o enc) start)
     (rest : Pass l (port (folds start m.2)) y) :
     Linked L (LaneCodec.layout id _ n width) a (raw l) log x m o y := by
   simp only [link,authenticate_eq,code,carry_eq,pass_bind,sound,pass_use,pass_key,pass_require,pass_ask,pass_pure] at ok
@@ -129,25 +133,29 @@ def Stages.transcript (m : Stages) (a b c : Stamp) (claim : Claim)
     (z : Terminal.Exit GF128) : Online.Transcript :=
   ⟨a,b,c,claim,(m.entryValues,m.firstRounds),m.second,m.third,m.last,m.open₁,m.open₂,m.open₃,x,y,z⟩
 
-theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
+theorem stages_ok_for (s : Setup)
+    {enc₁ : First.schedule.Column GF128 → First.Position → GF128}
+    {enc₂ : Second.schedule.Column GF128 → Second.Position → GF128}
+    (firstCode : enc₁ = s.first.encode) (secondCode : enc₂ = s.second.encode)
+    {a b c : Stamp} {points : Pins GF128 First.shape}
     {claim : Claim} {m : Stages} {result : Exits}
     (entry : (slice l (.first a)).lookup .entry = some points)
-    (ok : Pass l (verifyStages a b c points claim m) result) :
+    (ok : Pass l (verifyStages a b c points claim m enc₁ enc₂) result) :
     ∃ x y z, let t := m.transcript a b c claim x y z
-             t.accepts Setup.standard l ∧
+             t.accepts s l ∧
                (Terminal.reconstruct z m.last.1).map t.exits = some result := by
   simp only [verifyStages,pass_bind,pass_pure] at ok
   obtain ⟨x,hx,_,start₂,y,hy,_,start₃,z,hz,col,hc,rfl⟩ := ok
   have last := close_ok _ _ _ _ _ _ _ hc
   refine ⟨x,y,z,⟨?_,?_,?_,last.2⟩,by rw [last.1]; rfl⟩
   · rw [pass_key,folds,pass_use] at hx
-    change ((reduceStage Closed (First.view RS.primary.encode (fun _ => none))
-      (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim
+    change ((reduceStage Closed (First.view s.first.encode (fun _ => none))
+      (First.schedule.ambiguous s.first.encode (fun _ => none))).reduce claim
         (m.entryValues,m.firstRounds)).replay
         (slice l (.first a)) = some x
     rw [reduceStage,Reduction.compose,Algo.replay_bind,public_rounds]
-    have beginStage : ((enter Closed (First.view RS.primary.encode (fun _ => none))
-        (First.schedule.ambiguous RS.primary.encode (fun _ => none))).reduce claim m.entryValues).replay
+    have beginStage : ((enter Closed (First.view s.first.encode (fun _ => none))
+        (First.schedule.ambiguous s.first.encode (fun _ => none))).reduce claim m.entryValues).replay
         (slice l (.first a)) = some (Folding.start (s := First.shape) claim points m.entryValues) := by
       change ((slice l (.first a)).lookup .entry).bind
         (fun p => some (Folding.start (s := First.shape) claim p m.entryValues)) = _
@@ -155,11 +163,21 @@ theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
     rw [beginStage]
     exact hx
   · exact link_ok (l := l) (atKey (.second a b)) (slice l (.second a b)) (fun v r => pass_key l (.second a b) v r)
-      _ (n := 4) 0 rfl _ _ _ _ _ (funext fun t => funext fun i =>
-        encode_eq (s := First.schedule) (by decide) (by decide) t i) start₂ hy
+      _ (n := 4) 0 rfl _ _ _ _ _ firstCode start₂ hy
   · exact link_ok (l := l) (atKey (.third a b c)) (slice l (.third a b c)) (fun v r => pass_key l (.third a b c) v r)
-      _ (n := 4) 1 rfl _ _ _ _ _ (funext fun t => funext fun i =>
-        encode_eq (s := Second.schedule) (by decide) (by decide) t i) start₃ hz
+      _ (n := 4) 1 rfl _ _ _ _ _ secondCode start₃ hz
+
+theorem stages_ok {a b c : Stamp} {points : Pins GF128 First.shape}
+    {claim : Claim} {m : Stages} {result : Exits}
+    (entry : (slice l (.first a)).lookup .entry = some points)
+    (ok : Pass l (verifyStages a b c points claim m) result) :
+    ∃ x y z, let t := m.transcript a b c claim x y z
+             t.accepts Setup.standard l ∧
+               (Terminal.reconstruct z m.last.1).map t.exits = some result :=
+  stages_ok_for Setup.standard
+    (funext fun t => funext fun i => encode_eq (s := First.schedule) (by decide) (by decide) t i)
+    (funext fun t => funext fun i => encode_eq (s := Second.schedule) (by decide) (by decide) t i)
+    entry ok
 
 end Proofs
 end Ironwood.Boundary

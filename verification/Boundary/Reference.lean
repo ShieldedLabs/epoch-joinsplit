@@ -154,18 +154,18 @@ private def policy : Adaptive.Policy :=
 
 /-- A successful online extraction agrees with the costed decoder on the
 completed tree log, including when the prover made speculative queries. -/
-theorem recover_table {z : Exits} {t : Online.Transcript} {h : Online.Log} {w : Word}
+theorem recover_table {s : Setup} {z : Exits} {t : Online.Transcript} {h : Online.Log} {w : Word}
     (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h)) (early : hits h < 1)
     (saved : (Outer.Terminal.reconstruct t.z t.last.1).map t.exits = some z)
-    (found : t.extract Setup.standard h = some w) :
-    Online.backward Setup.standard z (z.trees (Commitment.treeLog (raw h))) = w := by
+    (found : t.extract s h = some w) :
+    Online.backward s z (z.trees (Commitment.treeLog (raw h))) = w := by
   obtain ⟨col,exit,rfl⟩ := Option.map_eq_some_iff.mp saved
   let z := t.exits col
   have trees : z.trees (Commitment.treeLog (raw h)) = z.trees (raw h) := by
     unfold Online.Exits.trees
     congr 1 <;> funext i <;> exact safe.tree_extract _ _ _ 0 i.val
   rw [trees]
-  exact Online.backward_eq Setup.standard safe early exit found
+  exact Online.backward_eq s safe early exit found
 
 /-- Use the same table as the composition proof. On a safe log,
 discarding non-tree calls and waiting for verification to finish
