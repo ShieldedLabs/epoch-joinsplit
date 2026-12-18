@@ -525,8 +525,10 @@ bounds include the mask multiplier.
 
 The final section bounds the change from the actual typed Recovery
 sender to independent structured draws, charging for refusal. Both games
-still use the witness. Connecting the released Recovery game to a simulator
-without the witness remains open."""
+still use the witness. A further proof, Recovery.prefixLaw, samples the
+inner ciphertext and bridge responses without the witness. The outer
+commitment still uses a witness-dependent word. Full zero knowledge
+remains open."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 

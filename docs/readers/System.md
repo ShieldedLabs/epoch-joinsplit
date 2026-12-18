@@ -1,4 +1,4 @@
-# Recovery security on one typed oracle
+# RSM3 · Recovery security on one typed oracle
 
 <!-- recovery-system -->
 

@@ -1,14 +1,13 @@
 # RSM4 verification
 
-**Scope.** Lean checks typed extraction through the original Recovery
-opening predicate, publication and acceptance. All three use the same
-high-level typed verifier.
-It checks two single-attempt privacy comparisons with independent
-field draws, one with indexed leaf hashing and one with shared
-compression and a typed observer. The existing
-[Fiat–Shamir system](../../verification/Review/System.lean) still uses
-the RSM3 position guard. Its 9.216% upper bound is specific to that
-experiment. That bound does not apply to this version.
+Lean proves [extraction](#recovery-extraction) and [honest acceptance](#full-recovery-on-one-typed-log)
+for the same typed Recovery verifier. The [comparison with independent draws](#observation-of-the-full-recovery-sender)
+now includes the inner proof and bridge. The [outer simulation](#released-transcripts-with-shared-compression)
+starts from a supplied equation. [Full zero knowledge remains open](#remaining-high-level-proof).
+
+The earlier [RSM3 system](../../verification/Review/System.lean) checks
+the rank of the sampled positions. Its 9.216% failure bound applies
+only to that experiment.
 
 Run `./check security` and open `target/rsm4.md` or the
 [standalone reader](../../verification/README.md#rsm4) for the theorem
@@ -226,6 +225,21 @@ probability of a positive observation is at most
 charges for reuse of the public trial identifier. Both sides still run
 the sender with the witness.
 
+### Sampling the inner proof and bridge
+
+For a satisfying witness on the selected placement,
+[`Recovery.prefixLaw`](../../verification/Review/RSM4/Prefix.lean) rewrites the
+second experiment exactly. It first samples the inner ciphertext, bridge
+responses and search histories without the witness. The histories retain
+failed trials before a successful nonce. The [continuation](../../verification/Review/Simulation/PrefixMove.lean)
+attaches them to the actual commitment stamp and entry evaluations.
+The bridge and the outer claim use the same weighted sum of the masked word.
+
+The witness now enters through the word supplied to the outer continuation.
+[`Recovery.prefixBound`](../../verification/Review/RSM4/Prefix.lean) therefore
+keeps the same bound of `466 / 2^128 + n / 2^256` for the comparison with
+the original typed sender. This is an intermediate step in the privacy proof.
+
 ## Released transcripts with shared compression
 
 [Transcript.adaptive](../../verification/Review/RSM4/Adaptive.lean) lets a
@@ -255,10 +269,11 @@ holds even for singular exits.
 The released-transcript comparison starts from a fixed public equation.
 The [fold traces](../../verification/Review/RSM4/Alignment.lean) use the
 same two encoders for the transmitted values and the next equation.
-What remains is to identify the independent released Recovery experiment
-with the simulation after composing the inner proof, bridge, searches
-and compression history. The two bounds above apply to distinct
-comparisons until this connection is proved.
+The remaining step is to show that the outer continuation in `prefixView`
+has the observation law used by the released-transcript simulator. This
+requires matching the bridge equation, the release tests, the nonce
+search histories and the shared compression table at the same time.
+The two bounds above apply to distinct comparisons until then.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements

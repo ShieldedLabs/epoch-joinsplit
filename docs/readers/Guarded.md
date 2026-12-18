@@ -1,4 +1,4 @@
-# Recovery with a public rank check
+# RSM3 · Recovery with a public rank check
 
 Start with the [checked contract](../../verification/Review/Load.lean).
 It puts Recovery extraction and the guarded outer experiment on one
