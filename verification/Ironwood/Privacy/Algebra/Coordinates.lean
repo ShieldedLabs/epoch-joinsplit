@@ -7,16 +7,16 @@ free pair contributes exactly one additional odd position. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Privacy.Mask
-open DriftLab.Binary Ironwood.Commitment.Address
+open Drift.Binary Drift.Address
 open scoped Classical
 
 def address (m n : ℕ) : Bits n × Bits m ≃ Fin (2^m * 2^n) :=
-  ((Equiv.prodComm ..).trans ((Ironwood.Coding.index m).prodCongr
-    (Ironwood.Coding.index n))).trans finProdFinEquiv
+  ((Equiv.prodComm ..).trans ((Drift.Coding.index m).prodCongr
+    (Drift.Coding.index n))).trans finProdFinEquiv
 
 theorem address_val {m n : ℕ} (i : Bits n) (j : Bits m) :
     (address m n (i,j)).val = flat i j := by
-  change (Ironwood.Coding.index n i).val + 2^n * (Ironwood.Coding.index m j).val = _
+  change (Drift.Coding.index n i).val + 2^n * (Drift.Coding.index m j).val = _
   rw [flat,add_comm,mul_comm]
 
 abbrev Positions (k : ℕ) := {i : Fin (128*2^k) // marked k i.val}

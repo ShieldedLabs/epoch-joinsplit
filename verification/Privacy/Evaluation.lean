@@ -6,38 +6,38 @@ zero coefficients leaves a common factor from the high point coordinates.
 Only the low coordinates participate in the rank argument. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open DriftLab.Binary Ironwood.Coding Ironwood.Commitment.Address
+open Drift.Binary Drift.Coding Drift.Address
 open scoped Classical
 
 namespace Evaluation
 variable {d m n : ℕ}
 
 def value (x : Fin d → F) (f : ℕ → F) :=
-  DriftLab.Coding.mle x (fun u => f (index d u).val)
+  Drift.Coding.mle x (fun u => f (index d u).val)
 
 theorem position (i : Bits n) (j : Bits m) :
     (index (n+m) (Fin.append i j)).val = flat i j := by
-  have h := Ironwood.Commitment.Address.append i j
+  have h := Drift.Address.append i j
   simpa [flat] using h
 
 theorem table (q : Point F m n) (t : Table F m n) (f : ℕ → F)
     (h : ∀ i j, t i j = f (flat i j)) :
     eval q t = value (Fin.append q.1 q.2) f := by
-  unfold value DriftLab.Coding.mle
+  unfold value Drift.Coding.mle
   rw [← Equiv.sum_comp (Fin.appendEquiv n m), Fintype.sum_prod_type]
   simp [eval,weight,basis,Fin.prod_univ_add,Fin.appendEquiv,position,h]
 
 theorem head (x : Fin (d+1) → F) (f : ℕ → F) :
     value x f = (1-x 0) * value (Fin.tail x) (fun a => f (2*a)) +
       x 0 * value (Fin.tail x) (fun a => f (2*a+1)) := by
-  unfold value DriftLab.Coding.mle
+  unfold value Drift.Coding.mle
   rw [← Equiv.sum_comp (Fin.consEquiv fun _ => Bool),
     Fintype.sum_prod_type,Fintype.sum_bool,add_comm]
   simp [Fin.consEquiv,basis,Fin.prod_univ_succ,Fin.tail_def,cons_index,Finset.mul_sum,mul_assoc]
 
 theorem combine (x : Fin d → F) (f g : ℕ → F) (r : F) :
     value x (fun a => (1-r)*f a + r*g a) = (1-r)*value x f + r*value x g := by
-  simp only [value,DriftLab.Coding.mle,Finset.mul_sum,← Finset.sum_add_distrib]
+  simp only [value,Drift.Coding.mle,Finset.mul_sum,← Finset.sum_add_distrib]
   apply Finset.sum_congr rfl
   intro i _
   ring

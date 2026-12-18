@@ -6,7 +6,7 @@ all equalities, duplicate positions and the stopping point. A short tape
 is left unchanged. No sampling from a conditional distribution is needed. -/
 noncomputable section
 namespace Ironwood.Boundary.PositionSwap
-open DriftLab Finset Ironwood.Verifier.Positions
+open Drift Finset Ironwood.Verifier.Positions
 open scoped Classical
 set_option maxHeartbeats 600000
 

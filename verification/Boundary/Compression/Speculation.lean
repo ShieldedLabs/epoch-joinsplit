@@ -7,20 +7,20 @@ are discarded. Every other bit, including bits of the same raw reply,
 is retained. The first-answer history takes precedence over any patch. -/
 noncomputable section
 namespace Ironwood.Boundary.Speculation
-open DriftLab Ironwood.Security FieldStream
+open Drift Ironwood.Security FieldStream
 open scoped Classical BigOperators
 set_option maxHeartbeats 800000
 set_option synthInstance.maxSize 4096
 
-abbrev RawLog := DriftLab.Log Raw.O
+abbrev RawLog := Drift.Log Raw.O
 abbrev Tape := Channel.Table
 
 theorem extends_log {X : Type} (t : Tape) (g : Algo Raw.O X) (h : RawLog) :
-    h <+: (Table.play t g h).1 := by
+    h <+: (Drift.Table.play t g h).1 := by
   induction g generalizing h with
   | done => exact List.prefix_refl _
   | query k next ih =>
-    rw [Table.play]
+    rw [Drift.Table.play]
     split
     · exact ih _ _
     · exact (List.prefix_append _ _).trans (ih _ _)
@@ -29,11 +29,11 @@ theorem extends_log {X : Type} (t : Tape) (g : Algo Raw.O X) (h : RawLog) :
 coordinates for which the prior log already fixes an answer. -/
 theorem invisible {X : Type} (g : Algo Raw.O X) (h : RawLog) {s t : Tape}
     (eq : ∀ k, h.lookup k = none → s k = t k) :
-    Table.play s g h = Table.play t g h := by
+    Drift.Table.play s g h = Drift.Table.play t g h := by
   induction g generalizing h with
   | done => rfl
   | query k next ih =>
-    rw [Table.play,Table.play]
+    rw [Drift.Table.play,Drift.Table.play]
     cases old : h.lookup k with
     | some a => exact ih a h eq
     | none =>

@@ -13,7 +13,7 @@ set_option maxHeartbeats 1100000
 set_option maxRecDepth 5200
 
 theorem nonce_value (xs : List U8) (i : ℕ) (fit : i+2 ≤ (proof xs).size) :
-    (UInt16.ofNat (Recovery.little (proof xs) i 2 fit)).toNat = nonceAt xs i := by
+    (UInt16.ofNat (Drift.Data.readLE (proof xs) i 2 fit)).toNat = nonceAt xs i := by
   have sz := fit
   rw [size] at sz
   have two : (xs.drop i).take 2 = [xs[i],xs[i+1]] := by

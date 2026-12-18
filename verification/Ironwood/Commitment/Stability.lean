@@ -8,7 +8,7 @@ unopened positions. In particular, later queries cannot fill an erasure. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 
 variable {h l : History} {iv d : Digest}
 

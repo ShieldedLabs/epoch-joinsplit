@@ -5,7 +5,7 @@ The verifier can stop early. Missing answers never count as rejection
 or success in the replay lemmas. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Outer.Family
+open Drift Outer.Family
 open scoped Classical
 variable {Q A B : Type} {O : Q → Type}
 

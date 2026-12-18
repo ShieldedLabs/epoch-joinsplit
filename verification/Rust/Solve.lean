@@ -82,7 +82,7 @@ theorem reconstruct {x : Exit F128} {pending : Fold.Buffer}
     (input : Fold.Exit pending x) (count : x.count = 5) (sent : tail.val = List.ofFn v)
     (run : outer.terminal.reconstruct pending.deref tail = ok (.Ok out)) :
     ∃ h, Ironwood.Outer.Terminal.reconstruct x v = some h ∧
-      out.val = List.ofFn (h Fin.elim0 ∘ (Coding.index 7).symm) := by
+      out.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm) := by
   obtain ⟨a,packed,split⟩ := fields input count
   obtain ⟨u,result,iff⟩ := unique packed sent run
   let fits (z : Head F128) :=

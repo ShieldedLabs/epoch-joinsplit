@@ -6,7 +6,7 @@ of the domain points is needed for the triangular basis argument. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.RS.Additive
-open DriftLab.Binary Polynomial Finset
+open Drift.Binary Polynomial Finset
 open scoped Classical
 
 variable {s : Schedule} {F : Type} [Field F]
@@ -49,7 +49,7 @@ def element (b : Bits s.shape.m) : F[X] :=
   ∏ i, if b i then factor x fits i else 1
 
 theorem degree (b : Bits s.shape.m) :
-    (element x fits b).natDegree = (Coding.index _ b).val := by
+    (element x fits b).natDegree = (Drift.Coding.index _ b).val := by
   rw [element,natDegree_prod]
   · change _ = (finFunctionFinEquiv fun i => finTwoEquiv.symm (b i)).val
     rw [finFunctionFinEquiv_apply]
@@ -70,7 +70,7 @@ theorem mem (a : s.Column F) : expand x fits a ∈ degreeLT F (2^s.shape.m) := b
   apply sum_eq_zero
   intro b _
   rw [coeff_eq_zero_of_natDegree_lt ((degree x fits b).trans_lt
-    ((Coding.index _ b).isLt.trans_le hn)),smul_zero]
+    ((Drift.Coding.index _ b).isLt.trans_le hn)),smul_zero]
 
 theorem injective : Function.Injective (expand x fits) := by
   rw [← LinearMap.ker_eq_bot,LinearMap.ker_eq_bot']
@@ -78,8 +78,8 @@ theorem injective : Function.Injective (expand x fits) := by
   by_contra ne
   obtain ⟨i,hi⟩ := Function.ne_iff.mp ne
   let t := univ.filter fun j => a j ≠ 0
-  obtain ⟨b,hb,top⟩ := exists_max_image t (Coding.index _) ⟨i,mem_filter.mpr ⟨mem_univ _,hi⟩⟩
-  have eq := congrArg (fun p : F[X] => p.coeff (Coding.index _ b)) ha
+  obtain ⟨b,hb,top⟩ := exists_max_image t (Drift.Coding.index _) ⟨i,mem_filter.mpr ⟨mem_univ _,hi⟩⟩
+  have eq := congrArg (fun p : F[X] => p.coeff (Drift.Coding.index _ b)) ha
   simp only [expand,LinearMap.coe_mk,AddHom.coe_mk,finsetSum_coeff,AddMonoidAlgebra.coeff_smul_apply,coeff_zero] at eq
   rw [sum_eq_single_of_mem b (mem_univ _)] at eq
   · rw [← degree x fits b, Polynomial.coeff_natDegree,smul_eq_mul] at eq
@@ -90,7 +90,7 @@ theorem injective : Function.Injective (expand x fits) := by
     by_cases h : a j = 0
     · simp [h]
     have lt := lt_of_le_of_ne (top j (mem_filter.mpr ⟨mem_univ _,h⟩))
-      ((Coding.index _).injective.ne diff)
+      ((Drift.Coding.index _).injective.ne diff)
     rw [coeff_eq_zero_of_natDegree_lt ((degree x fits j).trans_lt lt),smul_zero]
 
 theorem bijective [Finite F] :

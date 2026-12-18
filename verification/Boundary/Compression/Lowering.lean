@@ -6,7 +6,7 @@ simulation. The deterministic decoder reruns the engine on a completion
 of the public log. It never receives the private interpretation. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Verifier.Recovery
+open Drift Verifier.Recovery
 open scoped Classical
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 5000
@@ -29,7 +29,7 @@ variable {C : R1CS.ChipCircuit} (dims : Dimensions C) (cert : Recovery.Certifica
 trace. This condition does not refer to the ideal oracle. -/
 def Implements :=
   ∀ (f : Channel.Table) (m l : Speculation.RawLog) (x : Security.Public) (π : Security.Proof),
-    Sampling.Consistent f m → Table.play f (Raw.program (v u x π)) m = (l,true) →
+    Sampling.Consistent f m → Drift.Table.play f (Raw.program (v u x π)) m = (l,true) →
     ∃ t, verify (driver.engine u f) (Entry.words x) π = some t ∧
       Channel.log f m (Entry.trace f domain x t.frame) <+: l
 
@@ -59,7 +59,7 @@ variable {domain} (plan : Schedule domain)
 def Continues :=
   ∀ (f : Channel.Table) (m l : Speculation.RawLog) (x : Security.Public) (π : Security.Proof)
     (t : Trace S) (h : Online.Log) (c : Codec),
-    Sampling.Consistent f m → Table.play f (Raw.program (v u x π)) m = (l,true) →
+    Sampling.Consistent f m → Drift.Table.play f (Raw.program (v u x π)) m = (l,true) →
     verify (driver.engine u f) (Entry.words x) π = some t →
     Channel.log f m (Entry.trace f domain x t.frame) <+: l →
     Walk plan.rule l h c → l.length < 2^128 → ¬Entry.Bad domain l →

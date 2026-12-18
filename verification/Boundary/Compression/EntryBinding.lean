@@ -6,7 +6,7 @@ import Mathlib.Tactic.Linarith
 These positions need protection even for speculative continuation calls. -/
 noncomputable section
 namespace Ironwood.Boundary.Entry
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical BigOperators
 set_option maxHeartbeats 900000
 
@@ -16,12 +16,12 @@ def watch (domain : Digest) (h : History) (k : Key) : Finset Digest :=
   (domain :: middle k :: h.map (fun e => middle e.input)).toFinset
 
 def Miss (domain : Digest) (l : History) :=
-  ∃ (h t : History) (e : DriftLab.Entry Answer),
+  ∃ (h t : History) (e : Drift.Entry Answer),
     l = h ++ [e] ++ t ∧ e.output.1 ∈ watch domain h e.input
 
 variable (domain : Digest)
 
-private theorem snoc (h : History) (e : DriftLab.Entry Answer) :
+private theorem snoc (h : History) (e : Drift.Entry Answer) :
     Miss domain (h ++ [e]) ↔ Miss domain h ∨ e.output.1 ∈ watch domain h e.input := by
   constructor
   · rintro ⟨p,t,a,eq,hit⟩
@@ -59,7 +59,7 @@ private theorem drift : HasDrift (fun l => if Miss domain l then 1 else 0) price
   · simp only [snoc,bad,false_or,ite_false]
     nlinarith [Nat.cast_nonneg (α := ℝ) h.length,localBound]
 
-theorem root_fixed {h t : History} {e : DriftLab.Entry Answer}
+theorem root_fixed {h t : History} {e : Drift.Entry Answer}
     (ok : Safe LaneCodec.iv (h ++ [e] ++ t)) (clean : ¬ Miss domain (h ++ [e] ++ t)) :
     Fixed h (h ++ [e] ++ t) (middle e.input) := by
   induction t using List.reverseRecOn with
@@ -136,7 +136,7 @@ private theorem values_roundtrip (x : Security.Public) (root : Digest) (v : Valu
 /-- Before *any* counter of the initial inner trial is answered, the full
 statement, root, two claimed values and nonce are already determined.
 No assumption that the parent continuation counters have been read. -/
-theorem before_inner {h t : History} {e : DriftLab.Entry Answer}
+theorem before_inner {h t : History} {e : Drift.Entry Answer}
     {x : Security.Public} {root : Digest} {v : Values} {nonce : BitVec 64}
     (ok : ¬ Bad domain (h ++ [e] ++ t))
     (run : (prefixRun domain x root v).replay (h ++ [e] ++ t) = some e.input.1)
@@ -153,7 +153,7 @@ theorem before_inner {h t : History} {e : DriftLab.Entry Answer}
   rw [first,Header.identify_blocks,msg,values_roundtrip]
   simp only [lastBlock,BitVec.extractLsb'_append_eq_left]
 
-theorem before_entry {h t : History} {e : DriftLab.Entry Answer}
+theorem before_entry {h t : History} {e : Drift.Entry Answer}
     {x : Security.Public} {root : Digest}
     (ok : ¬ Bad domain (h ++ [e] ++ t))
     (run : (Header.prefixHash domain x root).replay (h ++ [e] ++ t) = some e.input.1)

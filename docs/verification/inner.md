@@ -70,14 +70,14 @@ adversary and verifier, including abandoned attempts. Repeated keys reuse
 the recorded answer. Never multiply a per-trial charge by just the number
 of rounds in the submitted proof.
 
-A raw key pairs the logical DriftLab request with an opaque history label
+A raw key pairs the logical Drift request with an opaque history label
 and a UInt64 nonce. A fresh reply contains an independent uniform b-bit tag
 and a draw from the allowed answers plus one alternative per excluded point.
 The verifier accepts only tag zero and an allowed answer. Labels are unrestricted
 in the ideal experiment. This lets different histories or nonce choices try
 the same logical request independently. It does not model byte-level hashing.
 [`oneQuery`](../../verification/Ironwood/Inner/Certificate.lean) derives local bad events from
-existing DriftLab soundness proofs by choosing a single deterministic request.
+existing Drift soundness proofs by choosing a single deterministic request.
 [`certified`](../../verification/Ironwood/Inner/Certified.lean) composes them, then
 [`Attempts.sound`](../../verification/Ironwood/Inner/Attempts.lean) charges the raw log.
 
@@ -102,7 +102,7 @@ The per-search formula alone gives no unconditional completeness guarantee.
   [Word](../../verification/Ironwood/Inner/Word.lean) certify the byte and word moduli,
   minimum byte root 0x033ce8beddc8a656, quadratic tower, low/high UInt64
   basis, trace dual and inverse Frobenius. `word_index` and `pack_coordinates`
-  identify bit 128u+j. DriftLab proves both packing inverses.
+  identify bit 128u+j. Drift proves both packing inverses.
 * [Friendly](../../verification/Ironwood/Inner/Friendly.lean) and [Packet](../../verification/Ironwood/Inner/Packet.lean)
   prove the normalized tower weights, binary independence and shared draw
   bound. [Reduction](../../verification/Ironwood/Inner/Reduction.lean) composes that draw with
@@ -112,7 +112,7 @@ The per-search formula alone gives no unconditional completeness guarantee.
   [Completeness](../../verification/Ironwood/Inner/Completeness.lean), [Sumcheck](../../verification/Ironwood/Inner/Sumcheck.lean)
   and [Terminal](../../verification/Ironwood/Inner/Terminal.lean) cover degree and coefficient
   recovery, the y=1 branch, filtered folds, reverse weights and terminal
-  multilinear evaluation. DriftLab's contraction includes the copy term.
+  multilinear evaluation. Drift's contraction includes the copy term.
 * [Switch](../../verification/Ironwood/Inner/Switch.lean) proves the offset recurrence, square
   weights and switched coefficients. [Profiles](../../verification/Ironwood/Inner/Profiles.lean)
   proves the trace-coordinate, direct, repeated-profile, subset-sum and

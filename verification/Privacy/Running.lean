@@ -5,7 +5,7 @@ anchors and old openings at a stage boundary. The public mask term
 travels separately through the same folds in Fold.install. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query
-open Concrete Offline DriftLab.Binary
+open Concrete Offline Drift.Binary
 open Ironwood.Outer (Equation Link)
 open Ironwood.Composition (Word)
 open scoped Classical

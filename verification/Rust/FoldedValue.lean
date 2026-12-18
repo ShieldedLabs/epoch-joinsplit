@@ -6,7 +6,7 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Native
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.encoder.domain
-open Ironwood.Inner DriftLab.Binary
+open Ironwood.Inner Drift.Binary
 set_option maxHeartbeats 1200000
 
 variable {n m : ℕ}
@@ -29,7 +29,7 @@ private theorem scale_eq (cs : Slice U64) (r : Fin n → F128) (x : ℕ → GF64
 theorem folded {d : Domain} {pos : Usize} {x : ℕ → GF64}
     (table : Coordinates d pos x) (depth : d.tw.val.length = n+m)
     (v : Slice F128) (a : Cube m F128)
-    (data : v.val = List.ofFn (a ∘ (Coding.index m).symm))
+    (data : v.val = List.ofFn (a ∘ (Drift.Coding.index m).symm))
     (folds : Slice F128) (r : Fin n → F128) (rs : folds.val = List.ofFn r) (w : F128) :
     d.folded_value v pos folds w ⦃ z => z =
       w * foldedValue (fun i => algebraMap GF64 GF128 (x i)) r a ⦄ := by

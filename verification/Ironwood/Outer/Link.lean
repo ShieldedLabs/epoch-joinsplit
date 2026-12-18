@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Opening
 public import Ironwood.Outer.Composition
-public import library.Challenge
+public import Drift.Probability.Proofs.Uniform
 
 /-! One link on two fixed partial words. The next stage owns the entry
 query. Sampling and mixing live in its outside family. No leaf is supplied
@@ -9,7 +9,7 @@ by the prover in this ideal interface. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Link
-open DriftLab Binary Folding EntryPoint
+open Drift Binary Folding EntryPoint
 open scoped Classical
 
 abbrev Mix (y : Opened F I a b j) := Fin (2^13) × (Index y.prior.1 j → F)

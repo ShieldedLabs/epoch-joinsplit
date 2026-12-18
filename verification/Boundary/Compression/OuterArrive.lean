@@ -6,7 +6,7 @@ import Boundary.Compression.OuterGame
 block even for earlier prefixes containing only the parent CVs. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Format
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 830000
 set_option maxRecDepth 5600
@@ -24,7 +24,7 @@ theorem fixed (f : Channel.Table) (d : Digest) (v : A) (j : BitVec 64) :
 
 theorem arrive (pos : Trail g cv (collect a.blocks k) P)
     (eq : ∀ f, P f → start f = cv) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (Squeeze.game s bits next cv (a.bytes x) (some i))) m =
+    (run : Drift.Table.play g.table (Raw.program (Squeeze.game s bits next cv (a.bytes x) (some i))) m =
       (g.raw,some z)) :
     let b := a.block g.table cv x i
     ∃ p, Trail g b.1 (k (Frame.full (a.toFields x)))

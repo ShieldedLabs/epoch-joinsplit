@@ -3,13 +3,13 @@ public import Ironwood.Inner.Reduction
 import Mathlib.Algebra.Order.BigOperators.Expect
 import Mathlib.Tactic.Linarith
 
-/-! Recover per-request exceptional events from DriftLab's existing one-query
+/-! Recover per-request exceptional events from Drift's existing one-query
 soundness proofs. Such events compose and can be transported to nonce-indexed
 attempts even if the adversary explores many versions of one logical query. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Finset Coding
+open Drift Finset Coding
 open scoped Classical BigOperators
 
 variable {Q X Y Z M N U V W : Type} {O : Q → Type}

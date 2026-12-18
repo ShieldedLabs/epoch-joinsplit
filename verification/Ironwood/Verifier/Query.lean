@@ -14,7 +14,7 @@ are marginalized. The actual cursor can consume a shorter prefix. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Verifier.Query
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 open scoped BigOperators
 
 abbrev Limb := Fin (2^64)

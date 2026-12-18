@@ -9,7 +9,7 @@ for which the backwards extractor fails, except at the stated cost. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Online
-open DriftLab Outer Outer.Family Inner Commitment Finset
+open Drift Outer Outer.Family Inner Commitment Finset
 open scoped Classical BigOperators
 
 /-- Only the outer stages have a flat charge. -/
@@ -24,13 +24,13 @@ def bound (l : Log) :=
   (attempts l : ℝ) / 2^128 + Commitment.cost (raw l) + exposure l
 
 private theorem flat {Q : Type} {O : Q → Type} (f : Q → ℝ)
-    (h : ∀ i, f i = 1 / q GF128) (l : DriftLab.Log O) :
-    DriftLab.Log.weightedCount f l = (l.length : ℝ) / 2^128 := by
+    (h : ∀ i, f i = 1 / q GF128) (l : Drift.Log O) :
+    Drift.Log.weightedCount f l = (l.length : ℝ) / 2^128 := by
   induction l with
-  | nil => simp [DriftLab.Log.weightedCount]
+  | nil => simp [Drift.Log.weightedCount]
   | cons e l ih =>
-    rw [DriftLab.Log.weightedCount,List.map_cons,List.sum_cons,h]
-    unfold DriftLab.Log.weightedCount at ih
+    rw [Drift.Log.weightedCount,List.map_cons,List.sum_cons,h]
+    unfold Drift.Log.weightedCount at ih
     rw [ih,List.length_cons,Nat.cast_add,Nat.cast_one,add_div,add_comm]
     simp only [q,card_gf128,Nat.cast_pow,Nat.cast_ofNat]
 
@@ -42,7 +42,7 @@ private theorem split_sum {C : Type} [Fintype C] (c : C) (f g : C → ℝ)
 
 theorem single {C : Type} [Fintype C] {K : C → Type} {O : ∀ i, K i → Type}
     [∀ i, DecidableEq (K i)] [∀ i j, Fintype (O i j)] [∀ i j, Nonempty (O i j)]
-    {cost : ∀ i, DriftLab.Log (O i) → ℝ} (b : Book cost) (l : Family.History O) (i : C) :
+    {cost : ∀ i, Drift.Log (O i) → ℝ} (b : Book cost) (l : Family.History O) (i : C) :
     b.balance l i ≤ b.combined.value l :=
   single_le_sum (f := b.balance l) (fun j _ => (b.localAt l j).nonneg (slice l j)) (mem_univ i)
 
@@ -110,8 +110,8 @@ theorem pays (l : Log) (ok : Valid s) (bad : Failure s l) : 1 ≤ (account ok).v
 
 theorem empty : Book.total charge [] + exposure [] = 0 := by
   have each (i : Context) : charge i (slice [] i) = 0 := by
-    cases i <;> simp [charge,slice,Commitment.cost,DriftLab.Log.weightedCount]
-  simp [Book.total,each,exposure,DriftLab.Log.sumFresh]
+    cases i <;> simp [charge,slice,Commitment.cost,Drift.Log.weightedCount]
+  simp [Book.total,each,exposure,Drift.Log.sumFresh]
 
 theorem control {f : Log → ℝ} (a : Allowance f) (zero : f [] = 0)
     {bad : Log → Prop} (cover : ∀ l, bad l → 1 ≤ a.value l) {X : Type} (p : Algo Oracle X) :

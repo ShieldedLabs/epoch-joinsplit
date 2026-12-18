@@ -11,7 +11,7 @@ open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
 open Anchors (Values)
 open Ironwood.Security (Game)
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 1300000
 set_option maxRecDepth 6400
 
@@ -40,8 +40,8 @@ theorem foldTranscript {r w} (aligned : Aligned origin r w) (f : Channel.Table)
       Aligned origin reader u ∧ Framing.Stored (Channel.empty d) after.channel ∧
       ∀ {D X : Type} {O : D → Type} (lane : Lane s O) (x : State F128 s (n+1))
           (go : Lane.Then s n X) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (lane.oneGame x cv w go)) (Channel.log f l c.oracle) =
-        Table.play f (Raw.program (if z.2.1 = 1 then .done none else
+        Drift.Table.play f (Raw.program (lane.oneGame x cv w go)) (Channel.log f l c.oracle) =
+        Drift.Table.play f (Raw.program (if z.2.1 = 1 then .done none else
           go d u (Folding.advance x h.packet p e z))) (Channel.log f l after.oracle) := by
   have initial : Following c.oracle (Channel.empty cv) c := ⟨start,(List.append_nil _).symm⟩
   obtain ⟨h,t,hread,data,move,seen⟩ := message aligned f initial (Format.header s)

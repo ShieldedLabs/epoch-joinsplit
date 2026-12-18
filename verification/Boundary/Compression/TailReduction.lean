@@ -4,14 +4,14 @@ import Boundary.Compression.Remaining
 independent entry, driver, or bridge-replay assumptions remain. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Machine
-open DriftLab Security FieldStream Speculation Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Speculation Ironwood.Inner Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 1120000
 set_option maxRecDepth 5500
 set_option synthInstance.maxSize 6000
 
 private theorem consistent {f : Channel.Table} {m l : RawLog} {p : Game Bool}
-    (ok : Sampling.Consistent f m) (run : Table.play f (Raw.program p) m = (l,true)) :
+    (ok : Sampling.Consistent f m) (run : Drift.Table.play f (Raw.program p) m = (l,true)) :
     Sampling.Consistent f l := by
   induction p generalizing m with
   | done x =>

@@ -7,7 +7,7 @@ namespace Ironwood.Verifier.Rust.Fold
 variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open DriftLab Folding
+open Drift Folding
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
 open Ironwood.Outer (Schedule)
@@ -188,9 +188,9 @@ theorem handoff {s b : Outer.Schedule} {code next : outer.encoder.Encoder} {j k 
       ∀ {X : Type}
           (route : Linkage s b.shape) (go : Linkage.After b.shape X),
         let z := OuterMerkle.toDigest e.root
-        Table.play f (Raw.program (Linkage.game (Stage.layout old) (OuterMerkle.toDigest prior)
+        Drift.Table.play f (Raw.program (Linkage.game (Stage.layout old) (OuterMerkle.toDigest prior)
           L route x go cv w)) (Channel.log f l c.oracle) =
-        Table.play f (Raw.program ((route.lane (Recovery.familyStamp cv z)).game (go z)
+        Drift.Table.play f (Raw.program ((route.lane (Recovery.familyStamp cv z)).game (go z)
           b.shape.depth digest u (Folding.start claim p y))) (Channel.log f l out.oracle) := by
   obtain ⟨seed,t,v,p,y,history,parse,move,packed,seen,play⟩ :=
     successor param lim aligned f start read take bind

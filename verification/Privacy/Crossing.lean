@@ -16,7 +16,7 @@ between minors or between folds is needed.
 -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Crossing
-open Drift.Core Offline Ironwood.Inner
+open Drift.Probability Offline Ironwood.Inner
 open scoped Classical
 
 abbrev Input (n : ℕ) := Fin n → F

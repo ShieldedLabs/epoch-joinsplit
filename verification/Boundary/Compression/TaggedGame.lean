@@ -4,7 +4,7 @@ import Boundary.Compression.SkipStream
 is exposed. A failed tag records no new continuation answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tagged
-open DriftLab Security FieldStream Ironwood.Inner Speculation Verifier.Query
+open Drift Security FieldStream Ironwood.Inner Speculation Verifier.Query
 open scoped Classical
 set_option maxHeartbeats 650000
 set_option maxRecDepth 5000
@@ -52,9 +52,9 @@ theorem within (cv : Digest) (xs : Channel.Bytes) (i : UInt16) (next : Next s) {
 variable (f : Channel.Table) {m : RawLog}
 
 theorem draw_eq (next : Next s) (ok : Sampling.Consistent f m) :
-    Table.play f (Raw.program (draw s b next)) m =
+    Drift.Table.play f (Raw.program (draw s b next)) m =
     if good s (f (key b 0)) then
-      Table.play f (Raw.program (next (Bridge.resume f b) (s.coins f b).2)) (recorded f m b s.more)
+      Drift.Table.play f (Raw.program (next (Bridge.resume f b) (s.coins f b).2)) (recorded f m b s.more)
     else (Sampling.record f m (key b 0),false) := by
   rw [draw,Sampling.ask f _ _ _ ok]
   split
@@ -74,15 +74,15 @@ variable {s b f} {g : Context} {cv : Digest} {xs : Channel.Bytes}
 
 def Passed (g : Context) (m : RawLog) (s : Stage) (b : Block) (next : Next s) :=
   Accepted g b s (s.coins g.table b).2 ∧
-  Table.play g.table (Raw.program (next (Bridge.resume g.table b) (s.coins g.table b).2))
+  Drift.Table.play g.table (Raw.program (next (Bridge.resume g.table b) (s.coins g.table b).2))
     (recorded g.table m b s.more) = (g.raw,true)
 
 theorem accepted (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game s cv xs i next)) m = (g.raw,true)) :
+    (run : Drift.Table.play g.table (Raw.program (game s cv xs i next)) m = (g.raw,true)) :
     let t := Channel.absorb g.table (Channel.empty cv) xs
     Passed g (Channel.log g.table m t.calls) s (block s t i) next := by
   intro t
-  change Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
+  change Drift.Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
   rw [game,Channel.receive_eq _ _ _ _ ok,draw_eq _ _ _ _ (Channel.consistent _ ok _)] at run
   split at run
   · rename_i valid
@@ -94,7 +94,7 @@ theorem accepted (ok : Sampling.Consistent g.table m)
   · simp at run
 
 theorem short (fit : xs.length ≤ 56) (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game s cv xs i next)) m = (g.raw,true)) :
+    (run : Drift.Table.play g.table (Raw.program (game s cv xs i next)) m = (g.raw,true)) :
     Passed g m s (block s ⟨cv,xs,[]⟩ i) next := by
   have h := accepted ok run
   rw [Channel.chunk _ _ _ (by simp [Channel.empty]; omega)] at h

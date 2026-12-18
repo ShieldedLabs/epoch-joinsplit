@@ -5,7 +5,7 @@ when a prior strategy has interleaved unrelated or speculative calls.
 Only counter zero changes the chaining value. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment Channel
+open Drift FiatShamir.Blake3 Ironwood.Commitment Channel
 set_option maxHeartbeats 650000
 
 def advances (k : Key) : Bool := decide (k.2.2.1 = 0)
@@ -86,12 +86,12 @@ theorem path {m : History} {extra : List Key} (line : Reached f d s)
   rw [Log.lookup_append,Channel.logged f ok (List.mem_append_left _ (List.mem_filter.mp mem).1)]
   rfl
 
-theorem before {m t : History} {e : DriftLab.Entry Answer} {extra : List Key}
+theorem before {m t : History} {e : Drift.Entry Answer} {extra : List Key}
     (line : Reached f d s) (ok : Sampling.Consistent f m)
     (cut : Channel.log f m (s.calls ++ extra) <+: l ++ [e] ++ t)
     (current : e.input.1 = s.cv) (good : ¬Entry.Bad d (l ++ [e] ++ t)) :
     ancestry l e.input.1 = (d,s.calls.filter advances) ∧
-    (s.calls.filter advances).Sublist (l.map DriftLab.Entry.input) := by
+    (s.calls.filter advances).Sublist (l.map Drift.Entry.input) := by
   have path := Reached.path line ok cut
   rw [← current] at path
   exact path.before good

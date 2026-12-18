@@ -14,11 +14,11 @@ compression. The native certificate checker and file reads remain trusted.
 
 1. Follow `Secure` to the verifier, the extractor's inputs, and the
    specification of a valid transfer for the submitted bytes.
-2. In [RankSession](../verification/Review/RankSession.lean), read
+2. In [the guarded session](../verification/Review/Rank/Session.lean), read
    `Guarantees`, then `failure` and `guarded`. Both use the same
    [public rank check](../review/Guarded.md) on the three multiproofs.
    The sender withholds the proof on failure. The verifier is unchanged.
-3. Compare [`RecoveryObserver.view`](../verification/Review/RecoveryObserver.lean)
+3. Compare [`RecoveryObserver.view`](../verification/Review/Simulation/RecoveryObserver.lean)
    with the last line of `Guarantees`. Both run `start` to get an oracle
    history and observer state. Only the real sender receives the witness.
    Follow `simulate` through `published` to `sample` for the two searches
@@ -42,7 +42,7 @@ to choose a statement, placement and witness. Every possible first-phase
 state must select a covering placement and satisfying witness. The observer
 keeps its state and receives the identifier and either a proof or a
 refusal. The first phase's call bound plus a uniform bound for the second
-phase may total up to 2⁶³. The [difference in positive response probabilities](../verification/Review/RankSimulation.lean)
+phase may total up to 2⁶³. The [difference in positive response probabilities](../verification/Review/Rank/Simulation.lean)
 is at most **3561 / 2¹²⁸**. For sender inputs fixed before the first call,
 `Rank.adaptive` retains the tighter 3560 / 2¹²⁸ bound.
 
@@ -53,7 +53,7 @@ and two responses, replays the searches including unsuccessful trials,
 and forms the outer equation. It masks a public solution, simulates the
 three commitment trees and reconstructs the full proof. It binds the
 search histories to the first commitment and its entry evaluations.
-On release, [`resumeLog`](../verification/Review/FieldGame.lean)
+On release, [`resumeLog`](../verification/Review/Challenges/FieldGame.lean)
 keeps the structured answers and installs the compression history,
 which already includes the observer's earlier compression calls.
 The observer continues on this single typed oracle.
@@ -67,9 +67,9 @@ Lean proves that `mass` and the total simulated probability lie in
 
 | Part of the comparison | Bound in units of 2⁻¹²⁸ |
 | --- | ---: |
-| [Release and a positive observation](../verification/Review/RankRelease.lean) | 1635 |
-| [Effect of hiding the proof on refusal](../verification/Review/RankRefusal.lean) | 1925 |
-| [Prior oracle history](../verification/Review/PriorCharge.lean) | 1 |
+| [Release and a positive observation](../verification/Review/Rank/Release.lean) | 1635 |
+| [Effect of hiding the proof on refusal](../verification/Review/Rank/Refusal.lean) | 1925 |
+| [Prior oracle history](../verification/Review/Simulation/PriorCharge.lean) | 1 |
 
 For n prior calls, reusing structured challenges costs at most n / 2²⁵⁶.
 A compression collision or a correct guess of a future digest in the
@@ -79,15 +79,15 @@ Together these terms are at most 1 / 2¹²⁸ for n ≤ 2⁶³.
 
 The refusal bound needs special care because the observer knows the
 identifier. Its queries can run before the sender when the proof is
-hidden. [Three masked constant coefficients](../verification/Review/LeafEntropy.lean)
+hidden. [Three masked constant coefficients](../verification/Review/Commitment/LeafEntropy.lean)
 make each leaf hard to predict. Following the leftmost path gives a
-[bound on guessing the first stamp](../verification/Review/RootFresh.lean)
+[bound on guessing the first stamp](../verification/Review/Commitment/RootFresh.lean)
 of 2⁻¹²⁸ even for a fixed identifier. This bounds the effect of those
-queries on the [publication probability](../verification/Review/RankRate.lean).
+queries on the [publication probability](../verification/Review/Rank/Rate.lean).
 
 **Scope**
 
-With no rank check, the [original sender](../verification/Review/RecoveryComplete.lean)
+With no rank check, the [original sender](../verification/Review/Sender/RecoveryComplete.lean)
 has an honest failure bound of 289 / 2¹²⁸ + n / 2²⁵⁶ for any n prior
 calls and fixed private seeds and mask. Its release-only simulation
 bound is 9.216%. See `target/recovery-attempt.md` for this comparison and

@@ -4,7 +4,7 @@ import Boundary.Compression.InnerSequence
 even if none of the other counters has been requested at that cut. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Speculation
+open Drift Security FieldStream Speculation
 open scoped Classical
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5000

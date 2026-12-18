@@ -56,7 +56,7 @@ private theorem physical (j : Part p.layout) : j.slot = p.slot (key j) := by
   | _ => rfl
 
 theorem distinct : Distinct p.layout := by
-  have addr (i : Part p.layout) : Commitment.Address.flat i.slot.1 i.slot.2 = p.entry (key i) := by
+  have addr (i : Part p.layout) : Drift.Address.flat i.slot.1 i.slot.2 = p.entry (key i) := by
     rw [p.physical i]
     exact p.address (p.valid_key i).1 (p.valid_key i).2
   constructor

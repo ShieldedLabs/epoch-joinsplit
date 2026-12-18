@@ -6,7 +6,7 @@ public import Ironwood.Outer.Pin
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 variable {F I D : Type} [Field F] {s : Shape} (O : D → Type)

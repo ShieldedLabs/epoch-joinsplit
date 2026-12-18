@@ -6,7 +6,7 @@ refer to the same log, in the appropriate order of the query families. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 section

@@ -9,10 +9,10 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.OuterMerkle
 open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.outer.opening
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key Digest)
 open Ironwood.Boundary Simulator Simulator.Flow
-open Ironwood.Verifier.Frontier (Node)
+open Drift.Frontier (Node)
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 6000
 
@@ -57,11 +57,11 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
     (prior : List Key) {l : Speculation.RawLog} (consistent : Sampling.Consistent f l) :
     let fmt := Commitment.LaneCodec.layout stage_id.bv s.shape.depth n_blocks width
     authenticate_loop (Framing.keyOracle f) ⟨⟨positions,0⟩,0#usize⟩ prior stage_id folds values
-      sent (Commitment.Projection.coefficient path)⁻¹ w scratch
+      sent (Drift.Projection.coefficient path)⁻¹ w scratch
         (alloc.vec.Vec.with_capacity _ positions.len) ⦃ q =>
       let ds := dview q.2.slice q.2.slice.val.length
       ds.map Prod.fst = (List.finRange s.queries).map (fun i => (pos i).val) ∧
-      Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts))
+      Drift.Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts))
         (List.finRange s.queries))) (Channel.log f l prior) = (Channel.log f l q.1,ds) ⦄ := by
   intro fmt
   have hnv : values.val.length = s.queries := by simp [hys]
@@ -80,7 +80,7 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
       p.1.iter = ⟨positions,i⟩ ∧ p.2.2.1.val.length = 2 ^ s.shape.depth ∧
       p.2.2.2.val.length = i ∧ i ≤ s.queries ∧
       ds.map Prod.fst = js.map (fun j => (pos j).val) ∧
-      Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts)) js))
+      Drift.Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts)) js))
         (Channel.log f l prior) = (Channel.log f l p.2.1,ds))
   · rintro ⟨⟨it,idx⟩,calls,sc_cur,nd_cur⟩ ⟨hit,hsc_len,hnd_len,hle,ids,played⟩
     dsimp only at *
@@ -112,12 +112,12 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
         rw [hcoins, show (Verifier.Leaf.draws path).length = s.shape.depth by
           simpa using Verifier.Leaf.length_draws path, hsc_len]
       apply WP.spec_bind (reconstruct_leaf_eq folds sub sc_cur
-        (Commitment.Projection.coefficient path)⁻¹ fv (by omega) (by omega) hshape)
+        (Drift.Projection.coefficient path)⁻¹ fv (by omega) (by omega) hshape)
       intro scratch1 scratch1_post
       have hp_eq : positions.val[idx.val]'(by omega) = pos_u j := by simp [hids,j]
       have hfv_eq : fv = y j := by simp [hfv, hys, j]
       have hfull : scratch1.val = Verifier.Leaf.lanes
-          (Commitment.Projection.restore path (y j) (Opening.sent f_fronts j)) := by
+          (Drift.Projection.restore path (y j) (Opening.sent f_fronts j)) := by
         rw [scratch1_post, hcoins, hfv_eq, Verifier.Leaf.reconstruct_eq path _ _ hlen_sub, hblock]
         rfl
       simp only [lift, bind_ok]
@@ -138,7 +138,7 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
       step as ⟨nodes,pushed⟩
       change nodes.val = nd_cur.val ++ [(positions.val[idx.val]'(by omega),dig)] at pushed
       rw [hp_eq] at pushed
-      have node : Table.play f (Raw.program (Flow.Tree.node fmt path pos y (Opening.sent f_fronts) j))
+      have node : Drift.Table.play f (Raw.program (Flow.Tree.node fmt path pos y (Opening.sent f_fronts) j))
           (Channel.log f l calls) = (Channel.log f l more, ((pos j).val,toDigest dig)) := by
         unfold Flow.Tree.node Flow.Tree.leaf
         rw [Front.chain_play, ← hpos64_val, ← leaf]

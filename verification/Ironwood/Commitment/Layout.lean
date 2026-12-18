@@ -11,7 +11,7 @@ field elements in the same quadratic basis as the inner proof. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment.LaneCodec
-open DriftLab Binary FiatShamir.Blake3 Ironwood.Outer Ironwood.Inner
+open Drift Binary FiatShamir.Blake3 Ironwood.Outer Ironwood.Inner
 
 def iv : Digest :=
   (0xA54FF53A3C6EF372BB67AE856A09E667, 0x5BE0CD191F83D9AB9B05688C510E527F)
@@ -40,7 +40,7 @@ def layout (id : BitVec 16) (b n : ℕ) (width : 2^b = n*4) : Layout (Cube b GF1
   stage := id
   blocks := n
   pack :=
-    let lane := (Ironwood.Coding.index b).trans ((finCongr width).trans finProdFinEquiv.symm)
+    let lane := (Drift.Coding.index b).trans ((finCongr width).trans finProdFinEquiv.symm)
     (lane.arrowCongr bits).trans ((Equiv.curry _ _ _).trans (Equiv.piCongrRight fun _ => quad))
 
 def first : Layout (Cube First.shape.depth GF128) := layout 0 4 4 rfl

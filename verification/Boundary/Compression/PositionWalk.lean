@@ -4,7 +4,7 @@ import Boundary.Compression.Assignment
 calls and the interpreter. No lookup of unconsumed counters is required. -/
 noncomputable section
 namespace Ironwood.Boundary.PositionSwap
-open DriftLab Simulator Outer.Link Verifier.Query
+open Drift Simulator Outer.Link Verifier.Query
 open scoped Classical
 set_option maxHeartbeats 900000
 set_option maxRecDepth 5000

@@ -11,7 +11,7 @@ open epoch_joinsplit epoch_joinsplit.field.gf128
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
 open Ironwood.Security (Key)
-open DriftLab Folding
+open Drift Folding
 set_option maxHeartbeats 800000
 set_option maxRecDepth 5500
 

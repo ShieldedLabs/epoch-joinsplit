@@ -5,7 +5,7 @@ block stays pending. A tagged squeeze carries at most three full fields
 in that block, with its nonce in limb seven. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open scoped Classical
 set_option maxHeartbeats 670000
 set_option maxRecDepth 5000

@@ -5,7 +5,7 @@ absorption blocks between these squeezes. The next CV always comes
 from counter zero, including before reading the long weight array. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Bridge
-open Ironwood.Inner Security FieldStream Verifier.Query Commitment DriftLab
+open Ironwood.Inner Security FieldStream Verifier.Query Commitment Drift
 set_option maxHeartbeats 850000
 set_option maxRecDepth 3000
 
@@ -84,12 +84,12 @@ def mask (f : Channel.Table) (b : FieldStream.Block) (mu : GF128) (i : UInt32) :
 
 theorem no_collision {f : Channel.Table} {a b : FieldStream.Block} {l : Commitment.History}
     (ok : Safe LaneCodec.iv l)
-    (left : DriftLab.Log.lookup l (key a 0) = some (f (key a 0)))
-    (right : DriftLab.Log.lookup l (key b 0) = some (f (key b 0))) :
+    (left : Drift.Log.lookup l (key a 0) = some (f (key a 0)))
+    (right : Drift.Log.lookup l (key b 0) = some (f (key b 0))) :
     resume f a = resume f b ↔ a = b := by
   refine ⟨fun eq => ?_,by rintro rfl; rfl⟩
-  have first := ok.here _ (DriftLab.Log.mem_of_lookup left)
-  have second := ok.here _ (DriftLab.Log.mem_of_lookup right)
+  have first := ok.here _ (Drift.Log.mem_of_lookup left)
+  have second := ok.here _ (Drift.Log.mem_of_lookup right)
   change producer l (resume f a) = some (key a 0) at first
   change producer l (resume f b) = some (key b 0) at second
   rw [eq,second] at first

@@ -30,9 +30,9 @@ theorem bounded (bits : U32) (positive : 0 < bits.val) (le : bits.val ≤ 64)
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Digest → Fin (2^bits.val) × (Fin k.val → field.gf128.F128) →
           Game (Option X)) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Squeeze.prepare (Split.tagged bits.val k.val le) bits.val
+        Drift.Table.play f (Raw.program (Squeeze.prepare (Split.tagged bits.val k.val le) bits.val
           next s (BitVec.ofNat 64 i.val))) (Channel.log f l s.calls) =
-        Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
   unfold outer.exchange.read_and_draw_bounded at run
   obtain ⟨⟨res,r'⟩,get,run⟩ := bind_eq_ok run
   cases res with
@@ -105,10 +105,10 @@ theorem fold_coins (bits : U32) {work : ℕ} (width : bits.val = work) (positive
       v.val = List.ofFn z.2 ∧ Framing.Stored (Channel.empty d after.oracle) after.channel ∧
       ∀ {X : Type} (next : Digest → Fin (2^work) × (Fin k.val → field.gf128.F128) →
           Game (Option X)) l, Sampling.Consistent f l →
-        Table.play f (Raw.program (Squeeze.prepare (Split.tagged work k.val
+        Drift.Table.play f (Raw.program (Squeeze.prepare (Split.tagged work k.val
           (by omega)) work next s (BitVec.ofNat 64 i.val)))
           (Channel.log f l s.calls) =
-        Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
+        Drift.Table.play f (Raw.program (next d z)) (Channel.log f l after.oracle) := by
   subst work
   unfold outer.exchange.read_fold_coins at run
   obtain ⟨limit,get,draw⟩ := bind_eq_ok run

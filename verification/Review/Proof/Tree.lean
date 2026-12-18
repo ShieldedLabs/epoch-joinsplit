@@ -5,7 +5,7 @@ remainders at each reduction. Modulus polynomials depend only on the
 fixed evaluation domain. At height h every input has degree ≤ 2^h. -/
 noncomputable section
 namespace Review.Solver
-open Ironwood Ironwood.Coding.Decode Polynomial Finset
+open Ironwood Drift.Coding.Decode Polynomial Finset
 open scoped Classical
 set_option maxHeartbeats 900000
 variable {U : Type} {l : U → Commitment.History} {g : Bank U} {N : ℕ}

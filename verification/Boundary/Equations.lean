@@ -4,7 +4,7 @@ import Ironwood.Online.Setup
 directly. The only operation needed on the layout is to undo the split. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab Binary Folding Outer Inner
+open Drift Binary Folding Outer Inner
 open scoped Classical
 set_option maxHeartbeats 600000
 
@@ -101,7 +101,7 @@ private theorem head_add (a b : Head GF128) :
     funext _ i
     change Fin.append (a+b) (0 : Tail GF128) _ =
       Fin.append a (0 : Tail GF128) _ + Fin.append b (0 : Tail GF128) _
-    generalize Coding.index 7 i = k
+    generalize Drift.Coding.index 7 i = k
     cases k using Fin.addCases (m := 32) (n := 96) <;> simp
   funext i
   simp only [Pi.add_apply,applyHead,linear]

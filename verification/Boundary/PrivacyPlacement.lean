@@ -15,7 +15,7 @@ variable (p : Checked) {C : R1CS.ChipCircuit} (kernel : Certified C)
 def rsBits {n : ℕ} (v : R1CS.Witness n) := unpackWords (trim p.data v)
 
 def rsWord {n : ℕ} (v : R1CS.Witness n) :=
-  place p.layout (DriftLab.Frobenius.pack gf128TraceBasis (p.rsBits v))
+  place p.layout (Drift.Frobenius.pack gf128TraceBasis (p.rsBits v))
 
 theorem rsSeparated : Separated p.layout := p.distinct.separated
 
@@ -26,7 +26,7 @@ theorem rsMasked {I : Circuit} {v : Packed} {t : Seeds → Word}
     Placed p.layout I v (fun a => t a + RS.Concrete.scatter (r a)) := by
   have same (a : Seeds) (j : Slot) (h : Bridge.Available j) :
       get (t a + RS.Concrete.scatter (r a)) j = get (t a) j := by
-    change get (t a) j + (if h : Mask.marked 13 (Commitment.Address.flat j.1 j.2)
+    change get (t a) j + (if h : Mask.marked 13 (Drift.Address.flat j.1 j.2)
       then r a (Mask.Weights.slot ⟨j,h⟩) else 0) = _
     rw [dite_eq_right h,add_zero]
   have sep := p.rsSeparated
@@ -55,7 +55,7 @@ theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : RS.Masks)
   have zero : get (p.rsWord v a) i.val = 0 := by
     exact Function.extend_apply' _ _ _ disjoint
   change get (p.rsWord v a) i.val + (if h : Mask.marked 13
-    (Commitment.Address.flat i.val.1 i.val.2) then r (Mask.Weights.slot ⟨i.val,h⟩) else 0) = _
+    (Drift.Address.flat i.val.1 i.val.2) then r (Mask.Weights.slot ⟨i.val,h⟩) else 0) = _
   rw [zero,zero_add,dite_eq_left i.property]
 
 /-- The placement discards unallocated pairs before the prover reads the
@@ -73,7 +73,7 @@ variable (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 include sat
 
 theorem rsStatement :
-    DriftLab.R1CS.statement (binary kernel.dimensions x) (fun _ => p.rsBits w) () (p.rsBits w) :=
+    Ironwood.BinaryR1CS.statement (binary kernel.dimensions x) (fun _ => p.rsBits w) () (p.rsBits w) :=
   statement_of_satisfies kernel.dimensions kernel.certificate.publicSize x _ sat
 
 theorem rsPlaced (k : InnerTape) :

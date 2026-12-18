@@ -10,7 +10,7 @@ after exactly the prescribed blocks, with the correct flags at each step. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 
 namespace Blocks
 variable (flags : ℕ → Bool → BitVec 32) (iv : Digest) (counter : BitVec 64)

@@ -4,10 +4,10 @@ import Boundary.Compression.OuterLevel
 produce an authenticated opening for the ideal stage log. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tree
-open DriftLab Security Speculation Binary Ironwood.Inner
+open Drift Security Speculation Binary Ironwood.Inner
 open Commitment (Layout Opening)
-open Commitment.Projection (Sent coefficient restore)
-open Verifier.Frontier (Node)
+open Drift.Projection (Sent coefficient restore)
+open Drift.Frontier (Node)
 open scoped Classical
 set_option maxHeartbeats 850000
 set_option maxRecDepth 5400
@@ -48,9 +48,9 @@ theorem batch_cost (ss : List Digest) :
 variable {g : Context} {m l : RawLog} {ss : List Digest} {root : Digest}
 
 theorem batch_run (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (batch fmt path pos y sent ss)) m = (l,some root))
+    (run : Drift.Table.play g.table (Raw.program (batch fmt path pos y sent ss)) m = (l,some root))
     (cut : l <+: g.raw) :
-    ss.length = Verifier.Frontier.siblingCount s.logN
+    ss.length = Drift.Frontier.siblingCount s.logN
       ((List.finRange s.queries).map fun i => (pos i).val) ∧
     ∃ o : Opening GF128 s, o.sent = sent ∧
       (o.check fmt root path pos y).replay (Online.raw g.ideal) = some True := by
@@ -60,7 +60,7 @@ theorem batch_run (ok : Sampling.Consistent g.table m)
   rename_i nz
   rw [Front.chain_play] at run
   let js := List.finRange s.queries
-  obtain ⟨u,ds,e⟩ : ∃ u ds, Table.play g.table
+  obtain ⟨u,ds,e⟩ : ∃ u ds, Drift.Table.play g.table
       (Raw.program (each (node fmt path pos y sent) js)) m = (u,ds) := ⟨_,_,rfl⟩
   rw [e] at run
   dsimp only at run
@@ -78,8 +78,8 @@ theorem batch_run (ok : Sampling.Consistent g.table m)
   obtain ⟨found,logged⟩ := levels_run fmt (g.consistent.before (pre.trans cut)) run cut
   rw [eq] at found logged
   constructor
-  · simpa [List.map_map,Function.comp_def] using Verifier.Frontier.count_eq _ found
-  · exact Verifier.Frontier.opening (Online.raw g.ideal) (hash fmt g.table) fmt root path pos y
+  · simpa [List.map_map,Function.comp_def] using Drift.Frontier.count_eq _ found
+  · exact Verifier.Authentication.opening (Online.raw g.ideal) (hash fmt g.table) fmt root path pos y
       sent d js ss (fun i => by simp [js]) nz (fun i => seen i (by simp [js])) logged found
 
 end Ironwood.Boundary.Simulator.Flow.Tree

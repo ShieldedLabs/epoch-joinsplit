@@ -7,7 +7,7 @@ Only the proof looks at the final log when assigning a potential. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical
 
 namespace Fold

@@ -1,5 +1,5 @@
 module
-public import examples.Proofs.Decoder
+public import Drift.Folding.Disclosure
 
 /-! A decoder contract only constrains correctable inputs. The ideal
 extractor must never rely on a particular decoder's answer outside that
@@ -8,7 +8,7 @@ radius. Restrict successes to the part of the contract all decoders share. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Distance
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical
 
 variable {F I : Type} [Field F] [Fintype I] {s : Shape}

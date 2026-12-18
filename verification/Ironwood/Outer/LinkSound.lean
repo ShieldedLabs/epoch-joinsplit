@@ -8,7 +8,7 @@ false linear combination at mixing. All three use the same final log. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Link
-open DriftLab Binary Folding EntryPoint Finset
+open Drift Binary Folding EntryPoint Finset
 open scoped Classical BigOperators
 
 variable {F I K D : Type} {a b : Shape} {j : ℕ} (O : D → Type)

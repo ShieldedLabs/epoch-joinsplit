@@ -1,5 +1,5 @@
 module
-public import Ironwood.Outer.Rename
+public import Drift.Oracle.Proofs.Rename
 public import Ironwood.Outer.Block
 public import Ironwood.Outer.Terminal
 import Mathlib.Tactic.NormNum.Pow
@@ -9,29 +9,8 @@ queries. These bijections put the same four families in protocol order. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Folding
+open Drift Folding
 open scoped Classical
-
-namespace Rename
-variable {Q R S : Type} (O : Q → Type) (P : R → Type) (U : S → Type)
-
-/-- Move a component past the first family without touching the rest. -/
-def swap : Rename (Join O (Join P U)) (Join P (Join O U)) where
-  key :=
-    { toFun := Sum.elim (Sum.inr ∘ Sum.inl) (Sum.map id Sum.inr)
-      invFun := Sum.elim (Sum.inr ∘ Sum.inl) (Sum.map id Sum.inr)
-      left_inv := by rintro (i | i | i) <;> rfl
-      right_inv := by rintro (i | i | i) <;> rfl }
-  answer := by rintro (i | i | i) <;> exact Equiv.refl _
-
-def right (e : Rename P U) : Rename (Join O P) (Join O U) where
-  key := Equiv.sumCongr (Equiv.refl _) e.key
-  answer := by
-    rintro (i | i)
-    · exact Equiv.refl _
-    · exact e.answer i
-
-end Rename
 
 namespace Routes
 

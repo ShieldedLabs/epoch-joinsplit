@@ -9,7 +9,7 @@ namespace Ironwood.Verifier.Rust.OuterMerkle
 variable {origin : ByteArray}
 open Aeneas Aeneas.Std Result
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.codec
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Key)
 open Ironwood.Boundary Simulator Simulator.Flow
 open EntryCodec (Live)
@@ -55,9 +55,9 @@ theorem opening (f : Channel.Table) {s : Outer.Schedule}
     ∃ t v, Wire.Aligned origin last v ∧ Framing.Stored t after.channel ∧
       ss.length = Opening.siblings pos ∧
       ∀ {X : Type} (next : Opening.Continue X),
-        Table.play f (Raw.program (Opening.authenticate fmt (toDigest root) path pos y state w next))
+        Drift.Table.play f (Raw.program (Opening.authenticate fmt (toDigest root) path pos y state w next))
           (Channel.log f l state.calls) =
-        Table.play f (Raw.program (next t ss v)) (Channel.log f l calls) := by
+        Drift.Table.play f (Raw.program (next t ss v)) (Channel.log f l calls) := by
   intro fmt ss
   obtain ⟨xs,u,parse,data,offset,stored⟩ := fronts (s := s) f aligned tracked k len read
   have packed : sent.deref.val = List.ofFn xs := by simpa [alloc.vec.Vec.deref] using data

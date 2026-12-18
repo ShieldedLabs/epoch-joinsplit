@@ -10,7 +10,7 @@ fixed set of bits. No verifier randomness, prover state, new oracle query
 or advice depending on the adversary is available to the circuit. -/
 noncomputable section
 namespace Review
-open Ironwood Security Online DriftLab
+open Ironwood Security Online Drift
 open scoped Classical
 open Boundary.Reference (maxCalls)
 set_option synthInstance.maxSize 5000
@@ -44,17 +44,17 @@ variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀
 /-- The prover chooses x and p. Verification continues on the same log.
 Only acceptance can produce a failure. Count calls by both parties. -/
 def FailureBound {X P : Type} (verify : X → P → Algo O (Option Exits))
-    (success : X → Exits → DriftLab.Log O → Prop) : Prop :=
+    (success : X → Exits → Drift.Log O → Prop) : Prop :=
   ∀ prover : Algo O (X × P),
     let run := prover.bind fun (x,p) =>
       (verify x p).bind fun result => .done (x,result)
-    let failure (log : DriftLab.Log O) (out : X × Option Exits) :=
+    let failure (log : Drift.Log O) (out : X × Option Exits) :=
       match out with
       | (_,none) => False
       | (x,some z) => ¬success x z log
     run.prob failure ≤ Composition.ceiling (maxCalls run)
 
-def Knowledge {P : Type} (raw : DriftLab.Log O → Commitment.History) (verify : Verifier O P) : Prop :=
+def Knowledge {P : Type} (raw : Drift.Log O → Commitment.History) (verify : Verifier O P) : Prop :=
   -- Fix one circuit before the prover makes any queries.
   ∃ extract : View → Payload.Data, Cost View.log inputs extract (2^54) ∧
     FailureBound verify fun x z log =>

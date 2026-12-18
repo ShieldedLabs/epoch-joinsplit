@@ -7,7 +7,7 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Finset Polynomial
+open Drift Finset Polynomial
 open scoped Classical
 
 variable {F J : Type} [Field F] [CharP F 2]

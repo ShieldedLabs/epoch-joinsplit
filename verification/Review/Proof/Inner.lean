@@ -2,7 +2,7 @@ import Review.Inner
 
 noncomputable section
 namespace Review
-open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck DriftLab
+open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck Drift
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000
 
@@ -74,7 +74,7 @@ private theorem rounds_eq (I : Circuit) (n : ℕ) (label : Fin n → Label)
       simp [extend,u]
 
 private def finish (t : InnerTape) (I : Circuit) (n : ℕ) (x : FState n) (m : Messages F n) :=
-  run t.oracle ((Frobenius.rounds gf128TraceBasis InnerTape.fixed (R1CS.publicHolds I)
+  run t.oracle ((Frobenius.rounds gf128TraceBasis InnerTape.fixed (Ironwood.BinaryR1CS.publicHolds I)
     InnerTape.switchOracle n).reduce x m)
 
 private theorem switches_eq (I : Circuit) (n : ℕ) (label : Fin n → Label)
@@ -119,12 +119,12 @@ def computed (p : Plan) : Result :=
 def matrices (I : Circuit) : Key := ⟨I.a,I.b,I.c,I.copy⟩
 
 private theorem bit_eq {n : ℕ} (j : Fin n) (l : List (Fin n)) :
-    (if l.count j % 2 = 1 then (1 : F) else 0) = R1CS.bit (R1CS.parity (R1CS.unitBit j) l) := by
-  have h : R1CS.parity (R1CS.unitBit j) l = decide (l.count j % 2 = 1) := by
+    (if l.count j % 2 = 1 then (1 : F) else 0) = Drift.Binary.bit (Ironwood.BinaryR1CS.parity (Ironwood.BinaryR1CS.unitBit j) l) := by
+  have h : Ironwood.BinaryR1CS.parity (Ironwood.BinaryR1CS.unitBit j) l = decide (l.count j % 2 = 1) := by
     induction l with
     | nil => rfl
     | cons a l ih =>
-      simp only [R1CS.parity,R1CS.unitBit] at *
+      simp only [Ironwood.BinaryR1CS.parity,Ironwood.BinaryR1CS.unitBit] at *
       by_cases e : a = j
       · subst a
         simp [ih]
@@ -132,15 +132,15 @@ private theorem bit_eq {n : ℕ} (j : Fin n) (l : List (Fin n)) :
         simp
         omega
       · simp [ih,e]
-  simp [h,R1CS.bit]
+  simp [h,Drift.Binary.bit]
 
-theorem transpose_eq (I : Circuit) (x : State 0) (m : Pads) (r : R1CS.Mix F) :
-    transpose (matrices I) x r = (R1CS.transpose I skipNodes x (m.a,m.b) r).coeff := by
+theorem transpose_eq (I : Circuit) (x : State 0) (m : Pads) (r : Ironwood.BinaryR1CS.Mix F) :
+    transpose (matrices I) x r = (Ironwood.BinaryR1CS.transpose I skipNodes x (m.a,m.b) r).coeff := by
   unfold transpose
   simp only [bit_eq]
   rfl
 
-theorem start_eq (I : Circuit) (x : State 0) (m : Pads) (r : R1CS.Mix F) :
+theorem start_eq (I : Circuit) (x : State 0) (m : Pads) (r : Ironwood.BinaryR1CS.Mix F) :
     start (matrices I) x m r = startSwitch I x m r := by
   unfold start
   rw [transpose_eq I x m]
@@ -188,10 +188,10 @@ theorem inner_eq (I : Circuit) (m : InnerProof) :
     rw [h.2,eq.1]
     exact (t.public_data I (clear zeroPads) c).2
   have coeff : (out zeroPads).q (0 : Fin 1) = (t.plan I c).coeff :=
-    congrArg R1CS.Functional.coeff (output zeroPads)
+    congrArg Drift.Binary.Functional.coeff (output zeroPads)
   have target : (fun w => (out w).c (0 : Fin 1)) =
       (fun w => score gf128Grid (t.plan I c).coins (clear w)) :=
-    funext fun w => congrArg R1CS.Functional.value (output w)
+    funext fun w => congrArg Drift.Binary.Functional.value (output w)
   dsimp only
   rw [coins,coeff,target,scale]
   rfl

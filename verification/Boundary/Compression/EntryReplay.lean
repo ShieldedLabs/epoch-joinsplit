@@ -5,7 +5,7 @@ counter-zero call contributes a chaining value. The other counters can
 already be in the history, in any order, at either transition. -/
 noncomputable section
 namespace Ironwood.Boundary
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical
 
 namespace Channel
@@ -201,10 +201,10 @@ Conversely it can already contain every one, in any order. -/
 structure Bound (h : History) : Prop where
   points : ∀ i : Fin 11, h.lookup (key (parent f d x r) i.val) =
     some (stream f (parent f d x r) 10 i)
-  entry : ∀ (l t : History) (e : DriftLab.Entry Answer), h = l ++ [e] ++ t →
+  entry : ∀ (l t : History) (e : Drift.Entry Answer), h = l ++ [e] ++ t →
     Counters.blockOf e.input = parent f d x r →
     Header.atKey d l e.input = some (x,r) ∧ Fixed l h r
-  inner : ∀ (l t : History) (e : DriftLab.Entry Answer), h = l ++ [e] ++ t →
+  inner : ∀ (l t : History) (e : Drift.Entry Answer), h = l ++ [e] ++ t →
     Counters.blockOf e.input = child f d x r v n →
     atInner d l e.input = some (x,r,v,n)
 

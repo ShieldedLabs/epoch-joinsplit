@@ -4,7 +4,7 @@ import Boundary.Compression.Pass
 public tap of the state is also used to assemble the response plan. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
+open Drift Security FieldStream Ironwood.Composition Ironwood.Inner Ironwood.Privacy
 open Sequence (State Msg FState)
 open scoped Classical
 set_option maxHeartbeats 950000

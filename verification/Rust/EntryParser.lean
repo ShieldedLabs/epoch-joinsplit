@@ -20,7 +20,7 @@ def proof (xs : List U8) : ByteArray := ⟨(xs.map fun b => UInt8.ofBitVec b.bv)
   simp [proof,ByteArray.size]
 
 theorem number (xs : List U8) (i n : ℕ) (fit : i+n ≤ (proof xs).size) :
-    Recovery.little (proof xs) i n fit = little (bytes ((xs.drop i).take n)) := by
+    Drift.Data.readLE (proof xs) i n fit = little (bytes ((xs.drop i).take n)) := by
   have len := fit
   rw [size] at len
   have eq : bytes ((xs.drop i).take n) = List.ofFn fun j : Fin n => xs[i+j.val].bv := by
@@ -29,7 +29,7 @@ theorem number (xs : List U8) (i n : ℕ) (fit : i+n ≤ (proof xs).size) :
     intro j _ _
     simp [bytes]
   rw [eq,little,List.ofFn_eq_map,List.foldr_map]
-  unfold Recovery.little
+  unfold Drift.Data.readLE
   congr 1
   funext j a
   simp [proof,ByteArray.getElem_eq_getElem_data]

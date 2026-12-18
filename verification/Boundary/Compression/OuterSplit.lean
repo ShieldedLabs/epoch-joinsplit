@@ -5,7 +5,7 @@ fold trials and link trials. The high tag bits, the unused low bits
 and the unused field suffix partition each family exactly. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Security FieldStream Ironwood.Inner Binary Folding
+open Drift Security FieldStream Ironwood.Inner Binary Folding
 open scoped Classical
 set_option maxHeartbeats 540000
 set_option maxRecDepth 5300

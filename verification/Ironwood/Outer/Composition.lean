@@ -9,7 +9,7 @@ Each round consumes a separate set of keys. The exit has no oracle charge. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical BigOperators
 
 variable {F I D : Type} [Field F] {s : Shape} (O : D → Type)

@@ -7,8 +7,8 @@ noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
-open Ironwood.Boundary Simulator.Flow Ironwood.Commitment.Address
-open DriftLab.Binary
+open Ironwood.Boundary Simulator.Flow Drift.Address
+open Drift.Binary
 open Draw (post bind_eq_ok)
 set_option maxHeartbeats 1500000
 set_option maxRecDepth 7000
@@ -28,7 +28,7 @@ theorem terminal {setup off start d z} (history : History setup off start d z)
     {key : outer.Key} (config : Stage.Configured key) (prepared : MaskRuns.Prepared key.masks)
     {port t vc b alpha} (cross : BridgeProof.Represents port t key.masks vc b alpha)
     {v : Slice F128} {a : Cube 7 F128}
-    (word : v.val = List.ofFn (a ∘ (Coding.index 7).symm))
+    (word : v.val = List.ofFn (a ∘ (Drift.Coding.index 7).symm))
     {tbl y} (weights : epoch_joinsplit.eq.eq_table_boolean d.folds.deref = ok tbl)
     (run : d.terminal key.encoders vc.mask_weights vc.alpha v tbl.deref = ok y) :
     ∃ l r, d.links.val = [l,r] ∧

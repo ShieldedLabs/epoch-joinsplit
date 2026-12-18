@@ -57,8 +57,8 @@ through Interface to see the concrete parameters, Merkle checks, shared
 definitions and bit conversions. In Computation, check what the extractor
 can see and how much each operation costs. Revisit shared definitions
 whenever they change. For privacy, start with Privacy and Messages.
-The [outer reader](Outer.md) and the outer counts trace [extraction](../verification/Review/Outer.lean)
-and [simulation](../verification/Review/RawPrivacy.lean) independently. Their
+The [outer reader](Outer.md) and the outer counts trace [extraction](../verification/Review/Outer/Knowledge.lean)
+and [simulation](../verification/Review/Commitment/RawPrivacy.lean) independently. Their
 statements include different internals from the combined Recovery reader.
 The counts overlap and should not be added together.
 
@@ -121,8 +121,10 @@ A pair’s first and second components are written `.1` and `.2`.
    enter the inner key and the first folding state together.
 2. `inner` draws the packet and skip challenges. Follow `rounds` for 21
    sumcheck steps, then a mix and `switches` for seven Frobenius steps.
-   At the transition, `transpose` computes the coefficients of the bit
-   equation and `start` rewrites it as 128 equations on packed words.
+   JoinSplit's `BinaryR1CS.rhs` mixes the two gate values with the final
+   sumcheck target. The copy check contributes zero on this side.
+   Then `transpose` computes the bit coefficients and `start` rewrites
+   the equation as 128 equations on packed words.
 3. `bridge` draws the weights. `equation` evaluates a single constraint
    on a candidate table. `affine` turns it into the first folding claim.
 4. `verifyStages` runs four folds, a link, four folds, a link and five
@@ -350,7 +352,6 @@ At each step, look for the quantity passed to the next step.
 | --- | --- |
 | `LaneSkip.proposed` | Interpolate through zero at the 64 lanes and the 63 supplied values elsewhere. Evaluating at the skip challenge gives the starting target. |
 | `Sumcheck.advance` | The two numbers in `m` give the linear and quadratic coefficients. The old target fixes the constant. Evaluate at `r` and multiply by the equality weight `e`. |
-| `R1CS.rhs` | Mix the final two gate values with the sumcheck target. The copy constraint adds zero on this side. |
 | `Frobenius.advance` | Combine the two halves of the coefficient array `q` and update the targets `c` with the same challenge. |
 | `Folding.advance` | `ordinary` carries the running equation. Update each anchor from its slope and each fresh evaluation from its two endpoints. |
 

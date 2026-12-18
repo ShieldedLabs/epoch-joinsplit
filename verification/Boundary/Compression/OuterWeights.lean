@@ -7,7 +7,7 @@ two segments, the tag, all residual bits and the resulting claim are
 unchanged. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab Folding FieldStream Ironwood.Inner Outer Outer.Link PositionSwap
+open Drift Folding FieldStream Ironwood.Inner Outer Outer.Link PositionSwap
 open scoped Classical
 set_option maxHeartbeats 920000
 set_option maxRecDepth 6200

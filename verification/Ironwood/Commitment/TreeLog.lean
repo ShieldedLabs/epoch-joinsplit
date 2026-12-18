@@ -6,7 +6,7 @@ raw log and the ideal log to differ on transcript compression queries. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Commitment
-open DriftLab FiatShamir.Blake3
+open Drift FiatShamir.Blake3
 
 variable {iv : Digest} {l : History}
 

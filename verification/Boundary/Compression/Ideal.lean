@@ -43,17 +43,17 @@ theorem covered {s f} (h : Online.Log) (safe : Commitment.Safe Commitment.LaneCo
   exact decoded
 
 theorem extraction_bound {s : Setup} (ok : Valid s) (f : Choose) {X : Type}
-    (p : DriftLab.Algo Online.Oracle X) :
+    (p : Drift.Algo Online.Oracle X) :
     p.prob (fun l _ => Failure d cert s f l) ≤ p.expect [] (fun l _ => Composition.bound l) :=
   Adaptive.control (policy d f) ok (covered d cert) p
 
 -- Call depth bounds fresh entries, even if a program retries known keys.
-def Calls {X : Type} : DriftLab.Algo Online.Oracle X → ℕ → Prop
+def Calls {X : Type} : Drift.Algo Online.Oracle X → ℕ → Prop
   | .done _, _ => True
   | .query .., 0 => False
   | .query _ next, n+1 => ∀ x, Calls (next x) n
 
-theorem spend {X : Type} (p : DriftLab.Algo Online.Oracle X) (h : Online.Log)
+theorem spend {X : Type} (p : Drift.Algo Online.Oracle X) (h : Online.Log)
     {n : ℕ} (cap : Calls p n) :
     p.expect h (fun l _ => ceiling l.length) ≤ ceiling (h.length + n) := by
   induction p generalizing h n with
@@ -62,7 +62,7 @@ theorem spend {X : Type} (p : DriftLab.Algo Online.Oracle X) (h : Online.Log)
     cases n with
     | zero => exact False.elim cap
     | succ n =>
-      rw [DriftLab.Algo.expect]
+      rw [Drift.Algo.expect]
       split
       · exact (ih _ _ (cap _)).trans (ceiling_mono (by omega))
       · apply Finset.expect_le Finset.univ_nonempty
@@ -70,7 +70,7 @@ theorem spend {X : Type} (p : DriftLab.Algo Online.Oracle X) (h : Online.Log)
         exact (ih x _ (cap x)).trans (ceiling_mono (by simp; omega))
 
 theorem ideal {u : Security.Setup} (good : Ready u) (f : Choose) {X : Type}
-    (p : DriftLab.Algo Online.Oracle X) {n : ℕ} (cap : Calls p n) :
+    (p : Drift.Algo Online.Oracle X) {n : ℕ} (cap : Calls p n) :
     p.prob (fun l _ => Failure d cert (setup u) f l) ≤ ceiling n := by
   have le := extraction_bound d cert good.valid f p
   have bound := spend p [] cap

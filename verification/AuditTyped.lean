@@ -23,9 +23,9 @@ The statement is part of the structured keys. A position draw returns
 a work tag and an ordered sample of distinct positions in one call. -/
 #check Reference.maxCalls.eq_1
 #check Reference.maxCalls.eq_2
-#print DriftLab.Algo.prob
-#check DriftLab.Algo.expect.eq_1
-#check DriftLab.Algo.expect.eq_2
+#print Drift.Algo.prob
+#check Drift.Algo.expect.eq_1
+#check Drift.Algo.expect.eq_2
 #print Online.Stamp
 #print Online.Context
 #print Online.family

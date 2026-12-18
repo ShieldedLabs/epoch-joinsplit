@@ -6,7 +6,7 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open DriftLab Polynomial
+open Drift Polynomial
 
 /-- Rust F128::basis uses bit i in the low half, then bit i in the high half. -/
 theorem basis_power (j : Fin 128) :

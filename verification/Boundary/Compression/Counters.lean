@@ -1,6 +1,6 @@
 import Security.Verifier
 import Boundary.Compression.Oracle
-import Ironwood.Table
+import Drift.Oracle.Proofs.Table
 import Ironwood.Verifier.Query
 
 /-! Partition raw compression inputs by squeeze block. Nothing identifies a
@@ -8,7 +8,7 @@ protocol role here. Even a speculative call to counter eight fixes that
 coordinate if the block is later used by the verifier. -/
 noncomputable section
 namespace Ironwood.Boundary.Counters
-open DriftLab Ironwood.Security Ironwood.Verifier.Query
+open Drift Ironwood.Security Ironwood.Verifier.Query
 open scoped BigOperators Classical
 
 abbrev Block := Digest × (Digest × Digest)
@@ -48,9 +48,9 @@ private theorem split {Q X B C : Type} [DecidableEq Q] [Fintype Q]
     {O : Q → Type} [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)] [Fintype B] [Fintype C]
     (e : (∀ i, O i) ≃ B × C) (p : Algo O X) (pay : Log O → X → ℝ) :
     p.expect [] pay =
-      𝔼 b, 𝔼 c, Function.uncurry pay (Table.play (e.symm (b,c)) p []) := by
-  rw [Table.law]
-  let f := fun t => Function.uncurry pay (Table.play t p [])
+      𝔼 b, 𝔼 c, Function.uncurry pay (Drift.Table.play (e.symm (b,c)) p []) := by
+  rw [Drift.Table.law]
+  let f := fun t => Function.uncurry pay (Drift.Table.play t p [])
   refine (Fintype.expect_equiv e f (fun x => f (e.symm x)) (by simp)).trans ?_
   rw [← Finset.univ_product_univ,Finset.expect_product]
 
@@ -59,7 +59,7 @@ adversary nor the extractor receives the unqueried coordinates. -/
 theorem law {X : Type} (g : Algo Raw.O X) (pay : Log Raw.O → X → ℝ) :
     g.expect [] pay =
       𝔼 s : Streams, 𝔼 r : Rest,
-        Function.uncurry pay (Table.play (group.symm (s,r)) g []) :=
+        Function.uncurry pay (Drift.Table.play (group.symm (s,r)) g []) :=
   split group g pay
 
 -- Charge every block, including unrelated flags or counters. This avoids
@@ -79,11 +79,11 @@ variable {X : Type}
 
 private theorem retain (t : ∀ i, Raw.O i) (g : Algo Raw.O X)
     (l : Log Raw.O) (b : Block) (seen : b ∈ touched l) :
-    b ∈ touched (Table.play t g l).1 := by
+    b ∈ touched (Drift.Table.play t g l).1 := by
   induction g generalizing l with
   | done => exact seen
   | query k f ih =>
-    rw [Table.play]
+    rw [Drift.Table.play]
     split
     · exact ih _ _ seen
     · apply ih
@@ -92,12 +92,12 @@ private theorem retain (t : ∀ i, Raw.O i) (g : Algo Raw.O X)
 
 theorem stable (g : Algo Raw.O X) (l : Log Raw.O) (s : Streams) (r : Rest)
     (b : Block) (a : Replies) :
-    b ∈ touched (Table.play (group.symm (Function.update s b a,r)) g l).1 ↔
-    b ∈ touched (Table.play (group.symm (s,r)) g l).1 := by
+    b ∈ touched (Drift.Table.play (group.symm (Function.update s b a,r)) g l).1 ↔
+    b ∈ touched (Drift.Table.play (group.symm (s,r)) g l).1 := by
   induction g generalizing l with
   | done => rfl
   | query k f ih =>
-    rw [Table.play,Table.play]
+    rw [Drift.Table.play,Drift.Table.play]
     cases e : l.lookup k with
     | some v => exact ih v l
     | none =>
@@ -110,7 +110,7 @@ open Finset
 open Ironwood.Verifier.Positions
 
 def visits (g : Algo Raw.O X) (r : Rest) (s : Streams) :=
-  touched (Table.play (group.symm (s,r)) g []).1
+  touched (Drift.Table.play (group.symm (s,r)) g []).1
 
 def risk (g : Algo Raw.O X) (bad : Replies → Prop) : ℝ :=
   𝔼 r : Rest, 𝔼 s : Streams, if ∃ b ∈ visits g r s, bad (s b) then 1 else 0
@@ -132,7 +132,7 @@ theorem adaptive {v : Verify} {u : Setup} (limits : VerifierLimits v u)
   rw [expect_mul]
   apply expect_le_expect
   intro r _
-  exact Table.search (visits g r) (fun s b z => stable g [] s r b z) bad
+  exact Drift.Table.search (visits g r) (fun s b z => stable g [] s r b z) bad
 
 private theorem third {A B C D : Type} [Fintype A] [Fintype B] [Fintype C] [Fintype D]
     [Nonempty B] [Nonempty C] {f : A → B} {g : A → C} {t : A → D}

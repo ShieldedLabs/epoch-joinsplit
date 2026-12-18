@@ -4,7 +4,7 @@ import Rust.BridgeDraw
 /-! Bridge arithmetic and transcript in the translated verifier. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.BridgeProof
-open Aeneas Aeneas.Std Result WP DriftLab
+open Aeneas Aeneas.Std Result WP Drift
 open epoch_joinsplit epoch_joinsplit.field.gf128 epoch_joinsplit.composition.bridge
 open epoch_joinsplit.outer.layout
 open Ironwood.Boundary Simulator Simulator.Flow
@@ -91,7 +91,7 @@ structure Represents (port : Usize) (t : InnerTape) (schedule : MaskSchedule)
   coefficient : vc.alpha = alpha
   target : vc.target = rhs b alpha
 
-attribute [local irreducible] Crossing.v Crossing.game Raw.program Table.play Channel.log
+attribute [local irreducible] Crossing.v Crossing.game Raw.program Drift.Table.play Channel.log
 
 theorem crossing {t : InnerTape} {masks : MaskSchedule} {mask : MaskOpening}
     (count : masks.total_masks.val = 2696)

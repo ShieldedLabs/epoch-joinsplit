@@ -11,7 +11,7 @@ namespace Ironwood.Verifier.Rust.Fold
 open Aeneas Aeneas.Std Result WP
 open epoch_joinsplit epoch_joinsplit.field.gf128 outer.claim
 open Ironwood.Composition Ironwood.Inner
-open DriftLab
+open Drift
 set_option maxHeartbeats 850000
 set_option maxRecDepth 6100
 

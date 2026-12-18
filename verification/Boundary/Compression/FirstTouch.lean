@@ -5,7 +5,7 @@ private answer is permanent, as is the decoding map on that family.
 The cut only uses the order of first answers, never counter order. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FiatShamir.Blake3 Ironwood.Commitment
+open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical
 set_option maxHeartbeats 650000
 set_option maxRecDepth 5000
@@ -66,7 +66,7 @@ def Stored (h : Online.Log) (c : Codec) (b : Counters.Block)
     ∀ k, family k = some b → c k = o.update y k
 
 def Cut (rule : Rule) (l : History) (h : Online.Log) (c : Codec) (b : Counters.Block) :=
-  ∃ (m : History) (e : DriftLab.Entry Answer) (t : History) (u : Online.Log) (a : Codec),
+  ∃ (m : History) (e : Drift.Entry Answer) (t : History) (u : Online.Log) (a : Codec),
     l = m ++ [e] ++ t ∧ Walk rule m u a ∧ family e.input = some b ∧
     index m b = m.length ∧ u <+: h ∧
     ∀ o, rule m u a e.input = some o → Stored h c b o
@@ -84,7 +84,7 @@ theorem Cut.extend {rule : Rule} {l' : History} {h' : Online.Log} {c' : Codec}
   rw [Log.lookup_append,read]
   rfl
 
-theorem new_touch {e : DriftLab.Entry Answer} (first : index l b = l.length)
+theorem new_touch {e : Drift.Entry Answer} (first : index l b = l.length)
     (used : index (l ++ [e]) b < (l ++ [e]).length) : family e.input = some b := by
   obtain ⟨j,mem,hit⟩ := present.mp used
   rcases List.mem_append.mp mem with old | curr

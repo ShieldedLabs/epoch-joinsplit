@@ -1,7 +1,7 @@
 module
-public import examples.Proofs.Close
+public import Drift.Folding.Proofs.Close
 public import Ironwood.Outer.Wire
-public import library.Probe
+public import Drift.Oracle.Proofs.Probe
 import Mathlib.Tactic.Positivity
 
 /-! Ideal queries and the potential at fold boundaries. The original
@@ -9,7 +9,7 @@ import Mathlib.Tactic.Positivity
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding Finset
+open Drift Binary Folding Finset
 open scoped Classical BigOperators
 
 variable {F I D : Type} [Field F] {s : Shape} {n : ℕ}

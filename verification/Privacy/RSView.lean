@@ -1,4 +1,4 @@
-import Drift.Core.Merkle
+import Drift.Data.Proofs.BitPath
 import Privacy.RS
 import Ironwood.Outer.Profile
 import Ironwood.Privacy.Algebra.Order
@@ -8,7 +8,7 @@ the whole terminal table, even though the wire can reconstruct some.
 Round indices count the number of folds left *after* that round. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete
-open Drift.Core DriftLab Binary Folding Ironwood.Inner Ironwood.Composition
+open Drift.Probability Drift.Data Drift Binary Folding Ironwood.Inner Ironwood.Composition
 open Ironwood.Outer (Equation Link)
 open scoped Classical
 set_option synthInstance.maxSize 4096

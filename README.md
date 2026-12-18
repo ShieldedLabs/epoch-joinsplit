@@ -40,7 +40,8 @@ The CSV on stdout breaks down proving time and reports proof size.
 **Experimental.** The Lean results cover specific mathematical statements.
 There is no end-to-end security or zero-knowledge theorem for the Rust system.
 
-Start with [the checked system](review/System.md). A successful
+Start with [the checked system](review/System.md). The [verification guide](verification/README.md)
+maps each guarantee to its definitions and proofs. A successful
 [`loadVerifier`](verification/Review/System.lean) returns a public placement, a sender and the
 [high-level verifier](verification/Review/Verifier.lean) on one key.
 Lean proves three guarantees on their shared typed Fiat–Shamir oracle.
@@ -90,11 +91,11 @@ for assumptions and open questions.
 | [Batched evaluation](lean/Proofs/Recovery/Batched.lean) | Grouping pins by source word and processing consecutive frame invocations in batches preserves the modeled equations. |
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
-| [Typed honest acceptance](verification/Review/RecoveryComplete.lean) | Given a satisfying assignment and covering placement, the unguarded prover refuses or the Recovery verifier rejects with probability at most 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior queries. This includes the inner and bridge searches. |
-| [Unguarded Recovery](verification/Review/RecoveryPrivacy.lean) | The original sender has a much looser 9.216% comparison to a public release simulator. It charges all real refusals and position rank failure. |
+| [Typed honest acceptance](verification/Review/Sender/RecoveryComplete.lean) | Given a satisfying assignment and covering placement, the unguarded prover refuses or the Recovery verifier rejects with probability at most 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior queries. This includes the inner and bridge searches. |
+| [Unguarded Recovery](verification/Review/Simulation/RecoveryPrivacy.lean) | The original sender has a much looser 9.216% comparison to a public release simulator. It charges all real refusals and position rank failure. |
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
-| [Standalone outer prover](verification/Review/Prove.lean) | Every released proof for a true linear claim replays on the public verifier. For a uniform public trial identifier, replacing all structured draws with independent ones costs at most the prior query count divided by 2²⁵⁶. |
+| [Standalone outer prover](verification/Review/Outer/Prove.lean) | Every released proof for a true linear claim replays on the public verifier. For a uniform public trial identifier, replacing all structured draws with independent ones costs at most the prior query count divided by 2²⁵⁶. |
 | [Certified outer attempt](verification/Review/Load.lean) | For a satisfying witness and covering placement, Lean bounds refusal or rejection by the typed outer verifier. With the [public rank check](review/Guarded.md), the simulation bound is below 2⁻¹¹⁵ for up to 2⁶³ adaptive observer calls before and after commitment. Sender inputs, inner tape and bridge scalars are fixed with a nonzero response challenge. With uniform mask weights and multiplier and an empty prior log, honest acceptance is at least 90.784%. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
@@ -134,7 +135,7 @@ checks field disclosures and hidden leaves on individual challenge tapes.
 | `./check placement` | Exports one Rust allocation and checks its addresses in Lean against the pinned circuit and mask layout. Run after preparation. |
 | `./check privacy` | Audits the ideal privacy theorem, fold dimensions, query checks and fixture replay after preparation. |
 | `./check privacy-sample` | Samples two tapes and solves for matching masks and three independent hidden changes. Run after preparation. |
-| `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |
+| `./check proofs` | Builds the verification package, audits circuit, inner, knowledge and privacy theorems and lists [Drift dependencies](docs/verification/drift.md). |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the Recovery schedule and calculates wire costs with Python 3. |
 

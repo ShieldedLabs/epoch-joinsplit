@@ -7,7 +7,7 @@ import Boundary.Compression.TailReduction
 No replay lemma, probability bound or private transcript is a parameter. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Pipe
-open DriftLab Folding Security Speculation Ironwood.Inner Ironwood.Outer Binary
+open Drift Folding Security Speculation Ironwood.Inner Ironwood.Outer Binary
 open scoped Classical
 set_option maxHeartbeats 1450000
 set_option maxRecDepth 7400
@@ -29,7 +29,7 @@ theorem sound : Machine.Sound circ layout (finish circ layout) key seed
   change Live g data.cv (l.sequence (visitA s a) First.shape.depth le_rfl y) at reach
   unfold finish run at play
   rw [Lane.game_eq _ l,← root,← pin] at play
-  change Table.play g.table (Raw.program (l.game (first s a.root) First.shape.depth
+  change Drift.Table.play g.table (Raw.program (l.game (first s a.root) First.shape.depth
     data.cv w y)) m = _ at play
   obtain ⟨ms,x,d,v,k,folded,good,linear,count,pos,stable,more⟩ :=
     l.replay reach ok play

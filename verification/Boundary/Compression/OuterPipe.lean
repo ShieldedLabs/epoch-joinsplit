@@ -7,7 +7,7 @@ selector. Only roots, the three paths and the reconstructed column
 survive in the decoder output. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security Speculation Ironwood.Inner Outer Binary
+open Drift Folding Security Speculation Ironwood.Inner Outer Binary
 open Verifier.Recovery (familyStamp)
 open scoped Classical
 set_option maxHeartbeats 1280000

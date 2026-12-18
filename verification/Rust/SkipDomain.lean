@@ -9,7 +9,7 @@ open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit.field.gf128 epoch_joinsplit.field.gf8 epoch_joinsplit.inner.skip
 open Ironwood.Inner Ironwood.Commitment Ironwood.Verifier.Arithmetic
 open Ironwood.Boundary.Simulator (offGrid)
-open DriftLab Finset
+open Drift Finset
 open scoped Classical
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000

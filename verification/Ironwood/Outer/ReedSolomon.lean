@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Execution
 public import Ironwood.Outer.Extract
-public import Drift.Coding.ListBounds
+public import Drift.Coding.Proofs.ListBounds
 public import Mathlib.RingTheory.Polynomial.Basic
 
 /-! Ordinary Reed–Solomon over any distinct positions, in any polynomial
@@ -10,7 +10,7 @@ specific to the Recovery schedule. All stages share one polynomial decoder. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.RS
-open DriftLab Binary Folding Polynomial Finset
+open Drift Binary Folding Polynomial Finset
 open scoped Classical
 
 /-- A linear basis identification also specifies how to return from the
@@ -26,7 +26,7 @@ variable {s : Schedule} {F : Type} [Field F] (c : Code s F)
 own equivalence without changing the decoder or folding proof. -/
 def coefficients (points : s.Position ↪ F) : Code s F where
   points := points
-  basis := (LinearEquiv.piCongrLeft F (fun _ => F) (Ironwood.Coding.index s.shape.m)).trans
+  basis := (LinearEquiv.piCongrLeft F (fun _ => F) (Drift.Coding.index s.shape.m)).trans
     (degreeLTEquiv F _).symm
 
 def encode : s.Encoder F :=
@@ -52,19 +52,19 @@ theorem unique (S : Finset s.Position) (size : 2^s.shape.m ≤ S.card) (x y : s.
 def restore (p : F[X]) : s.Column F :=
   if h : p ∈ degreeLT F (2^s.shape.m) then c.basis.symm ⟨p,h⟩ else 0
 
-def read : Scalar s F := Coding.Decode.column c.points (fun _ => 1) (2^s.shape.m) c.restore
+def read : Scalar s F := Drift.Coding.Decode.column c.points (fun _ => 1) (2^s.shape.m) c.restore
 
 theorem correct (size : 2^s.shape.m ≤ s.cutoff + 1) :
-    Coding.Decode.Correct c.encode c.read (s.cutoff+1) := by
-  apply Coding.Decode.column_correct c.points.injective size
+    Drift.Coding.Decode.Correct c.encode c.read (s.cutoff+1) := by
+  apply Drift.Coding.Decode.column_correct c.points.injective size
   intro t
   refine ⟨(c.basis t).val,c.degree t,?_,fun i => (one_mul _).trans rfl⟩
   rw [restore,dite_eq_left (c.basis t).property]
   exact c.basis.symm_apply_apply t
 
 def component (word : s.Word F) (size : 2^s.shape.m ≤ s.cutoff + 1) : Block s F :=
-  ⟨c.encode,word,Coding.Decode.single c.read,
-    Coding.Decode.disclosure (s := s.shape) (s.view c.encode word) c.read (c.correct size)⟩
+  ⟨c.encode,word,Drift.Coding.Decode.single c.read,
+    Drift.Coding.Decode.disclosure (s := s.shape) (s.view c.encode word) c.read (c.correct size)⟩
 
 /-- All three stages use the same reduction to a set-counting problem.
 Two distinct candidate columns cannot share a full dimension of hits. -/

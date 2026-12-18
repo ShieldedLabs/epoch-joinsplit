@@ -4,7 +4,7 @@ import Boundary.Compression.BridgeProgram
 that may contain just the first CV when a mask trial is queried. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner
+open Drift Security FieldStream Ironwood.Inner
 open Ironwood.Composition (Plan Response)
 open scoped Classical
 set_option maxHeartbeats 1400000

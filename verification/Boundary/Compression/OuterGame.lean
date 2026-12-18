@@ -6,7 +6,7 @@ full. A malformed nonce rejects before preparation, and a failed tag
 after preparation exposes only counter zero. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Squeeze
-open DriftLab Security FieldStream Speculation Verifier.Query
+open Drift Security FieldStream Speculation Verifier.Query
 open scoped Classical
 set_option maxHeartbeats 700000
 set_option maxRecDepth 5200
@@ -70,9 +70,9 @@ theorem within {q n : ℕ} (cv : Digest) (xs : Channel.Bytes) (nonce : Option (B
 variable (f : Channel.Table) {m : RawLog}
 
 theorem draw_eq (ok : Sampling.Consistent f m) :
-    Table.play f (Raw.program (draw s bits b next)) m =
+    Drift.Table.play f (Raw.program (draw s bits b next)) m =
     if valid bits (f (key b 0)) then
-      Table.play f (Raw.program (next (Bridge.resume f b) (s.read f b))) (recorded f m b s.more)
+      Drift.Table.play f (Raw.program (next (Bridge.resume f b) (s.read f b))) (recorded f m b s.more)
     else (Sampling.record f m (key b 0),none) := by
   rw [draw,Sampling.ask f _ _ _ ok]
   split
@@ -89,8 +89,8 @@ theorem draw_eq (ok : Sampling.Consistent f m) :
 
 theorem prepare_eq (state : Channel.State) (i : BitVec 64) (ok : Sampling.Consistent f m) :
     let t := Channel.prepare f state bits
-    Table.play f (Raw.program (prepare s bits next state i)) (Channel.log f m state.calls) =
-      Table.play f (Raw.program (draw s bits (Channel.block t bits i) next))
+    Drift.Table.play f (Raw.program (prepare s bits next state i)) (Channel.log f m state.calls) =
+      Drift.Table.play f (Raw.program (draw s bits (Channel.block t bits i) next))
         (Channel.log f m t.calls) := by
   simp only [prepare,Channel.prepare]
   split
@@ -104,16 +104,16 @@ structure Success (g : Context) (m : RawLog) (x : X) : Prop where
   seen : Logged g b s.more
   tag : valid bits (g.table (key b 0))
   consistent : Sampling.Consistent g.table (recorded g.table m b s.more)
-  run : Table.play g.table (Raw.program (next (Bridge.resume g.table b) (s.read g.table b)))
+  run : Drift.Table.play g.table (Raw.program (next (Bridge.resume g.table b) (s.read g.table b)))
     (recorded g.table m b s.more) = (g.raw,some x)
 
 theorem accepted (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game s bits next cv xs nonce)) m = (g.raw,some x)) :
+    (run : Drift.Table.play g.table (Raw.program (game s bits next cv xs nonce)) m = (g.raw,some x)) :
     let t := Channel.prepare g.table (Channel.absorb g.table (Channel.empty cv) xs) bits
     let p := Channel.log g.table m t.calls
     ∃ i, nonce = some i ∧ p <+: g.raw ∧ Success s bits (Channel.block t bits i) next g p x := by
   intro t p
-  change Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
+  change Drift.Table.play g.table _ (Channel.log g.table m (Channel.empty cv).calls) = _ at run
   rw [game,Channel.receive_eq _ _ _ _ ok] at run
   cases nonce with
   | none => cases (show (none : Option X) = some x from congrArg Prod.snd run)

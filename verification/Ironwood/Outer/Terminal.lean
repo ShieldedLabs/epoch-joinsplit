@@ -2,7 +2,7 @@ module
 public import Ironwood.Outer.Reconstruct
 public import Ironwood.Outer.LinkHonest
 public import Ironwood.Outer.Sampling
-public import Ironwood.Outer.Join
+public import Drift.Oracle.Join
 import Mathlib.Algebra.Order.BigOperators.Expect
 
 /-! Reconstruct first, then sample eleven distinct positions. A malformed
@@ -10,7 +10,7 @@ or singular system rejects without issuing a query. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Terminal
-open DriftLab Binary Folding Link Finset
+open Drift Binary Folding Link Finset
 open scoped Classical BigOperators
 
 -- Keep the sum instance for terminal and external queries, including

@@ -6,7 +6,7 @@ Only disclosure at the two links and the terminal computes a new table. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Binary Folding
+open Drift Binary Folding
 
 variable {F I D : Type} [Field F] [Fintype F] [Fintype I] {s : Shape}
     (O : D → Type) (v : View F I s.m s.depth) (bad : Pins F s → Prop)

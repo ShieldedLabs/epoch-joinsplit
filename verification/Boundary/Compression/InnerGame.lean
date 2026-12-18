@@ -5,7 +5,7 @@ import Boundary.Compression.RawLoops
 belongs to that draw. All remaining inputs come from the parsed frame. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Tagged
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Ironwood.Composition (InnerTape)
 open Verifier.Recovery (Frame)
 open scoped Classical
@@ -71,7 +71,7 @@ theorem body_cost {q : ℕ} (bound : ∀ d z, (next d z).within q) :
 variable {a high next} {g : Context} {m : RawLog} {b : Block}
 
 theorem initial_log {l : RawLog} {f : Channel.Table} {p : Game Bool}
-    (run : Table.play f (Raw.program p) m = (l,true)) : m <+: l := by
+    (run : Drift.Table.play f (Raw.program p) m = (l,true)) : m <+: l := by
   have pre := extends_log f (Raw.program p) m
   rw [run] at pre
   exact pre
@@ -87,7 +87,7 @@ theorem unpack_skip {k : Digest → Skipped → Game Bool}
     (paid : Passed g m .skip b (fun d z =>
       if h : offGrid (z (0 : Fin 1)) then k d ⟨z (0 : Fin 1),h⟩ else .done false)) :
     ∃ z : Skipped, Accepted g b .skip (fun _ => z.val) ∧
-      Table.play g.table (Raw.program (k (Bridge.resume g.table b) z))
+      Drift.Table.play g.table (Raw.program (k (Bridge.resume g.table b) z))
         (recorded g.table m b Stage.skip.more) = (g.raw,true) := by
   obtain ⟨paid,go⟩ := paid
   dsimp only at go
@@ -104,7 +104,7 @@ theorem unpack_skip {k : Digest → Skipped → Game Bool}
 theorem accepted_at {s : Stage} {cv : Digest} {xs : Channel.Bytes} {i : UInt16}
     {k : Next s} {t : Channel.State}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (game s cv xs i k)) m = (g.raw,true))
+    (run : Drift.Table.play g.table (Raw.program (game s cv xs i k)) m = (g.raw,true))
     (eq : Channel.absorb g.table (Channel.empty cv) xs = t) :
     Passed g (Channel.log g.table m t.calls) s (block s t i) k := by
   subst t
@@ -116,13 +116,13 @@ private theorem skip_aux {cv : Digest} {msg : Skip} {i : UInt16} {k : Digest →
       ⟨d,trailer msg,calls⟩)
     (path : Channel.log g.table m calls <+: g.raw → through g 15 cv (chunks msg) d)
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (beginSkip cv msg i k)) m = (g.raw,true)) :
+    (run : Drift.Table.play g.table (Raw.program (beginSkip cv msg i k)) m = (g.raw,true)) :
     ∃ (skip : Block) (z : Skipped) (p : RawLog),
       through g 15 cv (chunks msg) skip.1 ∧
       (∀ j : Fin 3, Commitment.LaneCodec.quad.symm skip.2 j.castSucc =
         Commitment.LaneCodec.bits (msg ⟨60+j.val,by omega⟩)) ∧
       Accepted g skip .skip (fun _ => z.val) ∧ Sampling.Consistent g.table p ∧
-      Table.play g.table (Raw.program (k (Bridge.resume g.table skip) z)) p = (g.raw,true) := by
+      Drift.Table.play g.table (Raw.program (k (Bridge.resume g.table skip) z)) p = (g.raw,true) := by
   let state : Channel.State := ⟨d,trailer msg,calls⟩
   let skip := block .skip state i
   let p₀ := Channel.log g.table m calls
@@ -135,22 +135,22 @@ private theorem skip_aux {cv : Digest} {msg : Skip} {i : UInt16} {k : Digest →
 
 theorem skip_run {cv : Digest} {msg : Skip} {i : UInt16} {k : Digest → Skipped → Game Bool}
     (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (beginSkip cv msg i k)) m = (g.raw,true)) :
+    (run : Drift.Table.play g.table (Raw.program (beginSkip cv msg i k)) m = (g.raw,true)) :
     ∃ (skip : Block) (z : Skipped) (p : RawLog),
       through g 15 cv (chunks msg) skip.1 ∧
       (∀ j : Fin 3, Commitment.LaneCodec.quad.symm skip.2 j.castSucc =
         Commitment.LaneCodec.bits (msg ⟨60+j.val,by omega⟩)) ∧
       Accepted g skip .skip (fun _ => z.val) ∧ Sampling.Consistent g.table p ∧
-      Table.play g.table (Raw.program (k (Bridge.resume g.table skip) z)) p = (g.raw,true) := by
+      Drift.Table.play g.table (Raw.program (k (Bridge.resume g.table skip) z)) p = (g.raw,true) := by
   exact skip_aux _ _ (skip_absorb g.table cv msg) (fun h => recorded_path ok h) ok run
 
 theorem body_run (ok : Sampling.Consistent g.table m)
-    (run : Table.play g.table (Raw.program (body a (Bridge.resume g.table b) high next)) m =
+    (run : Drift.Table.play g.table (Raw.program (body a (Bridge.resume g.table b) high next)) m =
       (g.raw,true)) :
     ∃ (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog),
       bs.initial = b ∧ t.high = high ∧ t.origin = label (Bridge.respond (finalCV g.table bs)) ∧
       Reads g t bs (pads a) ∧ Sampling.Consistent g.table p ∧
-      Table.play g.table (Raw.program (next (finalCV g.table bs) t)) p = (g.raw,true) := by
+      Drift.Table.play g.table (Raw.program (next (finalCV g.table bs) t)) p = (g.raw,true) := by
   let c := pads a
   unfold body at run
   obtain ⟨skip,z,p₀,path,pend,paid,c₁,go⟩ := skip_run (g := g) (msg := c.skip)

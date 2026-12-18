@@ -6,7 +6,7 @@ discarding speculative trials. Each projected label names an actual
 distinct raw family, so no earlier entry can shadow it. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator
-open DriftLab FieldStream Speculation Ironwood.Composition
+open Drift FieldStream Speculation Ironwood.Composition
 open scoped Classical
 set_option maxHeartbeats 950000
 set_option maxRecDepth 5000
@@ -65,7 +65,7 @@ def Aligned (w : Pads) (l : RawLog) (z : Log Draw) :=
   ∀ e ∈ z, (∃ b, index l b < l.length ∧ (e.input.clear w).2 = label b) ∧
     Log.lookup (z.map (Composition.read w)) (e.input.clear w) = some (e.input.read w e.output)
 
-variable {w : Pads} {z : Log Draw} {e : DriftLab.Entry Raw.O}
+variable {w : Pads} {z : Log Draw} {e : Drift.Entry Raw.O}
 
 theorem Aligned.extend (old : Aligned w l z) : Aligned w (l ++ [e]) z := by
   intro a ha
@@ -80,7 +80,7 @@ theorem Aligned.add (old : Aligned w l z) {m : Masked}
     obtain ⟨v,hit⟩ := Option.ne_none_iff_exists'.mp bad
     obtain ⟨j,mem,eq⟩ := List.mem_map.mp (Log.mem_of_lookup hit)
     obtain ⟨g,used,id⟩ := (old j mem).1
-    have same : j.input.clear w = m.clear w := congrArg DriftLab.Entry.input eq
+    have same : j.input.clear w = m.clear w := congrArg Drift.Entry.input eq
     rw [same,name] at id
     obtain rfl := label_injective id
     exact used.ne first

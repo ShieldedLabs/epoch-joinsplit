@@ -6,7 +6,7 @@ the first root and anchors, the folded application claim and the bytes
 following the mask nonce. It must report how many bytes it consumed. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Security FieldStream Ironwood.Inner Speculation
+open Drift Security FieldStream Ironwood.Inner Speculation
 open Verifier.Recovery (Frame)
 open scoped Classical
 set_option maxHeartbeats 400000

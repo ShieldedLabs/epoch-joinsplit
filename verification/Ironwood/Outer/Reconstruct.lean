@@ -1,7 +1,7 @@
 module
 public import Ironwood.Outer.Stages
 public import Ironwood.Outer.Batch
-public import Ironwood.Coding.Index
+public import Drift.Binary.Index
 
 /-! The last column has 128 coordinates. The prover sends the last 96.
 The restricted evaluation map on the first 32 must be invertible. Neither
@@ -9,7 +9,7 @@ the running claim nor the sampled positions participate in the solve. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer.Terminal
-open DriftLab Binary Folding
+open Drift Binary Folding
 open scoped Classical
 
 abbrev Exit (F : Type) := State F Third.shape 0
@@ -20,15 +20,15 @@ abbrev Tail (F : Type) := Fin 96 → F
 variable {F : Type} [Field F]
 
 def join (u : Head F) (v : Tail F) : Column F :=
-  fun _ i => Fin.appendEquiv 32 96 (u,v) (Ironwood.Coding.index 7 i)
+  fun _ i => Fin.appendEquiv 32 96 (u,v) (Drift.Coding.index 7 i)
 
 def split (h : Column F) : Head F × Tail F :=
-  (Fin.appendEquiv 32 96).symm (h Fin.elim0 ∘ (Ironwood.Coding.index 7).symm)
+  (Fin.appendEquiv 32 96).symm (h Fin.elim0 ∘ (Drift.Coding.index 7).symm)
 
 omit [Field F] in
 theorem split_join (u : Head F) (v : Tail F) : split (join u v) = (u,v) := by
   unfold split
-  have e : join u v Fin.elim0 ∘ (Ironwood.Coding.index 7).symm =
+  have e : join u v Fin.elim0 ∘ (Drift.Coding.index 7).symm =
       Fin.appendEquiv 32 96 (u,v) := by
     funext i
     simp [join]
@@ -38,7 +38,7 @@ omit [Field F] in
 theorem join_split (h : Column F) : join (split h).1 (split h).2 = h := by
   funext j i
   have e := congrFun ((Fin.appendEquiv 32 96).apply_symm_apply
-    (h Fin.elim0 ∘ (Ironwood.Coding.index 7).symm)) (Ironwood.Coding.index 7 i)
+    (h Fin.elim0 ∘ (Drift.Coding.index 7).symm)) (Drift.Coding.index 7 i)
   rw [Subsingleton.elim j (Fin.elim0 : Bits 0)]
   simpa only [split,join,Function.comp_apply,Equiv.symm_apply_apply] using e
 
@@ -46,7 +46,7 @@ private theorem separate (u : Head F) (v : Tail F) :
     join u v = join u 0 + join 0 v := by
   funext j i
   change Fin.append u v _ = Fin.append u (0 : Tail F) _ + Fin.append (0 : Head F) v _
-  generalize Ironwood.Coding.index 7 i = k
+  generalize Drift.Coding.index 7 i = k
   exact Fin.addCases (m := 32) (n := 96)
     (motive := fun k => Fin.append u v k =
       Fin.append u (0 : Tail F) k + Fin.append (0 : Head F) v k)

@@ -6,7 +6,7 @@ The raw schedule is independent of log routing and of the private
 permutation reserved for each query set. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow
-open DriftLab Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
+open Drift Folding Security FieldStream Speculation Ironwood.Inner Outer PositionSwap Binary
 open Verifier.Recovery (familyStamp)
 open scoped Classical
 set_option maxHeartbeats 1250000
@@ -65,13 +65,13 @@ variable {g : Context} {cv : Digest} {w : WireIn} {m : RawLog} {out : X}
 theorem replay (depth : 0 < b.depth) (small : price s x.count < 2^64)
     (good : x.ok) (lin : Wire.linear x)
     (pos : Live g cv (visit L r x go)) (ok : Sampling.Consistent g.table m)
-    (play : Table.play g.table (Raw.program (game fmt old L r x next cv w)) m = (g.raw,some out)) :
+    (play : Drift.Table.play g.table (Raw.program (game fmt old L r x next cv w)) m = (g.raw,some out)) :
     ∃ (a : Online.Stamp) (message : Online.LinkMessage b) (o : Online.Disclosure s)
       (y : State GF128 b 0) (d : Digest) (v : WireIn) (l : RawLog),
       Online.Linked L fmt (familyStamp cv old) (Online.raw g.ideal) ((r.lane a).localLog g.ideal) x message o y ∧
       y.ok ∧ Wire.linear y ∧ y.count = b.fresh 0 ∧
       Live g d (go a y) ∧ Sampling.Consistent g.table l ∧
-      Table.play g.table (Raw.program (next a.root d v y)) l = (g.raw,some out) := by
+      Drift.Table.play g.table (Raw.program (next a.root d v y)) l = (g.raw,some out) := by
   unfold visit at pos
   unfold game at play
   obtain ⟨a,p,c,u,k,entry,live,stable,run⟩ := r.toSuccessor.replay pos ok play

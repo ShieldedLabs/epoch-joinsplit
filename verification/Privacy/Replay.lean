@@ -5,7 +5,7 @@ import Privacy.Endpoints
 A transmitted zero at every coordinate must imply a zero full view. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Offline
-open Drift.Core DriftLab.Binary Concrete Ironwood.Coding
+open Drift.Probability Drift.Binary Concrete Drift.Coding
 open Ironwood.Composition (Word)
 open Ironwood.Outer (Equation)
 open scoped Classical

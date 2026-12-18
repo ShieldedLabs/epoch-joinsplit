@@ -5,7 +5,7 @@ On a change with fixed exit, undo the two-by-two mixing to obtain the
 even and odd public weight readings used in the rank argument. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Fold
-open Concrete Offline DriftLab.Binary Ironwood.Commitment.Address
+open Concrete Offline Drift.Binary Drift.Address
 open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
@@ -29,12 +29,12 @@ private theorem readStage (coins : Coins s) (k : Fin s.shape.depth)
       ∑ a ∈ Finset.range (2^s.shape.m * 2^k.val), term (layer coins k).2 (state p m d) b a := by
   have lookup (u : Bool) (i : Bits k.val) (j : Bits s.shape.m) :=
     coeff coins k (Fin.cons u i) j
-  simp only [Ironwood.Commitment.Address.pair] at lookup
+  simp only [Drift.Address.pair] at lookup
   rw [← Fin.sum_univ_eq_sum_range,← Equiv.sum_comp (Mask.address s.shape.m k.val),
     Fintype.sum_prod_type]
   unfold Matches at h
   cases b <;> simp [observe,select,Outer.Equation.dot,side,Mask.address_val,h,
-    Ironwood.Commitment.Address.pair,term]
+    Drift.Address.pair,term]
   all_goals
     apply Finset.sum_congr rfl; intro i _
     apply Finset.sum_congr rfl; intro j _

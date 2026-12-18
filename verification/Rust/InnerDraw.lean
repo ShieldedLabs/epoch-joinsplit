@@ -5,7 +5,7 @@ import Boundary.Compression.InnerGame
 from the incoming history, which may already contain the entire request. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.InnerDraw
-open Aeneas Aeneas.Std Result WP DriftLab
+open Aeneas Aeneas.Std Result WP Drift
 open epoch_joinsplit.transcript epoch_joinsplit.field.gf128
 open Ironwood.Boundary FieldStream Simulator Simulator.Flow
 open Ironwood.Security (Game Digest)
@@ -51,7 +51,7 @@ def Clean (cv : Digest) (c : Live) :=
   Framing.Stored (Channel.empty cv c.oracle) c.channel
 
 def play (f : Channel.Table) (l : Log Raw.O) (c : Live) (g : Game Bool) :=
-  Table.play f (Raw.program g) (Channel.log f l c.oracle)
+  Drift.Table.play f (Raw.program g) (Channel.log f l c.oracle)
 
 variable (f : Channel.Table)
 
@@ -104,7 +104,7 @@ theorem prepend (prior : List Security.Key) (s : Channel.State) (xs : Channel.By
     simp only [Channel.absorb,List.foldl_cons,step]
     exact ih _
 
-attribute [local irreducible] Table.play Channel.log Raw.program Channel.receive Channel.absorb
+attribute [local irreducible] Drift.Table.play Channel.log Raw.program Channel.receive Channel.absorb
 
 def Replays (stage : Stage) (cv : Digest) (c : Live) (xs : List F128) (i : UInt16)
     (d : Digest) (after : Live) (ys : Fin stage.count → F128) :=
@@ -149,7 +149,7 @@ theorem initial (a : Recovery.Frame) (p : Entry.Pins) {s : Channel.State} {c aft
     (run : (methods f).verify_and_sample_vec c n 5#u32 14#usize = ok (.Ok v,after)) :
     ∃ (d : Digest) (ys : Fin 14 → F128), v.val = List.ofFn ys ∧ Clean d after ∧
       ∀ l, Sampling.Consistent f l →
-      Table.play f (Raw.program (Entry.innerGame (Entry.nonce a) p s)) (Channel.log f l s.calls) =
+      Drift.Table.play f (Raw.program (Entry.innerGame (Entry.nonce a) p s)) (Channel.log f l s.calls) =
         (Channel.log f l after.oracle,some (d,p,Entry.high ys)) := by
   change VerifierChannel.verify_and_sample_vec.default (methods f) _ _ _ _ = _ at run
   simp only [VerifierChannel.verify_and_sample_vec.default,unfiltered,bind_ok] at run

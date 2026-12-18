@@ -5,8 +5,8 @@ The number of remaining challenges determines the split into low
 coordinates (an equality weight) and high coordinates (a word index). -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Fold
-open epoch_joinsplit.field.gf128 DriftLab Binary
-open Ironwood.Commitment.Address
+open epoch_joinsplit.field.gf128 Drift Binary
+open Drift.Address
 set_option maxHeartbeats 700000
 variable {n m k : ℕ}
 
@@ -78,11 +78,11 @@ theorem test_split (r : Fin k → F128) (a : Cube 7 F128) (dim : n+m = k+7) :
   rfl
 
 private theorem pulled_append (a : Cube 7 F128) (r : Fin 13 → F128) (i : Bits 13) (j : Bits 7) :
-    pulled (List.ofFn (a ∘ (Coding.index 7).symm)) (List.ofFn r) (flat i j) =
+    pulled (List.ofFn (a ∘ (Drift.Coding.index 7).symm)) (List.ofFn r) (flat i j) =
       basis r i * a j := by
-  have bound : (Coding.index 13 i).val < 8192 := (Coding.index 13 i).isLt
-  have div : flat i j / 8192 = (Coding.index 7 j).val := by unfold flat; omega
-  have rem : flat i j % 8192 = (Coding.index 13 i).val := by unfold flat; omega
+  have bound : (Drift.Coding.index 13 i).val < 8192 := (Drift.Coding.index 13 i).isLt
+  have div : flat i j / 8192 = (Drift.Coding.index 7 j).val := by unfold flat; omega
+  have rem : flat i j % 8192 = (Drift.Coding.index 13 i).val := by unfold flat; omega
   rw [pulled,MaskRuns.pull,div,rem,Native.Equality.basis_eq,mul_comm]
   have get {t} (f : Fin t → F128) (b : Fin t) : Native.lookup (List.ofFn f) b.val = f b := by
     simp [Native.lookup]
@@ -90,12 +90,12 @@ private theorem pulled_append (a : Cube 7 F128) (r : Fin 13 → F128) (i : Bits 
 
 theorem initial_test (a : Cube 7 F128) (r : Fin 13 → F128) :
     test r a (by decide : 4+16 = 13+7) =
-      fun i j => pulled (List.ofFn (a ∘ (Coding.index 7).symm)) (List.ofFn r) (flat i j) := by
+      fun i j => pulled (List.ofFn (a ∘ (Drift.Coding.index 7).symm)) (List.ofFn r) (flat i j) := by
   have eq (b : Bits 20) : spread r a b =
-      pulled (List.ofFn (a ∘ (Coding.index 7).symm)) (List.ofFn r) (flat Fin.elim0 b) := by
+      pulled (List.ofFn (a ∘ (Drift.Coding.index 7).symm)) (List.ofFn r) (flat Fin.elim0 b) := by
     obtain ⟨⟨i,j⟩,rfl⟩ := (Fin.appendEquiv 13 7).surjective b
     change spread r a (Fin.append i j) =
-      pulled (List.ofFn (a ∘ (Coding.index 7).symm)) (List.ofFn r) (flat Fin.elim0 (Fin.append i j))
+      pulled (List.ofFn (a ∘ (Drift.Coding.index 7).symm)) (List.ofFn r) (flat Fin.elim0 (Fin.append i j))
     rw [append,spread_append,pulled_append]
   funext i j
   rw [← append i j,← eq]

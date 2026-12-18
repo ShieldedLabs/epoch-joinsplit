@@ -6,7 +6,7 @@ next stage's input. In fresh n, n counts the folds still to come. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Outer
-open DriftLab Folding
+open Drift Folding
 
 namespace First
 def schedule : Schedule :=

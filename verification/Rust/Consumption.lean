@@ -14,7 +14,7 @@ open Ironwood.Boundary.Compression
 set_option maxHeartbeats 1700000
 set_option maxRecDepth 8000
 set_option synthInstance.maxSize 7000
-attribute [local irreducible] Front.chain Raw.program Table.play Pipe.run
+attribute [local irreducible] Front.chain Raw.program Drift.Table.play Pipe.run
 
 def report {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
     (u : Security.Setup) (x : Security.Public) (a : Recovery.Frame)
@@ -57,7 +57,7 @@ theorem consume {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
   unfold InnerDraw.play report Pipe.finish setup
   rw [Front.chain_play,play]
   simp only [Tail.consume,beq_self_eq_true]
-  rw [Raw.program,Table.play]
+  rw [Raw.program,Drift.Table.play]
 
 end Fold
 end Ironwood.Verifier.Rust

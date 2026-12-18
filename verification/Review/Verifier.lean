@@ -7,7 +7,7 @@ An entry lists the bit addresses XORed together. The layout can be
 chosen arbitrarily before the prover runs. The prover cannot supply it. -/
 noncomputable section
 namespace Review
-open Ironwood Boundary Reference Composition Online Security DriftLab
+open Ironwood Boundary Reference Composition Online Security Drift
 open scoped Classical
 set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000
@@ -22,7 +22,7 @@ def affine (e : Word → F) : Composition.Claim :=
 address reads as zero. -/
 def words (L : Layout) (x : Public) (t : Word) : Packed := fun i =>
   -- The first 13 words hold the leading one and the public statement.
-  if i.val < 13 then ∑ j, Inner.monbijouBasis j * R1CS.bit (publicBits x (finProdFinEquiv (i,j)))
+  if i.val < 13 then ∑ j, Inner.monbijouBasis j * Drift.Binary.bit (publicBits x (finProdFinEquiv (i,j)))
   else (L.privateAt i).elim 0 (get t)
 
 /-- Evaluate the terminal inner equation on the proposed table, then

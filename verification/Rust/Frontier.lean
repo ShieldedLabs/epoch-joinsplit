@@ -9,22 +9,22 @@ open Aeneas Aeneas.Std Result ControlFlow WP
 open epoch_joinsplit epoch_joinsplit.compression epoch_joinsplit.codec
 open epoch_joinsplit.commitment.merkle epoch_joinsplit.commitment.merkle.blake3
 open epoch_joinsplit.commitment.merkle.frontier
-open DriftLab Binary
+open Drift Binary
 open Ironwood.Security (Game Key Digest)
 open Ironwood.Boundary Ironwood.Boundary.Simulator Ironwood.Boundary.Simulator.Flow
 open Ironwood.Inner (GF128)
-open Ironwood.Verifier.Frontier
+open Drift.Frontier
 
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 6000
 theorem each_append_play {I X : Type} (f : Channel.Table) (call : I → Game X)
     (xs : List I) (i : I) (l₀ l₁ l₂ : Speculation.RawLog) (ys : List X) (y : X)
-    (h₁ : Ironwood.Table.play f (Raw.program (Tree.each call xs)) l₀ = (l₁, ys))
-    (h₂ : Ironwood.Table.play f (Raw.program (call i)) l₁ = (l₂, y)) :
-    Ironwood.Table.play f (Raw.program (Tree.each call (xs ++ [i]))) l₀ = (l₂, ys ++ [y]) := by
+    (h₁ : Drift.Table.play f (Raw.program (Tree.each call xs)) l₀ = (l₁, ys))
+    (h₂ : Drift.Table.play f (Raw.program (call i)) l₁ = (l₂, y)) :
+    Drift.Table.play f (Raw.program (Tree.each call (xs ++ [i]))) l₀ = (l₂, ys ++ [y]) := by
   induction xs generalizing l₀ ys with
   | nil =>
-    simp only [Tree.each, Table.play, Raw.program] at h₁
+    simp only [Tree.each, Drift.Table.play, Raw.program] at h₁
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h₁
     simp only [List.nil_append, Tree.each]
     rw [Front.chain_play, h₂]
@@ -32,16 +32,16 @@ theorem each_append_play {I X : Type} (f : Channel.Table) (call : I → Game X)
   | cons a xs ih =>
     simp only [Tree.each] at h₁
     rw [Front.chain_play] at h₁
-    obtain ⟨l_a, z, ha⟩ : ∃ l_a z, Ironwood.Table.play f (Raw.program (call a)) l₀ = (l_a, z) :=
+    obtain ⟨l_a, z, ha⟩ : ∃ l_a z, Drift.Table.play f (Raw.program (call a)) l₀ = (l_a, z) :=
       ⟨_, _, rfl⟩
     rw [ha] at h₁
     dsimp only at h₁
     rw [Front.chain_play] at h₁
     obtain ⟨l_xs, zs, hxs⟩ :
-        ∃ l_xs zs, Ironwood.Table.play f (Raw.program (Tree.each call xs)) l_a = (l_xs, zs) :=
+        ∃ l_xs zs, Drift.Table.play f (Raw.program (Tree.each call xs)) l_a = (l_xs, zs) :=
       ⟨_, _, rfl⟩
     rw [hxs] at h₁
-    dsimp only [Table.play, Raw.program] at h₁
+    dsimp only [Drift.Table.play, Raw.program] at h₁
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj h₁
     simp only [List.cons_append, Tree.each]
     rw [Front.chain_play, ha]
@@ -165,7 +165,7 @@ theorem level_with_oracle_eq {A : Type} (fmt : Commitment.Layout A)
     let r := Tree.plan (dview buf active.val) ((siblings.val.drop used.val).map toDigest)
     level (ParentOArrayU832.Blanket (Framing.keyOracle f)) buf active siblings used prior ⦃ out =>
       ∃ ys,
-          Ironwood.Table.play f (Raw.program (Tree.each (Tree.parent fmt) r.1)) l₀ =
+          Drift.Table.play f (Raw.program (Tree.each (Tree.parent fmt) r.1)) l₀ =
             (Channel.log f l out.2.2, ys) ∧
           match out.1 with
           | none => r.2 = none
@@ -193,7 +193,7 @@ theorem level_with_oracle_eq {A : Type} (fmt : Commitment.Layout A)
               ((siblings.val.drop us_cur.val).map toDigest)).1,
             (Tree.plan ((dview nd_cur active.val).drop rd_cur.val)
               ((siblings.val.drop us_cur.val).map toDigest)).2) ∧
-        Ironwood.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps_done)) l₀ =
+        Drift.Table.play f (Raw.program (Tree.each (Tree.parent fmt) ps_done)) l₀ =
           (Channel.log f l l_cur, dview nd_cur wr_cur.val))
   · rintro ⟨nd_cur, us_cur, l_cur, rd_cur, wr_cur⟩
       ⟨hsz, hus_ge, hus_le, hwr_le, hrd_le, ps_done, hr_split, hplay_done⟩
@@ -232,7 +232,7 @@ theorem level_with_oracle_eq {A : Type} (fmt : Commitment.Layout A)
         have hhalf_val : half_idx.val = nd_cur.val[rd_cur.val].1.val / 2 := by
           rw [hhalf, hidx_eq]
         let cur_pair : Pair Digest := (nd_cur.val[rd_cur.val].1.val / 2, toDigest left, toDigest right)
-        have hpar_cur : Ironwood.Table.play f (Raw.program (Tree.parent fmt cur_pair)) (Channel.log f l l_cur) =
+        have hpar_cur : Drift.Table.play f (Raw.program (Tree.parent fmt cur_pair)) (Channel.log f l l_cur) =
             (Channel.log f l l_next, (half_idx.val, toDigest comb)) := by
           rw [hhalf_val, htrace, hpar, Tree.parent, Front.chain_play, Tree.compression,
             Sampling.ask f _ _ _ (Channel.consistent f consistent l_cur)]
@@ -260,7 +260,7 @@ theorem level_with_oracle_eq {A : Type} (fmt : Commitment.Layout A)
       · rw [hr_split]
   · refine ⟨size, le_rfl, bound, le_rfl, Nat.zero_le _, [], ?_, ?_⟩
     · simp [r]
-    · simp [l₀, Tree.each, dview, Table.play, Raw.program]
+    · simp [l₀, Tree.each, dview, Drift.Table.play, Raw.program]
 
 
 end Ironwood.Verifier.Rust.OuterMerkle
