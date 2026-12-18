@@ -115,7 +115,8 @@ RSM4_ROUTES = {
     "Basis": ["primaryTaps", "secondaryTaps", "sourceIndex", "Shear.shear", "Shear.correction"],
     "Sender": ["Recovery.sender", "Recovery.prove", "Recovery.attempt", "Attempt.send", "Recovery.finish"],
     "Verifier": ["Recovery.verify", "Review.check", "verifyStages"],
-    "Observation": ["Recovery.realView", "Recovery.releasedView"],
+    "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler", "Rank.Preserves", "Sampler.run"],
+    "Observation": ["Recovery.releasedView"],
     "Outer simulation": ["Transcript.real", "Transcript.simulate", "Transcript.watch"],
 }
 

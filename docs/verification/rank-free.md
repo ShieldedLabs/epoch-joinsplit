@@ -1,9 +1,10 @@
 # RSM4 verification
 
-Lean proves [extraction](#recovery-extraction) and [honest acceptance](#full-recovery-on-one-typed-log)
-for the same typed Recovery verifier. The [comparison with independent draws](#observation-of-the-full-recovery-sender)
-now includes the inner proof and bridge. The [outer simulation](#released-transcripts-with-shared-compression)
-starts from a supplied equation. [Full zero knowledge remains open](#remaining-high-level-proof).
+Lean proves [extraction](#recovery-extraction), [honest acceptance](#full-recovery-on-one-typed-log)
+and [statistical zero knowledge](#statistical-zero-knowledge) for one Recovery
+system in the typed random oracle model. Start with the
+[loader](../../verification/Review/RSM4/Load.lean) to see the three statements
+on the same checked circuit and key.
 
 The earlier [RSM3 system](../../verification/Review/System.lean) checks
 the rank of the sampled positions. Its 9.216% failure bound applies
@@ -13,8 +14,8 @@ Run `./check security` and open `target/rsm4.md` or the
 [standalone reader](../../verification/README.md#rsm4) for the theorem
 statements and the definitions Lean reaches from them. Read in order.
 Stop before Recovery opening extraction for an outer-only review.
-The remaining sections cover Recovery extraction, acceptance and
-adaptive observation. Each section adds only new definitions.
+The remaining sections cover the full Recovery guarantees and the
+intermediate observation experiment. Each section adds only new definitions.
 The guarded RSM3 contract remains in `target/system.md`.
 
 ## What changes
@@ -173,7 +174,8 @@ scalars as inputs. It covers the outer call only.
 ## Full Recovery on one typed log
 
 [Recovery.loadSession](../../verification/Review/RSM4/Load.lean) binds
-extraction and [honest acceptance](../../verification/Review/RSM4/Complete.lean)
+extraction, [honest acceptance](../../verification/Review/RSM4/Complete.lean)
+and [zero knowledge](../../verification/Review/RSM4/ZeroKnowledge.lean)
 to the same checked circuit and key. It also returns a placement and
 a proof that it covers the circuit. Loading fails if the placement check
 fails. The theorem applies to any covering placement. For a satisfying
@@ -264,17 +266,63 @@ separates the positions and weights from the work searches. Both preserve
 failed nonce answers. The [terminal law](../../verification/Review/RSM4/TerminalDraw.lean)
 holds even for singular exits.
 
-## Remaining high-level proof
+## Statistical zero knowledge
 
-The released-transcript comparison starts from a fixed public equation.
-The [fold traces](../../verification/Review/RSM4/Alignment.lean) use the
-same two encoders for the transmitted values and the next equation.
-The remaining step is to show that the outer continuation in `prefixView`
-has the observation law used by the released-transcript simulator. This
-requires matching the bridge equation, the release tests, the nonce
-search histories and the shared compression table at the same time.
-The two bounds above apply to distinct comparisons until then.
-Concrete hashing and Rust correspondence are outside this target.
+[`Recovery.zeroKnowledge`](../../verification/Review/RSM4/ZeroKnowledge.lean)
+bounds the distinguishing advantage for **one attempt by 977 / 2¹²⁸**.
+An observer makes prior queries, chooses a covering placement, public
+statement and satisfying witness, and receives the trial identifier and
+either a proof or a refusal. It can continue querying the same typed
+oracle. The two phases together allow at most 2⁶³ queries.
+
+The simulator receives only the placement, statement, prior oracle log
+and trial identifier. It produces the outcome before the observer resumes.
+On publication it preserves every previous reply. On refusal it returns
+the original log. The theorem gives a finite sampler without a runtime bound.
+
+### Where the witness disappears
+
+1. [Sample the inner proof and bridge](#sampling-the-inner-proof-and-bridge).
+   For each public path, the word used by the outer commitment satisfies
+   the public equation for every choice of the remaining masks.
+2. [Fix the challenge tape](../../verification/Review/RSM4/Simulation/FixedDraws.lean).
+   Moving later choices earlier preserves the messages, failed nonce
+   trials and local release tests. The [cache proof](../../verification/Review/RSM4/Simulation/Cache.lean)
+   threads one compression history through all three trees.
+3. [Replay the transcript](../../verification/Review/RSM4/Simulation/Playback.lean).
+   The public disclosure determines the transmitted values, openings and
+   oracle calls. The [bridge](../../verification/Review/RSM4/Simulation/Disclosure.lean)
+   uses the same weighted sum as the outer claim. This lets the
+   [outer comparison](../../verification/Review/RSM4/Simulation/Comparison.lean)
+   replace the witness-dependent word by a masked solution computed
+   from the public equation.
+4. [Sample a complete outcome](../../verification/Review/RSM4/Simulation/Sampler.lean).
+   Unsuccessful searches and failed release tests contribute no publication.
+   Assign that probability to refusal. The [last step](../../verification/Review/RSM4/Simulation/Normalize.lean)
+   applies the publication bound to both the observer and its Boolean
+   complement, so accounting for refusal adds no second error term.
+
+### Error accounting
+
+Let n bound prior queries. The [combined proof](../../verification/Review/RSM4/Simulation/Released.lean)
+charges the prior compression history once. The field comparison keeps
+the sender's local tests in the replay and charges every tape outside
+the sufficient mathematical conditions. This conservative estimate needs
+no assumption that two implementations of the tests agree.
+
+| Source | Contribution |
+| --- | ---: |
+| Refusal and replacement of structured draws | `466 / 2^128 + n / 2^256` |
+| Exceptional field tapes | `415 / 2^128` |
+| Basis, fold minors and compression simulation | `95 / 2^128` |
+| Prior compression history | `2n(n + 1) / 2^256` |
+
+For n at most 2⁶³, the two terms with denominator 2²⁵⁶ together fit
+within one more unit of 2⁻¹²⁸. The bound includes singular terminal
+exits. Verifier acceptance is a separate question.
+
+Concrete BLAKE3, compiled Rust correspondence and multiple attempts
+are outside this theorem.
 
 ## Local regression measurements
 

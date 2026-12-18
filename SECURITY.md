@@ -1,7 +1,7 @@
 # Verification boundary
 
 > **The Rust implementation uses RSM4.** Its typed-oracle proofs cover
-> extraction and honest acceptance. Full zero knowledge remains open.
+> extraction, honest acceptance and statistical zero knowledge.
 > The guarded system and translated Rust results describe RSM3.
 
 This is research software. Do not use it to protect funds or private
@@ -46,20 +46,28 @@ are outside the circuit theorem.
 
 ## RSM4
 
-The [RSM4 reader](docs/verification/rank-free.md) distinguishes the typed
-sender from the independent field experiments. On successful loading,
-[`loadSession`](verification/Review/RSM4/Load.lean) gives extraction and
-honest acceptance for the same circuit and key. For a satisfying witness
-and a covering placement, refusal or rejection costs at most
-`690 / 2^128 + h / 2^256` per attempt with h prior typed queries.
+On successful loading, [`loadSession`](verification/Review/RSM4/Load.lean)
+gives three guarantees for one checked circuit and key in the typed
+random oracle model.
 
-[Adaptive observation](verification/Review/RSM4/RecoveryView.lean) charges
-for refusal and replaces structured queries by independent replies.
-For valid inputs, [prefix simulation](verification/Review/RSM4/Prefix.lean)
-then samples the inner ciphertext and bridge responses without the witness.
-The outer commitment still uses a witness-dependent word. The separate
-[outer simulation](verification/Review/RSM4/Adaptive.lean) starts from a
-fixed public equation. Connecting these experiments remains open.
+- **Extraction.** Acceptance without extracting a valid opening costs at
+  most `q / 2^128 + 4q(q + 1) / 2^256` for q total prover and verifier calls.
+- **Honest acceptance.** For a satisfying witness and a covering placement,
+  refusal or rejection costs at most `690 / 2^128 + h / 2^256` per attempt
+  with h prior typed queries.
+- **Statistical zero knowledge.** With up to 2⁶³ adaptive observer queries
+  in total, distinguishing advantage for one attempt is at most
+  `977 / 2^128`. The observer can choose a covering placement, public input
+  and satisfying witness after its prior queries. It can query again after
+  seeing the trial identifier and either a proof or a refusal.
+
+The [simulator](verification/Review/RSM4/ZeroKnowledge.lean) receives the
+placement, public input, prior log and trial identifier. It samples the
+outcome and continued log before the observer resumes. It uses no witness
+and preserves every prior reply. Lean proves existence of a finite sampler
+without a runtime bound. The [proof guide](docs/verification/rank-free.md#statistical-zero-knowledge)
+explains the error terms. The theorem covers a single attempt. Applications
+that retry or compose attempts need their own analysis.
 
 ## Recovery on a typed oracle
 

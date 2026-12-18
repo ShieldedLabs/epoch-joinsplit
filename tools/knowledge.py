@@ -467,7 +467,7 @@ RSM4 = {
     "rsm4-refusal": "Public scalar refusal",
     "rsm4-field": "Refusal or singular reconstruction",
     "rsm4-recovery": "Recovery opening extraction",
-    "rsm4-session": "Full Recovery acceptance and extraction",
+    "rsm4-session": "Full Recovery guarantees",
     "rsm4-observer": "Adaptive observation of the Recovery sender",
 }
 
@@ -523,12 +523,16 @@ field draws. One uses ideal indexed leaves. The other shares a compression
 table with a typed observer and scores released transcripts only. The two field
 bounds include the mask multiplier.
 
-The final section bounds the change from the actual typed Recovery
-sender to independent structured draws, charging for refusal. Both games
-still use the witness. A further proof, Recovery.prefixLaw, samples the
-inner ciphertext and bridge responses without the witness. The outer
-commitment still uses a witness-dependent word. Full zero knowledge
-remains open."""
+The full Recovery loader gives extraction, honest acceptance and
+statistical zero knowledge in the typed random oracle model. For one
+attempt, including refusal, the advantage is at most 977 / 2¹²⁸ for
+up to 2⁶³ adaptive observer queries. The simulator preserves earlier
+replies and receives no witness. The theorem gives no simulator runtime bound.
+
+The last section isolates one intermediate step. It replaces structured
+sender draws by independent replies while retaining the witness on both
+sides. The full theorem also simulates the masked word and all three
+commitments."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 
