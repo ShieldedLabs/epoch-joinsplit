@@ -81,7 +81,7 @@ def chapter(module, name, chapters=CHAPTERS):
 
 def source(module):
     base = module.split(".")[0]
-    project = {"Review", "Boundary", "Ironwood", "Privacy"}
+    project = {"Review", "Boundary", "Ironwood", "Privacy", "RankFree"}
     if base in {"examples", "library", "Drift"}:
         folder = DRIFT
     else:
@@ -447,7 +447,45 @@ def write_reader(reader, roots, summary):
     return size
 
 
+def rsm4_reader():
+    """Show the exact joint closure, keeping the two experiments separate."""
+    roots = {
+        "rsm4-knowledge": "Extraction in the typed oracle",
+        "rsm4-privacy": "Simulation for one independent attempt",
+        "rsm4-refusal": "Public scalar refusal",
+        "rsm4-field": "Refusal or singular reconstruction",
+    }
+    types = context("rsm4", roots)
+    seen = set()
+    parts = []
+    guide = ["| Statement | All lines | New lines |", "|---|---:|---:|"]
+    for root, title in roots.items():
+        statement = (TARGET / f"{root}-statement.txt").read_text()
+        reached = spans(root)
+        added = reached - seen
+        seen.update(reached)
+        anchor = title.lower().replace(" ", "-")
+        guide.append(f"| [{title}](#{anchor}) | {count(reached):,} | {count(added):,} |")
+        parts.extend([f"## {title}", f"```lean\n{statement}```"])
+        grouped = modules(added)
+        for mod in sorted(grouped, key=lambda m: (not m.startswith("RankFree."), m)):
+            parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
+    intro = f"""# RSM4 outer proof
+
+These statements reach **{count(seen):,} definition lines**, including {drift_lines(seen):,}
+from Drift. Each section shows only the definitions it adds. Lean follows
+the statements and their definitions recursively. Proof terms are outside
+this count. See the [proof guide](../docs/verification/rank-free.md).
+
+Extraction allows any public rule for choosing the basis from the first
+stamp. Simulation uses independent challenges and ideal indexed leaf
+hashing. The last two bounds cover field draws only. Full Fiat–Shamir
+simulation and honest acceptance remain open."""
+    (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
+
+
 def render():
+    rsm4_reader()
     blocks, sizes = sections("knowledge", ["security"])
     guide = reader_links((ROOT / "review/Knowledge.md").read_text())
     knowledge = spans("review")

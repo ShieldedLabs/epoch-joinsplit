@@ -7,6 +7,11 @@ challenges and ideal indexed leaf hashing. The existing
 the RSM3 position guard. Its 9.216% upper bound is specific to that
 experiment. That bound does not apply to this version.
 
+Run `./check security` and open `target/rsm4.md` for the four theorem
+statements and the definitions Lean reaches from them. Read in order.
+Each section adds only new definitions. The original 878-line Recovery
+contract in `target/system.md` describes a different scope and version.
+
 ## What changes
 
 Keep the 2,696 masks, adjacent pairs, 13 folds, three reserved lanes
@@ -149,3 +154,20 @@ verification in decimal MB.
 The RSM3 batch medians alone varied from 153.5 to 199.9 ms in the
 longer run. The short runs used ABBA then BAAB twice to reduce drift.
 The difference in verification time merits a more stable comparison.
+
+The following runs compare only the RSM4 prover guard. Both binaries
+use the same wire format and verifier algorithm. In each block of eight
+launches the order was ABBA BAAB, with A checking all coordinates and
+B checking the suffixes. The first comparison overlapped other build
+activity. The repeat started after the builds finished.
+
+| Launches per version | Coordinates | Proofs timed | Prove | Verify | Peak |
+|---|---:|---:|---:|---:|---:|
+| Four of five | 1,041 | 16 | 249.6 | 10.46 | 191.5 |
+| | 340 | 16 | 298.2 | 11.27 | 192.4 |
+| Eight of six | 1,041 | 40 | 213.8 | 7.98 | 195.4 |
+| | 340 | 40 | 211.7 | 8.51 | 190.0 |
+
+The direction of the proving difference changed between runs. Even
+the unchanged verifier measured slower in both. These timings do not
+establish a performance improvement.

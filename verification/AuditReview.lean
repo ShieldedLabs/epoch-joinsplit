@@ -1,6 +1,7 @@
 import Lean
 import Review.System
 import Review.Fresh
+import RankFree.Audit
 
 open Lean
 open scoped Classical
@@ -225,6 +226,10 @@ run_cmd do
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
   traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
+  traceReview "rsm4-knowledge" ``Review.LinkShear.knowledge
+  traceReview "rsm4-privacy" ``Review.LinkShear.privacy
+  traceReview "rsm4-refusal" ``Review.LinkShear.refusal
+  traceReview "rsm4-field" ``Review.LinkShear.fieldLoss
 
 #check Review.OuterProof.knowledge
 #check Review.load
