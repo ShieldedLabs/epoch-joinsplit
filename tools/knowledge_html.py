@@ -95,7 +95,7 @@ OUTER_ROUTES = {
     "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
     "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
-    "Simulation": ["Sender.advantage", "release", "Sender.Pass", "plan", "real", "simulateFrom", "dummy"],
+    "Simulation": ["Forest.advantage", "release", "Sender.Pass", "plan", "masked", "fromPublic", "Forest.simulate", "simLeaf", "dummy"],
 }
 
 

@@ -22,12 +22,12 @@ variable {n : ℕ} {J V : Type}
 def digest : {n : ℕ} → Tree n → Digest
   | _, .leaf d | _, .node d .. => d
 
-def build (fmt : Layout V) (v : ℕ → V) : (n : ℕ) → ℕ → Algo Answer (Tree n)
-  | 0, i => (fmt.hash i (v i)).bind fun d => .done (.leaf d)
+def build (iv : Digest) (leafHash : ℕ → Algo Answer Digest) : (n : ℕ) → ℕ → Algo Answer (Tree n)
+  | 0, i => (leafHash i).bind fun d => .done (.leaf d)
   | n+1, i =>
-    (build fmt v n i).bind fun l =>
-    (build fmt v n (i + 2^n)).bind fun r =>
-    (compress (fmt.iv,(l.digest,r.digest),0,64,4)).bind fun d => .done (.node d l r)
+    (build iv leafHash n i).bind fun l =>
+    (build iv leafHash n (i + 2^n)).bind fun r =>
+    (compress (iv,(l.digest,r.digest),0,64,4)).bind fun d => .done (.node d l r)
 
 variable (pos : J → ℕ)
 
@@ -55,7 +55,7 @@ theorem opened (inj : Function.Injective pos) (t : Tree n) (i : ℕ) (j : J)
     · exact right _ (by omega) (by rw [pow_succ] at hi; omega)
 
 theorem rehash (fmt : Layout V) (v : ℕ → V) (h : History) (t : Tree n) (i : ℕ)
-    (built : (build fmt v n i).replay h = some t) :
+    (built : (build fmt.iv (fun j => fmt.hash j (v j)) n i).replay h = some t) :
     (((t.prune pos i).map (v ∘ pos)).hash fmt i).replay h = some t.digest := by
   induction n generalizing i with
   | zero =>
@@ -84,8 +84,8 @@ variable {s : Schedule} {n : ℕ} (id : BitVec 16) (width : 2^s.shape.depth = n*
   (v : s.Position → Cube s.shape.depth GF128)
 
 /-- The sender uses just the raw branch. No sample is needed to commit. -/
-def commit := scope .raw (Tree.build (LaneCodec.layout id _ n width)
-  (fun i => if h : i < s.positions then v ⟨i,h⟩ else 0) s.logN 0)
+def commit := scope .raw (Tree.build LaneCodec.iv
+  (fun i => (LaneCodec.layout id _ n width).hash i (if h : i < s.positions then v ⟨i,h⟩ else 0)) s.logN 0)
 
 variable (t : Tree s.logN) (pos : Fin s.queries ↪ s.Position)
 
@@ -129,17 +129,24 @@ def encoded (s : Schedule) (t : Table GF128 s.shape.m s.shape.depth)
 variable (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
 include fits small
 
-/-- The field disclosure in the privacy game opens exactly these leaves. -/
-theorem disclosed (c : Coins s) (input : Input s) (w : Composition.Word)
+/-- Every position in a privacy tree uses the sender's lane encoding. -/
+theorem encodedAt (c : Coins s) (input : Input s) (w : Composition.Word)
     (code : c.code = RS.Additive.code (s := s) (RS.domain s small) fits)
-    (j : Fin s.queries) : encoded s (input w) (c.sample j) = (disclose c input w).1 j := by
+    (i : s.Position) :
+    encoded s (input w) i = leaves c.code input w ((addr s.logN).symm i) := by
   funext k
-  change encode (input w k) (c.sample j).val =
-    c.code.encode (input w k) (addr s.logN ((addr s.logN).symm (c.sample j)))
+  change encode (input w k) i.val =
+    c.code.encode (input w k) (addr s.logN ((addr s.logN).symm i))
   rw [encode_eq fits small,code]
   exact congrArg (fun i : s.Position =>
     (RS.Additive.code (s := s) (RS.domain s small) fits).encode (input w k) i)
-    ((addr s.logN).apply_symm_apply (c.sample j)).symm
+    ((addr s.logN).apply_symm_apply i).symm
+
+/-- The field disclosure in the privacy game opens exactly these leaves. -/
+theorem disclosed (c : Coins s) (input : Input s) (w : Composition.Word)
+    (code : c.code = RS.Additive.code (s := s) (RS.domain s small) fits)
+    (j : Fin s.queries) : encoded s (input w) (c.sample j) = (disclose c input w).1 j :=
+  encodedAt fits small c input w code (c.sample j)
 
 /-- Folding the leaf gives the encoding of the projected column. -/
 theorem projected (u : Table GF128 s.shape.m s.shape.depth)

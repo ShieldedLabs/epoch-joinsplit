@@ -144,31 +144,44 @@ def simulateFrom (z : Word) :=
 def Protected := ∃ r : Secret → Masks, let v := p.scatter ∘ r
                       (∀ a, p.view (v a) = 0) ∧ p.first.Moves v ∧ p.middle.Moves v ∧ p.last.Moves v
 
+/-- Translate the mask and add three fresh coordinates within each
+fiber of the field view. This step is independent of the hash model. -/
+theorem translate (x z : Word) (move : p.Protected)
+    (cover : ∃ w, p.view (p.scatter w) = p.view x - p.view z)
+    (actual ideal : Word → ℝ) {ε : ℝ}
+    (line : ∀ a b v, p.view a = p.view b → (∀ c, p.view (v c) = 0) →
+      p.first.Moves v → p.middle.Moves v → p.last.Moves v →
+      |(Draw.uniform Secret).mean (fun c => actual (a + v c)) - ideal b| ≤ ε) :
+    |(Draw.uniform Masks).mean (fun r => actual (x + p.scatter r)) -
+     (Draw.uniform Masks).mean (fun r => ideal (z + p.scatter r))| ≤ ε := by
+  obtain ⟨u,hv,h₁,h₂,h₃⟩ := move
+  obtain ⟨w,hw⟩ := cover
+  let f := fun r => actual (x + p.scatter r)
+  have shift (c : Secret) : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean
+      (fun r => actual (x + p.scatter r + p.scatter (u c))) := by
+    simpa only [f,Equiv.coe_addRight,map_add,add_assoc] using
+      permutation (Equiv.addRight (u c)) f
+  have extra : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean (fun r =>
+      (Draw.uniform Secret).mean (fun c => actual (x + p.scatter r + p.scatter (u c)))) := by
+    rw [Draw.mean_comm]
+    simp_rw [← shift,Draw.mean_const]
+  change |(Draw.uniform Masks).mean f - _| ≤ _
+  rw [extra,permutation (Equiv.addRight w) (fun r => ideal (z + p.scatter r))]
+  apply average
+  intro r
+  rw [Equiv.coe_addRight]
+  refine line _ _ (p.scatter ∘ u) ?_ hv h₁ h₂ h₃
+  rw [map_add,map_add,map_add,map_add,hw]
+  abel
+
 theorem between (x z : Word) (move : p.Protected)
     (cover : ∃ w, p.view (p.scatter w) = p.view x - p.view z)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Limited b (D y)) :
     |p.real l D x - p.simulateFrom l D z| ≤ ((a:ℝ) + b) / (2:ℝ)^384 := by
-  unfold real simulateFrom
-  obtain ⟨u,hv,h₁,h₂,h₃⟩ := move
-  obtain ⟨w,hw⟩ := cover
-  let f := fun r => p.realAt l D (x + p.scatter r)
-  have shift (c : Secret) : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean
-      (fun r => p.realAt l D (x + p.scatter r + p.scatter (u c))) := by
-    simpa only [f,Equiv.coe_addRight,map_add,add_assoc] using
-      permutation (Equiv.addRight (u c)) f
-  have extra : (Draw.uniform Masks).mean f = (Draw.uniform Masks).mean (fun r =>
-      (Draw.uniform Secret).mean (fun c => p.realAt l D (x + p.scatter r + p.scatter (u c)))) := by
-    rw [Draw.mean_comm]
-    simp_rw [← shift,Draw.mean_const]
-  change |(Draw.uniform Masks).mean f - _| ≤ _
-  rw [extra,permutation (Equiv.addRight w) (fun r => p.idealAt l D (z + p.scatter r))]
-  apply average
-  intro r
-  have eq := p.same l D (x + p.scatter r) (z + p.scatter (r+w)) (by
-    rw [map_add,map_add,map_add,map_add,hw]
-    abel)
-  rw [Equiv.coe_addRight,← eq]
-  exact p.line l D _ (p.scatter ∘ u) hv h₁ h₂ h₃ prior cap
+  refine p.translate x z move cover (p.realAt l D) (p.idealAt l D) ?_
+  intro a b v eq hv h₁ h₂ h₃
+  rw [← p.same l D a b eq]
+  exact p.line l D a v hv h₁ h₂ h₃ prior cap
 
 end Tape
 

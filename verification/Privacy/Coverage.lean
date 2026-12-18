@@ -122,6 +122,30 @@ theorem Private.privacy {p : Plan} {c : Claim} (h : p.Private c)
   rw [map_sub] at hm
   exact ⟨m,hm⟩
 
+/-- The accounting for a public release test does not depend on
+which oracle the observer uses. A failed test publishes the same result
+on both sides. Charge one only for a released exceptional tape. -/
+theorem compareRelease {Ω : Type} (draws : Draw Ω) (release : Ω → Bool)
+    (abort : ℝ) (good : Ω → Prop) (actual ideal : Ω → ℝ) {eps : ℝ}
+    (pos : 0 ≤ eps) (cap : ∀ z, |actual z - ideal z| ≤ 1)
+    (step : ∀ z, good z → |actual z - ideal z| ≤ eps) :
+    |draws.mean (fun z => if release z then actual z else abort) -
+     draws.mean (fun z => if release z then ideal z else abort)| ≤
+      eps + draws.prob (fun z => release z = true ∧ ¬good z) := by
+  rw [← Draw.mean_sub]
+  refine le_trans (draws.abs_mean_le _) ?_
+  rw [← draws.mean_const eps, Draw.prob, ← Draw.mean_add]
+  apply Draw.mean_mono
+  intro z _
+  by_cases pass : release z = true
+  · simp only [pass,ite_true,true_and]
+    split
+    · exact (cap z).trans (le_add_of_nonneg_left pos)
+    · rename_i ok
+      rw [add_zero]
+      exact step z (not_not.mp ok)
+  · simp [pass,pos]
+
 /-- For any distribution of challenges, account separately for leaf
 guesses and released tapes that fail one of the two conditions. -/
 theorem advantage {Ω : Type} (draws : Draw Ω) (plan : Ω → Plan)
@@ -132,31 +156,15 @@ theorem advantage {Ω : Type} (draws : Draw Ω) (plan : Ω → Plan)
     |draws.mean (fun z => if release z then (plan z).tape.real l (D z) x else abort) -
      draws.mean (fun z => if release z then (plan z).tape.simulateFrom l (D z) c.dummy else abort)| ≤
       ((a:ℝ) + b) / 2^384 + draws.prob (fun z => release z = true ∧ ¬(plan z).Private c) := by
-  let eps := ((a:ℝ) + b) / 2^384
-  rw [← Draw.mean_sub]
-  refine le_trans (draws.abs_mean_le _) ?_
-  change _ ≤ eps + draws.prob _
-  rw [← draws.mean_const eps, Draw.prob, ← Draw.mean_add]
-  apply Draw.mean_mono
-  intro z _
-  by_cases pass : release z = true
-  · simp only [pass,ite_true,true_and]
-    split
-    · have bound : |(plan z).tape.real l (D z) x -
-          (plan z).tape.simulateFrom l (D z) c.dummy| ≤ 1 := by
-        unfold Tape.real Tape.simulateFrom
-        apply Tape.average
-        intro r
-        unfold Tape.realAt Tape.idealAt
-        exact abs_sub_le_iff.mpr
-          ⟨(sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _),
-           (sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _)⟩
-      exact bound.trans (le_add_of_nonneg_left (by unfold eps; positivity))
-    · rename_i ok
-      rw [add_zero]
-      exact (not_not.mp ok).privacy x valid l (D z) prior (cap z)
-  · rw [ite_eq_right pass,ite_eq_right pass,sub_self,abs_zero]
-    unfold eps
-    split <;> positivity
+  refine compareRelease draws release abort (fun z => (plan z).Private c) _ _ (by positivity)
+    ?_ (fun z ok => ok.privacy x valid l (D z) prior (cap z))
+  intro z
+  unfold Tape.real Tape.simulateFrom
+  apply Tape.average
+  intro r
+  unfold Tape.realAt Tape.idealAt
+  exact abs_sub_le_iff.mpr
+    ⟨(sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _),
+     (sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _)⟩
 
 end Ironwood.Privacy.RS.Concrete.Plan

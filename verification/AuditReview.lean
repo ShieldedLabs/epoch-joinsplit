@@ -2,7 +2,7 @@ import Lean
 import Review.Load
 import Review.Fresh
 import Review.Observer
-import Review.Hiding
+import Review.RawPrivacy
 
 open Lean
 set_option maxHeartbeats 0
@@ -15,6 +15,7 @@ noncomputable example : IO {i : Review.Instance //
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Forest.outerPrivacy, ``Review.Forest.between, ``Review.Forest.coupled, ``Review.Forest.realCommit,
   ``Review.Raw.Leaves.hide, ``Review.Raw.Leaves.digest,
   ``Review.OuterProof.observerBound,
   ``Review.OuterProof.completeness, ``Review.OuterProof.refusal,
@@ -104,7 +105,7 @@ run_cmd do
   traceReview "outer-replay" ``Review.OuterProof.replay
   traceReview "outer-complete" ``Review.OuterProof.completeness
   traceReview "outer-observer" ``Review.OuterProof.observerBound
-  traceReview "outer-privacy" ``Ironwood.Privacy.RS.Query.outerPrivacy
+  traceReview "outer-privacy" ``Review.Forest.outerPrivacy
 
 #check Review.OuterProof.knowledge
 #check Review.load

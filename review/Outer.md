@@ -1,7 +1,7 @@
 # Outer proof security review
 
 Start with the statements below, printed by Lean. Follow the definitions
-in **Knowledge**, **Prover** and **Privacy**, then use the other chapters for the calls
+in **Knowledge**, **Prover** and **Simulation**, then use the other chapters for the calls
 they make. Shared source lines appear once. Run `./check security` to rebuild
 this guide and the [Recovery reader](Knowledge.md).
 
@@ -16,15 +16,36 @@ q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶ for q total prover and verifier calls.
 
 <!-- outer-knowledge -->
 
-**Simulation.** The hypothesis below requires every masked table to
-satisfy the public affine equation `c.claim`. In Recovery this is the
-bridge equation before batching. The verifier adds the mask equation
-scaled by the public multiplier. [PublicTape.firstClaim](../verification/Privacy/RSEndToEnd.lean)
-proves that the first fold uses precisely those combined coefficients and
-that the target is the bridge target plus the multiplier times the mask sum.
-The simulator solves the equation using only public coefficients. Compare
-one attempt, including refusal. With a + b ≤ 2¹²⁸ indexed leaf queries,
-the distinguishing advantage is below 2⁻²³³.
+**Simulation with ideal field challenges.** Fix a public query pattern
+and an affine bridge equation that holds for every masking of the word.
+The [field view](../verification/Privacy/RSView.lean) includes the anchors,
+fold messages, sampled leaves and the entire terminal column.
+[PublicTape.firstClaim](../verification/Privacy/RSEndToEnd.lean) proves
+how the verifier combines the bridge and mask equations for its first fold.
+
+The observer sees the field view and every digest in all three cached
+trees. It can then make adaptive calls to the same block compression
+oracle used to build them. Both experiments start with an empty log
+and use the same public release tests. With at most 2⁶³ observer calls,
+the distinguishing advantage is below 2⁻¹²⁸.
+
+The simulator masks a public solution, hashes the opened leaves and
+samples independent digests for the hidden ones. It computes all parent
+hashes normally. For the sender’s Reed–Solomon code,
+[realCommit](../verification/Review/Forest.lean) identifies each real
+tree with the sender’s commitment algorithm at the corresponding input.
+
+The [proof](../verification/Review/Hiding.lean) swaps only the answers
+at the final compression keys of hidden leaves. On a safe history, a
+query at such a key determines the whole leaf and hence three hidden
+field elements. For q observer calls, the bound charges
+
+- (q + 2²³) / 2³⁸⁴ for guessing those elements,
+- 2n(n + 1) / 2²⁵⁶ for an unsafe compression history, with n = q + 2²⁴,
+- 13 · 2¹⁹ / 2²⁵⁶ for released field challenges that fail the privacy conditions.
+
+The history bound includes a proof-only scan of hidden prefixes after
+the observer has stopped. The simulator never needs those prefixes.
 
 <!-- outer-privacy -->
 
@@ -85,11 +106,11 @@ plus the maximum number of prior calls divided by 2²⁵⁶.
 
 <!-- outer-observer -->
 
-**Remaining gap.** The standalone sender still uses the witness in both
-challenge experiments. The privacy theorem uses indexed whole-leaf hashing,
-a public parent function and public release tests. A Fiat–Shamir simulator
-must account for observable compression queries, reproduce the field
-disclosures and match the distribution of refusals. Recovery also inserts
-the inner proof and bridge after entry.
+**Remaining gap.** The adaptive comparison still uses the witness in
+both experiments. The simulation theorem uses a public challenge plan
+and starts with an empty compression log. Connecting them requires a
+proof that the sender’s actual field disclosures, release tests and
+query history admit this simulation, including prior adaptive calls.
+Recovery also inserts the inner proof and bridge after entry.
 
 <!-- Contents -->

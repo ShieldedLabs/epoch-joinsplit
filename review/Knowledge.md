@@ -16,7 +16,9 @@ one attempt with ideal challenges and an indexed leaf oracle has a public
 simulator. Its distinguishing advantage includes refusal and is less than
 2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
 from the shared typed oracle above. Fiat–Shamir privacy and honest acceptance
-remain open. Neither result requires reasoning about Rust.
+for the full Recovery pipeline remain open. The standalone outer results
+below cover the sender’s honest acceptance and a separate simulation
+with block compression. Neither requires reasoning about Rust.
 
 Run `./check security` to build the expanded reader in `target/knowledge.md`.
 Run `./check review` after preparation to check the artifacts too.
@@ -35,8 +37,8 @@ through Interface to see the concrete parameters, Merkle checks, shared
 definitions and bit conversions. In Computation, check what the extractor
 can see and how much each operation costs. Revisit shared definitions
 whenever they change. For privacy, start with Privacy and Messages.
-The [outer reader](Outer.md) and the two outer counts trace [extraction](../verification/Review/Outer.lean)
-and [simulation](../verification/Privacy/Query.lean) independently. Their
+The [outer reader](Outer.md) and the outer counts trace [extraction](../verification/Review/Outer.lean)
+and [simulation](../verification/Review/RawPrivacy.lean) independently. Their
 statements include different internals from the combined Recovery reader.
 The counts overlap and should not be added together.
 
