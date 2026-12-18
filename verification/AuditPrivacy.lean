@@ -112,11 +112,13 @@ RS identity Covered for every omitted link. At each fold check that
 * the position data use the surviving suffixes from Carry.live and
   reject any carry after the final fold of each stage, and
 * LocalZero holds for a mask change with zero view and zero reserved
-  tails. Whenever it reaches a fold as a fixed-exit change, the direct
-  and OOD readings of its odd prefix must vanish.
+  tails. Whenever it reaches a fold as a fixed-exit change, its direct
+  readings must vanish.
 
 Replay recovers the terminal word. Fold.sums_change derives both
 normalized sumcheck readings from the two transmitted coefficients.
+Block.probe_zero derives the OOD readings from the actual anchors,
+slopes and fresh endpoints, given the point labels and scalar checks.
 
 See Query.Certificate for the exact obligations and the proposed
 construction. These identities still need a proof for the sender.
@@ -129,6 +131,7 @@ The local rank argument below is independent of the low coefficients.
 #print Query.Fold.Positions
 #print Query.Fold.PositionTest
 #print Query.Fold.Low
+#print Query.Fold.Source
 #print Query.Block.read
 #print Query.Fold.pair
 #print Query.Fold.finish
@@ -182,6 +185,10 @@ checked placement supplies the required bridge equation.
 #check Query.Fold.terminal_change
 #check Query.Fold.later
 #check Query.Fold.change_effect
+#check AtStage.endpoints
+#check Query.Evaluation.Matches.zero
+#check Query.Fold.Source.zero
+#check Query.Block.probe_zero
 #check Query.Fold.sums_change
 #check Query.Fold.sums_congr
 #check Query.uniform
@@ -229,6 +236,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
   ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Pattern.count, ``Query.LocalZero.solve, ``Query.Certificate.solve,

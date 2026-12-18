@@ -44,7 +44,8 @@ structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → 
   equations : ∀ z, release z = true → Equations (prepare base z) c
   fold : ∀ i : Fin 13, Block n i
   shape : ∀ i, (fold i).positions.carried = pattern.carried i
-  localZero : ∀ z, release z = true → LocalZero pattern.keep fold (prepare base z) z
+  sources : ∀ z, release z = true → ∀ i, (fold i).Sources (prepare base z) z
+  localZero : ∀ z, release z = true → LocalZero pattern.keep fold (prepare base z)
 
 theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
     {c : Claim} (cert : Certificate base release c) (z) (pass : release z = true)
@@ -55,7 +56,7 @@ theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n 
   have rank (i) : ¬∀ cols, (((cert.fold i).actual (prepare base z) z).submatrix id cols).det = 0 := by
     rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
     exact good i
-  obtain ⟨m,h⟩ := invisible.solve cert.closed cert.shape (cert.equations z pass)
+  obtain ⟨m,h⟩ := invisible.solve (cert.sources z pass) cert.closed cert.shape (cert.equations z pass)
     (cert.pattern.links (cert.covered z pass)) rank
     (y,tail 9,tail 27,tail 6)
   obtain ⟨wire,rest⟩ := Prod.mk.inj h
@@ -87,8 +88,8 @@ LocalZero.solve chooses a prefix for each local target. Suppose two choices
 give the same output. Replay forces equal terminal words. At the last
 fold where the targets differ, later choices cancel and earlier changes
 have vanished. Only a fixed-exit change remains. LocalZero asks that
-its direct and OOD readings vanish. The sumcheck readings already vanish
-by replay. This contradicts a difference in the targets. Counting now
+its direct readings vanish. Block.probe_zero handles OOD readings,
+and replay already forces both sumcheck messages to vanish. This contradicts a difference in the targets. Counting now
 gives surjectivity.
 
 ### Solve from the exit backwards
@@ -180,7 +181,8 @@ The sender excludes p=r. Within one fold the incoming points, anchor
 suffixes and fresh points have distinct draw labels. Drop coordinates
 above the bit length of m−1. Their common weight is nonzero on release
 because the sender excludes OOD coordinates equal to one. Normalize
-by these factors. This gives the OOD part of LocalZero.
+by these factors. Fold.Source.zero derives the OOD equation from the
+transmitted fields. Block.probe_zero then restricts it to the odd prefix.
 
 ### Why the local inputs are uniform
 

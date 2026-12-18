@@ -90,7 +90,12 @@ later fold input fixed. [Carry](../../verification/Privacy/Carry.lean)
 counts the surviving query suffixes. Each pair contributes one current
 reading and one carry. When the last carry set is empty, the count
 matches the retained wire and reserved coefficients.
-[Backwards](../../verification/Privacy/Backwards.lean)
+[Endpoints](../../verification/Privacy/Endpoints.lean) recovers both
+anchor endpoints from the entry reading and the successive slopes.
+[Sources](../../verification/Privacy/Sources.lean) shows how the previous
+fold's projection and a fixed exit determine an incoming OOD reading.
+[Evaluation](../../verification/Privacy/Evaluation.lean) justifies dropping
+the high coordinates. [Backwards](../../verification/Privacy/Backwards.lean)
 chooses a prefix for each local target. If two choices give the same output,
 replay forces equal terminal words. At the last differing fold all later
 choices cancel, leaving a single fixed-exit change to check.
@@ -98,7 +103,7 @@ choices cancel, leaving a single fixed-exit change to check.
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
 still needs the sender's draw labels and inherited readings, the implication
 from the position checker to the low-degree test, and proof that invisible
-fixed-exit changes have zero direct and OOD readings.
+fixed-exit changes have zero direct readings.
 The sender must also match the encoders and replay equations. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.

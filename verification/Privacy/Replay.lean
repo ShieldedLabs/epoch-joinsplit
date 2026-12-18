@@ -1,4 +1,5 @@
 import Privacy.Wire
+import Privacy.Endpoints
 
 /-! Reconstruct the public field view on a difference of two words.
 A transmitted zero at every coordinate must imply a zero full view. -/
@@ -108,47 +109,10 @@ def Head (c : Coins S₃) : Prop :=
     (∀ j, eval (suffixPoint (c.anchors j) (Nat.zero_le _)) t = 0) →
     (∀ j, eval (c.fresh ⟨0,by decide⟩ j) t = 0) → t = 0
 
-private theorem project (q : Point F m (n+1)) (t : Table F m (n+1)) (r : F)
-    (atQ : eval q t = 0)
-    (slope : Equation.dot (weight (Fin.tail q.1,q.2)) (side true t - side false t) = 0) :
-    eval (Fin.tail q.1,q.2) (fold r t) = 0 := by
-  rw [map_sub,sub_eq_zero] at slope
-  have step := eval_split (⟨q,0⟩ : Evaluation F m (n+1)) t
-  rw [eval_fold] at step
-  change eval _ (side true t) = eval _ (side false t) at slope
-  change eval q t = (1-q.1 0) * eval (Fin.tail q.1,q.2) (side false t) +
-    q.1 0 * eval (Fin.tail q.1,q.2) (side true t) at step
-  rw [eval_fold,slope]
-  rw [atQ,slope] at step
-  linear_combination -step
-
-private theorem projected (p : Plan) (v : Word) (h : (disclose p.third p.last v).2 = 0)
-    (j : Fin S₃.shape.anchors) :
-    eval (suffixPoint (p.third.anchors j) (Nat.zero_le _)) (p.terminal v) = 0 := by
-  let t (n : ℕ) (hn : n ≤ 5) := atDepth p.last p.third.r n hn v
-  let q (n : ℕ) (hn : n ≤ 5) := suffixPoint (n := n) (p.third.anchors j) hn
-  have step (i : Fin 5) (e : eval (q (i.val+1) i.isLt) (t (i.val+1) i.isLt) = 0) :
-      eval (q i.val i.isLt.le) (t i.val i.isLt.le) = 0 := by
-    have slope := congrFun (congrArg Prod.fst (congrArg Prod.snd
-      (congrFun (congrArg Prod.snd h) i))) j
-    have tail : (Fin.tail (q (i.val+1) i.isLt).1,(q (i.val+1) i.isLt).2) =
-        q i.val i.isLt.le := by
-      refine Prod.ext (funext fun a => ?_) rfl
-      dsimp [q, suffixPoint,Fin.tail]
-      apply congrArg (p.third.anchors j).1
-      exact Fin.ext (by change 5 - (i.val + 1) + (a.val+1) = 5 - i.val + a.val; omega)
-    have ht : t i.val i.isLt.le = fold (p.third.r i) (t (i.val+1) i.isLt) := by
-      fin_cases i <;> rfl
-    rw [ht,← tail]
-    apply project _ _ _ e
-    rw [tail]
-    exact slope
-  exact step 0 (step 1 (step 2 (step 3 (step 4 (congrFun (congrArg Prod.fst h) j)))))
-
 private theorem terminal (p : Plan) (v : Word) (head : Head p.third)
     (tail : ∀ j : Fin 96, p.terminal v Fin.elim0 ((index 7).symm ⟨32+j.val,by omega⟩) = 0)
     (h : (disclose p.third p.last v).2 = 0) : p.terminal v = 0 := by
-  apply head _ tail (projected p v h)
+  apply head _ tail (fun j => (AtStage.third (p := p)).projected h j 0 (Nat.zero_le _))
   intro j
   let i : Fin S₃.shape.depth := ⟨0,by decide⟩
   have endpoints := congrFun (congrArg Prod.snd (congrArg Prod.snd

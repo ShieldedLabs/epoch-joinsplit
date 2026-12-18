@@ -1,4 +1,5 @@
 import Privacy.Carry
+import Privacy.Probes
 import Privacy.Response
 import Privacy.Sumcheck
 
@@ -46,15 +47,15 @@ variable {n : ℕ} {keep : Finset Index}
 /-- The only local question is about a difference invisible to the
 observer. If it reaches a fold as a fixed-exit change, which readings
 of its odd prefix must vanish? -/
-def LocalZero (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan)
-    (z : Draws n) : Prop :=
+def LocalZero (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan) : Prop :=
   ∀ m, p.view (scatter m) = 0 → (output p keep m).2 = 0 →
     ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
-      (blocks i).read v = 0 ∧ (blocks i).probe z v = 0
+      (blocks i).read v = 0
 
 variable {c : Claim}
 
-private theorem LocalZero.detect (s : LocalZero keep blocks p z)
+private theorem LocalZero.detect (s : LocalZero keep blocks p)
+    (sources : ∀ i, (blocks i).Sources p z)
     (eq : Equations p c) (links : Links p keep) (m : Masks) (h : output p keep m = 0) :
     terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).measure p z v = 0 := by
@@ -67,7 +68,8 @@ private theorem LocalZero.detect (s : LocalZero keep blocks p z)
     exact congrFun (congrFun (congrArg (fun y : View => y.2.2.2.2) view)
       Fin.elim0) ((Ironwood.Coding.index 7).symm a)
   intro i v layer
-  obtain ⟨direct,points⟩ := s m view (congrArg Prod.snd h) i v layer
+  have direct := s m view (congrArg Prod.snd h) i v layer
+  have points := (blocks i).probe_zero (sources i) eq view layer
   refine Prod.ext direct ?_
   funext j
   change (blocks i).residual z p v j = 0
@@ -128,7 +130,8 @@ abbrev Targets (blocks : ∀ i, Block n i) := (Fin 128 → F) × (∀ i, Coordin
 terminal words. Then consider the last fold where the targets differ.
 Earlier changes vanish there and later changes cancel, leaving just
 one fixed-exit difference. -/
-theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p z)
+theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
+    (sources : ∀ i, (blocks i).Sources p z)
     (closed : a.Closed) (shape : ∀ i, (blocks i).positions.carried = a.carried i)
     (eq : Equations p c) (links : Links p a.keep)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
@@ -146,7 +149,7 @@ theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p z)
       simp [output,lane]
       exact ⟨rfl,rfl,rfl⟩
     rw [h,sub_self] at diff
-    obtain ⟨ht,detect⟩ := s.detect eq links _ diff
+    obtain ⟨ht,detect⟩ := s.detect sources eq links _ diff
     have top (a) : terminalMap p (make a) = a.1 := by
       simp [make,part,terminal_finish eq,terminal_change _ _ eq]
     rw [map_sub,top,top,sub_eq_zero] at ht
