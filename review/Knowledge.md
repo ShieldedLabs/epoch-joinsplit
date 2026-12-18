@@ -12,17 +12,23 @@ and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
 **Honest acceptance**  [The Recovery reader](../review/Recovery.md) and
-`target/recovery.md` pair extraction with honest acceptance on the same
-typed oracle. For a satisfying witness and covering placement, the bound
-on refusal or rejection is 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior calls.
+`target/recovery.md` combine extraction, honest acceptance and two
+simulation claims on the same typed oracle. For a satisfying witness and
+covering placement, the bound on refusal or rejection is 289 / 2¹²⁸ +
+n / 2²⁵⁶ for n prior calls.
 This includes the inner and bridge searches and excludes the rank guard.
 
-**Privacy**  For a checked covering placement and satisfying assignment,
+**Typed Recovery simulation**  With an empty prior history, the full
+unguarded attempt has a public release simulator. Its 9.216% bound
+charges position rank failure and all real refusals. The observer may
+make up to 2⁶³ adaptive calls on release. The separate search simulation
+is exact for a fixed stamp, entry pin, mask and arbitrary prior history.
+
+**Ideal privacy**  For a checked covering placement and satisfying assignment,
 one attempt with ideal challenges and an indexed leaf oracle has a public
 simulator. Its distinguishing advantage includes refusal and is less than
 2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
-from the shared typed oracle above. Fiat–Shamir privacy
-for the full Recovery pipeline remains open.
+from the shared typed oracle above.
 
 **Typed outer prover**  Start with [the guarded contract](../review/Guarded.md)
 and the generated `target/guarded.md`. `Review.loadGuarded` combines full

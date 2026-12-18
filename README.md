@@ -47,14 +47,16 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Inner reduction](verification/Boundary/InnerSoundness.lean) | Lean bounds the error of the tagged inner reduction for a fixed statement and packed assignment in the ideal experiment. |
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
 | [Typed honest acceptance](verification/Review/RecoveryComplete.lean) | Given a satisfying assignment and covering placement, the unguarded prover refuses or the Recovery verifier rejects with probability at most 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior queries. This includes the inner and bridge searches. |
+| [Typed Recovery simulation](verification/Review/RecoveryPrivacy.lean) | Starting with an empty history, the full unguarded attempt differs from a witness-free release simulation by at most 9.216% for up to 2⁶³ adaptive calls on release. This loose bound charges real refusals and position rank failure. |
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
 | [Standalone outer prover](verification/Review/Prove.lean) | Every released proof for a true linear claim replays on the public verifier. For a uniform public trial identifier, replacing all structured draws with independent ones costs at most the prior query count divided by 2²⁵⁶. |
 | [Certified outer attempt](verification/Review/Load.lean) | For a satisfying witness and covering placement, Lean bounds refusal or rejection by the typed outer verifier. With the [public rank check](review/Guarded.md), the simulation bound is below 2⁻¹¹⁵ for up to 2⁶³ adaptive observer calls before and after commitment. Sender inputs, inner tape and bridge scalars are fixed with a nonzero response challenge. With uniform mask weights and multiplier and an empty prior log, honest acceptance is at least 90.784%. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
-Run `./check security` and start with `target/recovery.md` for [extraction and
-honest acceptance](review/Recovery.md) on one typed oracle. Open `target/guarded.md` for the
+Run `./check security` and start with `target/recovery.md` for [extraction,
+honest acceptance and simulation](review/Recovery.md) on one typed oracle.
+Open `target/guarded.md` for the
 [typed contract](review/Guarded.md), including both extraction claims.
 The [outer reader](review/Outer.md) in `target/outer.md` explains the
 [sender](verification/Review/Prove.lean) and its

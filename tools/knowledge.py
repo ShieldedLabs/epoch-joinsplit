@@ -190,7 +190,18 @@ def sections(reader, roots):
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
     if reader == "recovery":
         order_by_chapter = {
-            "Contract": "Review.RecoveryComplete Review.Attempt",
+            "Guarantees": order_by_chapter.pop("Guarantees"),
+            "Knowledge": order_by_chapter.pop("Knowledge"),
+            "Contract": """Review.RecoveryComplete Review.RecoveryPrivacy Review.RecoveryObserver
+                Review.RecoveryHybrid Review.Attempt""",
+            "Searches": """Review.PrefixObserver Review.InnerPublic Review.BridgeLaw Review.Logged
+                Review.PathDraw Review.PathMean Review.PrefixTape Review.BridgeTape Review.SearchDraw""",
+            "Disclosure": """Review.PrefixField Review.PrefixScore Review.RandomObserver Review.FieldGame
+                Review.PublicWork Review.FieldTrace Review.Post Review.CacheDraw Review.FirstDraw""",
+            "Simulation": order_by_chapter.pop("Simulation"),
+            "Planning": """Review.AllDraws Review.JointPrivacy Review.RecoveryDraw Review.ChallengePlan
+                Review.FieldPlan Review.Fields Review.Carry Review.FoldDraw Review.LinkDraw
+                Review.FieldLinks Review.Transcript Privacy.Endpoints Privacy.Wire""",
             "Inner": "Review.InnerProgram Review.InnerSearch Review.Batching Boundary.InnerRounds",
             "Prover": order_by_chapter.pop("Prover"),
             **order_by_chapter,
@@ -323,13 +334,16 @@ def render():
     added = count(spans("outer-guarded") - spans("security"))
     if guarded > 2415 or added > 264:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
-    complete = write_reader("recovery", ["recovery-complete"], "")
+    attempt = write_reader("recovery", ["recovery-attempt"], "")
+    simulation = count(spans("recovery-attempt") - spans("recovery-complete"))
+    complete = count(spans("recovery-complete")) - sizes["Parameters"]
+    if attempt != complete + simulation or simulation > 660:
+        raise ValueError("Recovery simulation review budget exceeded. See target/recovery.md.")
     increment = count(spans("recovery-complete") - spans("security") - spans("outer-guarded"))
     if complete > 2237 or increment > 154:
         raise ValueError("Recovery acceptance review budget exceeded. See target/recovery.md.")
-    adaptive = appendix("recovery-observer", "Adaptive Recovery challenge replacement", 18,
-                        spans("recovery-complete"), ["[Recovery extraction and acceptance](recovery.md)"],
-                        first=("Review.RecoveryObserver",))
+    adaptive = appendix("recovery-observer", "Adaptive Recovery challenge replacement", 13,
+                        spans("recovery-attempt"), ["[Recovery reader](recovery.md)"])
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
@@ -342,7 +356,9 @@ def render():
 | Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
 | [Recovery extraction and honest acceptance](recovery.md), including the specification | {complete:,} |
 | Additional lines for `loadRecovery` beyond the ideal privacy and guarded readers | {increment:,} |
-| Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadRecovery` | {adaptive:,} |
+| Additional lines for the two simulation claims | {simulation:,} |
+| **[All four guarantees in `loadAttempt`](recovery.md)** | **{attempt:,}** |
+| Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadAttempt` | {adaptive:,} |
 | Additional lines for [the original typed sender](outer-joint.md) after both readers | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 

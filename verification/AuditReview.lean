@@ -15,7 +15,17 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadRecovery, ``Review.complete, ``Review.Attempt.certified,
+run_cmd auditAxioms [``Review.loadAttempt, ``Review.Prefix.recoveryPrivacy,
+  ``Review.Prefix.releaseBound, ``Review.Prefix.refusal, ``Review.Prefix.sampleBound,
+  ``Review.Prefix.pathBound, ``Review.Prefix.draw, ``Review.Prefix.pathPrivacy,
+  ``Review.Prefix.disclose, ``Review.Prefix.recorded, ``Review.Prefix.resume, ``Review.Prefix.score,
+  ``Review.Fields.tapeScore, ``Review.Fields.SplitLog.record, ``Review.Prefix.maskLast,
+  ``Review.Prefix.compiled, ``Review.Prefix.valid, ``Review.Batching.factor,
+  ``Review.Prefix.exactView, ``Review.Prefix.compare,
+  ``Review.Prefix.prepare, ``Review.Prefix.exchange, ``Review.Prefix.privacy, ``Review.Fields.cached,
+  ``Review.Batching.exchange, ``Review.Batching.weighted, ``Review.InnerSender.exchangePad,
+  ``Review.InnerSender.privacy, ``Review.InnerSender.slice,
+  ``Review.loadRecovery, ``Review.complete, ``Review.Attempt.certified,
   ``Review.InnerSender.honest, ``Review.InnerSender.order, ``Review.InnerSender.replay,
   ``Review.InnerSender.Runs.loss, ``Review.Attempt.challenges, ``Review.Attempt.replay,
   ``Review.Batching.replay, ``Review.Batching.bound, ``Review.RecoveryObserver.replace,
@@ -76,7 +86,8 @@ run_cmd auditAxioms [``Review.loadRecovery, ``Review.complete, ``Review.Attempt.
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := root == ``Review.loadRecovery || root == ``Review.loadWithOuter || root == ``Review.loadGuarded
+  let loader := [``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
+    ``Review.loadGuarded].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
     let sig ← Elab.Command.liftTermElabM <| withOptions (fun opts =>
@@ -134,6 +145,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 run_cmd do
   traceReview "review" ``Review.Secure
   traceReview "recovery-complete" ``Review.loadRecovery
+  traceReview "recovery-attempt" ``Review.loadAttempt
   traceReview "recovery-observer" ``Review.RecoveryObserver.replace
   traceReview "security" ``Review.load
   traceReview "outer-knowledge" ``Review.OuterProof.knowledge

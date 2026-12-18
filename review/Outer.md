@@ -242,8 +242,10 @@ comparison for each sender and each observation costs 4 × 1890 / 2¹²⁸.
 The acceptance bound adds `positionLoss` with uniform weights and multiplier.
 See [the focused contract](../review/Guarded.md).
 
-**Still open.** Simulate the inner and bridge searches on the shared
-oracle, including unsuccessful trials and rejection checks. The current
-outer simulations also fix sender inputs before the first observer call.
+**Full Recovery.** The [unguarded attempt](../review/Recovery.md) samples
+the inner and bridge searches, retains unsuccessful trials and binds
+them to the simulated commitment and entry evaluations. Its 9.216%
+comparison starts with an empty history. Extending the tight guarded
+bound to these searches and adaptive sender inputs remains open.
 
 <!-- Contents -->

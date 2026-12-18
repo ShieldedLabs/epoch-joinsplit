@@ -18,7 +18,7 @@ ROUTES = {
     "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
     "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "transpose",
               "start", "switches", "Frobenius.advance"],
-    "Outer": ["folds", "foldVerifier", "Folding.advance", "link", "encode", "carry", "close", "solve"],
+    "Outer": ["folds", "foldVerifier", "Folding.advance", "Boundary.link", "Boundary.encode", "carry", "close", "solve"],
     "Openings": ["authenticate", "root", "leaf"],
 }
 
@@ -114,6 +114,10 @@ RECOVERY_ROUTES = {
     "Acceptance": ["Complete", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
     "Inner": ["InnerSender.send", "seek", "InnerSender.rounds", "InnerSender.switches"],
     "Bridge": ["Batching.send", "Batching.work", "Search.find"],
+    "Observation": ["Prefix.Simulation", "Prefix.observation", "RecoveryObserver.view", "Prefix.simulator"],
+    "Simulation": ["Prefix.sample", "InnerSender.simulate", "Prefix.pathSim", "Prefix.simulated",
+                   "Prefix.watchPath", "Fields.watch", "Fields.publicWork", "Post.run"],
+    "Fixed entry": ["Prefix.Private", "Prefix.actual", "Prefix.ideal", "Batching.simulate"],
     "Verifier": ["verify", "Review.check", "inner", "bridge", "equation", "affine", "verifyStages"],
     "Outer": ROUTES["Outer"],
 }
@@ -239,4 +243,4 @@ if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
     render("guarded", GUARDED, GUARDED_ROUTES)
-    render("recovery", ["recovery-complete"], RECOVERY_ROUTES)
+    render("recovery", ["recovery-attempt"], RECOVERY_ROUTES)

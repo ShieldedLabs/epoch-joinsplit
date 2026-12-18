@@ -60,10 +60,10 @@ the first commitment at more than the cutoff number of positions.
 
 <!-- outer-knowledge -->
 
-**Scope.** The simulation supplies the inner tape and bridge challenges
-externally. It does not yet cover choosing sender inputs from prior
-answers, the bridge nonce search or full Recovery verification. The native certificate checker
-and its file reads remain trusted. Run `./check security` for the exact
+**Scope.** This guarded experiment fixes the inner tape and bridge
+challenges externally. The [unguarded Recovery comparison](../review/Recovery.md)
+includes the searches with an empty prior history and a much looser
+bound. The native certificate checker and file reads remain trusted. Run `./check security` for the exact
 statements and their transitive definitions. The [Recovery reader](../review/Knowledge.md)
 explains counting and the separate parameter check.
 

@@ -64,6 +64,20 @@ The observer can query again after seeing the session identifier and
 either the proof or refusal. Replacing structured sender draws with
 independent samples costs at most the prior call bound divided by 2²⁵⁶.
 Both experiments retain cached compression and use the witness.
+[Simulating both searches](verification/Review/RecoveryHybrid.lean)
+while keeping the real outer word costs at most twice that bound in total.
+
+The [unguarded Recovery comparison](verification/Review/RecoveryPrivacy.lean)
+starts with an empty history. The simulator takes no witness and samples
+the inner and bridge searches. It reconstructs the full proof and oracle
+history from the field disclosure and three commitment trees. The real
+observer may query after release or refusal, with up to 2⁶³ calls on
+release. The simulated score counts only releases. The difference is
+bounded by 9.216%, including all real refusals and the conservative rank
+estimate. This does not establish negligible distinguishing advantage.
+With the stamp, entry evaluations and mask fixed before sampling private
+seeds, the [searches alone](verification/Review/PrefixObserver.lean)
+admit exact simulation on any prior oracle cache.
 
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
 arbitrary proof bytes. The adversary, transcript and Merkle checks share one
@@ -111,10 +125,10 @@ fixed before the first call. The advantage is at most
 7560 / 2¹²⁸. With uniform mask weights and multiplier, the honest
 failure bound is 9.216% + n / 2²⁵⁶ for a prior history of length n.
 This [upper bound](review/Guarded.md) includes rank failure.
-Both simulations fix the inner tape and three bridge scalars with a nonzero
-response challenge. Simulating the inner and bridge queries on the shared oracle, including
-unsuccessful searches, remains open. So does allowing prior answers to
-determine the sender inputs.
+Both outer-only simulations fix the inner tape and three bridge scalars
+with a nonzero response challenge. The full Recovery simulation still
+needs the rank guard, direct handling of simulated refusals and support
+for sender inputs chosen from prior answers.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

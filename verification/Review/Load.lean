@@ -1,7 +1,7 @@
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
 import Review.GuardedJoint
-import Review.RecoveryObserver
+import Review.RecoveryPrivacy
 
 /-! A successful check gives one circuit for both experiments. Extraction works
 for every layout. Privacy needs a covering placement and a satisfying witness.
@@ -26,11 +26,36 @@ def bundle {C : R1CS.ChipCircuit} (cert : Certified C) : {i : Instance // Guaran
   ⟨⟨C, cert.dimensions, cert.certificate.publicSize⟩,
     Review.sound cert, Ironwood.Boundary.privacy cert⟩
 
+/-- Fix the commitment and entry evaluations before sampling fresh
+pads and helpers. Both observers keep the same prior oracle cache. -/
+def Prefix.Private {C : R1CS.ChipCircuit} (dims : Dimensions C) (width : C.publicWords = 26) :=
+  ∀ (p : Placement.Checked) (x : Security.Public) (w : R1CS.Witness C.numWords),
+    Placement.covers p.data C →
+    C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor width x) w →
+    ∀ a pin h after m,
+      actual a pin h after (binary dims x) p w m = ideal a pin h after (binary dims x) m
+
+/-- The real observer sees the proof or refusal. The public simulator
+counts releases only. Both start with an empty history. -/
+def Prefix.Simulation {C : R1CS.ChipCircuit} (dims : Dimensions C) (width : C.publicWords = 26) :=
+  ∀ (p : Placement.Checked) (x : Security.Public) (w : R1CS.Witness C.numWords),
+    Placement.covers p.data C →
+    C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor width x) w →
+    ∀ (after : Follow), (∀ id proof, Reference.maxCalls (after id (some proof)) ≤ 2^63) →
+    ∀ parent, |observation x p after dims w - simulator x p after dims parent| ≤ 9216 / 100000
+
+def loadAttempt : IO {i : Instance // Secure (key i.dims) ∧ Complete i.dims i.width ∧
+    Prefix.Simulation i.dims i.width ∧ Prefix.Private i.dims i.width} := do
+  let ⟨_, cert⟩ ← checkedDimensions
+  return ⟨⟨_, cert.dimensions, cert.certificate.publicSize⟩, sound cert, complete cert,
+    fun p x w covers sat after cap => Prefix.recoveryPrivacy x p after w cert covers sat cap,
+    fun p x w covers sat a pin h after m => Prefix.exactView a pin h after p m cert x w covers sat⟩
+
 /-- Extraction and honest acceptance use the same Recovery verifier.
 The prover draws the inner and bridge challenges on its typed log. -/
 def loadRecovery : IO {i : Instance // Secure (key i.dims) ∧ Complete i.dims i.width} := do
-  let ⟨_, cert⟩ ← checkedDimensions
-  return ⟨⟨_, cert.dimensions, cert.certificate.publicSize⟩, sound cert, complete cert⟩
+  let i ← loadAttempt
+  return ⟨i.val,i.property.1,i.property.2.1⟩
 
 /-- The checked circuit supports both public release rules.
 The rank guard moves position loss from privacy to acceptance. -/
