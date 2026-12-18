@@ -2,7 +2,7 @@ import Checks
 import Review.Protocol.Alignment
 import Review.Protocol.Availability
 import Review.Protocol.Recovery
-import Review.Protocol.Load
+import Review.ProofSystem
 import Review.Protocol.Adaptive
 import Review.Protocol.Prefix
 

@@ -116,8 +116,6 @@ private theorem terminal (t : InnerTape) (I : Circuit) (m : Pads) :
 def computed (p : Plan) : Result :=
   ⟨p,fun w => score gf128Grid p.coins (p.cipher.unmask w),lambda p.coins⟩
 
-def matrices (I : Circuit) : Key := ⟨I.a,I.b,I.c,I.copy⟩
-
 private theorem bit_eq {n : ℕ} (j : Fin n) (l : List (Fin n)) :
     (if l.count j % 2 = 1 then (1 : F) else 0) = Drift.Binary.bit (Ironwood.BinaryR1CS.parity (Ironwood.BinaryR1CS.unitBit j) l) := by
   have h : Ironwood.BinaryR1CS.parity (Ironwood.BinaryR1CS.unitBit j) l = decide (l.count j % 2 = 1) := by

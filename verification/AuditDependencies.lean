@@ -1,5 +1,5 @@
 import Lean
-import Review.Circuit
+import Review.Proof.Circuit
 import Review.Protocol.Audit
 import Privacy.RSEndToEnd
 import Boundary.Compression.Implementation

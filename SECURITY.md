@@ -20,21 +20,23 @@ inputs. The [example](examples/transfer.rs) generates fresh proving randomness.
 
 ## Circuit soundness and completeness
 
-The [circuit reader](verification/Review/Circuit.lean) states the equivalence for every public input.
-The [transaction relation](lean/Spec/RecoveryJoinSplit.lean) describes the
-public statement and what counts as a valid opening. Given a certificate and
-a satisfying assignment, [the theorem](lean/Proofs/Recovery/Soundness.lean)
-extracts such an opening. The [checker](lean/Proofs/Recovery/Check.lean)
-certifies a concrete layout and compares its encoding with the local circuit
-file. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
+[Circuit.lean](verification/Review/Circuit.lean) gives the binary R1CS
+definition, the [transaction relation](lean/Security/Opening.lean) and
+the witness bridge. The same decoder works for every
+public input. Every satisfying assignment decodes to a valid transfer for
+the supplied 200 bytes. Every valid transfer has a satisfying assignment
+that decodes to it. [Lean checks both directions](verification/Review/Proof/Circuit.lean)
+for the [matrices](verification/Review/Key.lean) of the certified layout.
+
+Section 4 selects `circuits/recovery.iwk`. The [checker](lean/Proofs/Recovery/Check.lean)
+certifies the compiled layout and compares its encoding byte for byte with that
+file at runtime. Its [digest](fixtures/recovery/kernel.blake3) identifies the circuit in
 the transcript. The Rust deployment loader checks a [second digest](fixtures/recovery/packed.blake3)
 before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
-For every valid opening, Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
-with the correct public input that decodes to the original transfer.
-It satisfies **every gate and copy equation**. The checker covers all
+The checker covers all
 4,528 active frame invocations and all nonempty lanes of the 70,578
 stored copy ports. The [proof](docs/verification/circuit.md) also covers
 padding. The loader, serializer, allocator and Rust witness generator
@@ -42,12 +44,15 @@ are outside the circuit theorem.
 
 ## Recovery
 
-On successful loading, [`loadSession`](verification/Review/Protocol/Load.lean)
+On successful loading, [`loadSession`](verification/Review/ProofSystem.lean)
 gives three guarantees for one checked circuit and key in the typed
 random oracle model.
 
 - **Extraction.** Acceptance without extracting a valid opening costs at
   most `q / 2^128 + 4q(q + 1) / 2^256` for q total prover and verifier calls.
+  `WitnessKnowledge` gives the same probability bound for recovering the full
+  R1CS assignment and decoding a valid transfer for the submitted bytes.
+  The extraction cost bound applies only to the transfer payload.
 - **Honest acceptance.** For a satisfying witness and a covering placement,
   refusal or rejection costs at most `690 / 2^128 + h / 2^256` per attempt
   with h prior typed queries.

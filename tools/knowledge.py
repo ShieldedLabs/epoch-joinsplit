@@ -154,7 +154,22 @@ RECOVERY_COMPONENTS = {
 
 def review_sections(reader):
     if reader == "circuit":
-        return {"Circuit and opening": spans("circuit") - orchard_arrays(), "Orchard parameters": orchard_arrays()}
+        r1cs, spec, arrays = spans("r1cs"), spans("opening"), orchard_arrays()
+        bridge = spans("circuit") - r1cs - spec
+        # Keep implementation details out of the contract. Never omit an
+        # unexpected dependency from the reader to make the audit pass.
+        if set(modules(r1cs | bridge)) != {"Review.Circuit"} or not r1cs or not bridge:
+            raise ValueError("Unexpected dependencies in the R1CS definition or witness bridge")
+        if any(m != "Security.Opening" and not m.startswith("Spec.") for m in modules(spec)):
+            raise ValueError("The opening predicate depends on a non-specification module")
+        if not arrays or not arrays <= spec:
+            raise ValueError("Missing Orchard parameters in the opening predicate")
+        return {
+            "Binary R1CS": r1cs,
+            "JoinSplit specification": spec - arrays,
+            "Witness bridge": bridge,
+            "Orchard parameters": arrays,
+        }
     if reader == "components":
         return {title: spans(root) for root, title in RECOVERY_COMPONENTS.items()}
     recovery = spans("recovery")
@@ -163,7 +178,8 @@ def review_sections(reader):
         raise ValueError("The extractor no longer reaches the Orchard tables")
     return {
         "Knowledge soundness": recovery - arrays,
-        "Honest acceptance": spans("honest") | spans("instance"),
+        "Honest acceptance": spans("honest"),
+        "R1CS witnesses": (spans("r1cs-acceptance") | spans("r1cs-extraction")) - arrays,
         "Zero knowledge": spans("zk"),
         "Orchard parameters": arrays,
     }
@@ -192,20 +208,43 @@ def review_reader(reader, roots):
     if reader == "circuit":
         if seen != spans("circuit"):
             raise ValueError("Unexpected circuit dependencies")
-        intro = f"""# Circuit and opening
+        intro = f"""# From a circuit witness to a transfer
 
-{statement("circuit")}
+For the same 200 public bytes, which private transfers can the circuit represent?
+Read the two definitions and the bridge in order. Together they contain
+**{count(seen - orchard_arrays())} lines of Lean**. The appendix holds {count(orchard_arrays()):,} lines of parameter data.
+Lean checks the proofs behind the bridge. The count covers sections 1–3.
+Section 4 of `verification/Review/Circuit.lean` selects the concrete
+artifact and specializes the bridge to its matrices. Run `./check review` for the
+separate byte comparison and parameter checks."""
+        notes = {
+            "Binary R1CS": """**Which assignments satisfy the equations?** The first `p` bits of
+`w` must match the public bits `x`. Each list of indices selects bits to XOR.
+For every constraint, the AND of the first two results must equal the third.
+This definition works for any number of public bits, private bits and constraints.""",
+            "JoinSplit specification": """**Which transfers open the public bytes?** Start at `Opens`.
+Check the encoding of the statement, the two inputs and outputs, and the signed
+balance. The predicate `opens` requires both `transferRules` and `Sequential.defined`.
+The latter checks that all five sequential hashes are defined. The remaining
+definitions specify the primitives and the fixed Orchard parameters.""",
+            "Witness bridge": """**Do the two relations agree for each witness?** The public
+prefix holds a 64-bit one followed by the 200 bytes, low bit first. The loader
+returns the matrices and one decoder together with two proofs.
 
-Review the result type and {count(chapters["Circuit and opening"]):,} definition lines.
-The appendix contains {count(orchard_arrays()):,} lines of parameter data.
-The loader checks the circuit before returning its matrix key. The equivalence
-concerns existence of a satisfying assignment for each public input. It says
-nothing about how a wire verifier establishes satisfiability."""
-        notes = {"Circuit and opening": "Check the matrix equations, public input packing and opening predicate.",
-                 "Orchard parameters": "Compare the constants with the pinned parameter file using `./check parameters`."}
+- **Soundness.** Every satisfying assignment decodes to a transfer that opens
+  those exact bytes. The decoder receives only the assignment.
+- **Completeness.** Every valid transfer has a satisfying assignment that
+  decodes back to that same transfer.
+
+""" + statement("circuit"),
+            "Orchard parameters": """These tables belong to the specification.
+Run `./check parameters` to compare them with the pinned parameter file.
+Run `./check review` for the separate check that identifies the circuit artifact.
+The bridge assumes successful loading and makes no claim about a wire proof or compiled verifier.""",
+        }
     elif reader == "guarantees":
         if seen != spans("session"):
-            raise ValueError("The three chapters must cover exactly the checked session")
+            raise ValueError("The chapters must cover exactly the checked session")
         extra = chapters["Zero knowledge"]
         boundary = {"Review.Protocol.Recovery.ZeroKnowledge", "Review.Protocol.Recovery.realView",
                     "Review.Prefix.Rank.Sampler", "Review.Prefix.Rank.Sampler.run",
@@ -233,7 +272,11 @@ opening relation. Its Orchard tables are in the appendix.
 """ + statement("recovery"),
             "Honest acceptance": """Check the covering placement and the satisfying witness, then follow the
 sender into the same verifier. The first bound covers refusal. The second
-also covers rejection. This chapter includes the checked session data.""",
+also covers rejection.""",
+            "R1CS witnesses": """The checked placement fixes the sender and verifier for this session.
+Follow the same binary R1CS from honest witness values to acceptance and from
+the verifier’s result and oracle history back to a satisfying assignment.
+The extraction cost bound in the first chapter applies to the transfer payload.""",
             "Zero knowledge": f"""**{count(extra):,} additional lines** complete the review. On its own this guarantee
 reaches {count(sections["Zero knowledge"]):,} lines, including
 {drift_lines(sections["Zero knowledge"]):,} from Drift.
@@ -258,19 +301,33 @@ which both retain the witness.
 The experiments reach {count(seen):,} definition lines, including {drift_lines(seen):,} from Drift."""
         notes = {title: statement(root) for root, title in RECOVERY_COMPONENTS.items()}
 
-    guide = ["| Chapter | Lines in isolation | New lines |", "|---|---:|---:|"]
+    if reader == "circuit":
+        guide = ["| Review | Lean lines |", "|---|---:|"]
+    else:
+        guide = ["| Chapter | Lines in isolation | New lines |", "|---|---:|---:|"]
     parts = []
-    first = {"Knowledge soundness": "Review.Protocol.Extract",
+    first = {"JoinSplit specification": "Security.Opening",
+             "Knowledge soundness": "Review.Protocol.Extract",
              "Honest acceptance": "Review.Protocol.Complete",
              "Zero knowledge": "Review.Protocol.ZeroKnowledge"}
     for title, added in chapters.items():
         anchor = title.lower().replace(" ", "-")
-        guide.append(f"| [{title}](#{anchor}) | {count(sections[title]):,} | {count(added):,} |")
+        if reader == "circuit":
+            if title != "Orchard parameters":
+                guide.append(f"| [{title}](#{anchor}) | {count(added):,} |")
+        else:
+            guide.append(f"| [{title}](#{anchor}) | {count(sections[title]):,} | {count(added):,} |")
         parts.extend([f"## {title}", notes[title]])
         grouped = modules(added)
-        for mod in sorted(grouped, key=lambda m: (m != first.get(title), not m.startswith("Review.Protocol."), m)):
+        def order(m):
+            if reader == "circuit":
+                return (m != first.get(title), m != "Spec.RecoveryJoinSplit", m)
+            return (m != first.get(title), not m.startswith("Review.Protocol."), m)
+
+        for mod in sorted(grouped, key=order):
             parts.append(excerpt(mod, grouped[mod], types[mod], reader)[1])
-    intro += "\n\nSee the [proof guide](../docs/verification/knowledge.md)."
+    if reader != "circuit":
+        intro += "\n\nSee the [proof guide](../docs/verification/knowledge.md)."
     (TARGET / f"{reader}.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 

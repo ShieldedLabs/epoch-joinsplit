@@ -4,7 +4,7 @@ A Rust prover and verifier for **Orchard Recovery JoinSplit**, with a Lean
 specification of the transaction, a certified binary circuit and proofs
 of the protocol’s security properties under explicit oracle models.
 
-[Transaction rules](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
+[Lean sources](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
 
 > **Research software.** The test spending key is public. Never use this
 > implementation for real funds or private transactions.
@@ -52,11 +52,26 @@ The [security boundary](SECURITY.md#recovery) explains the oracle assumptions,
 the absence of a simulator runtime bound and the remaining gap to compiled
 Rust and concrete hashing.
 
-## Review the proofs
+## Review the proofs in Lean
 
-Run `./check security` without preparing the circuit. For the circuit alone, read
-[`target/circuit.md`](verification/Review/Circuit.lean). For the protocol, open
-**`target/guarantees.md`** and read through **Zero knowledge** for all three
-guarantees. The [verification guide](verification/README.md#recovery)
-maps each statement to its source and explains how to generate a standalone
-HTML reader.
+Start with two Lean files. Both use the same binary R1CS and public bytes.
+
+1. [Circuit.lean](verification/Review/Circuit.lean) defines satisfaction, expands
+   the JoinSplit specification and states both directions of the witness
+   bridge. Section 4 selects `circuits/recovery.iwk`. [The proof](verification/Review/Proof/Circuit.lean)
+   supplies the bridge for the matrices of the certified layout.
+2. [ProofSystem.lean](verification/Review/ProofSystem.lean) takes a satisfying
+   witness through the prover and verifier. In the reverse direction, it
+   bounds the chance of accepting without recovering a satisfying witness
+   that decodes to a valid transfer. The file ends with the checked session
+   and its typed random oracle guarantees.
+
+[AuditContract.lean](verification/AuditContract.lean) checks both files and
+links the [inner reduction](verification/Boundary/InnerSoundness.lean),
+[outer argument](verification/Ironwood/Outer/ReedSolomon.lean),
+[composed verifier](verification/Review/Verifier.lean) and
+[ideal compression result](verification/AuditCompression.lean).
+
+Run `./check proofs` to check the statements and audit their axioms.
+The [verification guide](verification/README.md) also covers the translated
+Rust verifier and the optional offline readers.

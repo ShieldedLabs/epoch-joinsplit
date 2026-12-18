@@ -1,6 +1,6 @@
 import Proofs.Recovery.Check
-import Review.Protocol.Send
 import Review.Proof.Verifier
+import Review.Protocol.Send
 
 /-! Knowledge for Recovery with the encoders. The prover chooses
 the public bytes, first commitment and remaining messages together. Of
@@ -47,9 +47,12 @@ variable {C : R1CS.ChipCircuit} (kernel : Certified C) (dims : Dimensions C) (la
 
 private def table := Decoder.table View.log View.exits View.scalar
 
+/-- The assignment recovered before reading the private transfer. -/
+def recovered (v : View) : Packed :=
+  Layout.restore layout.privateAt (statementBits v.statement) (table v)
+
 private def extract (v : View) :=
-  Output.read kernel.certificate.root.groups
-    (readPacked (Layout.restore layout.privateAt (statementBits v.statement) (table v)))
+  Output.read kernel.certificate.root.groups (readPacked (recovered layout v))
 
 theorem cost : Cost View.log inputs (extract kernel layout) (2^54) := by
   have ht : Cost View.log inputs table Decoder.price := by
@@ -95,13 +98,15 @@ private theorem accepted {x : Statement} {p : Proof} {h : Online.Log} {z : Exits
       points,p.inner.labels,b.val,p.bridge.nonce,alpha⟩
   exact ⟨t,rfl,⟨entry,replay,passed,rfl,stages⟩,saved⟩
 
-/-- Full knowledge game, including arbitrary speculative queries and
-a prover-chosen basis. Only an opening of the submitted bytes counts. -/
-theorem sound : Knowledge (key kernel.dimensions) layout := by
-  refine ⟨extract kernel layout,cost kernel layout,?_⟩
+/-- The same replay argument supports both the full assignment and the
+smaller transfer payload. Only the latter is charged to the payload budget. -/
+theorem extracts (success : View → Prop)
+    (read : ∀ v, Solves (binary dims v.statement) (recovered layout v) → success v) :
+    FailureBound (fun x p => (verify (key dims) layout x p).run) fun x z h =>
+      success ⟨x.1,basis (stamp x.1 x.2),z,raw h⟩ := by
   intro adversary run failure
   let codes := fun a => setup (basis a)
-  let policy : Adaptive.Policy := fun _ a _ => (binary kernel.dimensions (publicOf a),layout)
+  let policy : Adaptive.Policy := fun _ a _ => (binary dims (publicOf a),layout)
   let event := fun h => ∃ out, run.replay h = some out ∧ failure h out
   have budget := Reference.spend run []
   rw [List.length_nil,zero_add] at budget
@@ -118,7 +123,7 @@ theorem sound : Knowledge (key kernel.dimensions) layout := by
   · cases eq
     exact False.elim miss
   cases eq
-  obtain ⟨t,first,pass,saved⟩ := accepted kernel.dimensions layout ok
+  obtain ⟨t,first,pass,saved⟩ := accepted dims layout ok
   have pub : publicOf t.outer.a = x.1 := by
     rw [first]
     ext i hi
@@ -126,21 +131,34 @@ theorem sound : Knowledge (key kernel.dimensions) layout := by
   refine ⟨t,?_⟩
   dsimp only [Adaptive.selectAt,policy]
   rw [pub]
-  refine ⟨publicPrefix kernel.dimensions _,pass,?_⟩
+  refine ⟨publicPrefix dims _,pass,?_⟩
   rintro ⟨packed,found,sol⟩
   obtain ⟨word,decoded,rfl⟩ := Option.map_eq_some_iff.mp found
-  obtain ⟨transfer,result,opens⟩ := Boundary.opens kernel.dimensions kernel.certificate x.1 _ sol
   have same : table ⟨x.1,basis (stamp x.1 x.2),z,raw h⟩ = word := by
     rw [← first]
     exact Reference.recover_table safe early saved decoded
   apply miss
+  apply read
+  unfold recovered
+  rw [same]
+  exact sol
+
+/-- Full knowledge game, including arbitrary speculative queries and
+a prover-chosen basis. Only an opening of the submitted bytes counts. -/
+theorem sound : Knowledge (key kernel.dimensions) layout := by
+  refine ⟨extract kernel layout,cost kernel layout,?_⟩
+  apply extracts kernel.dimensions layout
+    (fun v => Opens v.statement (Payload.unpack (extract kernel layout v)))
+  intro v sol
+  obtain ⟨t,result,valid⟩ :=
+    Boundary.opens kernel.dimensions kernel.certificate v.statement _ sol
   unfold extract
-  erw [same,unpack_decoded _ _ _ _ result]
-  exact opens
+  rw [unpack_decoded _ _ _ _ result]
+  exact valid
 
 /-- Successful loading fixes the key. Extraction works for every layout. -/
 def load : IO {k : Key // ∀ layout, Knowledge k layout} := do
-  let ⟨_,kernel⟩ ← checkedDimensions
+  let ⟨_,kernel⟩ ← checkedDimensions Ironwood.R1CS.Circuit.JoinSplit.recoveryPath
   return ⟨key kernel.dimensions,sound kernel⟩
 
 end Review.Protocol.Recovery

@@ -1,5 +1,5 @@
 import Lean
-import Review.Circuit
+import Review.Proof.Circuit
 import Review.Protocol.Audit
 
 open Lean
@@ -10,8 +10,24 @@ set_option maxHeartbeats 0
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
 
-run_cmd auditAxioms [``Review.loadCircuit, ``Review.circuit_iff, ``Review.satisfies_iff,
+run_cmd auditAxioms [``Review.opens_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
+  ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
+
+-- Check the executable path separately from the mathematical definitions.
+run_cmd do
+  let env ← getEnv
+  for (name, required) in [
+      (``Review.loadCircuit, [``Review.loadRecovery, ``Review.checkedCircuit]),
+      (``Review.Protocol.Recovery.loadSession, [``Review.loadRecovery, ``Review.checkedCircuit]),
+      (``Review.loadRecovery, [``checkedDimensions]),
+      (``checkedDimensions, [``checkedRecovery]),
+      (``checkedRecovery, [``Ironwood.R1CS.Circuit.JoinSplit.compiledRecovery,
+        ``Ironwood.Recovery.certify, ``matchesArtifact, ``Ironwood.R1CS.Circuit.Export.encodeKernel])] do
+    let some decl := env.find? name | throwError "Missing {name}"
+    for dependency in required do
+      unless decl.getUsedConstantsAsSet.contains dependency do
+        throwError "{name} lost {dependency}"
 
 -- Follow the meaning of the public postcondition. Proof terms have
 -- already been checked by Lean. Inspect the compiled expressions so
@@ -88,15 +104,24 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   if graph.size > 1 then
     IO.FS.writeFile s!"../target/{file}-graph.json" (toJson graph).compress
   if root == ``Review.loadCircuit then
-    for n in [``Review.Key.Satisfies, ``Ironwood.Security.Opens, ``Review.publicBits,
-        ``Ironwood.BinaryR1CS.parity] do
+    for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Ironwood.Security.Opens, ``Review.publicInput,
+        ``RecoveryJoinSplit.transferRules, ``RecoveryJoinSplit.Sequential.defined] do
       unless seen.contains n do throwError "{root} lost {n}"
   -- Check each guarantee separately. A dependency in another conjunct
   -- must not conceal a weaker game, even when the HTML reader is disabled.
   let required := match root with
     | ``Review.Protocol.Recovery.loadSession =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.Complete,
-       ``Review.Protocol.Recovery.ZeroKnowledge, ``Review.Protocol.Recovery.Session]
+       ``Review.Protocol.Recovery.ZeroKnowledge, ``Review.Protocol.Recovery.Session, ``Review.CheckedCircuit,
+       ``Review.Protocol.Recovery.Session.HonestAcceptance,
+       ``Review.Protocol.Recovery.Session.WitnessKnowledge]
+    | ``Review.Protocol.Recovery.Session.HonestAcceptance =>
+      [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.sender,
+       ``Review.Protocol.Recovery.verify]
+    | ``Review.Protocol.Recovery.Session.WitnessKnowledge =>
+      [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.recovered,
+       ``Review.Protocol.Recovery.verify, ``Review.FailureBound, ``Ironwood.Security.Opens,
+       ``Review.CheckedCircuit.decode]
     | ``Review.Protocol.Recovery.load =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.verify, ``Review.check,
        ``Review.Cost, ``Review.FailureBound, ``Ironwood.Security.Opens]
@@ -125,12 +150,14 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   IO.FS.writeFile s!"../target/{file}-deps.txt" (data ++ "\n")
 
 run_cmd do
+  traceReview "r1cs" ``Review.R1CS.Satisfies
   traceReview "opening" ``Ironwood.Security.Opens
   traceReview "circuit" ``Review.loadCircuit
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession
-  -- The reader checks the union of these four traces against loadSession.
-  traceReview "instance" ``Review.Protocol.Recovery.Session
+  -- Trace each conclusion independently, then check the union against loadSession.
+  traceReview "r1cs-acceptance" ``Review.Protocol.Recovery.Session.HonestAcceptance
+  traceReview "r1cs-extraction" ``Review.Protocol.Recovery.Session.WitnessKnowledge
   traceReview "honest" ``Review.Protocol.Recovery.Complete
   traceReview "zk" ``Review.Protocol.Recovery.ZeroKnowledge
   traceReview "recovery" ``Review.Protocol.Recovery.load

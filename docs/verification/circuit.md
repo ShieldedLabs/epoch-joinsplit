@@ -1,7 +1,8 @@
 # Recovery JoinSplit circuit verification
 
-[Start with the Lean review guide](../../lean/README.md) for the specification,
-R1CS semantics and theorem. This report tracks what has been checked.
+Start with [Circuit.lean](../../verification/Review/Circuit.lean) for the generic binary R1CS,
+JoinSplit specification, witness bridge and the concrete `circuits/recovery.iwk`
+check. [The key](../../verification/Review/Key.lean) comes from the certified layout.
 
 **Soundness is proved for the certified spending-key circuit.**
 [`Ironwood.Recovery.sound`](../../lean/Proofs/Recovery/Soundness.lean) takes
@@ -29,7 +30,7 @@ binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
 groups and root copy addresses used in extraction.
 
 Run `./check fit` to check the [public placement](../../verification/Boundary/Fit.lean)
-used by [the high-level verifier](../../verification/Review/Protocol/Load.lean). It assigns live
+used by [the high-level verifier](../../verification/Review/ProofSystem.lean). It assigns live
 private pairs in order to free slots, skipping reserved positions, then
 places the pads and helpers. Lean checks that every referenced private pair
 survives and that all occupied slots are distinct and allowed. This supplies

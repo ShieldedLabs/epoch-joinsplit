@@ -1,5 +1,38 @@
 # Reviewing Recovery
 
+Open [AuditContract.lean](AuditContract.lean) to inspect the circuit, inner
+reduction, outer argument, composed protocol and byte-level extraction.
+In a Lean editor, place the cursor on each `#print` or `#check` to read its
+definition or type. Jump to the declaration for the proof. Run `./check proofs`
+from the repository root to check this file and the individual audits.
+
+## Circuit
+
+[Circuit.lean](Review/Circuit.lean) defines generic binary R1CS, expands
+the shared [opening predicate](../lean/Security/Opening.lean) by definitional
+equality, and states the two witness guarantees. Follow
+[transferRules and Sequential.defined](../lean/Spec/RecoveryJoinSplit.lean)
+for the full transaction relation.
+
+Section 4 selects `circuits/recovery.iwk`. The [checker](../lean/Proofs/Recovery/Check.lean)
+compiles and certifies the Recovery layout and checks its encoding against the file.
+[Key.lean](Review/Key.lean) takes the matrices from that layout. [The proof](Review/Proof/Circuit.lean)
+constructs the bridge for those matrices. Run `./check review` to reproduce the
+artifact and parameter checks.
+
+## Proof system
+
+[ProofSystem.lean](Review/ProofSystem.lean) fixes one key, decoder and placement.
+Read `HonestAcceptance` to follow a satisfying assignment through the sender
+and the [composed verifier](Review/Verifier.lean). Read `WitnessKnowledge`
+to follow an accepted proof and the oracle history back to an assignment
+and a transfer for the same public bytes. [FailureBound](Review/Knowledge.lean)
+defines the event whose probability Lean bounds. The final declaration,
+`loadSession`, returns these guarantees together with the cost bound for
+transfer extraction, honest completeness and statistical zero knowledge.
+
+## Optional offline readers
+
 Start with the [security boundary](../SECURITY.md). For a Markdown reader,
 run `./check security` from the repository root with elan and Python 3.10
 or later. To include the standalone HTML readers, use this sequence instead.
@@ -11,13 +44,9 @@ python3 -m pip install markdown-it-py Pygments
 ./check security
 ```
 
-## Circuit
-
-Open `target/review/circuit.html` or `target/circuit.md`. The [result type](Review/Circuit.lean)
-relates the four binary matrices to the transfer opening predicate for every
-public input. Check both sides, including public input packing. The reader
-counts the Orchard parameter tables separately. Run `./check review` to
-check the concrete artifacts and compare the parameters.
+For the circuit, open `target/review/circuit.html` or `target/circuit.md`.
+These collect the definitions reached from the checked result. The parameter
+tables appear separately.
 
 ## Recovery
 
@@ -28,15 +57,15 @@ between the definitions. You can read it offline.
 The [proof guide](../docs/verification/knowledge.md) explains the models,
 the numerical bounds and the scope of each guarantee.
 
-Start at [`loadSession`](Review/Protocol/Load.lean). Read **Knowledge soundness**,
-**Honest acceptance** and **Zero knowledge** in order. Shared definitions
+Start at [`loadSession`](Review/ProofSystem.lean). Read **Knowledge soundness**,
+**Honest acceptance**, **R1CS witnesses** and **Zero knowledge** in order. Shared definitions
 appear once. The overview separates each chapter's total from the lines it
 adds. The appendix collects the Orchard arrays for `./check parameters`.
 
-If you have already reviewed extraction and acceptance, the last guarantee
+After the R1CS chapter, the last guarantee
 adds just [the game and real experiment](Review/Protocol/ZeroKnowledge.lean)
 and [the sampler interface](Review/Observation.lean). [AuditReview](AuditReview.lean)
-traces the three guarantees independently. The [reader generator](../tools/knowledge.py)
+traces each statement independently. The [reader generator](../tools/knowledge.py)
 checks their combined coverage and flags changes in the definitions added by
 zero knowledge.
 
@@ -47,9 +76,9 @@ cover the outer experiments and the intermediate sender comparison.
 | --- | --- |
 | Which columns change and how are they decoded? | [Basis](Review/Protocol/Basis.lean), [Shear](Ironwood/Outer/Shear.lean) |
 | Do the tap indices match the privacy argument? | [LinkShear](Review/Protocol/LinkShear.lean) |
-| Where does the verifier use the new encoders? | [Extract](Review/Protocol/Extract.lean), [shared verifier](Review/Verifier.lean) |
+| Where does the verifier use the encoders? | [Extract](Review/Protocol/Extract.lean), [shared verifier](Review/Verifier.lean) |
 | How does the sender move from the bridge to the folds? | [Entry, inner proof and bridge](Review/Sender/Attempt.lean), [Outer stages](Review/Protocol/Session.lean) |
-| Where are the three guarantees tied to the same checked circuit? | [Load](Review/Protocol/Load.lean), [Complete](Review/Protocol/Complete.lean), [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean) |
+| Where are the three guarantees tied to the same checked circuit? | [Proof system](Review/ProofSystem.lean), [Complete](Review/Protocol/Complete.lean), [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean) |
 | What changes when the observer sees a refusal? | [ZeroKnowledge](Review/Protocol/ZeroKnowledge.lean), [Observation](Review/Observation.lean) |
 | How is the witness removed? | [Inner proof and bridge](Review/Protocol/Prefix.lean), [public replay](Review/Protocol/Simulation/Playback.lean), [masked word](Review/Protocol/Simulation/Comparison.lean) |
 | How does the simulator preserve prior answers and handle refusal? | [Sampler](Review/Protocol/Simulation/Sampler.lean), [Normalize](Review/Protocol/Simulation/Normalize.lean) |

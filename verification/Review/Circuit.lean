@@ -1,73 +1,84 @@
-import Review.Proof.Verifier
-import Boundary.Witness
+import Security.Opening
 import Proofs.Recovery.Check
+import Review.Key
 
-/-! Matrix satisfaction and the JoinSplit opening predicate for the same checked key. -/
-noncomputable section
+/-! # Circuit correctness
+
+Sections 1–3 state the mathematical contract. Section 4 selects the Recovery
+artifact and specializes that contract to its constraints. -/
 namespace Review
-open Drift Ironwood Boundary
-set_option synthInstance.maxSize 5000
-set_option maxRecDepth 6500
-set_option maxHeartbeats 400000
+open Ironwood.Security RecoveryJoinSplit
 
-/-- Read the same four binary matrices as the verifier. -/
-def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
-  (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
-  (∀ i j, (Ironwood.BinaryR1CS.parity w (k.a i j) && Ironwood.BinaryR1CS.parity w (k.b i j)) = Ironwood.BinaryR1CS.parity w (k.c i j)) ∧
-  ∀ i j, Ironwood.BinaryR1CS.parity w (k.copy i j) = false
+/-! ## 1. Binary R1CS
 
-variable {C : R1CS.ChipCircuit} (dims : Dimensions C)
-variable (x : Security.Public) (w : Flat)
+The first p witness bits are public. Addition is XOR and multiplication is AND. -/
 
-open Composition Inner in
-theorem satisfies_iff (width : C.publicWords = 26) :
-    (key dims).Satisfies x w ↔
-      C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor width x) (Boundary.words dims w) := by
-  let v := Frobenius.pack gf128TraceBasis w
-  have bits_eq : bits v = w := Frobenius.unpack_pack gf128TraceBasis w
-  constructor
-  · rintro ⟨pub,gates,copies⟩
-    have ok : Solves (binary dims x) v := by
-      rw [solves_iff,bits_eq]
-      refine ⟨⟨?_,?_⟩,gates,copies⟩
-      · exact (pub ⟨0, by decide⟩ (by decide)).trans (by simp [publicBits])
-      · intro j hj
-        change j.val ≤ 26*64-1 at hj
-        exact (pub j (by omega)).trans (congrFun (publicBits_eq x) j)
-    have h := Boundary.satisfies dims width x v ok
-    rwa [bits_eq] at h
-  intro sat
-  have eq : unpackWords (Boundary.words dims w) = w := by
-    funext j
-    have bound : j.val/64 < C.numWords := by
-      have : j.val < 2^20 * 128 := j.isLt
-      rw [dims.words]
-      omega
-    simp only [unpackWords,R1CS.Witness.bit,dite_eq_left bound,Boundary.words]
-    rw [R1CS.getLsbD_pack64 _ ⟨j.val%64,by omega⟩]
-    congr 1
-    exact Fin.ext (by dsimp; omega)
-  have h := statement_of_satisfies dims width x _ sat
-  rw [eq] at h
-  refine ⟨?_,h.2⟩
-  intro j hj
-  rw [publicBits_eq]
-  exact h.1.2.2 j (show j.val ≤ 26*64-1 by omega)
+structure R1CS (p : Nat) where
+  witnessBits : Nat
+  publicFits : p ≤ witnessBits
+  constraints : Nat
+  -- Each list selects the witness bits to XOR in one linear form.
+  (a b c : Fin constraints → List (Fin witnessBits))
 
-theorem circuit_iff (cert : Certified C) :
-    (∃ w, (key cert.dimensions).Satisfies x w) ↔ ∃ t, Security.Opens x t := by
-  constructor
-  · rintro ⟨v,h⟩
-    have sat := (satisfies_iff cert.dimensions x v cert.certificate.publicSize).mp h
-    obtain ⟨s,t,_,enc,rules⟩ := Recovery.sound cert.certificate x _ sat
-    exact ⟨t,s,enc,rules⟩
-  · rintro ⟨t,s,rfl,valid⟩
-    obtain ⟨v,sat,_⟩ := Recovery.openingComplete cert.certificate valid
-    refine ⟨unpackWords v, (satisfies_iff cert.dimensions _ _ cert.certificate.publicSize).mpr ?_⟩
-    rwa [words_unpack]
+abbrev R1CS.Witness {p : Nat} (k : R1CS p) :=
+  Fin k.witnessBits → Bool
 
-def loadCircuit : IO {k : Key // ∀ x, (∃ w, k.Satisfies x w) ↔ ∃ t, Security.Opens x t} := do
-  let ⟨_,cert⟩ ← checkedDimensions
-  return ⟨key cert.dimensions, fun x => circuit_iff x cert⟩
+def R1CS.Satisfies {p : Nat} (k : R1CS p) (x : Fin p → Bool) (w : k.Witness) : Prop :=
+  let dot := fun indices => List.foldr (fun j b => w j ^^ b) false indices
+  (∀ j : Fin p, w (j.castLE k.publicFits) = x j) ∧
+  (∀ i, (dot (k.a i) && dot (k.b i)) = dot (k.c i))
 
+/-! ## 2. JoinSplit specification
+
+Opens is the same predicate used by the proof system. This equality holds
+by definition. Follow transferRules and Sequential.defined in
+Spec/RecoveryJoinSplit.lean for the transaction rules and the five hashes. -/
+theorem opens_iff (x : Public) (t : Transfer) :
+    Opens x t ↔ ∃ s : Statement, s.encode = x ∧
+      transferRules Orchard.parameters s t ∧ Sequential.defined Orchard.parameters s t :=
+  Iff.rfl
+
+/-! ## 3. Witness bridge -/
+/-- The 64-bit integer one, then the statement bytes, low bit first. -/
+def publicInput (x : Public) (j : Fin (64 + 200 * 8)) : Bool :=
+  if j.val < 64 then decide (j.val = 0)
+  else
+    let i := j.val - 64
+    (x[i / 8]'(by omega)).toBitVec.getLsbD (i % 8)
+
+structure CheckedCircuit (key : R1CS (64 + 200 * 8)) where
+  decode : key.Witness → Transfer
+  -- Every satisfying witness opens the same public statement.
+  sound : ∀ x w, key.Satisfies (publicInput x) w → Opens x (decode w)
+  -- Every valid transfer has a witness that decodes back to that transfer.
+  complete : ∀ x t, Opens x t → ∃ w, key.Satisfies (publicInput x) w ∧ decode w = t
+
+/-! ## 4. Recovery circuit
+
+The checker compiles JoinSplit.compiledRecovery, certifies its layout and
+requires its serialization to match the entire file before returning. -/
+open Ironwood.Boundary
+
+def loadRecovery := checkedDimensions "circuits/recovery.iwk"
+
+noncomputable section
+open Ironwood
+
+open Key in
+/-- A copy parity D·w = 0 becomes the rank-one equation 0 · 0 = D·w.
+Both kinds of constraint use the original witness with no extra bits. -/
+def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
+  witnessBits := Composition.N * 128
+  publicFits := by decide
+  constraints := 64 * 2^21 + 64 * 2^17
+  a := combine k.a (fun _ _ => [])
+  b := combine k.b (fun _ _ => [])
+  c := combine k.c k.copy
+
+/-- Review/Proof/Circuit.lean constructs this bridge in checkedCircuit.
+Both loadCircuit and the proof system use the certificate from loadRecovery. -/
+abbrev RecoveryBridge {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C) :=
+  CheckedCircuit (key cert.dimensions).r1cs
+
+end
 end Review

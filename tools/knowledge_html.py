@@ -9,7 +9,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
 from knowledge import (
-    RECOVERY, RECOVERY_COMPONENTS, TARGET, from_drift, review_chapters,
+    RECOVERY, RECOVERY_COMPONENTS, TARGET, count as line_count, from_drift, review_chapters,
     review_sections, signatures,
 )
 
@@ -80,8 +80,9 @@ mark();
 
 
 RECOVERY_ROUTES = {
-    "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
+    "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "Payload.unpack", "Opens"],
     "Honest acceptance": ["Recovery.Complete", "Recovery.sender", "Recovery.verify"],
+    "R1CS witnesses": ["Session.HonestAcceptance", "Session.WitnessKnowledge", "R1CS.Satisfies"],
     "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler",
                        "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["Algo.expect", "Log.lookup", "maxCalls"],
@@ -99,7 +100,7 @@ def render(reader, roots, paths):
     md = MarkdownIt("commonmark").enable("table")
     source = (TARGET / f"{reader}.md").read_text()
     ranges = review_chapters(review_sections(reader))
-    links = dict(re.findall(r"^\| \[(.+?)\]\(#[^)]+\) \| [\d,]+ \| ([\d,]+) \|$", source, re.M))
+    links = {title: f"{line_count(lines):,}" for title, lines in ranges.items()}
     source = source.replace("\n\nSee the [proof guide](../docs/verification/knowledge.md).", "")
     intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
     body = [md.render(intro)]
@@ -229,6 +230,10 @@ def render(reader, roots, paths):
 
 
 if __name__ == "__main__":
-    render("circuit", ["circuit"], {"Circuit": ["Key.Satisfies", "publicBits", "Opens"]})
+    render("circuit", ["circuit"], {
+        "Binary R1CS": ["R1CS.Satisfies"],
+        "Specification": ["Opens", "opens", "transferRules", "Sequential.defined"],
+        "Witness bridge": ["publicInput", "CheckedCircuit"],
+    })
     render("guarantees", RECOVERY, RECOVERY_ROUTES)
     render("components", RECOVERY_COMPONENTS, RECOVERY_COMPONENT_ROUTES)

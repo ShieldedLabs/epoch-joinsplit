@@ -1,3 +1,4 @@
+import Review.Key
 import Review.Cost
 import Boundary.VerifyInner
 
@@ -8,12 +9,6 @@ is needed for the coefficients sent to the bridge. -/
 noncomputable section
 namespace Review
 open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck Drift
-
-abbrev Matrix (n : ℕ) := Fin 64 → Binary.Bits n → List (Fin (N*128))
-structure Key where
-  -- For each gate the three lists select bits to XOR for A, B and C in A·B = C.
-  (a b c : Matrix 21)
-  copy : Matrix 17
 
 /-- Evaluate one matrix column. Interpolate its 64 lanes at the skip
 challenge, then fold at the sumcheck challenges. The copy matrix uses
