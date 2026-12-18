@@ -150,9 +150,7 @@ def tape : Tape View where
 end Plan
 
 /-- The public bridge specifies a single affine equation. -/
-structure Claim where
-  form : Scalar
-  target : F
+abbrev Claim := Equation F 16 4
 
 namespace Claim
 variable (c : Claim)
@@ -160,12 +158,12 @@ variable (c : Claim)
 /-- Solve one public equation. If its coefficients vanish, the only
 satisfiable target is zero. No witness or mask is an input. -/
 def dummy : Word :=
-  if h : ∃ j : Bits 4 × Bits 16, c.form (Outer.Equation.basisVector j.1 j.2) ≠ 0 then
+  if h : ∃ j : Bits 4 × Bits 16, c.lhs (Outer.Equation.basisVector j.1 j.2) ≠ 0 then
     let e : Word := Outer.Equation.basisVector h.choose.1 h.choose.2
-    (c.target / c.form e) • e
+    (c.rhs / c.lhs e) • e
   else 0
 
-theorem solves (x : Word) (hx : c.form x = c.target) : c.form c.dummy = c.target := by
+theorem solves (x : Word) (hx : c.lhs x = c.rhs) : c.lhs c.dummy = c.rhs := by
   unfold dummy
   split
   · rename_i h
@@ -178,7 +176,7 @@ theorem solves (x : Word) (hx : c.form x = c.target) : c.form c.dummy = c.target
       simp [Finset.sum_apply,Outer.Equation.basisVector,ite_and]
     rw [map_zero,← hx]
     conv_rhs => rw [decomp]
-    simp only [map_sum,map_smul,show ∀ i j, c.form (Outer.Equation.basisVector i j) = 0
+    simp only [map_sum,map_smul,show ∀ i j, c.lhs (Outer.Equation.basisVector i j) = 0
       from fun i j => h (i,j),smul_zero,Finset.sum_const_zero]
 
 end Claim

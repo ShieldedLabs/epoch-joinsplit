@@ -225,7 +225,7 @@ def render(groups):
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if core >= 500 or review >= 900 or outer > 1308 or full > 2612:
+    if core >= 500 or review >= 900 or outer > 1283 or full > 2585:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")
 
 

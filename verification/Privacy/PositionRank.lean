@@ -14,45 +14,53 @@ variable {i : Fin 13} (c : Sites (stage i)) (order : Ordered c.code)
 abbrev spare (i : Fin 13) := (recovery i).low - (stage i).queries
 abbrev Pivot (i : Fin 13) := {l : Lanes i // l.val < (recovery i).lanes} × Fin (spare i)
 
-/-- Interpolate from zero openings and the high coefficients of G(X) X^k.
-Only coefficients below the cutoff are used. -/
-def column (order : Ordered c.code) (a : Pivot i) :
-    {x : Grid i // Low x ∧ openings c x = 0} := by
-  let t := (stage i).queries
+private theorem fits (i : Fin 13) : (stage i).queries + spare i ≤ Height i := by
+  rw [Nat.add_sub_of_le (dimensions i).2.1]
+  fin_cases i <;> decide +kernel
+
+def interpolation (order : Ordered c.code) :=
+  Equiv.ofBijective _ (interpolate c order (dimensions i).1 ((fits i).trans (dimensions i).2.2.1))
+
+def high (a : Pivot i) (k : Fin (spare i)) :=
   let G := ∏ j, (X - C (c.code.points (c.sample j)))
-  let high := fun k : Fin (spare i) => (G * X ^ a.2.val).coeff (t+k.val)
-  have size : t + spare i = (recovery i).low := Nat.add_sub_of_le (dimensions i).2.1
-  have fit : t + spare i ≤ Height i := by
-    rw [size]
-    clear * - i
-    fin_cases i <;> decide +kernel
-  let inv := Equiv.ofBijective _ (interpolate c (k := spare i) order (dimensions i).1
-    (fit.trans (dimensions i).2.2.1))
-  let v := inv.symm (0,high)
-  let x : Grid i := fun l j => if l = a.1.val then
-    if h : j.val < t + spare i then v ⟨_,h⟩ else 0 else 0
-  refine ⟨x,?_,?_⟩
+  (G * X ^ a.2.val).coeff ((stage i).queries + k.val)
+
+/-- Interpolate G(X) X^k from zero openings and its high coefficients.
+Put the result into one free lane, padding the other entries with zero. -/
+def column (order : Ordered c.code) (a : Pivot i) : Grid i :=
+  let v := (interpolation c order).symm (0,high c a)
+  fun l j => if l = a.1.val then
+    if h : j.val < (stage i).queries + spare i then v ⟨_,h⟩ else 0 else 0
+
+theorem column_ok (order : Ordered c.code) (a : Pivot i) :
+    Low (column c order a) ∧ openings c (column c order a) = 0 := by
+  let v := (interpolation c order).symm (0,high c a)
+  let x := column c order a
+  have size : (stage i).queries + spare i = (recovery i).low := Nat.add_sub_of_le (dimensions i).2.1
+  change Low x ∧ openings c x = 0
+  constructor
   · intro l j h
     by_cases eq : l = a.1.val
     · subst l
       have ge := h.resolve_left (not_le.mpr a.1.property)
-      simp [x,not_lt.mpr (size.le.trans ge)]
-    · simp [x,eq]
+      simp [x,column,not_lt.mpr (size.le.trans ge)]
+    · simp [x,column,eq]
   · funext l q
     by_cases eq : l = a.1.val
     · subst l
       have pad : padded (s := stage i) (x a.1.val) = padded v := by
         funext j
-        simp only [padded,x,ite_true]
+        simp only [padded,x,column,ite_true]
+        have := fits i
         split_ifs <;> first | rfl | omega
       change c.code.encode (padded (x a.1.val)) (c.sample q) = 0
       rw [pad]
-      exact congrFun (congrArg Prod.fst (inv.apply_symm_apply (0,high))) q
-    · have pad : padded (s := stage i) (x l) = 0 := by funext j; simp [padded,x,eq]
+      exact congrFun (congrArg Prod.fst ((interpolation c order).apply_symm_apply (0,high c a))) q
+    · have pad : padded (s := stage i) (x l) = 0 := by funext j; simp [padded,x,column,eq]
       simp [openings,readings,pad]
 
 def positionMatrix (order : Ordered c.code) : Matrix (Fin (inherited i)) (Pivot i) F :=
-  Matrix.of fun q a => old (column c order a).val q
+  Matrix.of fun q a => old (column c order a) q
 
 def FullRank (order : Ordered c.code) : Prop :=
   ∃ cols, ((positionMatrix c old order).submatrix id cols).det ≠ 0
@@ -64,10 +72,11 @@ theorem FullRank.test (ok : FullRank c old order) : PositionTest c old := by
   obtain ⟨v,rfl⟩ := Matrix.mulVec_surjective_iff_isUnit.mpr
     ((Matrix.isUnit_iff_isUnit_det _).mpr (isUnit_iff_ne_zero.mpr h)) y
   let d := fun j => column c order (cols j)
-  refine ⟨∑ j, v j • (d j).val, ?_, ?_, ?_⟩
+  have ok (j) := column_ok c order (cols j)
+  refine ⟨∑ j, v j • d j, ?_, ?_, ?_⟩
   · intro l k hk
-    simp only [Finset.sum_apply,Pi.smul_apply,show ∀ j, (d j).val l k = 0 from
-      fun j => (d j).property.1 l k hk,smul_zero,Finset.sum_const_zero]
+    simp only [Finset.sum_apply,Pi.smul_apply,show ∀ j, (d j) l k = 0 from
+      fun j => (ok j).1 l k hk,smul_zero,Finset.sum_const_zero]
   · funext l q
     let f : Grid i →ₗ[F] F := {
       toFun := fun x => openings c x l q
@@ -79,7 +88,7 @@ theorem FullRank.test (ok : FullRank c old order) : PositionTest c old := by
           simp only [padded,Pi.smul_apply]
           split <;> simp
         simp [openings,readings,e] }
-    have z (j) : f (d j).val = 0 := congrFun (congrFun (d j).property.2 l) q
+    have z (j) : f (d j) = 0 := congrFun (congrFun (ok j).2 l) q
     change f _ = 0
     simp [map_sum,z]
   · funext q

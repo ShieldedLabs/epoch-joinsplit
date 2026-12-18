@@ -12,7 +12,7 @@ variable (e : PublicTape) (L : Layout) (I : Circuit)
 theorem correct (ok : DriftLab.R1CS.statement I (fun _ => w) () w)
     (placed : Placed L I (e.inner.proof I w).2 t) (p : Seeds) :
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    (e.claim L I y).form (t p) = (e.claim L I y).target := by
+    (e.claim L I y).lhs (t p) = (e.claim L I y).rhs := by
   have h := mixed_valid I e.a e.d placed (e.inner.correct I w ok) e.u p
   dsimp only at h
   rw [(L.mixed I _ e.a e.d).correct,CharTwo.add_eq_zero] at h

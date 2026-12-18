@@ -38,8 +38,8 @@ open Ironwood.Outer (Link)
 variable (c : Claim)
 
 def base (x : Crossing.Input OOD.count) : Plan :=
-  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.form
-  let middle := Running.transfer o.first c.form a (Link.splitColumn F 4 12)
+  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.lhs
+  let middle := Running.transfer o.first c.lhs a (Link.splitColumn F 4 12)
   let b := stage x 4 Ironwood.Outer.RS.secondary o.samples.2.1 o.second middle
   let last := Running.transfer o.second middle b (Link.splitColumn F 5 7)
   let d := stage x 8 Ironwood.Outer.RS.exitCode o.samples.2.2 o.third last
@@ -129,15 +129,15 @@ theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan 
   let b := o.base c x
   let w := Draws.weights z
   let α := Draws.alpha z
-  let middle := Running.transfer o.first c.form p.first (Link.splitColumn F 4 12)
+  let middle := Running.transfer o.first c.lhs p.first (Link.splitColumn F 4 12)
   let last := Running.transfer o.second middle p.second (Link.splitColumn F 5 7)
-  suffices start : Running.score c.form α (scatter w) v = 0 by
+  suffices start : Running.score c.lhs α (scatter w) v = 0 by
     rw [Running.score,valid,zero_add] at start
     exact (mul_eq_zero.mp start).resolve_left pass.alpha
-  apply Running.reverse (p := p) (w := w) o.first c.form .first rfl
+  apply Running.reverse (p := p) (w := w) o.first c.lhs .first rfl
     (fun i => installed (p := b) .first α w 3 i (by fin_cases i <;> rfl))
     (fun i => (pass.regular.first i).1) first
-  apply Running.boundary (p := p) (w := w) o.first c.form .first rfl first
+  apply Running.boundary (p := p) (w := w) o.first c.lhs .first rfl first
     (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
   apply Running.reverse (p := p) (w := w) o.second middle .second rfl
     (fun i => installed (p := b) .second α w 7 i (by fin_cases i <;> rfl))
