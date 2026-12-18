@@ -63,7 +63,7 @@ private theorem zero {Q A : Type} {R : Q → Type} [∀ i, Fintype (R i)] (b : C
   funext r v
   cases v <;> rfl
 
-private theorem guard {Q : Type} {R : Q → Type} [∀ i, Fintype (R i)]
+theorem releaseGuard {Q : Type} {R : Q → Type} [∀ i, Fintype (R i)]
     (ok : Prop) [Decidable ok] (pay : Log R → Unit → ℝ) :
     released (Check.require ok) pay = if ok then pay [] () else 0 := by
   by_cases ok : ok <;> simp [released,Check.require,logged,ok]
@@ -85,7 +85,7 @@ theorem filterRounds (ids : List (Nonce s)) (n : ℕ) (state : State F s n)
     rw [rounds,Sender.rounds,released_bind,released_bind,released_ask,released_ask]
     apply expect_congr rfl
     intro points _
-    simp only [released_bind,guard,List.nil_append,List.singleton_append,allowed]
+    simp only [released_bind,releaseGuard,List.nil_append,List.singleton_append,allowed]
     by_cases valid : suffix width points
     swap
     · simp only [valid,false_and,ite_false]
