@@ -2,15 +2,12 @@
 //! of the same linear claim. Only the verifier needs the bridge offset.
 use super::{
     TERMINAL,
-    encoder::{Encoder, accumulate_transpose, xor_slice_into},
+    encoder::{Encoder, accumulate_transpose},
     probes::{Evaluation, dot},
 };
 use crate::{
     F128,
-    eq::{
-        accumulate_monomial_weights, boolean_to_0inf_coords, eq_eval, eq_table_boolean,
-        eq_table_scaled,
-    },
+    eq::{accumulate_weights, eq_eval, eq_table_boolean, eq_table_scaled},
     outer::{LinearClaim, layout::MaskWeights},
     sumcheck::sum_linear_pairs,
 };
@@ -62,11 +59,7 @@ impl Running {
         for (e, &w) in eqs.into_iter().zip(weights) {
             self.pending.push(e.point[0]);
             self.claim.target = self.claim.target.xor(w.mul(e.value));
-            if let Some((scale, coords)) = boolean_to_0inf_coords(&e.point) {
-                accumulate_monomial_weights(&mut self.claim.q, &coords, w.mul(scale), true);
-            } else {
-                xor_slice_into(&mut self.claim.q, &eq_table_scaled(&e.point, w));
-            }
+            accumulate_weights(&mut self.claim.q, &e.point, w, true, eq_table_scaled);
         }
     }
 

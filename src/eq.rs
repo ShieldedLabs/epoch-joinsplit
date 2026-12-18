@@ -1,18 +1,7 @@
-//! Multilinear equality & `(0, \infty)` monomial partial-expansion primitives shared across
-//! `inner` (zerocheck / sumcheck message aggregation) and `outer` (Reed–Solomon coordinates and OOD batching).
-//!
-//! # Two Dual Bases
-//! 1. **`(0, \infty)` (Monomial) Basis (`(1, x_l)` per bit):**
-//!    - Weight at index `i` is `scale * \prod_{l: bit_l(i)=1} x_l`.
-//!    - Expanding `2^v` entries takes **`2^v - 1` `PrecompR` multiplications** (copying the low half
-//!      is free; only the high half is multiplied by `x_l`), half the multiplications of `{0, 1}`.
-//!    - Any Boolean `{0, 1}` point `y` (`y_l != 1`) converts to `(0, \infty)` in **1 single
-//!      Montgomery batch inversion** via `x_l = y_l / (1 + y_l)` and `scale = \prod_l (1 + y_l)`:
-//!      `EQ(y, i) = scale * \prod_{l: bit_l(i)=1} x_l`.
-//!    - [`split_eq_0inf`] splits coordinates into 8-bit (`256`-entry = `4 KiB` L1D-hot) chunks so
-//!      sumcheck prover message aggregation never materializes or folds a full `2^m` `eq` table!
-//! 2. **`{0, 1}` (Boolean) Basis (`(1 + y_l, y_l)` per bit):**
-//!    - [`eq_bit`], [`eq_eval`], [`eq_table`], [`eq_range`].
+//! Multilinear weights for the inner sumcheck and outer evaluation claims.
+//! Monomials split a weight w into (w, wr). Boolean equality splits it
+//! into (w + wr, wr). Both take a single multiplication in characteristic two.
+//! The verifier keeps its direct expansion in [`eq_table_boolean_scaled`].
 
 use rayon::prelude::*;
 
@@ -25,25 +14,38 @@ use crate::field::{F128, Gf64Reducer, PrecompGf64, PrecompR, UnredAcc, gf64_mul}
 /// Expand `coords[0..v]` in the `(0, \infty)` basis with initial scalar `init`:
 /// `out[i] = init * \prod_{l: bit_l(i)=1} coords[l]` (`2^v - 1` `PrecompR` multiplications).
 pub fn monomial_weights_scaled(coords: &[F128], init: F128) -> Vec<F128> {
-    let k = 1usize << coords.len();
-    let mut weights = vec![F128::ZERO; k];
+    expand::<false>(coords, init)
+}
+
+fn expand<const BOOLEAN: bool>(coords: &[F128], init: F128) -> Vec<F128> {
+    let mut weights = vec![F128::ZERO; 1usize << coords.len()];
     if init == F128::ZERO {
         return weights;
     }
     weights[0] = init;
-    for (l, &xl) in coords.iter().enumerate() {
-        let half = 1usize << l;
-        if xl == F128::ZERO {
+    for (l, &r) in coords.iter().enumerate() {
+        if r == F128::ZERO {
             continue;
         }
-        let pre = PrecompR::new(xl);
+        let pre = PrecompR::new(r);
+        let half = 1usize << l;
         let (lo, hi) = weights[..2 * half].split_at_mut(half);
-        const TILE: usize = 4096;
-        update_tiles(hi, TILE, half >= 4 * TILE, |i, dst| {
-            for (d, &s) in dst.iter_mut().zip(&lo[i * TILE..]) {
-                *d = pre.mul(s);
+        let split = |(lo, hi): (&mut [F128], &mut [F128])| {
+            for (left, right) in lo.iter_mut().zip(hi) {
+                *right = pre.mul(*left);
+                if BOOLEAN {
+                    *left = left.xor(*right);
+                }
             }
-        });
+        };
+        const TILE: usize = 4096;
+        if half >= 4 * TILE && rayon::current_num_threads() > 1 {
+            lo.par_chunks_mut(TILE)
+                .zip(hi.par_chunks_mut(TILE))
+                .for_each(split);
+        } else {
+            split((lo, hi));
+        }
     }
     weights
 }
@@ -74,9 +76,8 @@ pub fn boolean_to_0inf_coords(y: &[F128]) -> Option<(F128, Vec<F128>)> {
     Some((scale, ratios))
 }
 
-/// Split Boolean `EQ(y_rest, ·)` into `(lo_bits, eq_lo, eq_hi)` (`lo_bits <= 8` -> `<= 4 KiB` in L1D)
-/// via `(0, \infty)` monomial expansion (`1` `PrecompR` mul/entry + `1` batch inversion),
-/// falling back seamlessly to `eq_table` if any coordinate equals `F128::ONE`.
+/// The inner sumcheck splits off at most eight low bits. Preserve its
+/// normalized low monomials when all coordinate ratios are defined.
 #[inline]
 pub fn split_eq_0inf(y_rest: &[F128]) -> (usize, Vec<F128>, Vec<F128>) {
     let rem = y_rest.len();
@@ -129,13 +130,23 @@ pub fn accumulate_monomial_weights(
     weight: F128,
     parallel: bool,
 ) {
+    accumulate_weights(dst, coords, weight, parallel, monomial_weights_scaled)
+}
+
+pub(crate) fn accumulate_weights(
+    dst: &mut [F128],
+    coords: &[F128],
+    weight: F128,
+    parallel: bool,
+    table: impl Fn(&[F128], F128) -> Vec<F128>,
+) {
     assert_eq!(dst.len(), 1usize << coords.len());
     if weight == F128::ZERO {
         return;
     }
     let (lo, hi) = coords.split_at(tile_bits(coords.len()));
-    let low = monomial_weights(lo);
-    let high = monomial_weights_scaled(hi, weight);
+    let low = table(lo, F128::ONE);
+    let high = table(hi, weight);
     update_tiles(dst, low.len(), parallel && coords.len() >= 12, |i, tile| {
         if high[i] != F128::ZERO {
             let pre = PrecompR::new(high[i]);
@@ -245,10 +256,19 @@ fn accumulate_claims<'a>(
 
 /// Evaluate the even and odd coefficients together, reusing the same weights.
 pub fn eval_even_odd_monomial(table: &[F128], coords: &[F128], parallel: bool) -> (F128, F128) {
+    eval_even_odd(table, coords, parallel, monomial_weights)
+}
+
+pub(crate) fn eval_even_odd(
+    table: &[F128],
+    coords: &[F128],
+    parallel: bool,
+    weights: impl Fn(&[F128]) -> Vec<F128>,
+) -> (F128, F128) {
     assert_eq!(table.len(), 2usize << coords.len());
     let (lo, hi) = coords.split_at(tile_bits(coords.len()));
-    let low = monomial_weights(lo);
-    let high = monomial_weights(hi);
+    let low = weights(lo);
+    let high = weights(hi);
     let width = 2 * low.len();
     let zero = (F128::ZERO, F128::ZERO);
     let add = |x: (F128, F128), y: (F128, F128)| (x.0.xor(y.0), x.1.xor(y.1));
@@ -328,18 +348,8 @@ pub fn eq_table_boolean(point: &[F128]) -> Vec<F128> {
 }
 
 /// Multilinear equality table `scale * EQ(point, i)` for `i in 0 .. (1 << point.len())`.
-/// Uses `(0, \infty)` monomial expansion (`2^m - 1` `PrecompR` muls + `1` batch inversion) when
-/// `point.len() >= 4` and no coordinate equals `1`, halving multiplication count vs `{0, 1}` doubling.
 pub fn eq_table_scaled(point: &[F128], scale: F128) -> Vec<F128> {
-    if scale == F128::ZERO {
-        return vec![F128::ZERO; 1usize << point.len()];
-    }
-    if point.len() >= 4
-        && let Some((d_total, x)) = boolean_to_0inf_coords(point)
-    {
-        return monomial_weights_scaled(&x, scale.mul(d_total));
-    }
-    eq_table_boolean_scaled(point, scale)
+    expand::<true>(point, scale)
 }
 
 /// Multilinear equality table `EQ(point, i)` for `i in 0 .. (1 << point.len())`.
@@ -403,6 +413,41 @@ mod tests {
         point[3] = F128::ONE;
         assert!(boolean_to_0inf_coords(&point).is_none());
         assert_eq!(eq_table(&point), eq_table_boolean(&point));
+    }
+
+    #[test]
+    fn boolean_tiles_match_the_verifier_even_at_zero_and_one() {
+        for dim in [0, 1, 9, 12, 15, 17] {
+            let mut point: Vec<_> = (0..dim).map(|i| F128::new(i + 5, i + 2)).collect();
+            let scale = F128::new(29, 47);
+            for exceptional in [false, true] {
+                if exceptional && dim > 0 {
+                    point[0] = F128::ZERO;
+                    point[dim as usize - 1] = F128::ONE;
+                }
+                let expected = eq_table_boolean_scaled(&point, scale);
+                assert_eq!(eq_table_scaled(&point, scale), expected);
+                let mut dst = vec![F128::ONE; expected.len()];
+                accumulate_weights(&mut dst, &point, scale, true, eq_table_scaled);
+                assert!(
+                    dst.iter()
+                        .zip(&expected)
+                        .all(|(d, &w)| *d == w.xor(F128::ONE))
+                );
+
+                let table: Vec<_> = (0..2 * expected.len() as u64)
+                    .map(|i| F128::new(i, i * i + 3))
+                    .collect();
+                let (even, odd) = eval_even_odd(&table, &point, true, eq_table);
+                let direct = |j| {
+                    expected
+                        .iter()
+                        .enumerate()
+                        .fold(F128::ZERO, |acc, (i, &w)| acc.xor(w.mul(table[2 * i + j])))
+                };
+                assert_eq!([even.mul(scale), odd.mul(scale)], [direct(0), direct(1)]);
+            }
+        }
     }
 
     #[test]

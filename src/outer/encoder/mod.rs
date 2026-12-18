@@ -3,7 +3,6 @@ mod butterfly;
 mod cap;
 pub(crate) mod domain;
 mod kernel;
-pub(super) use kernel::xor_slice_into;
 
 use super::Stage;
 use crate::{
