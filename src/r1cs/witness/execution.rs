@@ -128,21 +128,6 @@ impl FrameWriter<'_> {
                     };
                     write_chunk(witness, w_base, *out_pin, *bits, value);
                 }
-                Step::WordAdd {
-                    out_pin,
-                    bits,
-                    x,
-                    y,
-                } => {
-                    let load = |src: &crate::r1cs::circuit::AddWord| {
-                        let [a, b] = src.parts;
-                        let low = read_chunk(witness, w_base, a.pin, u32::from(a.bits)) << a.shift;
-                        let high = read_chunk(witness, w_base, b.pin, u32::from(b.bits)) << b.shift;
-                        (low | high) ^ (src.unit & 0u64.wrapping_sub(unit))
-                    };
-                    let sum = load(x).wrapping_add(load(y));
-                    write_chunk(witness, w_base, *out_pin, *bits, sum);
-                }
                 Step::PackedAdd { out_pin, chunks } => {
                     let unit = 0u64.wrapping_sub(unit);
                     let mut carry = 0u128;

@@ -310,36 +310,12 @@ impl<'a> FrameWriter<'a> {
         let callee = &circuit.defs[child_node.chip_idx];
 
         let mut dst_bit = 0usize;
-        let mut runs = site.arg_runs.iter().peekable();
-        let mut spans = site.arg_spans.iter().enumerate();
-        while let Some((span_idx, sp)) = spans.next() {
-            // Adjacent constants and forms are one bus, written a word at a time.
-            if let Some(run) = runs.next_if(|run| run.first as usize == span_idx) {
-                let len = run.bus.len();
-                copy_bus(
-                    witness,
-                    unit,
-                    &run.bus,
-                    w_base,
-                    0,
-                    len,
-                    callee_base,
-                    dst_bit,
-                );
-                dst_bit += len;
-                if run.spans > 1 {
-                    spans.nth(run.spans as usize - 2);
-                }
-                continue;
-            }
+        for sp in &site.arg_spans {
             match sp {
-                ArgSpan::Zero { len } => {
+                ArgSpan::Fill { one, len } => {
                     // Frame inputs start zeroed.
-                    dst_bit += *len as usize;
-                }
-                ArgSpan::One { len } => {
                     let l = *len as usize;
-                    if unit != 0 {
+                    if *one && unit != 0 {
                         for i in (0..l).step_by(64) {
                             write_chunk(
                                 witness,
@@ -404,10 +380,18 @@ impl<'a> FrameWriter<'a> {
                     );
                     dst_bit += l;
                 }
-                ArgSpan::Form(f) => {
-                    let v = eval_form(unit, witness, w_base, &f);
-                    set_pin(witness, callee_base, (dst_bit + 1) as u32, v);
-                    dst_bit += 1;
+                ArgSpan::Bus(bus) => {
+                    copy_bus(
+                        witness,
+                        unit,
+                        bus,
+                        w_base,
+                        0,
+                        bus.len(),
+                        callee_base,
+                        dst_bit,
+                    );
+                    dst_bit += bus.len();
                 }
             }
         }

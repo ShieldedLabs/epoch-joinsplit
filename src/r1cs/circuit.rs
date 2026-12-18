@@ -16,16 +16,10 @@ pub use nodes::{FrameNode, Invocations};
 pub type Form = Vec<u32>;
 pub use super::bus::Bus;
 
-#[derive(Clone, Debug, Eq, PartialEq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum ArgSpan {
-    Zero {
-        len: u32,
-    },
-    One {
-        len: u32,
-    },
-    Pins {
-        start_pin: u32,
+    Fill {
+        one: bool,
         len: u32,
     },
     Priv {
@@ -38,7 +32,12 @@ pub enum ArgSpan {
         start_bit: u32,
         len: u32,
     },
-    Form(Form),
+    Pins {
+        start_pin: u32,
+        len: u32,
+    },
+    /// Only the form arguments need the full bus representation.
+    Bus(Box<Bus>),
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -48,111 +47,6 @@ pub struct CallSite {
     pub ret_bits: u32,
     pub arg_spans: Vec<ArgSpan>,
     pub expected: Bus,
-    /// The runs of adjacent constant and form arguments, each as one bus.
-    pub(crate) arg_runs: Vec<ArgRun>,
-}
-
-/// Consecutive arguments of one call that are constants or XOR forms of the caller's pins,
-/// gathered into one bus so that the callee's inputs are written a word at a time.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-pub(crate) struct ArgRun {
-    /// The index of the first of them in `arg_spans`, and how many there are.
-    pub first: u32,
-    pub spans: u32,
-    pub bus: Bus,
-}
-
-impl ArgRun {
-    /// A constant span longer than this stays on its own: it is one fill, or nothing.
-    const CONSTANT_BITS: u32 = 64;
-
-    /// The runs among `spans`. A run has at least two spans, and something other than zeros.
-    fn plan(spans: &[ArgSpan]) -> Vec<Self> {
-        let joins = |span: &ArgSpan| match span {
-            ArgSpan::Form(_) => true,
-            ArgSpan::Zero { len } | ArgSpan::One { len } => *len <= Self::CONSTANT_BITS,
-            _ => false,
-        };
-        let mut runs = Vec::new();
-        let mut at = 0;
-        while at < spans.len() {
-            let count = spans[at..].iter().take_while(|span| joins(span)).count();
-            let run = &spans[at..at + count];
-            if count >= 2 && run.iter().any(|span| !matches!(span, ArgSpan::Zero { .. })) {
-                let (mut ends, mut pins) = (Vec::new(), Vec::new());
-                for span in run {
-                    let (bits, form) = match span {
-                        ArgSpan::Form(form) => (1, &form[..]),
-                        ArgSpan::Zero { len } => (*len, &[][..]),
-                        ArgSpan::One { len } => (*len, &[0][..]),
-                        _ => unreachable!("only constants and forms join a run"),
-                    };
-                    for _ in 0..bits {
-                        pins.extend_from_slice(form);
-                        let end =
-                            u32::try_from(pins.len()).expect("bus exceeds 32-bit pin offsets");
-                        ends.push(end);
-                    }
-                }
-                runs.push(Self {
-                    first: at as u32,
-                    spans: count as u32,
-                    bus: Bus::from_parts(ends, pins),
-                });
-            }
-            at += count.max(1);
-        }
-        runs
-    }
-}
-
-/// An addition operand assembled from up to two contiguous pin spans and a
-/// constant mask. Common carry and partial-product buses fit in one machine word.
-#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct WordPart {
-    pub pin: u32,
-    pub bits: u8,
-    pub shift: u8,
-}
-#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
-pub struct AddWord {
-    pub parts: [WordPart; 2],
-    pub unit: u64,
-}
-impl AddWord {
-    fn plan(bus: &Bus, out_pin: u32) -> Option<Self> {
-        if bus.len() > 64 || bus.is_empty() {
-            return None;
-        }
-        let mut result = Self::default();
-        let mut count = 0;
-        for (i, form) in bus.iter().enumerate() {
-            let (pin, invert) = AddChunk::operand(&form)?;
-            result.unit |= u64::from(invert) << i;
-            if pin == 0 {
-                continue;
-            }
-            if pin >= out_pin && pin - out_pin < i as u32 {
-                return None;
-            }
-            if count > 0 {
-                let last: &mut WordPart = &mut result.parts[count - 1];
-                if last.shift + last.bits == i as u8
-                    && pin.checked_sub(u32::from(last.bits)) == Some(last.pin)
-                {
-                    last.bits += 1;
-                    continue;
-                }
-            }
-            *result.parts.get_mut(count)? = WordPart {
-                pin,
-                bits: 1,
-                shift: i as u8,
-            };
-            count += 1;
-        }
-        Some(result)
-    }
 }
 
 /// A contiguous input bit span with optional complements. Pin zero denotes a
@@ -330,12 +224,6 @@ pub enum Step {
         out_pin: u32,
         a: Bus,
         b: Bus,
-    },
-    WordAdd {
-        out_pin: u32,
-        bits: u32,
-        x: AddWord,
-        y: AddWord,
     },
     PackedAdd {
         out_pin: u32,

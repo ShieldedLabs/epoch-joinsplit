@@ -119,7 +119,7 @@ Epoch uses one worker pool for preparation, proving and verification.
 The decoder reads the circuit on a pool worker.
 
 - **Preparation** starts before worker pool creation. Epoch loads and checks
-  the 20.63 MB image, indexes the copy wiring, and prepares
+  the 20.60 MB image, indexes the copy wiring, and prepares
   the key. Earlier runs using the 388 MB source compiled the operands at load time.
   On iPhone this also includes reading the fixture files. Hinoki builds the
   Orchard fixture, compiles its key and prepares membership paths on every

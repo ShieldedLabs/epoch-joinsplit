@@ -4,8 +4,8 @@
 mod packed;
 
 use super::{
-    AddChunk, AddWord, ArgRun, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout,
-    Form, FrameProgram, Invocations, MuxBits, PatternIds, PortTable, Step, index_copy_shapes,
+    AddChunk, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout, Form,
+    FrameProgram, Invocations, MuxBits, PatternIds, PortTable, Step, index_copy_shapes,
 };
 use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
 use std::fs;
@@ -165,37 +165,68 @@ impl<'a> Reader<'a> {
         let mut ends = Vec::with_capacity(len);
         let mut pins = Vec::new();
         for _ in 0..len {
-            let n = self.u32()? as usize;
-            if n > self.remaining / 4 {
-                return Err("truncated bus pins".into());
-            }
-            self.extend_u32s(n, &mut pins)?;
-            ends.push(u32::try_from(pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
+            self.append_form(&mut ends, &mut pins)?;
         }
         Ok((ends, pins))
     }
 
-    fn arg_span(&mut self) -> Result<ArgSpan, String> {
-        match self.u8()? {
-            0 => Ok(ArgSpan::Zero { len: self.u32()? }),
-            1 => Ok(ArgSpan::One { len: self.u32()? }),
-            2 => Ok(ArgSpan::Pins {
-                start_pin: self.u32()?,
-                len: self.u32()?,
-            }),
-            3 => Ok(ArgSpan::Priv {
-                slot: self.u32()?,
-                start_bit: self.u32()?,
-                len: self.u32()?,
-            }),
-            4 => Ok(ArgSpan::ChildOut {
-                call_idx: self.u32()?,
-                start_bit: self.u32()?,
-                len: self.u32()?,
-            }),
-            5 => Ok(ArgSpan::Form(self.u32_vec()?)),
-            tag => Err(format!("unknown ArgSpan tag {tag}")),
+    fn append_form(&mut self, ends: &mut Vec<u32>, pins: &mut Vec<u32>) -> Result<(), String> {
+        let n = self.vector_len()?;
+        self.extend_u32s(n, pins)?;
+        ends.push(u32::try_from(pins.len()).map_err(|_| "bus exceeds 32-bit pin offsets")?);
+        Ok(())
+    }
+
+    /// Gather adjacent XOR forms into one bus. All other spans stay whole,
+    /// including long fills and spans of consecutive pins.
+    fn arg_spans(&mut self, priv_slot_bits: &mut [usize]) -> Result<Vec<ArgSpan>, String> {
+        let mut spans = Vec::new();
+        let (mut ends, mut pins) = (Vec::new(), Vec::new());
+        for _ in 0..self.u32()? {
+            let tag = self.u8()?;
+            if tag == 5 {
+                self.append_form(&mut ends, &mut pins)?;
+                continue;
+            }
+            if !ends.is_empty() {
+                spans.push(ArgSpan::Bus(Box::new(Bus::from_parts(
+                    std::mem::take(&mut ends),
+                    std::mem::take(&mut pins),
+                ))));
+            }
+            spans.push(match tag {
+                0 | 1 => ArgSpan::Fill {
+                    one: tag == 1,
+                    len: self.u32()?,
+                },
+                2 => ArgSpan::Pins {
+                    start_pin: self.u32()?,
+                    len: self.u32()?,
+                },
+                3 => {
+                    let (slot, start_bit, len) = (self.u32()?, self.u32()?, self.u32()?);
+                    let width = priv_slot_bits
+                        .get_mut(slot as usize)
+                        .ok_or("invalid private slot")?;
+                    *width = (*width).max(start_bit as usize + len as usize);
+                    ArgSpan::Priv {
+                        slot,
+                        start_bit,
+                        len,
+                    }
+                }
+                4 => ArgSpan::ChildOut {
+                    call_idx: self.u32()?,
+                    start_bit: self.u32()?,
+                    len: self.u32()?,
+                },
+                _ => return Err(format!("unknown ArgSpan tag {tag}")),
+            });
         }
+        if !ends.is_empty() {
+            spans.push(ArgSpan::Bus(Box::new(Bus::from_parts(ends, pins))));
+        }
+        Ok(spans)
     }
 
     // Decode short carry operands inline. Most selects have one output bit
@@ -342,18 +373,6 @@ impl<'a> Reader<'a> {
                 let x = self.bus()?;
                 let y = self.bus()?;
                 let mask = self.bus()?;
-                if mask.is_empty()
-                    && x.len() == y.len()
-                    && let (Some(a), Some(b)) =
-                        (AddWord::plan(&x, out_pin), AddWord::plan(&y, out_pin))
-                {
-                    return Ok(Step::WordAdd {
-                        out_pin,
-                        bits: x.len() as u32,
-                        x: a,
-                        y: b,
-                    });
-                }
                 if mask.is_empty()
                     && let Some(chunks) = AddChunk::plan(&x, &y, out_pin)
                 {
@@ -677,27 +696,12 @@ impl CircuitLayout {
             let callee_idx = r.u32()?;
             let ret_pin = r.u32()?;
             let ret_bits = r.u32()?;
-            let num_spans = r.u32()? as usize;
-            let mut arg_spans = Vec::with_capacity(num_spans);
-            for _ in 0..num_spans {
-                let sp = r.arg_span()?;
-                if let ArgSpan::Priv {
-                    slot,
-                    start_bit,
-                    len,
-                } = sp
-                {
-                    let s = slot as usize;
-                    priv_slot_bits[s] = priv_slot_bits[s].max((start_bit + len) as usize);
-                }
-                arg_spans.push(sp);
-            }
+            let arg_spans = r.arg_spans(&mut priv_slot_bits)?;
             let expected = r.bus()?;
             calls.push(CallSite {
                 callee_idx,
                 ret_pin,
                 ret_bits,
-                arg_runs: ArgRun::plan(&arg_spans),
                 arg_spans,
                 expected,
             });
@@ -971,6 +975,66 @@ mod tests {
             assert!(r.at_end().unwrap());
             assert_eq!(got, tail);
         }
+    }
+
+    #[test]
+    fn call_arguments_group_forms_only_between_span_boundaries() {
+        let mut bytes = 8u32.to_le_bytes().to_vec();
+        for (tag, fields) in [
+            (5, &[2u32, 1, 7][..]),
+            (5, &[0]),
+            (0, &[70]),
+            (1, &[3]),
+            (2, &[11, 6]),
+            (3, &[0, 16, 8]),
+            (4, &[1, 2, 3]),
+            (5, &[1, 0]),
+        ] {
+            bytes.push(tag);
+            bytes.extend(fields.iter().flat_map(|n| n.to_le_bytes()));
+        }
+        let mut widths = [0];
+        let mut r = Reader::new(&bytes);
+        let spans = r.arg_spans(&mut widths).unwrap();
+        assert!(r.at_end().unwrap());
+        assert_eq!(widths, [24]);
+        let [
+            ArgSpan::Bus(head),
+            ArgSpan::Fill {
+                one: false,
+                len: 70,
+            },
+            ArgSpan::Fill { one: true, len: 3 },
+            ArgSpan::Pins {
+                start_pin: 11,
+                len: 6,
+            },
+            ArgSpan::Priv {
+                slot: 0,
+                start_bit: 16,
+                len: 8,
+            },
+            ArgSpan::ChildOut {
+                call_idx: 1,
+                start_bit: 2,
+                len: 3,
+            },
+            ArgSpan::Bus(tail),
+        ] = spans.as_slice()
+        else {
+            panic!("unexpected arguments {spans:?}")
+        };
+        assert_eq!(head.len(), 2);
+        assert_eq!(&*head.form(0), &[1, 7]);
+        assert!(head.form(1).is_empty());
+        assert_eq!(tail.len(), 1);
+        assert_eq!(&*tail.form(0), &[0]);
+        assert!(Reader::new(&bytes).arg_spans(&mut []).is_err());
+        assert!(
+            Reader::new(&bytes[..bytes.len() - 1])
+                .arg_spans(&mut widths)
+                .is_err()
+        );
     }
 
     #[test]

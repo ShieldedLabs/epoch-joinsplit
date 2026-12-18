@@ -9,7 +9,7 @@
 //! Standalone arithmetic frames and independent late step ranges use the same
 //! bit-sliced evaluator. The scalar walk supplies inputs and consumes outputs.
 
-use super::circuit::{AddWord, Bus, ChipDef, Step};
+use super::circuit::{Bus, ChipDef, Step};
 use super::limbs::{div_rem, limbs};
 use crate::phase_buffer::PhaseBuffer;
 use num_bigint::BigUint;
@@ -43,7 +43,6 @@ fn runs(step: &Step) -> bool {
             | Step::MuxBits { .. }
             | Step::ProductRun { .. }
             | Step::Products { .. }
-            | Step::WordAdd { .. }
             | Step::PackedAdd { .. }
             | Step::AddMasked { .. }
             | Step::DivRemConst { .. }
@@ -117,21 +116,6 @@ fn big(limbs: &[u64]) -> BigUint {
 
 fn bus_rows(vals: &[u64], bus: &Bus) -> Vec<u64> {
     bus.iter().map(|f| form(vals, &f)).collect()
-}
-
-/// Bit `i` of a [`AddWord`] operand: its covering pin span, then the constant mask.
-fn word_operand_bit(vals: &[u64], operand: &AddWord, i: usize) -> u64 {
-    let mut bit = 0;
-    for part in operand.parts {
-        let (shift, bits) = (usize::from(part.shift), usize::from(part.bits));
-        if part.pin != 0 && (shift..shift + bits).contains(&i) {
-            bit ^= vals[part.pin as usize + i - shift];
-        }
-    }
-    if (operand.unit >> i) & 1 == 1 {
-        bit ^= vals[0];
-    }
-    bit
 }
 
 /// The frames of one batch, filled.
@@ -266,19 +250,6 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) {
             Step::Products { out_pin, a, b } => {
                 for i in 0..a.len() {
                     vals[*out_pin as usize + i] = form(&vals, &a.form(i)) & form(&vals, &b.form(i));
-                }
-            }
-            Step::WordAdd {
-                out_pin,
-                bits,
-                x,
-                y,
-            } => {
-                let mut carry = 0u64;
-                for i in 0..*bits as usize {
-                    let (xi, yi) = (word_operand_bit(vals, x, i), word_operand_bit(vals, y, i));
-                    vals[*out_pin as usize + i] = xi ^ yi ^ carry;
-                    carry = (xi & yi) | ((xi ^ yi) & carry);
                 }
             }
             Step::PackedAdd { out_pin, chunks } => {
