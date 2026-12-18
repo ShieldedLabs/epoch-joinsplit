@@ -4,7 +4,7 @@ A Rust prover and verifier for **Orchard Recovery JoinSplit**, with a Lean
 specification of the transaction, a certified binary circuit and proofs
 of the protocol’s security properties under explicit oracle models.
 
-[Circuit review](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
+[Lean sources](lean/README.md) · [Protocol](docs/protocol/recovery.md) · [Verification](verification/README.md) · [Benchmarks](benchmarks/README.md)
 
 > **Research software.** The test spending key is public. Never use this
 > implementation for real funds or private transactions.
@@ -52,12 +52,19 @@ The [security boundary](SECURITY.md#recovery) explains the oracle assumptions,
 the absence of a simulator runtime bound and the remaining gap to compiled
 Rust and concrete hashing.
 
-## Review the proofs
+## Review the proofs in Lean
 
-Run `./check security` without preparing the circuit. For the circuit alone, open
-`target/circuit.md` for the [R1CS, specification and witness bridge](lean/README.md).
-For the protocol, open
-**`target/guarantees.md`** and read through **Zero knowledge** for all three
-guarantees. The [verification guide](verification/README.md#recovery)
-maps each statement to its source and explains how to generate a standalone
-HTML reader.
+Start with [AuditContract.lean](verification/AuditContract.lean) for the full
+proof system. It checks the circuit, the [inner reduction](verification/Boundary/InnerSoundness.lean),
+the [outer argument](verification/Ironwood/Outer/ReedSolomon.lean), the
+[composed protocol](verification/Review/Protocol/Load.lean) and the
+[ideal compression result](verification/AuditCompression.lean).
+
+For circuit correctness alone, [Circuit.lean](verification/Review/Circuit.lean)
+puts the generic R1CS, the JoinSplit predicate and the witness bridge together.
+[The proof](verification/Review/Proof/Circuit.lean) constructs the checked key
+and decoder. The [source map](lean/README.md) links to each implementation.
+
+Run `./check proofs` to check the statements and audit their axioms.
+The [verification guide](verification/README.md) also covers the translated
+Rust verifier and the optional offline readers.

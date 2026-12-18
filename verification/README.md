@@ -1,5 +1,23 @@
 # Reviewing Recovery
 
+Open [AuditContract.lean](AuditContract.lean) to inspect the circuit, inner
+reduction, outer argument, composed protocol and byte-level extraction.
+In a Lean editor, place the cursor on each `#print` or `#check` to read its
+definition or type. Jump to the declaration for the proof. Run `./check proofs`
+from the repository root to check this file and the individual audits.
+
+## Circuit
+
+[Circuit.lean](Review/Circuit.lean) defines generic binary R1CS, expands
+the shared [opening predicate](../lean/Security/Opening.lean) by definitional
+equality, and states the two witness guarantees. Follow
+[transferRules and Sequential.defined](../lean/Spec/RecoveryJoinSplit.lean)
+for the full transaction relation. [The proof](Review/Proof/Circuit.lean)
+constructs the checked circuit and decoder. Run `./check review` to check the
+concrete artifacts and parameters.
+
+## Optional offline readers
+
 Start with the [security boundary](../SECURITY.md). For a Markdown reader,
 run `./check security` from the repository root with elan and Python 3.10
 or later. To include the standalone HTML readers, use this sequence instead.
@@ -11,20 +29,9 @@ python3 -m pip install markdown-it-py Pygments
 ./check security
 ```
 
-## Circuit
-
-Open `target/review/circuit.html` or `target/circuit.md` and read three parts.
-
-1. [Binary R1CS](Review/R1CS.lean) defines satisfaction for arbitrary matrices.
-2. [JoinSplit](../lean/Security/Opening.lean) specifies which private transfers
-   open the public bytes. Follow the [transaction rules](../lean/Spec/RecoveryJoinSplit.lean)
-   and their dependencies.
-3. [The bridge](Review/Circuit.lean) fixes the public bit order and states
-   soundness and completeness with the same decoder.
-
-[The proof](Review/Proof/Circuit.lean) connects the compiled layout to this
-interface. The reader counts the Orchard parameter tables separately.
-Run `./check review` to check the concrete artifacts and compare the parameters.
+For the circuit, open `target/review/circuit.html` or `target/circuit.md`.
+These collect the definitions reached from the checked result. The parameter
+tables appear separately.
 
 ## Recovery
 

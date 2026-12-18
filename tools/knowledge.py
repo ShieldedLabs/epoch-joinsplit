@@ -158,7 +158,7 @@ def review_sections(reader):
         bridge = spans("circuit") - r1cs - spec
         # Keep implementation details out of the contract. Never omit an
         # unexpected dependency from the reader to make the audit pass.
-        if set(modules(r1cs)) != {"Review.R1CS"} or set(modules(bridge)) != {"Review.Circuit"}:
+        if set(modules(r1cs | bridge)) != {"Review.Circuit"} or not r1cs or not bridge:
             raise ValueError("Unexpected dependencies in the R1CS definition or witness bridge")
         if any(m != "Security.Opening" and not m.startswith("Spec.") for m in modules(spec)):
             raise ValueError("The opening predicate depends on a non-specification module")

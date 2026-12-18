@@ -1,6 +1,6 @@
 # Recovery JoinSplit circuit verification
 
-[Start with the Lean review guide](../../lean/README.md) for the generic binary R1CS,
+Start with [Circuit.lean](../../verification/Review/Circuit.lean) for the generic binary R1CS,
 JoinSplit specification and witness bridge. This report tracks what has been checked.
 
 **Soundness is proved for the certified spending-key circuit.**

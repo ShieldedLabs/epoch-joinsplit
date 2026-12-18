@@ -133,7 +133,7 @@ and r is nonzero, so we can [recover R](../../verification/Privacy/Replay.lean).
 These identities hold on every released tape, even when the 32 terminal
 equations are singular. This change affects only the privacy proof.
 
-Run `cd verification && lake --wfail build Review.Protocol.Audit Review.Circuit` to
+Run `cd verification && lake --wfail build Review.Protocol.Audit Review.Proof.Circuit` to
 check the proofs and the [axiom audit](../../verification/Review/Protocol/Audit.lean).
 The [dense replay](knowledge.md#sampling-the-rust-sender) is a Rust test.
 

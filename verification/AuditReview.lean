@@ -10,7 +10,7 @@ set_option maxHeartbeats 0
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
 
-run_cmd auditAxioms [``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
+run_cmd auditAxioms [``Review.opens_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 

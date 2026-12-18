@@ -20,9 +20,9 @@ inputs. The [example](examples/transfer.rs) generates fresh proving randomness.
 
 ## Circuit soundness and completeness
 
-The [circuit reader](lean/README.md) starts with [binary R1CS](verification/Review/R1CS.lean)
-and the [transaction relation](lean/Security/Opening.lean).
-The [bridge](verification/Review/Circuit.lean) uses the same decoder for every
+[Circuit.lean](verification/Review/Circuit.lean) gives the binary R1CS
+definition, the [transaction relation](lean/Security/Opening.lean) and
+the witness bridge. The same decoder works for every
 public input. Every satisfying assignment decodes to a valid transfer for
 the supplied 200 bytes. Every valid transfer has a satisfying assignment
 that decodes to it. [Lean checks both directions](verification/Review/Proof/Circuit.lean)
