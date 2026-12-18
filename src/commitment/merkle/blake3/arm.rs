@@ -69,7 +69,7 @@ unsafe fn compress8(cv: &mut [Cv; 2], m: &[Block; 2], counters: [[Lane; 2]; 2], 
 
 pub(super) fn leaves(stage: u16, first: u64, width: usize, values: &[F128], out: &mut [Digest]) {
     assert_eq!(values.len(), out.len() * width);
-    assert!((4..=64).contains(&width) && width % 4 == 0);
+    assert!((4..=64).contains(&width) && width.is_multiple_of(4));
     // F128 is a transparent pair of u64 limbs. Each group has eight
     // complete leaves, each block reads four elements of one leaf.
     unsafe {

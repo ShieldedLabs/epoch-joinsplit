@@ -44,7 +44,7 @@ fn test_tower_embedding_and_friendly_eq_alignment() {
     // 3. `EQ(y_friendly, inner) == d_friendly * alpha_8^a * X^b * Y^t` for all 128 inner indices:
     let eq_fr = eq_table(&friendly_eq_coords());
     assert_eq!(eq_fr.len(), BLOCK_PACKETS);
-    for inner in 0..BLOCK_PACKETS {
+    for (inner, &weight) in eq_fr.iter().enumerate() {
         let a = inner & 7;
         let b = (inner >> 3) & 7;
         let t = inner >> 6;
@@ -54,7 +54,7 @@ fn test_tower_embedding_and_friendly_eq_alignment() {
         } else {
             F128::new(0, gf64_part)
         };
-        assert_eq!(eq_fr[inner], st.tower.d_friendly.mul(basis_elem));
+        assert_eq!(weight, st.tower.d_friendly.mul(basis_elem));
     }
 }
 
@@ -103,7 +103,7 @@ fn packed_skip_matches_direct_abc_evaluation() {
             prng_f128(&mut rng),
         ] {
             assert!(!is_in_skip_domain_s(z));
-            let (beta, _) = st.coset63_weights_and_lanes(z);
+            let (beta, _) = coset63_weights_and_lanes(z);
             let actual = beta
                 .iter()
                 .zip(&coset[1..])
@@ -131,27 +131,21 @@ fn test_coset63_weights_match_lean_lane_skip_spec() {
 
     // 1. Verify LSB bit-decomposition of `S[k] = pts_u7[k]` and `\Lambda[u] = pts_u7[65 + u]`:
     let alpha8_pows: [u64; 7] = std::array::from_fn(|j| st.tower.phi8[1usize << j]);
-    for k in 0..SKIP_LANES {
-        let mut s_lsb = 0u64;
-        for j in 0..SKIP_BITS {
-            if ((k >> j) & 1) != 0 {
-                s_lsb ^= alpha8_pows[j];
-            }
-        }
-        assert_eq!(st.pts_u7[k], F128::new(s_lsb, 0));
-    }
-    let lambda_pts: [F128; SKIP_LANES - 1] = std::array::from_fn(|u| {
-        let k = u + 1;
-        let mut elem = alpha8_pows[6];
-        for j in 0..SKIP_BITS {
-            if ((k >> j) & 1) != 0 {
-                elem ^= alpha8_pows[j];
+    let point = |k: usize| {
+        let mut elem = 0;
+        for (j, &power) in alpha8_pows.iter().enumerate() {
+            if (k >> j) & 1 != 0 {
+                elem ^= power;
             }
         }
         let pt = F128::new(elem, 0);
-        assert_eq!(pt, st.pts_u7[SKIP_LANES + 1 + u]);
+        assert_eq!(pt, st.pts_u7[k]);
         pt
-    });
+    };
+    for k in 0..=SKIP_LANES {
+        point(k);
+    }
+    let lambda_pts: [F128; SKIP_LANES - 1] = std::array::from_fn(|u| point(SKIP_LANES + 1 + u));
 
     // Direct `LaneSkip.lean` textbook definition of `cosetBaryWeight(z, u)`:
     // `Z_S(z) * Z_S(\Lambda_u)^{-1} * \prod_{v != u} (z + \Lambda_v) * (\Lambda_u + \Lambda_v)^{-1}`.
@@ -179,18 +173,18 @@ fn test_coset63_weights_match_lean_lane_skip_spec() {
     let mut rng = 0x5A17_C0DE_1234_5678u64;
     for _ in 0..8 {
         let z = prng_f128(&mut rng);
-        let (fast_beta, fast_lanes) = st.coset63_weights_and_lanes(z);
+        let (fast_beta, fast_lanes) = coset63_weights_and_lanes(z);
         assert_eq!(fast_beta, direct_coset_weights(z));
         assert_eq!(fast_lanes, st.lagrange_weights_s(z));
     }
 
     // 3. Audit every point of `\Lambda` (`u = 0..63`) and the omitted coset origin `pts_u7[64]`:
-    let (beta_origin, _) = st.coset63_weights_and_lanes(st.pts_u7[SKIP_LANES]);
+    let (beta_origin, _) = coset63_weights_and_lanes(st.pts_u7[SKIP_LANES]);
     assert_eq!(beta_origin, [F128::ONE; SKIP_LANES - 1]);
     assert_eq!(beta_origin, direct_coset_weights(st.pts_u7[SKIP_LANES]));
 
     for (u, &lu) in lambda_pts.iter().enumerate() {
-        let (beta_u, _) = st.coset63_weights_and_lanes(lu);
+        let (beta_u, _) = coset63_weights_and_lanes(lu);
         let expected: [F128; SKIP_LANES - 1] =
             std::array::from_fn(|v| if v == u { F128::ONE } else { F128::ZERO });
         assert_eq!(beta_u, expected);

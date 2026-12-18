@@ -243,12 +243,20 @@ impl F128 {
         }
     }
 
+    /// Interpret the two limbs as polynomial lanes.
+    ///
+    /// # Safety
+    /// The CPU must support NEON.
     #[cfg(target_arch = "aarch64")]
     #[inline(always)]
     pub unsafe fn to_neon(self) -> poly64x2_t {
         unsafe { vreinterpretq_p64_u64(self.0) }
     }
 
+    /// Interpret two polynomial lanes as field limbs.
+    ///
+    /// # Safety
+    /// The CPU must support NEON.
     #[cfg(target_arch = "aarch64")]
     #[inline(always)]
     pub unsafe fn from_neon(v: poly64x2_t) -> Self {
@@ -291,7 +299,7 @@ impl F128 {
     }
 
     /// Canonical subfield embedding `GF(2^64) -> GF(2^128)`:
-    /// - Zero-cost `[t, 0]` in `Monbijou` (`GF(2^64)` is literally the low 64-bit limb).
+    /// The low limb holds the subfield element and the high limb is zero.
     #[inline(always)]
     pub fn from_gf64(t: u64) -> Self {
         Self::new(t, 0)
@@ -328,6 +336,7 @@ impl F128 {
     }
 
     pub fn frob(mut self, k: usize) -> Self {
+        // Keep the portable reference visible to the AArch64 translation.
         let _ = clmul64_portable;
         for _ in 0..(k & 127) {
             self = self.sq();
@@ -714,7 +723,6 @@ impl UnredAcc {
         }
         #[cfg(not(target_arch = "aarch64"))]
         {
-            let _ = reduce_monbijou_u128;
             let p_mid = self.pmid ^ self.p00 ^ self.p11;
             let p11_lo = self.p11 as u64;
             let p11_hi = (self.p11 >> 64) as u64;

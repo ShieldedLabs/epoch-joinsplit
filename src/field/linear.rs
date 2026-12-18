@@ -162,6 +162,10 @@ pub(crate) unsafe fn transpose_bytes<const N: usize>(mut r: [uint64x2_t; N]) -> 
     }
 }
 
+/// Transpose a binary matrix with one field element per input and output vector.
+///
+/// # Safety
+/// The CPU must support NEON.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn transpose_128x128(inp: &[F128; 128], out: &mut [F128; 128]) {

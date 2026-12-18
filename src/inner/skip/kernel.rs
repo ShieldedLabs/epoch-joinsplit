@@ -140,29 +140,15 @@ impl SkipTables {
         let zero_unred = PrecompGf64::new(0).mul_unred(F128::ZERO);
         std::array::from_fn(|pt| {
             let mut acc = zero_unred;
-            for k in 0..SKIP_LANES {
-                if on_s[k] != F128::ZERO {
+            for (k, &value) in on_s.iter().enumerate() {
+                if value != F128::ZERO {
                     let b = self.coset_lde_bytes[(k >> 3) & 1][1usize << (k & 7)]
                         [pt ^ (16 * ((k >> 4) & 3))];
-                    acc = acc.add(PrecompGf64::new(self.tower.phi8[b as usize]).mul_unred(on_s[k]));
+                    acc = acc.add(PrecompGf64::new(self.tower.phi8[b as usize]).mul_unred(value));
                 }
             }
             red.reduce(acc)
         })
-    }
-
-    /// Compute the 63 linear Barycentric weights `\beta_{\Lambda, u}(z)` (`u = 0..63`,
-    /// corresponding to `\Lambda_u = \phi_8(64 \oplus (u + 1))` with `\phi_8(64)` omitted,
-    /// matching `LaneSkip.lean`) for any degree-`<= 126` polynomial vanishing on `S`
-    /// (`P(\phi_8(64)) = \bigoplus_{u=0}^{62} P(\Lambda_u)`), together with the 64 lane
-    /// weights `L_k^S(z)` (`k = 0..64`), in **1 single field inversion**!
-    #[cfg(test)]
-    pub fn coset63_weights_and_lanes(
-        &self,
-        z: F128,
-    ) -> ([F128; SKIP_LANES - 1], [F128; SKIP_LANES]) {
-        assert!(!super::is_in_skip_domain_s(z), "z must not lie in S");
-        super::coset63_weights_and_lanes(z)
     }
 
     #[inline(always)]
@@ -180,8 +166,8 @@ impl SkipTables {
     fn lde_word_portable(&self, w: u64) -> [u8; SKIP_LANES] {
         let b = w.to_le_bytes();
         let mut out = [0u8; SKIP_LANES];
-        for m in 0..8usize {
-            let row = &self.coset_lde_bytes[m & 1][b[m] as usize];
+        for (m, byte) in b.into_iter().enumerate() {
+            let row = &self.coset_lde_bytes[m & 1][byte as usize];
             let reg_xor = (m >> 1) * 16;
             for pt in 0..SKIP_LANES {
                 out[pt] ^= row[pt ^ reg_xor];
@@ -191,10 +177,6 @@ impl SkipTables {
     }
 }
 
-// ============================================================================
-// Portable Scalar Reference / Non-ARM64 Kernel
-// ============================================================================
-
 #[cfg(any(test, not(target_arch = "aarch64")))]
 pub(super) fn eval_half_portable(
     st: &SkipTables,
@@ -202,9 +184,8 @@ pub(super) fn eval_half_portable(
     b_words: &[u64; 64],
 ) -> [u64; SKIP_LANES] {
     let mut m_rows = [[0u8; SKIP_LANES]; 8];
-    for m in 0..8usize {
+    for (m, acc) in m_rows.iter_mut().enumerate() {
         let sub = 8 * m;
-        let mut acc = [0u8; SKIP_LANES];
         for k in (0..8usize).rev() {
             let la = st.lde_word_portable(a_words[sub + k]);
             let lb = st.lde_word_portable(b_words[sub + k]);
@@ -212,12 +193,11 @@ pub(super) fn eval_half_portable(
                 acc[pt] = gf8_mul(acc[pt], 0x02) ^ gf8_mul(la[pt], lb[pt]);
             }
         }
-        m_rows[m] = acc;
     }
     std::array::from_fn(|pt| {
         let mut g = 0u64;
-        for m in 0..8usize {
-            g ^= st.tower.conv64[m][m_rows[m][pt] as usize];
+        for (table, values) in st.tower.conv64.iter().zip(&m_rows) {
+            g ^= table[values[pt] as usize];
         }
         g
     })
@@ -251,10 +231,6 @@ pub(super) fn run_blocks(
     }
     (ab_acc.map(UnredAcc::reduce), c_acc.map(UnredAcc::reduce))
 }
-
-// ============================================================================
-// Apple Silicon NEON `Tower-Collapsed` Kernel (`PMULL8` + `TBL` + `EOR3`)
-// ============================================================================
 
 #[cfg(target_arch = "aarch64")]
 impl SkipTables {

@@ -35,7 +35,7 @@ impl<'a> FrameWriter<'a> {
                 Step::Priv { out_pin, bits } => {
                     let bits = *bits as usize;
                     let bytes = self.take(bits.div_ceil(8))?;
-                    if bits % 8 != 0 && (bytes[bits / 8] >> (bits % 8)) != 0 {
+                    if !bits.is_multiple_of(8) && (bytes[bits / 8] >> (bits % 8)) != 0 {
                         return Err("nonzero padding in private bit string".into());
                     }
                     Destination::new(witness, w_base, *out_pin).private(bytes, 0, bits);

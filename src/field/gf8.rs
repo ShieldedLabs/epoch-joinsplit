@@ -64,6 +64,10 @@ pub const GF8_RED_HI_TBL: [u8; 16] = nibble_table(gf8_mul(0x10, 0x1b));
 pub const GF8_X2_LO_TBL: [u8; 16] = nibble_table(0x04);
 pub const GF8_X2_HI_TBL: [u8; 16] = nibble_table(0x40);
 
+/// XOR three vectors lane by lane.
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn veor3_u8(a: uint8x16_t, b: uint8x16_t, c: uint8x16_t) -> uint8x16_t {
@@ -78,6 +82,9 @@ pub unsafe fn veor3_u8(a: uint8x16_t, b: uint8x16_t, c: uint8x16_t) -> uint8x16_
 
 /// Pairwise unreduced `u16` fusion: computes `(a0 * b0) + x * (a1 * b1)` in `GF(2^8)` across
 /// 16 lanes with **one** `TBL` modular reduction instead of two (`deg(p1 << 1) <= 15`).
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn gf8x16_mul_pair(
@@ -112,6 +119,9 @@ pub unsafe fn gf8x16_mul_pair(
 }
 
 /// 16-lane `x^2`-Horner step `add + x^2 * acc` in `GF(2^8)` via parallel nibble `TBL` + `EOR3`.
+///
+/// # Safety
+/// The CPU must support NEON and the SHA3 extension for EOR3.
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 pub unsafe fn gf8_x2_horner(

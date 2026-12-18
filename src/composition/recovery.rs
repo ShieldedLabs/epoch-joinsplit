@@ -351,7 +351,6 @@ impl RecoveryKey<'_> {
                 &packed,
                 &inner.proof.wire(&inner.chals),
                 inner.q_full,
-                &pads,
                 helpers,
                 channel,
             )?;
@@ -411,7 +410,6 @@ mod tests {
                 &packed,
                 &inner.proof.wire(&inner.chals),
                 inner.q_full,
-                &pads,
                 helpers,
                 &mut channel,
             )?;
@@ -597,15 +595,15 @@ mod tests {
             199
         );
         let dense_end = masks.runs.iter().find(|r| r.log_stride == 8).unwrap().end;
-        for i in start..dense_end {
+        for (i, &used) in active[..dense_end].iter().enumerate().skip(start) {
             let stride = if i < start + 256 { 16 } else { 256 };
             assert_eq!(masks.is_marked(i), i % stride == 0);
             if i >= start + 256 {
-                assert_eq!(active[i], i % stride != 0, "dense segment at {i}");
+                assert_eq!(used, i % stride != 0, "dense segment at {i}");
             }
         }
-        for j in prefix.len()..n {
-            if !active[j] {
+        for (j, &used) in active.iter().enumerate().skip(prefix.len()) {
+            if !used {
                 assert_eq!(placed.q_full[j], F128::ZERO);
             }
         }

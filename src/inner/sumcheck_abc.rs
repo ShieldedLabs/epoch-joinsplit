@@ -214,7 +214,7 @@ mod tests {
             })
             .collect();
         let x: Vec<_> = (0..14).map(|i| F128::new(i + 3, 11 * i)).collect();
-        let lanes = std::array::from_fn(|i| F128::basis(i));
+        let lanes = std::array::from_fn(F128::basis);
         let packets = || {
             let mut columns = std::array::from_fn(|_| PhaseBuffer::zeroed_field(n / 2));
             for (j, col) in columns.iter_mut().enumerate() {

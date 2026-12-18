@@ -22,15 +22,16 @@ pub struct Responses {
     pub y: F128,
 }
 
-pub(super) struct Helpers {
+pub(super) struct Helpers<'a> {
+    pads: &'a InnerPads,
     r: F128,
     s: F128,
 }
-impl Helpers {
+impl<'a> Helpers<'a> {
     pub(super) fn commit(
         seed: &[u8; 32],
         layout: &CompositionLayout,
-        pads: &InnerPads,
+        pads: &'a InnerPads,
         word: &mut [F128],
     ) -> Self {
         let mut rng = BlindingStream::helpers(seed);
@@ -40,15 +41,15 @@ impl Helpers {
         for (i, v) in layout.helpers.into_iter().zip([r, s, c]) {
             word[i] = v;
         }
-        Self { r, s }
+        Self { pads, r, s }
     }
-    fn respond(self, pads: &InnerPads, p: &Expansion, u: F128) -> Option<Responses> {
+    fn respond(&self, p: &Expansion, u: F128) -> Option<Responses> {
         if u == F128::ZERO {
             return None;
         }
         Some(Responses {
-            x: dot(&p.roots, &pads.frob).xor(u.mul(self.r)),
-            y: p.lambda.mul(pads.m_a).xor(u.sq().mul(self.s)),
+            x: dot(&p.roots, &self.pads.frob).xor(u.mul(self.r)),
+            y: p.lambda.mul(self.pads.m_a).xor(u.sq().mul(self.s)),
         })
     }
 }
@@ -218,15 +219,12 @@ pub(super) fn prove(
     public: &[F128],
     wire: &InnerWire<'_>,
     mut q: crate::phase_buffer::PhaseBuffer<F128>,
-    pads: &InnerPads,
-    helpers: Helpers,
+    helpers: Helpers<'_>,
     ch: &mut impl ProverChannel,
 ) -> Result<(LinearClaim, Responses), String> {
     let base = expand(circuit.port_log as usize, wire.chals, wire.cts);
     let (_, u) = ch.sample_with_pow(0);
-    let responses = helpers
-        .respond(pads, &base, u)
-        .ok_or("zero response challenge")?;
+    let responses = helpers.respond(&base, u).ok_or("zero response challenge")?;
     ch.observe_slice(&[responses.x, responses.y]);
     let (_, mix) = ch.sample_vec_with_pow(0, 2);
     let batch = Batched {
@@ -427,8 +425,8 @@ mod tests {
         assert_eq!(dot.reduce(), target);
         let base = expand(c.port_log as usize, wire.chals, wire.cts);
         assert_eq!(base.roots.map(|v| v.sq()), clear.square_weights);
-        assert!(Helpers { r, s }.respond(&pads, &base, F128::ZERO).is_none());
-        let (claim, _) = prove(c, &layout, &prefix, &wire, q, &pads, helpers, &mut ch)?;
+        assert!(helpers.respond(&base, F128::ZERO).is_none());
+        let (claim, _) = prove(c, &layout, &prefix, &wire, q, helpers, &mut ch)?;
         for i in schedule.marked_addresses() {
             assert_eq!(
                 claim.q[i],

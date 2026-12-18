@@ -7,10 +7,6 @@ use rayon::prelude::*;
 
 use crate::field::{F128, Gf64Reducer, PrecompGf64, PrecompR, UnredAcc, gf64_mul};
 
-// ============================================================================
-// 1. `(0, \infty)` Monomial & Partial-Chunked `EQ` Expansion
-// ============================================================================
-
 /// Expand `coords[0..v]` in the `(0, \infty)` basis with initial scalar `init`:
 /// `out[i] = init * \prod_{l: bit_l(i)=1} coords[l]` (`2^v - 1` `PrecompR` multiplications).
 pub fn monomial_weights_scaled(coords: &[F128], init: F128) -> Vec<F128> {
@@ -57,7 +53,7 @@ pub fn monomial_weights(coords: &[F128]) -> Vec<F128> {
 }
 
 /// Convert Boolean `{0, 1}` coordinates `y[0..m]` (`y_l != 1`) to `(0, \infty)` ratios
-/// `x_l = y_l / (1 + y_l)` and overall scale `D = \prod_l (1 + y_l)` using **1 single `F128::inv`**.
+/// `x_l = y_l / (1 + y_l)` and overall scale `D = \prod_l (1 + y_l)` with one field inversion.
 /// Returns `None` iff at least one coordinate equals `F128::ONE`.
 pub fn boolean_to_0inf_coords(y: &[F128]) -> Option<(F128, Vec<F128>)> {
     // Save each prefix *before* its factor, then reuse that slot for the ratio.
@@ -296,10 +292,6 @@ pub(crate) fn eval_even_odd(
     }
 }
 
-// ============================================================================
-// 2. `{0, 1}` Boolean `EQ` Helpers
-// ============================================================================
-
 /// Characteristic-2 single-variable equality `EQ(x, y) = x * y + (1 + x) * (1 + y) = 1 + x + y`.
 #[inline(always)]
 pub fn eq_bit(x: F128, y: F128) -> F128 {
@@ -358,7 +350,7 @@ pub fn eq_table(point: &[F128]) -> Vec<F128> {
     eq_table_scaled(point, F128::ONE)
 }
 
-/// Evaluate `EQ(point, i)` ONLY on the contiguous sub-range `start .. start + len` in
+/// Evaluate `EQ(point, i)` on the contiguous range `start .. start + len` in
 /// `O(len + point.len())` field multiplications and `O(len)` memory.
 pub fn eq_range(point: &[F128], start: usize, len: usize) -> Vec<F128> {
     if len == 0 {

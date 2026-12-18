@@ -45,7 +45,7 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
     }
     // Release large temporary blocks promptly instead of retaining their pages in worker heaps.
     let mut raw = crate::phase_buffer::PhaseBuffer::filled(len as usize, 0u8);
-    let n = zstd::bulk::decompress_to_buffer(bytes, &mut *raw).map_err(|e| e.to_string())?;
+    let n = zstd::bulk::decompress_to_buffer(bytes, &mut raw).map_err(|e| e.to_string())?;
     if n != raw.len() {
         return Err("wrong circuit block length".into());
     }

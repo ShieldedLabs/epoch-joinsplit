@@ -162,7 +162,6 @@ pub(crate) fn check_sorted_positions(log_n: usize, positions: &[usize]) -> bool 
 }
 
 /// Verify a deduplicated binary Merkle multiproof over `sorted_positions` against `expected_root`.
-#[allow(clippy::too_many_arguments)]
 pub fn verify_multiproof<H: MerkleHasher>(
     stage_id: u16,
     log_n: usize,
