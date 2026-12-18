@@ -182,17 +182,20 @@ def thermal():
     status = re.search(r"Thermal Status: (\d+)", adb("shell", "dumpsys thermalservice"))
     cpus = "/sys/devices/system/cpu/cpu*/cpufreq/"
     limits = adb("shell", f"cat {cpus}scaling_max_freq {cpus}cpuinfo_max_freq").split()
+    if not status or not limits or len(limits) % 2:
+        raise ValueError("incomplete Android thermal or CPU frequency readings")
     half = len(limits) // 2
     return int(status[1]), limits[:half] != limits[half:]
 
 
 def android_launch(profile, workers, run):
     # Wait up to 90 seconds for the phone to stop throttling.
-    for _ in range(9):
+    for attempt in range(10):
+        if attempt:
+            time.sleep(10)
         before, limited = thermal()
         if not before and not limited:
             break
-        time.sleep(10)
     else:
         print(f"Run {run} at {workers} workers starts throttled", file=sys.stderr)
     line = adb(

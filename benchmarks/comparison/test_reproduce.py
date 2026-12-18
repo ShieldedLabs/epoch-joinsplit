@@ -35,6 +35,24 @@ class ComparisonTests(TestCase):
                             f"{reproduce.PHONE_DIR}/circuits/recovery.bin",
                         )
 
+    def test_android_reads_status_after_the_last_cooldown(self):
+        readings = [(3, True)] * 9 + [(0, False), (1, False)]
+        with (
+            mock.patch.object(reproduce, "thermal", side_effect=readings),
+            mock.patch.object(reproduce.time, "sleep") as sleep,
+            mock.patch.object(reproduce, "adb", return_value="result"),
+        ):
+            self.assertEqual(reproduce.android_launch("epoch", 8, 1), "result,0,1")
+            self.assertEqual(sleep.call_args_list, [mock.call(10)] * 9)
+
+    def test_incomplete_readings_cannot_pass_for_a_cool_phone(self):
+        for limits in ["", "100 200 100"]:
+            with mock.patch.object(
+                reproduce, "adb", side_effect=["Thermal Status: 0", limits]
+            ):
+                with self.assertRaises(ValueError):
+                    reproduce.thermal()
+
     def test_both_platforms_keep_launch_order_and_csv_columns(self):
         for platform in ("mac", "android"):
             args = Namespace(
