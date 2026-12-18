@@ -13,6 +13,7 @@ use super::circuit::{Bus, ChipDef, Step};
 use super::limbs::{self, Digits};
 use crate::field::linear::transpose_64x64 as transpose;
 use crate::phase_buffer::PhaseBuffer;
+use std::ops::Range;
 
 /// Invocations run together.
 pub const BATCH: usize = 64;
@@ -81,26 +82,27 @@ fn bus_integers(vals: &[u64], bus: &Bus, lanes: usize) -> Vec<Digits> {
     integers(bus.iter().map(|f| form(vals, &f)), lanes)
 }
 
-/// The frames of one batch, filled.
-pub struct Filled {
-    /// Each frame's `used_words` words, one frame after another.
-    pub words: PhaseBuffer<u64>,
-    /// Each frame's output, as 64-bit limbs.
-    pub outputs: Vec<Digits>,
+/// A pending frame and the result already consumed by its caller.
+/// A frame with only late work has no predicted output.
+#[derive(Default)]
+pub(super) struct DeferredFrame {
+    pub base: usize,
+    pub output: smallvec::SmallVec<[u64; 4]>,
 }
 
 /// Pin zero holds the unit. The following pins hold the requested prefix of each frame.
 fn load(
     chip: &ChipDef,
     witness: &[u64],
-    bases: &[usize],
+    lanes: usize,
+    base: impl Fn(usize) -> usize,
     unit: bool,
     pins: usize,
 ) -> PhaseBuffer<u64> {
     let mut vals = PhaseBuffer::filled(64 * chip.used_words + 1, 0);
     vals[0] = if unit { u64::MAX } else { 0 };
-    pack_pins(&mut vals[1..][..pins], bases.len(), |lane, i| {
-        witness[bases[lane] + i]
+    pack_pins(&mut vals[1..][..pins], lanes, |lane, i| {
+        witness[base(lane) + i]
     });
     vals
 }
@@ -122,14 +124,14 @@ fn store(chip: &ChipDef, vals: &[u64], lanes: usize) -> PhaseBuffer<u64> {
 
 /// The late step ranges of `chip`, each from after its `LateBegin` to its `LateEnd`, if it
 /// has any and this module runs every step in them.
-pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
+pub(super) fn late_ranges(chip: &ChipDef) -> Option<Vec<Range<usize>>> {
     let mut ranges = Vec::new();
     let mut begin = None;
     for (at, step) in chip.program.steps.iter().enumerate() {
         match (step, begin) {
             (Step::LateBegin, _) => begin = Some(at + 1),
             (Step::LateEnd, Some(first)) => {
-                ranges.push((first, at));
+                ranges.push(first..at);
                 begin = None;
             }
             (step, Some(_)) if !runs(step) => return None,
@@ -141,33 +143,37 @@ pub fn late_ranges(chip: &ChipDef) -> Option<Vec<(usize, usize)>> {
 
 /// Recompute a whole frame from its inputs, or resume an existing frame
 /// at its late ranges. Only whole frames have a predicted output to check.
-pub fn fill(
+pub(super) fn fill(
     chip: &ChipDef,
     witness: &[u64],
-    bases: &[usize],
+    frames: &[DeferredFrame],
     unit: bool,
-    late: &[(usize, usize)],
-) -> Result<Filled, String> {
-    // Never read a predicted output when recomputing it.
-    let pins = if late.is_empty() {
-        chip.program.input_bits
-    } else {
-        64 * chip.used_words
-    };
-    let mut vals = load(chip, witness, bases, unit, pins);
-    let mut outputs = Vec::new();
-    if late.is_empty() {
-        run(&chip.program.steps, &mut vals, bases.len())?;
-        outputs = bus_integers(&vals, &chip.program.output, bases.len());
-    } else {
-        for &(first, end) in late {
-            run(&chip.program.steps[first..end], &mut vals, bases.len())?;
+    late: Option<&[Range<usize>]>,
+) -> Result<PhaseBuffer<u64>, String> {
+    let lanes = frames.len();
+    let load_frames = |pins| load(chip, witness, lanes, |i| frames[i].base, unit, pins);
+    let vals = if let Some(ranges) = late {
+        let mut vals = load_frames(64 * chip.used_words);
+        for range in ranges {
+            run(&chip.program.steps[range.clone()], &mut vals, lanes)?;
         }
-    }
-    Ok(Filled {
-        words: store(chip, &vals, bases.len()),
-        outputs,
-    })
+        vals
+    } else {
+        // Recompute from inputs alone, without reading the prediction.
+        let mut vals = load_frames(chip.program.input_bits);
+        run(&chip.program.steps, &mut vals, lanes)?;
+        let outputs = bus_integers(&vals, &chip.program.output, lanes);
+        for (i, frame) in frames.iter().enumerate() {
+            if limbs::significant(&outputs[i]) != limbs::significant(&frame.output) {
+                return Err(format!(
+                    "frame {} does not return the output written ahead of it",
+                    chip.name
+                ));
+            }
+        }
+        vals
+    };
+    Ok(store(chip, &vals, lanes))
 }
 
 /// Runs `steps`, all of which [`runs`] accepts, on `lanes` slots at once.
@@ -279,11 +285,11 @@ pub(super) fn eval_side(
 ) {
     let width = chip.packets();
     let lanes = out.len() / width;
-    let bases: [usize; BATCH] = std::array::from_fn(|i| first_base + i * chip.word_stride());
     let vals = load(
         chip,
         witness,
-        &bases[..lanes],
+        lanes,
+        |i| first_base + i * chip.word_stride(),
         witness[0] & 1 != 0,
         64 * chip.used_words,
     );
