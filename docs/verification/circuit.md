@@ -61,9 +61,20 @@ distinct and disjoint from the other writes. On that assignment Lean proves
 the local gates and all 1,487,160 bit connections specified by the five
 chains. This counts obligations, since copies can share physical lanes.
 
-**Full packed completeness remains open.**
-All remaining child invocations and physical copy lanes must hold on that
-same assignment to apply [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
+**Every gate equation holds.** The [coverage check](../../lean/Proofs/Compiler/Placement/Coverage.lean)
+starts from the compiled circuit. It finds every active invocation in the
+schedule by word base and invocation index. Disjoint word ranges make
+the base unique among active groups. The [gate proof](../../lean/Proofs/Recovery/FrameGates.lean)
+uses the final assignment for all 4,528 invocations. Checked packet
+placement [lifts these local proofs](../../lean/Proofs/Compiler/Gates.lean)
+to all packets, including padding.
+
+**Full packed completeness remains open.** The
+[circuit review](../../review/Circuit.lean) gives the public prefix and
+gate clauses of [`Instance.Satisfies`](../../lean/Model.lean).
+The remaining clause requires every physical copy equation on this
+same assignment. Counting the connections proved so far cannot establish
+coverage because several connections can use one lane.
 
 ## Artifact and scope
 

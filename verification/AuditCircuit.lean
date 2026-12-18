@@ -45,5 +45,8 @@ run_cmd auditAxioms [
   ``Blinding.Squares.install,
   ``Blinding.Batch.install,
   ``Blinding.Batch.copies,
+  ``PoseidonProof.Invocation.Gates.all,
+  ``Ironwood.Recovery.OpeningPlan.parentGates,
+  ``Ironwood.Recovery.ChildPlan.Installed.gates,
   ``Ironwood.Recovery.openingComplete,
   ``Ironwood.Recovery.transferHashesComplete]

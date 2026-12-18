@@ -1,3 +1,4 @@
+import Proofs.Recovery.FrameGates
 import Proofs.Recovery.Soundness
 import Proofs.Transaction.Assembly.Root
 import Proofs.Hash.Sinsemilla.Sequential.Transfer
@@ -100,11 +101,13 @@ theorem transferHashesComplete {C} (c : Certificate C) {s t} (valid : RecoveryJo
 
 /-- A single packed assignment contains the original transfer, its public
 prefix, the root and note calls, both paths, all key and note expansions
-and the hash, permutation and scalar multiplication batches. This does not yet
-cover every frame invocation and copy lane. -/
+and the hash, permutation and scalar multiplication batches. All packet
+equations hold. The individual wiring proofs cover a subset of the copies. -/
 theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit.opens parameters s t) :
     ∃ (W : Witness C.numWords) (p : OpeningPlan C c.root.groups),
       C.toInstance.PublicHolds (Public.packFor c.publicSize s.encode) W ∧
+      (∀ r : Fin C.numPackets, evalPacketRow W (C.toInstance.a r) &&&
+        evalPacketRow W (C.toInstance.b r) = evalPacketRow W (C.toInstance.c r)) ∧
       extract c s.encode W = some (s,t) ∧
       Tuned.Root c.root.groups c.root.root.copies 1024 s t W ∧
       p.Installed c.root.root.copies s t W ∧
@@ -128,7 +131,10 @@ theorem openingComplete {C} (c : Certificate C) {s t} (valid : RecoveryJoinSplit
     (Blinding.ready installed.1.keyFrame.fields installed.1.notes.args installed.2.1)
   have root := Tuned.rootOfOpening a.extra installed
   have frames := installed.1.rest
-  exact ⟨W,a.plan,frames.publicBytes,root.decoded,root,installed,
+  have schedule := (OpeningPlan.parentGates installed).append (children.gates gates)
+  have all := schedule.all c.root.placement.words a.covered
+  exact ⟨W,a.plan,frames.publicBytes,C.gates_of_checkedFrames W c.root.placement.packets all,
+    root.decoded,root,installed,
     a.plan.paths.copies frames.membership frames.publicBytes.2.2.1,
     ⟨⟨v,pins,fun q => filled q W installed⟩,gates,copies⟩,returns,blind,children⟩
 

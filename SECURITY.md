@@ -16,20 +16,16 @@ before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
-Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
-for the transaction, keys, notes, expansions, balance, paths and both
-Poseidon permutations with their arithmetic children. It also places
-the fixed-base, variable-base and private point batches on that assignment.
-For the five Sinsemilla chains, Lean proves the local gates of all 2,415
-frame invocations and the physical copy equations for their inputs,
-internal connections and results. Lean also proves the 510 return bits for
-each of the nine fixed-base multiplications and places all eight final
-blinding additions with their arithmetic children and caller connections.
-The viewing keys share one cached square. Lean places that square and
-the six others for notes and nullifiers on the same assignment.
-Constructing a single satisfying packed witness for every valid opening
-remains open. The loader, serializer, allocator and witness generator are
-outside the circuit theorem.
+For every valid opening, Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
+with the correct public input that decodes to the original transfer.
+It satisfies **every gate equation**. The checker covers all 4,528 active
+frame invocations, and the proof also covers packet padding.
+
+The [wiring proofs](docs/verification/circuit.md) include the five
+Sinsemilla chains, all nine fixed-base returns and the eight final
+blinding additions with their seven cached squares. Proving every physical
+copy equation on this assignment remains open. The loader, serializer,
+allocator and witness generator are outside the circuit theorem.
 
 ## Proof system
 

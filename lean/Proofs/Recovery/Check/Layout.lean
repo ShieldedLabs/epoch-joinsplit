@@ -131,6 +131,10 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
         then some (PLift.up ok) else none)
       | throw (IO.userError "overlapping transaction, hash, curve or permutation invocations")
     let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
+    let some covered := (if h : PoseidonProof.Invocation.covers C (plan.schedule batch)
+        then some (PLift.up h) else none)
+      | throw (IO.userError s!"incomplete invocation coverage with {(plan.schedule batch).length} writes")
+    IO.println s!"Checked coverage of the entire circuit with {(plan.schedule batch).length} scheduled invocations."
     let some returns := (if h : ∀ i, (plan.fixedCaller i).Checked (children.fixed.scalars.use i)
         then some (PLift.up h) else none)
       | throw (IO.userError "incorrect fixed-base caller, scalar or result connections")
@@ -138,7 +142,7 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     let some blind := (if h : children.blind.Checked g note.group cm then some (PLift.up h) else none)
       | throw (IO.userError "incorrect final blinding addition operands or result connections")
     IO.println "Checked eight final additions, their seven cached squares and their caller connections."
-    return ⟨⟨⟨plan,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+    return ⟨⟨⟨plan,covered.down,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
       children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
