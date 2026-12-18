@@ -127,13 +127,27 @@ Run `cd verification && lake --wfail build RankFree Review.System` to
 check both versions and the [axiom audit](../../verification/RankFree/Audit.lean).
 The [dense replay](rank.md#sampling-the-rust-sender) is a Rust test.
 
+## Typed outer sender
+
+The [sender](../../verification/RankFree/Send.lean) uses the first
+128 bits of a fresh 256-bit public trial identifier for the basis.
+Both halves remain in every structured query. The
+[freshness proof](../../verification/RankFree/Fresh.lean) counts previously
+queried identifiers, so the first root can depend on the basis. Replacing
+the structured challenges with independent replies costs at most
+`h/2^256` for a prior log of length h. This includes failed nonces and
+refusals. Raw compression keeps its ordinary shared lookup rule.
+
+For any true linear entry claim, [replay](../../verification/RankFree/Replay.lean)
+succeeds on the same log whenever the sender publishes and the terminal
+system is regular. The exit retained for this lemma is private to the
+analysis. The verifier receives the usual proof.
+
 ## Remaining high-level proof
 
-Instantiate the first-stamp rule in the honest typed experiment. Show that fresh
-answers and the nonce searches justify the independent-draw calculation,
-including prior queries and refusals. Prove honest verifier replay
-and compose with the bridge. Carry the outer extraction result through the
-bridge to the original statement.
+Carry the field bounds through nonce search and the typed sender. Connect
+the independent field simulation to the shared oracle and compose with
+the bridge. Carry outer extraction through the bridge to the original statement.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements

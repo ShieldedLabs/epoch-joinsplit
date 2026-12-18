@@ -88,7 +88,7 @@ theorem stageBind (c : Context) (p : Check (Online.Reply c) A)
     · trivial
     · exact rest x
 
-private theorem rawBind (p : Algo (Online.Reply .raw) A) (f : A → Check Online.Oracle B)
+theorem rawBind (p : Algo (Online.Reply .raw) A) (f : A → Check Online.Oracle B)
     (free : Request → Prop) (rest : ∀ x, once free (f x).run) :
     once free (useAlgo (scope .raw p) >>= f).run := by
   induction p with
@@ -123,7 +123,7 @@ theorem fullDistinct : full.Distinct := by
 variable (ids : Trials) (ok : ids.Distinct) (w : Composition.Word)
     (claim : Stamp → EntryPin → Boundary.Claim)
 
-private theorem pureOnce (free : Request → Prop) (x : A) :
+theorem pureOnce (free : Request → Prop) (x : A) :
     once free (pure x : Check Online.Oracle A).run := by trivial
 
 attribute [local irreducible] once Tree.build
