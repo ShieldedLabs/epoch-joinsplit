@@ -39,13 +39,15 @@ def stage (x : Crossing.Input OOD.count) (start : ℕ) (code : Ironwood.Outer.RS
 open Ironwood.Outer (Link)
 variable (c : Claim)
 
-def base (x : Crossing.Input OOD.count) : Plan :=
-  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.lhs
+def withCodes (one : Outer.RS.Code S₁ F) (two : Outer.RS.Code S₂ F) (x : Crossing.Input OOD.count) : Plan :=
+  let a := stage x 0 one o.samples.1 o.first c.lhs
   let middle := Running.transfer o.first c.lhs a (Link.splitColumn F 4 12)
-  let b := stage x 4 Ironwood.Outer.RS.secondary o.samples.2.1 o.second middle
+  let b := stage x 4 two o.samples.2.1 o.second middle
   let last := Running.transfer o.second middle b (Link.splitColumn F 5 7)
   let d := stage x 8 Ironwood.Outer.RS.exitCode o.samples.2.2 o.third last
   ⟨o.parent,0,a,b,d⟩
+
+def base := o.withCodes c Outer.RS.primary Outer.RS.secondary
 
 abbrev plan := prepare (o.base c)
 
@@ -143,35 +145,40 @@ theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
 
 /-- Recover the announcement from the public claim and the three
 disclosures, starting at the terminal word and working backwards. -/
-theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan c z) c := by
-  refine ⟨pass.regular,?_⟩
+theorem equationsFor (one : Outer.RS.Code S₁ F) (two : Outer.RS.Code S₂ F)
+    {z : Draws OOD.count} (reg : Regular (prepare (o.withCodes c one two) z))
+    (nz : Draws.alpha z ≠ 0) : Equations (prepare (o.withCodes c one two) z) c := by
+  refine ⟨reg,?_⟩
   intro v valid first second third terminal
   let x := Draws.ordinary z
-  let p := o.plan c z
-  let b := o.base c x
+  let p := prepare (o.withCodes c one two) z
+  let b := o.withCodes c one two x
   let w := Draws.weights z
   let α := Draws.alpha z
   let middle := Running.transfer o.first c.lhs p.first (Link.splitColumn F 4 12)
   let last := Running.transfer o.second middle p.second (Link.splitColumn F 5 7)
   suffices start : Running.score c.lhs α (scatter w) v = 0 by
     rw [Running.score,valid,zero_add] at start
-    exact (mul_eq_zero.mp start).resolve_left pass.alpha
+    exact (mul_eq_zero.mp start).resolve_left nz
   apply Running.reverse (p := p) (w := w) o.first c.lhs .first rfl
     (fun i => installed (p := b) .first α w 3 i (by fin_cases i <;> rfl))
-    (fun i => (pass.regular.first i).1) first
+    (fun i => (reg.first i).1) first
   apply Running.boundary (p := p) (w := w) o.first c.lhs .first rfl first
     (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
   apply Running.reverse (p := p) (w := w) o.second middle .second rfl
     (fun i => installed (p := b) .second α w 7 i (by fin_cases i <;> rfl))
-    (fun i => (pass.regular.second i).1) second
+    (fun i => (reg.second i).1) second
   apply Running.boundary (p := p) (w := w) o.second middle .second rfl second
     (Link.splitColumn F 5 7) (Running.split_dot (n := 5) (m := 7))
   apply Running.reverse (p := p) (w := w) o.third last .third rfl
     (fun i => installed (p := b) .third α w 12 i (by fin_cases i <;> rfl))
-    (fun i => (pass.regular.third i).1) third
+    (fun i => (reg.third i).1) third
   change Running.score _ _ _ (p.terminal v) = 0
   simp only [Running.score,show p.terminal v = 0 from terminal,map_zero,mul_zero,add_zero]
   exact map_zero (Running.run o.third p.third.fresh last 0 (Nat.zero_le _))
+
+theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan c z) c :=
+  o.equationsFor c Outer.RS.primary Outer.RS.secondary pass.regular pass.alpha
 
 end Sender
 end Ironwood.Privacy.RS.Query
