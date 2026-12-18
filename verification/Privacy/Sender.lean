@@ -15,11 +15,13 @@ variable {s : Ironwood.Outer.Schedule}
 
 abbrev Sample (s : Ironwood.Outer.Schedule) := Fin s.queries ↪ s.Position
 
+abbrev Positions := Sample S₁ × Sample S₂ × Sample S₃
+
 /-- Fix the query positions, folds and mixing scalars. The independent
 draws left to average over are the OOD points, mask weights and multiplier. -/
 structure Sender where
   parent : Trees.Parent
-  samples : Sample S₁ × Sample S₂ × Sample S₃
+  samples : Positions
   first : Rounds S₁
   second : Rounds S₂
   third : Rounds S₃
@@ -55,13 +57,13 @@ def projects (old : Coins s) (r : F) (fits : s.shape.m ≤ s.logN) (pos : 0 < s.
        let x := poly.eval (old.code.points (old.sample j))
        (1+x) * r ≠ x
 
-def sample (i : Fin 13) : Sample (Fold.stage i) := by
+def atFold (xs : Positions) (i : Fin 13) : Sample (Fold.stage i) := by
   unfold Fold.stage
   split
-  · exact o.samples.1
+  · exact xs.1
   split
-  · exact o.samples.2.1
-  · exact o.samples.2.2
+  · exact xs.2.1
+  · exact xs.2.2
 
 /-- Embed the odd prefix in the even slots. In the additive RS basis
 this reads the suffix with the low bit removed. -/
@@ -78,15 +80,19 @@ def suffix (i : Fin 13) (code : Outer.RS.Code s F) (xs : Sample s) :
     Fold.Grid i →ₗ[F] (Fin s.queries → F) :=
   LinearMap.pi fun j => (LinearMap.proj (xs j)).comp (code.encode.comp (embed i s))
 
-def old : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F)
-  | ⟨4,_⟩ => suffix 4 Outer.RS.primary o.samples.1
-  | ⟨8,_⟩ => suffix 8 Outer.RS.secondary o.samples.2.1
+def inheritedAt (xs : Positions) : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F)
+  | ⟨4,_⟩ => suffix 4 Outer.RS.primary xs.1
+  | ⟨8,_⟩ => suffix 8 Outer.RS.secondary xs.2.1
   | _ => 0
 
 /-- Only the two boundary folds have inherited readings. The public
 check asks for a nonzero maximal minor of each position matrix. -/
-def FullRank := ∀ i, Fold.FullRank ⟨(Fold.profile i).val,o.sample i⟩ (o.old i)
+def Eligible (xs : Positions) : Prop := ∀ i, Fold.FullRank ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i)
   (Fold.profile i).property
+
+abbrev sample := atFold o.samples
+abbrev old := inheritedAt o.samples
+abbrev FullRank := Eligible o.samples
 
 structure Pass (z : Draws OOD.count) : Prop where
   positions : o.FullRank

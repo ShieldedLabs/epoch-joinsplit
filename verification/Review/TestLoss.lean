@@ -13,7 +13,7 @@ set_option synthInstance.maxSize 5000
 set_option maxRecDepth 900
 set_option maxHeartbeats 180000
 
-private theorem projects {s : Schedule} {a b : Concrete.Coins s} {r t : F}
+theorem projects {s : Schedule} {a b : Concrete.Coins s} {r t : F}
     {fits : s.shape.m ≤ s.logN} {pos : 0 < s.shape.m}
     (h : Query.Sender.projects a r fits pos)
     (code : a.code = b.code) (xs : a.sample = b.sample) (same : r = t) :
@@ -28,7 +28,7 @@ private theorem head {a b : Concrete.Coins S₃} (h : Offline.Head a)
   rw [← pins,← fresh]
   exact h
 
-private theorem nontrivial {n : ℕ} {r t : Fin n → F}
+theorem nontrivial {n : ℕ} {r t : Fin n → F}
     (h : ∀ i, r i ≠ 0 ∧ r i ≠ 1) (same : r = t) : ∀ i, t i ≠ 0 ∧ t i ≠ 1 := same ▸ h
 
 private theorem pass (o : Query.Sender) (parent : Privacy.Trees.Parent) (c d : Concrete.Claim)

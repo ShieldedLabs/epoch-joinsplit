@@ -1,4 +1,4 @@
-import Review.TestLoss
+import Review.RoundLoss
 
 /-! Sample the private pads and helpers together with the masked word.
 The observer sees the inner ciphertext and both responses. The public
@@ -63,7 +63,7 @@ def Joint (width : C.publicWords = 26) :=
     ∀ (after : Seeds → Digest → Option Outcome → Algo Online.Oracle Bool),
       (∀ y id z, Reference.maxCalls (after y id (some z)) ≤ 2^63) →
       |realJoint dims p x inner u a d after w - simJoint parent dims p x inner u a d after| ≤
-        256 / 2^128 + testLoss
+        1890 / 2^128 + Tests.positionLoss
 
 theorem jointPrivacy : Joint parent kernel.dimensions kernel.certificate.publicSize := by
   intro p x w covers sat inner u a d nz after cap
@@ -76,6 +76,8 @@ theorem jointPrivacy : Joint parent kernel.dimensions kernel.certificate.publicS
   have h := attemptPrivacy parent (p.rsWord w r) x (after (perm r)) p.layout I
     (reply inner u a d I (perm r)) (solves p x inner u a d kernel w covers sat r) (cap (perm r))
   rw [independentLoss] at h
-  exact h
+  refine h.trans ((add_le_add_right Tests.testLoss_le _).trans ?_)
+  rw [← add_assoc,← add_div]
+  norm_num
 
 end Review.Fields
