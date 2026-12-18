@@ -34,10 +34,9 @@ def simJoint :=
   𝔼 y : Seeds, simulator parent (publicClaim p.layout I (reply inner u a d I y)) x (after y)
 
 variable (kernel : Certified C) (w : R1CS.Witness C.numWords)
-  (covers : Placement.covers p.data C)
-  (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+  (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 
-include covers sat in
+include sat in
 theorem solves (r : Seeds) (m : Masks) :
     let I := binary kernel.dimensions x
     let y := Privacy.Bridge.send (inner.clear I (p.rsBits w)) (inner.plan I) u r
@@ -46,8 +45,8 @@ theorem solves (r : Seeds) (m : Masks) :
   intro I y
   apply (Equation.claim_iff (publicClaim p.layout I (reply inner u a d I y)) (p.rsWord w r + scatter m)).mpr
   have h := e.correct p.layout I (p.rsBits w) (fun b => p.rsWord w b + scatter m)
-      (p.rsStatement kernel x w covers sat)
-      (p.rsMasked (p.rsPlaced kernel x w covers sat inner) (fun _ => m)) r
+      (p.rsStatement kernel x w sat)
+      (p.rsMasked (p.rsPlaced kernel x w sat inner) (fun _ => m)) r
   simpa only [Outer.Equation.holds,publicClaim,reply,PublicTape.claim,e,y] using h
 
 theorem permute {A : Type} [Fintype A] [Nonempty A] (e : A ≃ A)
@@ -75,7 +74,7 @@ theorem jointPrivacy : Joint parent kernel.dimensions kernel.certificate.publicS
   apply permute perm
   intro r
   have h := attemptPrivacy parent (p.rsWord w r) x (after (perm r)) p.layout I
-    (reply inner u a d I (perm r)) (solves p x inner u a d kernel w covers sat r) (cap (perm r))
+    (reply inner u a d I (perm r)) (solves p x inner u a d kernel w (p.of_cover kernel x w covers sat) r) (cap (perm r))
   rw [independentLoss] at h
   refine h.trans ((add_le_add_right Tests.testLoss_le _).trans ?_)
   refine le_trans ?_ Tests.rounded

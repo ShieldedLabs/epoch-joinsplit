@@ -53,8 +53,8 @@ theorem compiled (m : Masks) :
     s.ad.1 s.ad.2 weights α _
 
 theorem valid {C : R1CS.ChipCircuit} (kernel : Certified C) (x : Security.Public)
-    (wit : R1CS.Witness C.numWords) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) wit)
+    (wit : R1CS.Witness C.numWords)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x wit)
     (nz : s.u ≠ 0) (m : Masks) :
     let J := binary kernel.dimensions x
     (s.claim J p.layout).claim.holds (s.word J p wit + scatter m) := by
@@ -64,7 +64,7 @@ theorem valid {C : R1CS.ChipCircuit} (kernel : Certified C) (x : Security.Public
   let r := Privacy.Bridge.read clear plan s.u s.y
   have eq : Privacy.Bridge.send clear plan s.u r = s.y :=
     (Privacy.Bridge.exchange clear plan nz).apply_symm_apply s.y
-  have ok := solves p x s.inner s.u s.ad.1 s.ad.2 kernel wit covers sat r m
+  have ok := solves p x s.inner s.u s.ad.1 s.ad.2 kernel wit sat r m
   change (publicClaim p.layout J (reply s.inner s.u s.ad.1 s.ad.2 J
     (Privacy.Bridge.send clear plan s.u r))).claim.holds (p.rsWord wit r + scatter m) at ok
   rw [eq] at ok

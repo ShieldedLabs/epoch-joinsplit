@@ -37,11 +37,11 @@ theorem center (h : Online.Log) :
   unfold guarded only erased
   cases release out <;> simp
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 variable (cap : ∀ id out, Reference.maxCalls (after id out) ≤ 2^63)
 
-include covers sat cap in
+include sat cap in
 private theorem centered (parent : Privacy.Trees.Parent) :
     |(observation x p (guarded after) kernel.dimensions w - 𝔼 d, yes [] (after d none)) -
       (simulator x p (only after) kernel.dimensions parent -
@@ -52,8 +52,8 @@ private theorem centered (parent : Privacy.Trees.Parent) :
     center x p after kernel.dimensions w []
   rw [law,sub_sub_sub_comm]
   refine (abs_sub _ _).trans ((add_le_add
-    (releasedPrivacy x p after w kernel covers sat parent (fun d a => cap d (some a)))
-    (releasedPrivacy x p (erased after) w kernel covers sat parent (fun d _ => cap d none))).trans ?_)
+    (releasedPrivacy x p after w kernel sat parent (fun d a => cap d (some a)))
+    (releasedPrivacy x p (erased after) w kernel sat parent (fun d _ => cap d none))).trans ?_)
   norm_num
 
 variable {A : Type} (start : Algo Online.Oracle A) (observe : A → Follow)
@@ -77,16 +77,16 @@ theorem delay :
   simpa only [Algo.expect_bind,guarded] using exchangeQueries (Review.prove dims p x w r m d).run
     [] start (fun a out => guarded (observe a) d out) (fun b => if b then 1 else 0)
 
-include covers sat in
+include sat in
 theorem indistinguishable (w' : R1CS.Witness C.numWords)
-    (sat' : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w')
+    (sat' : p.Satisfies C.toInstance kernel.certificate.publicSize x w')
     (budget : ∀ d out, Reference.maxCalls (start.bind fun a => observe a d out) ≤ 2^63) :
     |session x p kernel.dimensions w start observe -
       session x p kernel.dimensions w' start observe| ≤ 6540 / 2^128 := by
   let parent : Privacy.Trees.Parent := fun a _ => a
   let f : Follow := fun d out => start.bind fun a => observe a d out
-  have a := centered x p f w kernel covers sat budget parent
-  have b := centered x p f w' kernel covers sat' budget parent
+  have a := centered x p f w kernel sat budget parent
+  have b := centered x p f w' kernel sat' budget parent
   rw [abs_sub_comm] at b
   have diff := (abs_sub_le _ _ _).trans (add_le_add a b)
   rw [sub_sub_sub_cancel_right] at diff

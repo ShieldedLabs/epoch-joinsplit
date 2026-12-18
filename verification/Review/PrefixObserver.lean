@@ -73,8 +73,8 @@ def ideal :=
 /-- No bound on observer queries and no freshness hypothesis. The
 commitment and entry evaluations are fixed inputs to this comparison. -/
 theorem exactView {C : R1CS.ChipCircuit} (kernel : Certified C) (x : Security.Public)
-    (wit : R1CS.Witness C.numWords) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) wit) :
+    (wit : R1CS.Witness C.numWords)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x wit) :
     let J := binary kernel.dimensions x
     actual a pin h after J p wit m = ideal a pin h after J m := by
   intro J
@@ -84,6 +84,6 @@ theorem exactView {C : R1CS.ChipCircuit} (kernel : Certified C) (x : Security.Pu
   dsimp only
   rw [← Fintype.expect_const (ι := Seeds) b,← expect_sub_distrib,← expect_sub_distrib]
   simp only [b,difference]
-  exact privacy p m kernel x wit covers sat (score a pin h after)
+  exact privacy p m kernel x wit sat (score a pin h after)
 
 end Review.Prefix

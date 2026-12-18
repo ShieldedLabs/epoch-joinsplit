@@ -84,11 +84,11 @@ def simulator (parent : Privacy.Trees.Parent) :=
   let I := binary dims x
   𝔼 id, sample I fun s t => pathSim x id [] I p.layout s t after parent
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
     (cap : ∀ id proof, Reference.maxCalls (after id (some proof)) ≤ 2^63)
 
-include covers sat in
+include sat in
 theorem releaseLaw :
     let I := binary kernel.dimensions x
     releases x p after kernel.dimensions w =
@@ -98,14 +98,14 @@ theorem releaseLaw :
   unfold releases
   apply expect_congr rfl
   intro id _
-  simp only [fun m => prepare x id [] (fun l proof => yes l (after id (some proof))) p w m kernel covers sat]
+  simp only [fun m => prepare x id [] (fun l proof => yes l (after id (some proof))) p w m kernel sat]
   exact draw I x id [] p w after
 
-include covers sat cap in
+include sat cap in
 theorem releaseBound (parent : Privacy.Trees.Parent) :
     |releases x p after kernel.dimensions w - simulator x p after kernel.dimensions parent| ≤
       1 / 2^128 + testLoss := by
-  rw [releaseLaw x p after w kernel covers sat]
+  rw [releaseLaw x p after w kernel sat]
   unfold simulator
   apply uniform
   intro id
@@ -117,14 +117,14 @@ theorem releaseBound (parent : Privacy.Trees.Parent) :
   apply sampleBound _ (by positivity)
   intro s nz t
   exact pathBound x id I p.layout (s.word I p w) s t after parent
-    (valid p s kernel x w covers sat nz) (cap id)
+    (valid p s kernel x w sat nz) (cap id)
 
-include covers sat cap in
+include sat cap in
 theorem recoveryPrivacy (parent : Privacy.Trees.Parent) :
     |observation x p after kernel.dimensions w - simulator x p after kernel.dimensions parent| ≤
       9216 / 100000 := by
   refine (abs_sub_le _ _ _).trans ((add_le_add (refusal x p after kernel.dimensions w)
-    (releaseBound x p after w kernel covers sat cap parent)).trans ?_)
+    (releaseBound x p after w kernel sat cap parent)).trans ?_)
   have loss := Tests.testLoss_le.trans (add_le_add_right Tests.positionLoss_le _)
   linarith only [loss]
 

@@ -72,16 +72,16 @@ private theorem fixed (cap : h.length ≤ 2^63) :
   · obtain ⟨a,b⟩ := boundedDraws (go tree) l pay (by intro _ _; unfold pay; split <;> simp)
     exact abs_sub_le_iff.mpr ⟨(sub_le_self _ b.1).trans a.2,(sub_le_self _ a.1).trans b.2⟩
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 
-include covers sat in
+include sat in
 theorem weight_le (pass : Bool) :
     weight x p d h kernel.dimensions w pass ≤ portion pass := by
   let I := binary kernel.dimensions x
   unfold weight
   simp only [fun m => prepare x d h (fun l proof => yes l (select pass d (some proof))) p w m
-    kernel covers sat]
+    kernel sat]
   rw [draw I x d h p w (select pass)]
   have pos : 0 ≤ portion pass := by
     rw [portion_eq]
@@ -128,12 +128,12 @@ theorem total :
   have avg := expect_le_expect (s := univ) fun m _ => expect_le_expect (s := univ) fun r _ => point m r
   simpa only [expect_add_distrib,Fintype.expect_const] using avg
 
-include covers sat in
+include sat in
 theorem rate (cap : h.length ≤ 2^63) :
     chance x p d h kernel.dimensions w ∈ Set.Icc
       (1 - Tests.positionLoss - 290 / 2^128) (1 - Tests.positionLoss + 1 / 2^128) := by
-  have yes := weight_le x p d h w kernel covers sat true
-  have no := weight_le x p d h w kernel covers sat false
+  have yes := weight_le x p d h w kernel sat true
+  have no := weight_le x p d h w kernel sat false
   simp only [portion,ite_true,Bool.false_eq_true,ite_false] at yes no
   have diff := abs_le.mp (fixed x p d h kernel.dimensions w cap)
   have sum := total x p d h kernel.dimensions w

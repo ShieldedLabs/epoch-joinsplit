@@ -32,7 +32,7 @@ theorem complete (kernel : Certified C) :
     Complete kernel.dimensions kernel.certificate.publicSize := by
   intro p x w covers sat r m h
   have order := InnerSender.order (binary kernel.dimensions x) (p.rsBits w) r.1
-  refine (Attempt.certified kernel p x w covers sat r m
+  refine (Attempt.certified kernel p x w (p.of_cover kernel x w covers sat) r m
     (InnerSender.send (binary kernel.dimensions x) (p.rsBits w) r.1) order.unique
     (InnerSender.honest (binary kernel.dimensions x) (p.rsBits w) r.1) h).trans ?_
   have bound := order.loss

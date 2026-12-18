@@ -95,7 +95,7 @@ theorem joint (kernel : Certified C) : Joint kernel.dimensions kernel.certificat
     apply le_of_eq
     apply replay
     intro s points
-    exact ⟨mixedValid _ _ _ _ (solves p x _ _ _ _ kernel w covers sat r m),rfl⟩
+    exact ⟨mixedValid _ _ _ _ (solves p x _ _ _ _ kernel w (p.of_cover kernel x w covers sat) r m),rfl⟩
   intro inner u a d nz A start after cap
   let perm := exchange (inner.clear I (p.rsBits w)) (inner.plan I) nz
   unfold realJoint simulateJoint
@@ -103,6 +103,6 @@ theorem joint (kernel : Certified C) : Joint kernel.dimensions kernel.certificat
   apply permute perm
   intro r
   exact adaptive (p.rsWord w r) x p.layout I (reply inner u a d I (perm r))
-    start (after (perm r)) (cap (perm r)) (solves p x inner u a d kernel w covers sat r)
+    start (after (perm r)) (cap (perm r)) (solves p x inner u a d kernel w (p.of_cover kernel x w covers sat) r)
 
 end Review.Fields.Guard

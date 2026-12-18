@@ -78,10 +78,10 @@ private theorem compare (g : Algo Online.Oracle Bool) (f : Online.Log → ℝ)
       intro i
       exact ih i _ (step _ _ (by simp))
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 
-include covers sat in
+include sat in
 theorem erasedBound (after : Follow) (parent : Privacy.Trees.Parent)
     {q : ℕ} (prior : Cache h q)
     (cap : ∀ id, h.length + Reference.maxCalls (after id none) ≤ 2^63) :
@@ -90,6 +90,6 @@ theorem erasedBound (after : Follow) (parent : Privacy.Trees.Parent)
   rw [erasedView]
   apply uniform
   intro id
-  exact compare h _ _ _ (matchMass x p id h w kernel covers sat parent prior) (cap id)
+  exact compare h _ _ _ (matchMass x p id h w kernel sat parent prior) (cap id)
 
 end Review.Prefix.Rank

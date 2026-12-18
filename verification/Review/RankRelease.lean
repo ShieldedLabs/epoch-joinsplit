@@ -16,8 +16,8 @@ attribute [local irreducible] Review.prove Attempt.prove InnerSender.send indepe
 variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 
 -- The real session after state and inputs have been chosen.
 def executed (h : Online.Log) :=
@@ -54,7 +54,7 @@ theorem onSuccess (stop : ∀ id, after id none = .done false) :
   simp only [List.length_nil,Nat.cast_zero,zero_div,abs_nonpos_iff,sub_eq_zero] at le
   exact le
 
-include covers sat in
+include sat in
 theorem joint (parent : Privacy.Trees.Parent) (h : Online.Log) (d : Digest)
     {q : ℕ} (prior : Cache h q) (cap : ∀ a, Reference.maxCalls (after d (some a)) ≤ q) :
     |draws x p (only after) kernel.dimensions w h d -
@@ -62,13 +62,13 @@ theorem joint (parent : Privacy.Trees.Parent) (h : Online.Log) (d : Digest)
   let I := binary kernel.dimensions x
   unfold draws published
   simp only [fun m => prepare x d h (fun l proof => yes l (only after d (some proof))) p w m
-    kernel covers sat]
+    kernel sat]
   rw [draw I x d h p w (only after)]
   apply sampleBound _ (by norm_num)
   intro s nz t
-  exact path _ _ _ _ _ _ s t _ cap prior parent (valid p s kernel x w covers sat nz)
+  exact path _ _ _ _ _ _ s t _ cap prior parent (valid p s kernel x w sat nz)
 
-include covers sat in
+include sat in
 theorem releasedAt (parent : Privacy.Trees.Parent) (h : Online.Log)
     {q : ℕ} (prior : Cache h q) (cap : ∀ d a, Reference.maxCalls (after d (some a)) ≤ q) :
     |executed x p (only after) kernel.dimensions w h -
@@ -76,14 +76,14 @@ theorem releasedAt (parent : Privacy.Trees.Parent) (h : Online.Log)
       (h.length : ℝ) / 2^256 + 1635 / 2^128 :=
   (abs_sub_le _ _ _).trans (add_le_add
     (replaceAt x p (only after) kernel.dimensions w h (fun _ => rfl))
-    (uniform fun d => joint x p after w kernel covers sat parent h d prior (cap d)))
+    (uniform fun d => joint x p after w kernel sat parent h d prior (cap d)))
 
-include covers sat in
+include sat in
 theorem releasedPrivacy (parent : Privacy.Trees.Parent)
     (cap : ∀ id a, Reference.maxCalls (after id (some a)) ≤ 2^63) :
     |observation x p (only after) kernel.dimensions w -
       simulator x p (only after) kernel.dimensions parent| ≤ 1635 / 2^128 := by
-  have le := releasedAt x p after w kernel covers sat parent [] Cache.empty cap
+  have le := releasedAt x p after w kernel sat parent [] Cache.empty cap
   simp only [List.length_nil,Nat.cast_zero,zero_div,zero_add] at le
   exact le
 
@@ -94,10 +94,10 @@ theorem sample_le {b : ℝ} (pos : 0 ≤ b) (I : Circuit)
     ⟨pos,fun h => expect_le univ_nonempty fun i _ => h i⟩
   exact law.sampleRel I f f (fun s _ => ok s)
 
-include covers sat in
+include sat in
 theorem rankCharge :
     observation x p denied kernel.dimensions w ≤ Tests.positionLoss := by
-  rw [onSuccess _ _ _ _ _ (fun _ => rfl),releaseLaw _ _ _ w kernel covers sat]
+  rw [onSuccess _ _ _ _ _ (fun _ => rfl),releaseLaw _ _ _ w kernel sat]
   have pos : 0 ≤ Tests.positionLoss := by
     unfold Tests.positionLoss Tests.miss
     apply expect_nonneg

@@ -85,16 +85,16 @@ theorem rearrange :
   rfl
 
 variable {C : R1CS.ChipCircuit} (p : Placement.Checked) (wit : R1CS.Witness C.numWords)
-  (m : Masks) (kernel : Certified C) (covers : Placement.covers p.data C)
-  (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) wit)
+  (m : Masks) (kernel : Certified C)
+  (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x wit)
 
-include covers sat in
+include sat in
 theorem prepare :
     let J := binary kernel.dimensions x
     (𝔼 r, seen (Review.prove kernel.dimensions p x wit r m d) h pay) =
       coupled J m (p.rsBits wit) (fun r => outer x d h J p.layout (p.rsWord wit r + scatter m) pay) := by
   intro J
-  refine Eq.trans ?_ (exchange p m kernel x wit covers sat
+  refine Eq.trans ?_ (exchange p m kernel x wit sat
     (fun r => outer x d h J p.layout (p.rsWord wit r + scatter m) pay))
   apply expect_congr rfl
   intro r _

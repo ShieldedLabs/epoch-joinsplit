@@ -59,6 +59,6 @@ theorem jointComplete (kernel : Certified C) :
   intro stamp points
   dsimp only [claim,honestClaim]
   rw [compiled_eq]
-  exact ⟨mixedValid _ _ _ _ (solves p x _ _ _ _ kernel w covers sat r m),rfl⟩
+  exact ⟨mixedValid _ _ _ _ (solves p x _ _ _ _ kernel w (p.of_cover kernel x w covers sat) r m),rfl⟩
 
 end Review.Fields

@@ -20,16 +20,16 @@ variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 variable (parent : Privacy.Trees.Parent)
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 
-include covers sat in
+include sat in
 theorem fromCache (h : Online.Log) {q : ℕ} (prior : Cache h q)
     (size : h.length + q ≤ 2^63) (cap : ∀ d out, Reference.maxCalls (after d out) ≤ q) :
     |executed x p (guarded after) kernel.dimensions w h -
       simulate x p after kernel.dimensions h parent| ≤ (h.length : ℝ) / 2^256 + 3560 / 2^128 := by
-  have yes := releasedAt x p after w kernel covers sat parent h prior (fun d a => cap d (some a))
-  have no := erasedBound x p h w kernel covers sat after parent prior
+  have yes := releasedAt x p after w kernel sat parent h prior (fun d a => cap d (some a))
+  have no := erasedBound x p h w kernel sat after parent prior
     (fun d => (Nat.add_le_add_left (cap d none) _).trans size)
   have law := center x p after kernel.dimensions w h
   unfold simulate
@@ -38,22 +38,22 @@ theorem fromCache (h : Online.Log) {q : ℕ} (prior : Cache h q)
   rw [abs_le] at yes no ⊢
   constructor <;> linarith only [law,yes.1,yes.2,no.1,no.2]
 
-include covers sat in
+include sat in
 theorem privacy (cap : ∀ d out, Reference.maxCalls (after d out) ≤ 2^63) :
     |observation x p (guarded after) kernel.dimensions w -
       simulate x p after kernel.dimensions [] parent| ≤ 3560 / 2^128 := by
-  have le := fromCache x p after w parent kernel covers sat [] Cache.empty (by simp) cap
+  have le := fromCache x p after w parent kernel sat [] Cache.empty (by simp) cap
   simp only [List.length_nil,Nat.cast_zero,zero_div,zero_add] at le
   exact le
 
-include covers sat in
+include sat in
 theorem adaptive {A : Type} (start : Algo Online.Oracle A) (observe : A → Follow)
     (budget : ∀ d out, Reference.maxCalls (start.bind fun a => observe a d out) ≤ 2^63) :
     |session x p kernel.dimensions w start observe -
       simulate x p (fun d out => start.bind fun a => observe a d out) kernel.dimensions [] parent| ≤
         3560 / 2^128 := by
   rw [delay]
-  exact privacy x p _ w parent kernel covers sat budget
+  exact privacy x p _ w parent kernel sat budget
 
 private theorem realUnit (h : Online.Log) :
     executed x p after dims w h ∈ Set.Icc (0:ℝ) 1 := by
@@ -68,9 +68,7 @@ private theorem realUnit (h : Online.Log) :
 theorem adaptiveInputs {A : Type} (start : Algo Online.Oracle A)
     (place : A → Placement.Checked) (input : A → Security.Public)
     (wit : A → R1CS.Witness C.numWords) (observe : A → Follow)
-    (fits : ∀ a, Placement.covers (place a).data C)
-    (valid : ∀ a, C.Satisfies
-      (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize (input a)) (wit a))
+    (valid : ∀ a, (place a).Satisfies C.toInstance kernel.certificate.publicSize (input a) (wit a))
     (q : ℕ) (budget : Reference.maxCalls start + q ≤ 2^63)
     (cap : ∀ a d out, Reference.maxCalls (observe a d out) ≤ q) :
     |RecoveryObserver.view kernel.dimensions start place input wit (fun a => guarded (observe a)) Algo.expect -
@@ -85,7 +83,7 @@ theorem adaptiveInputs {A : Type} (start : Algo Online.Oracle A)
     have sub : (Online.raw l).length ≤ l.length := List.length_filterMap_le _ _
     have prior : Cache l q :=
       ⟨Outer.Family.clean l clean .raw,safe,(Nat.add_le_add_right sub q).trans size⟩
-    refine (fromCache _ _ _ _ parent kernel (fits a) (valid a) l prior size (cap a)).trans ?_
+    refine (fromCache _ _ _ _ parent kernel (valid a) l prior size (cap a)).trans ?_
     have le : (l.length : ℝ) ≤ 2^63 := by exact_mod_cast (show l.length ≤ 2^63 by omega)
     exact add_le_add_left (div_le_div_of_nonneg_right le (by positivity)) _
   · intro l a
@@ -103,10 +101,11 @@ theorem adaptiveInputs {A : Type} (start : Algo Online.Oracle A)
 
 theorem guarantees {C : R1CS.ChipCircuit} (cert : Certified C) :
     Guarantees cert.dimensions cert.certificate.publicSize := by
-  refine ⟨fun p x w fits ok => acceptance x p w cert fits ok,
+  refine ⟨fun p x w fits ok => acceptance x p w cert (p.of_cover cert x w fits ok),
     fun x p d h parent => probability x p cert.dimensions h parent d,
     fun x p after h parent => normalized x p after cert.dimensions h parent,?_⟩
   intro A start place input wit observe fits valid q budget cap parent
-  exact adaptiveInputs parent cert start place input wit observe fits valid q budget cap
+  exact adaptiveInputs parent cert start place input wit observe
+    (fun a => (place a).of_cover cert (input a) (wit a) (fits a) (valid a)) q budget cap
 
 end Review.Prefix.Rank

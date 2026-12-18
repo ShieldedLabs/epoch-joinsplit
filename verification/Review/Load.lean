@@ -53,8 +53,8 @@ def loadAttempt : IO {i : Instance // Secure (key i.dims) ∧ Complete i.dims i.
     Prefix.Simulation i.dims i.width ∧ Prefix.Private i.dims i.width} := do
   let ⟨_, cert⟩ ← checkedDimensions
   return ⟨⟨_, cert.dimensions, cert.certificate.publicSize⟩, sound cert, complete cert,
-    fun p x w covers sat after cap => Prefix.recoveryPrivacy x p after w cert covers sat cap,
-    fun p x w covers sat a pin h after m => Prefix.exactView a pin h after p m cert x w covers sat⟩
+    fun p x w covers sat after cap => Prefix.recoveryPrivacy x p after w cert (p.of_cover cert x w covers sat) cap,
+    fun p x w covers sat a pin h after m => Prefix.exactView a pin h after p m cert x w (p.of_cover cert x w covers sat)⟩
 
 /-- Extraction and honest acceptance use the same Recovery verifier.
 The prover draws the inner and bridge challenges on its typed log. -/

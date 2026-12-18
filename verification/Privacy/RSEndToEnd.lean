@@ -92,10 +92,11 @@ def Private {C : R1CS.ChipCircuit} (dims : Dimensions C) (width : C.publicWords 
 theorem privacy {C : R1CS.ChipCircuit} (kernel : Certified C) :
     Private kernel.dimensions kernel.certificate.publicSize :=
   fun p x w coverage sat _ coins run l after abort _ _ prior cap =>
+    let ok := p.of_cover kernel x w coverage sat
   Tape.average coins _ _ fun z =>
     (run z).joint p.layout _ l (after z) abort _ _
       (fun _ seed m => (run z).correct p.layout _ _ (fun a => p.rsWord w a + scatter m)
-        (p.rsStatement kernel x w coverage sat)
-        (p.rsMasked (p.rsPlaced kernel x w coverage sat _) (fun _ => m)) seed) prior (cap z)
+        (p.rsStatement kernel x w ok)
+        (p.rsMasked (p.rsPlaced kernel x w ok _) (fun _ => m)) seed) prior (cap z)
 
 end Ironwood.Boundary

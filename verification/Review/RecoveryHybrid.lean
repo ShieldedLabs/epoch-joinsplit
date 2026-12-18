@@ -90,7 +90,8 @@ private theorem differenceLaw :
   rw [add_sub_cancel_left]
   refine Eq.trans (expect_congr rfl fun r _ => response
     (Review.prove kernel.dimensions (placement a) (x a) (w a) r m d) h (after a) d) ?_
-  exact prepare (x a) d h (delta (after a) d) (placement a) (w a) m kernel (covers a) (sat a)
+  exact prepare (x a) d h (delta (after a) d) (placement a) (w a) m kernel
+    ((placement a).of_cover kernel (x a) (w a) (covers a) (sat a))
 
 include covers sat in
 /-- Public inner and bridge searches followed by the real outer

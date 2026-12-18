@@ -26,9 +26,9 @@ private theorem add {A : Type} (q : Algo Online.Oracle A) (h : Online.Log) (f g 
     · apply ih
     · simp only [ih,expect_add_distrib]
 
-variable (kernel : Certified C) (covers : Placement.covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
-include covers sat in
+variable (kernel : Certified C)
+    (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
+include sat in
 private theorem splitFailure :
     failure x p kernel.dimensions w =
       (𝔼 r, 𝔼 m, 𝔼 id, (Review.prove kernel.dimensions p x w r m id).run.expect [] refused) +
@@ -45,7 +45,7 @@ private theorem splitFailure :
   rw [← add]
   let I := binary kernel.dimensions x
   let make := InnerSender.send I (p.rsBits w) r.1
-  have ok := Attempt.correct kernel p x w covers sat r m make (InnerSender.honest I (p.rsBits w) r.1)
+  have ok := Attempt.correct kernel p x w sat r m make (InnerSender.honest I (p.rsBits w) r.1)
   dsimp only [Bind.bind,Check.bind]
   apply Algo.expect_bind_of_replay (Review.prove kernel.dimensions p x w r m id).run
   rintro h (_|proof) hit
@@ -64,10 +64,10 @@ private theorem splitFailure :
       refused,Option.elim_some,Algo.expect,not_false_eq_true,decide_true,ite_true,zero_add]
     rfl
 
-include covers sat in
+include sat in
 theorem acceptance : failure x p kernel.dimensions w ≤ 9216 / 100000 := by
-  rw [splitFailure x p w kernel covers sat]
-  refine le_trans (add_le_add (b := 289 / (2:ℝ)^128) ?_ (rankCharge x p w kernel covers sat)) ?_
+  rw [splitFailure x p w kernel sat]
+  refine le_trans (add_le_add (b := 289 / (2:ℝ)^128) ?_ (rankCharge x p w kernel sat)) ?_
   · apply expect_le univ_nonempty
     intro r _
     apply expect_le univ_nonempty

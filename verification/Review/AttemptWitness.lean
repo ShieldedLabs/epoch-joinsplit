@@ -34,26 +34,25 @@ private theorem validPlaced {L : Layout} {I : Circuit} {words : Packed} {f : See
 
 variable {C : R1CS.ChipCircuit} (kernel : Certified C) (p : Placement.Checked)
   (x : Security.Public) (w : R1CS.Witness C.numWords)
-  (covers : Placement.covers p.data C)
-  (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
+  (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
   (r : Seeds) (m : Masks) (make : InnerProgram)
 
-include covers sat in
+include sat in
 theorem correct (honest : HonestInner (binary kernel.dimensions x) (p.rsBits w) r.1 make) :
     Correct p.layout (binary kernel.dimensions x) (p.rsWord w r + scatter m) make := by
   intro h msg z sent
   obtain ⟨seen,t,rfl,cipher⟩ := honest h msg z sent
   refine ⟨seen,?_⟩
-  exact validPlaced (p.rsMasked (p.rsPlaced kernel x w covers sat t) (fun _ => m))
-    (t.correct _ _ (p.rsStatement kernel x w covers sat)) r msg.cipher cipher
+  exact validPlaced (p.rsMasked (p.rsPlaced kernel x w sat t) (fun _ => m))
+    (t.correct _ _ (p.rsStatement kernel x w sat)) r msg.cipher cipher
 
-include covers sat in
+include sat in
 theorem certified (unique : Sender.unique (fun _ => True) make.run)
     (honest : HonestInner (binary kernel.dimensions x) (p.rsBits w) r.1 make) (h : Online.Log) :
     (𝔼 id, (prove p.layout (binary kernel.dimensions x) (p.rsWord w r + scatter m) make x id >>=
       fun proof => check (key kernel.dimensions) p.layout x proof).run.expect h
         (fun _ out => if out.isSome then 0 else 1)) ≤
       risk make (fun _ => 0) + 258 / 2^128 + (h.length : ℝ) / 2^256 :=
-  complete _ _ _ _ _ unique (correct kernel p x w covers sat r m make honest) h
+  complete _ _ _ _ _ unique (correct kernel p x w sat r m make honest) h
 
 end Review.Attempt
