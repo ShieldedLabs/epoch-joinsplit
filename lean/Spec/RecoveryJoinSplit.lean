@@ -8,13 +8,28 @@ byte order and `opens` for the full spending-key relation. It combines the
 transaction rules with the domain of all five sequential Sinsemilla hashes.
 The model is independent of the circuit builder and proof system.
 
-The 32-level BLAKE3 rehash tree and recoverable note derivation follow
-the pinned Orchard recovery implementation. The sequential guards follow
-zcash/orchard b1914ed2 and its halo2_gadgets pin 687299c0. SigHash is part of the public
-encoding and is bound by the enclosing proof transcript.
+## Sources and scope
 
-[Recovery statement model](https://github.com/zcash/pqzcash/blob/a838768cff970964b0154b5191ad771b3d198c82/ragu-pcs/statement-ironwood-joinsplit.md)
-[Pinned Orchard implementation](https://github.com/zcash/orchard/blob/c7d0bf3c6ca88fd1e1c82b2c8fa4043c13389bcc/src/circuit/recovery.rs)
+This is our Lean formalization of a proposed transfer. The circuit proofs
+establish agreement with `opens`. Reviewers must compare this relation with
+the sources below. Consensus adoption and equivalence to upstream Rust
+are outside the scope of these proofs.
+
+* The [PQZcash cost model](https://github.com/zcash/pqzcash/blob/a838768cff970964b0154b5191ad771b3d198c82/ragu-pcs/statement-ironwood-joinsplit.md)
+  gives the public and private inputs, the two-input, two-output transfer
+  rules and the signed balance. It leaves some protocol choices open.
+* [ZIP 2005](https://zips.z.cash/zip-2005) defines or references the key and
+  note derivations. This model covers the spending-key branch only.
+* [Orchard recovery](https://github.com/zcash/orchard/blob/c7d0bf3c6ca88fd1e1c82b2c8fa4043c13389bcc/src/circuit/recovery.rs)
+  supplies the concrete recoverable note derivation and the 32-level
+  BLAKE3 rehash tree.
+* `Sequential.defined` follows the [Orchard recovery checks](https://github.com/zcash/orchard/blob/b1914ed266ba738fe560aa1ad8272015daef4d0f/src/circuit/recovery.rs#L39-L54)
+  and [Halo 2 gadget](https://github.com/zcash/halo2/blob/687299c0d0002c7cc9521eb68eef061ad8ff9f05/halo2_gadgets/src/ecc/chip/complete_curve.rs#L233-L395).
+  Each Sinsemilla step checks distinct x-coordinates twice. The final
+  addition of commitment randomness uses complete addition.
+
+`Spec.Recovery.Orchard` records the sources of the parameter tables.
+SigHash is part of the public encoding and is bound by the enclosing proof transcript.
 -/
 namespace RecoveryJoinSplit
 open HashBased
