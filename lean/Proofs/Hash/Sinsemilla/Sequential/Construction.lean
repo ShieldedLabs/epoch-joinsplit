@@ -56,6 +56,20 @@ structure Built {C} (f : Family C) (m : Message) (w : Nat → Bool) (v : HashVal
   start : (f.tables.starts m.domain).Filled (m.digit w 0) (v none)
   step : ∀ i, Segment f m w i (fun part => v (some (i,part)))
 
+/-- Hash invocations read only the declared message, even when the
+enclosing transaction has since acquired additional witness values. -/
+theorem Built.congr {C f m w v w'} (h : Built (C:=C) f m w v)
+    (same : m.bits w = m.bits w') : Built f m w' v := by
+  have digits : m.digit w = m.digit w' := by simp [Message.digit,same,funext_iff]
+  have sums (n) : Domain.prefixSum m w n = Domain.prefixSum m w' n := by
+    induction n with
+    | zero => rfl
+    | succ n ih => simp only [Domain.prefixSum,ih,Domain.term,digits]
+  refine ⟨digits ▸ h.start,fun i => ?_⟩
+  obtain ⟨lo,hi,a,b,d,one,sat,mul,sub,out⟩ := h.step i
+  simp only [digits,Domain.before,sums] at lo hi a out
+  exact ⟨lo,hi,a,b,d,one,sat,mul,sub,out⟩
+
 /-- The preceding invocation is either the start table or the previous addition. -/
 def source (m : Message) (i : Fin m.count) : Job m :=
   if h : i.val = 0 then none else some (⟨i.val-1,by omega⟩,.add)

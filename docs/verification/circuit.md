@@ -45,8 +45,14 @@ to the input frame. The fixed-base return pins and the eight final
 blinding additions still need connections.
 
 The five Sinsemilla chains read the key and note messages from that same
-assignment and agree with all 510 result bits per caller. The lookup,
-positional and product frames inside the chains still have local witnesses.
+assignment and agree with all 510 result bits per caller. The
+[hash batch](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
+places five starts, 964 position lookups, 482 additions and 964 products.
+The checker verifies that the 2,415 invocation addresses are active,
+distinct and disjoint from the other writes. Lean proves their local gates
+on the packed assignment. The physical copy equations for these connections
+still need a proof in the construction direction.
+
 **Full packed completeness remains open.**
 All remaining child invocations and physical copy lanes must hold on that
 same assignment to apply [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
@@ -175,7 +181,8 @@ The separate addition of commitment randomness uses complete addition.
   [`hashComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Construction.lean) joins
   them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
   ties every chain to the key and note frames of the decoded transfer.
-  Physical placement of the internal invocations remains open.
+  [Batch.gates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
+  transfers the local constraints to their packed invocation addresses.
 
 ## Deployment image
 

@@ -104,8 +104,8 @@ open Ironwood.Recovery
 private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
     (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
-    (place : Tuned.Placement C) (children : ChildPlan m ix.find) :
-    IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies))) := do
+    (place : Tuned.Placement C) (children : ChildPlan m ix.find) (batch : PositionalPorts.CachedDouble.Batch C) :
+    IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies batch))) := do
   let g := m.groups
   let ports := ix.find
   let some paths := Path.certifyPaths m.toMembers hash treeDef ports ix.constants
@@ -125,22 +125,20 @@ private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
     let some move := TransferInputs.openingMotion? m paths prf note nd kd cm (keyLayout g) ports
       ok.1 root.copies root.flows root.published ports ok.2.1
       | throw (IO.userError "cannot preserve the opening across child placements")
-    let some apart := (if ok : children.Apart (TransferInputs.openingGroups paths prf note.group)
+    let some apart := (if ok : children.Apart batch (TransferInputs.openingGroups paths prf note.group)
         then some (PLift.up ok) else none)
-      | throw (IO.userError "overlapping transaction, curve or permutation invocations")
+      | throw (IO.userError "overlapping transaction, hash, curve or permutation invocations")
     let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
-    return ⟨⟨⟨plan,ok.2.2,by
-      intro s t valid
-      obtain ⟨_,original⟩ := TransferInputs.withNoteCalls parents.down ports ok.2.1 valid
-      exact children.install (note := note) move.down place.words apart.down valid original⟩⟩⟩
+    return ⟨⟨⟨plan,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+      children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
   else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
 
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 8192 in
 def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     (paramCert : ParameterCheck.check params 8 true) (ix : RecoveryLayout.CopyIndex)
-    (hashes : Array (NoteInput.Hash l.circuit)) :
-    IO {r : Tuned.Checked l.circuit // Nonempty (OpeningConstruction l.circuit r.groups r.root.copies)} := do
+    (hashes : Array (NoteInput.Hash l.circuit)) (batch : PositionalPorts.CachedDouble.Batch l.circuit) :
+    IO {r : Tuned.Checked l.circuit // Nonempty (OpeningConstruction l.circuit r.groups r.root.copies batch)} := do
   let C := l.circuit
   let width := 8
   let tuned := true
@@ -522,6 +520,6 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "incorrect GLV input or diversified public key return")
   let children : ChildPlan topMembers ports :=
     ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,recipient.down,nullifiers⟩
-  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children
-  IO.println "Certified the transaction, key, note, balance, path, expansion, curve and Poseidon batches on one packed witness."
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch
+  IO.println "Certified the transaction, key, note, balance, path, expansion, curve, Sinsemilla and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩

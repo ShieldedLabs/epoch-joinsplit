@@ -31,10 +31,14 @@ def OpeningPlan.Installed (p : OpeningPlan C g) (slots : Copies) (s : Statement)
   OpeningWitness p.paths p.prf p.note.group p.noteDef p.keyDef p.cm (keyLayout g)
     p.ports slots p.ports s t W
 
-structure OpeningConstruction (C : ChipCircuit) (g : RootGroups) (slots : Copies) where
+open PositionalPorts.CachedDouble
+
+structure OpeningConstruction (C : ChipCircuit) (g : RootGroups) (slots : Copies) (b : Batch C) where
   plan : OpeningPlan C g
   extra : Tuned.extra C g plan.keyDef slots 1024
-  build : ∀ {s t} (valid : transferRules Orchard.parameters s t),
-    ∃ W, plan.Installed slots s t W ∧ plan.children.Installed valid W
+  start : ∀ {s t}, transferRules Orchard.parameters s t → ∃ W, plan.Installed slots s t W
+  build : ∀ {s t old} (valid : transferRules Orchard.parameters s t), plan.Installed slots s t old →
+    ∀ v : Values, (∀ q j, v q j 0=true) →
+      ∃ W, plan.Installed slots s t W ∧ plan.children.Installed valid W ∧ b.Written v W
 
 end Ironwood.Recovery

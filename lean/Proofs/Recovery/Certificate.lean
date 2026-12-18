@@ -1,7 +1,6 @@
 import Proofs.Recovery.Opening
 import Proofs.Transaction.Root.HashDomains
 import Proofs.Compiler.Wiring.PackedPorts
-import Proofs.Hash.Sinsemilla.Sequential.Chain
 
 /-! Evidence established once for the compiled circuit, independently of
 any public input or witness. See Check.lean for the executable entry point. -/
@@ -15,8 +14,8 @@ root groups and copy addresses used in the soundness proof. -/
 structure Certificate (C : ChipCircuit) where
   root : Tuned.Checked C
   ranges : PackedPorts.fits C
-  family : PositionalPorts.CachedDouble.Family C
-  opening : Nonempty (OpeningConstruction C root.groups root.root.copies)
+  hashes : PositionalPorts.CachedDouble.Batch C
+  opening : Nonempty (OpeningConstruction C root.groups root.root.copies hashes)
 
 theorem Certificate.publicSize {C} (cert : Certificate C) : C.publicWords = 26 :=
   cert.root.placement.size

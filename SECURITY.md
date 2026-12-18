@@ -20,9 +20,10 @@ Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
 for the transaction, keys, notes, expansions, balance, paths and both
 Poseidon permutations with their arithmetic children. It also places
 the fixed-base, variable-base and private point batches on that assignment.
-Some caller connections and the final blinding additions remain open. The five
-Sinsemilla chains share its caller inputs and result pins. Their internal
-witnesses still require physical placement.
+The five Sinsemilla chains share the packed assignment. Lean proves
+the local gates for all 2,415 of their frame invocations. The remaining
+work includes physical copy equations, fixed-base return connections and
+the final blinding additions.
 Constructing a single satisfying packed witness for every valid opening
 remains open. The loader, serializer, allocator and witness generator are
 outside the circuit theorem.

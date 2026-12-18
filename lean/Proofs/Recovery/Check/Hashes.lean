@@ -12,6 +12,7 @@ attribute [local irreducible] parameters
 open Ironwood.Recovery
 
 structure HashReceipt (C : ChipCircuit) (q : TransferHash) where
+  ids : Array Nat
   caller : GroupMember C
   active : index q < caller.group.invocations
   correct : Global C fun W =>
@@ -31,7 +32,7 @@ private def certify? {C} (f : Family C) (g : GroupMember C) (q : TransferHash)
   let last ← run f g.group i m ids (m.count-1) lt
   let dest : Site := ⟨g.group,i,pin⟩
   if h : last.loc.link dest C f.ix then
-    return ⟨g,active,by
+    return ⟨ids,g,active,by
       intro pub W sat place
       let w := g.group.pinVal W i
       have e : m.count-1+1=m.count := by omega
@@ -77,6 +78,26 @@ private def checkOne (l : CircuitLayout) (family : Family l.circuit) (q : Transf
     return proof
   else throw (IO.userError "inactive hash caller")
 
+/-- Use the child indices already traversed by the hash checker. Missing
+addresses are out of range, so the batch check rejects them. -/
+private def batch? {C} (f : Family C) (receipts : ∀ q, HashReceipt C q) : Option (Batch C) :=
+  let products := f.calls.foldl (fun (a : Std.HashMap (Nat × Nat) Nat) c =>
+    a.insert (c.parentIndex,c.site.retPin) c.childIndex) {}
+  Batch.check? f fun ⟨q,j⟩ =>
+    let ids := (receipts q).ids
+    let missing := (owner f (Shape q) j).group.invocations
+    match j with
+    | none => ids.getD 0 missing
+    | some (i,k) =>
+      let n := 3*i.val
+      let prod := fun pin => (ids[n+3]?.bind fun a => products[(a,pin)]?).getD missing
+      match k with
+      | .low => ids.getD (n+1) missing
+      | .high => ids.getD (n+2) missing
+      | .add => ids.getD (n+3) missing
+      | .denominator => prod 3826
+      | .difference => prod 30269
+
 end Ironwood.R1CS.Circuit.JoinSplit.PositionalPorts.CachedDouble
 
 namespace Ironwood.Recovery
@@ -110,8 +131,10 @@ def certify (l : CircuitLayout) : IO (Certificate l.circuit) := do
     | .output ⟨0,_⟩ => output
     | .output ⟨1,_⟩ => output'
   let receipts := (TransferHash.all.map fun q => (results q).asHash).toArray
-  let root ← RecoveryLayout.verify l params ok.down ports receipts
+  let some batch := batch? family results | throw (IO.userError "inactive or overlapping hash invocations")
+  IO.println s!"Checked {batch.writes.length} distinct active Sinsemilla frame invocations."
+  let root ← RecoveryLayout.verify l params ok.down ports receipts batch
   IO.println "Certified extraction from every satisfying witness against RecoveryJoinSplit.opens."
-  return ⟨root.val,ranges.down,family,root.property⟩
+  return ⟨root.val,ranges.down,batch,root.property⟩
 
 end Ironwood.Recovery
