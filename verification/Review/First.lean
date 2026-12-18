@@ -7,6 +7,7 @@ inner and bridge oracles between the entry query and these folds. -/
 noncomputable section
 namespace Review.OuterProof
 open DriftLab Ironwood Boundary Online Outer Inner Check
+open Outer.Family (slice)
 open Outer.Routes (Closed)
 open scoped Classical
 set_option synthInstance.maxSize 5000
@@ -18,12 +19,30 @@ abbrev FirstResult := EntryPin × Sender.Result First.shape First.shape.depth
 variable (ids : List (Folding.Nonce First.shape)) (w : Composition.Word)
   (claim : Stamp → EntryPin → Boundary.Claim)
 
-def first (a : Stamp) : Algo Online.Oracle (Option FirstResult) :=
-  (entry w a).bind fun pin =>
-    let s := Folding.start (s := First.shape) (claim a pin) pin.points pin.values
-    scope (.first a) (do
-      let r ← Sender.rounds Closed ids First.shape.depth s w
-      pure (pin,r) : Check (Online.Reply (.first a)) FirstResult).run
+def localFirst (a : Stamp) : Check (Online.Reply (.first a)) FirstResult :=
+  ⟨.query .entry fun p =>
+    let pin : EntryPin := ⟨p,fun i => Binary.eval (p i) w⟩
+    let start := Folding.start (s := First.shape) (claim a pin) p pin.values
+    (do
+      let r ← Sender.rounds Closed ids First.shape.depth start w
+      pure (pin,r) : Check (Online.Reply (.first a)) FirstResult).run⟩
+
+def first (a : Stamp) := scope (.first a) (localFirst ids w claim a).run
+
+theorem firstTrace (a : Stamp) (h : Online.Log) (z : FirstResult)
+    (sent : (first ids w claim a).replay h = some (some z)) :
+    (entry w a).replay h = some z.1 ∧
+    Pass (slice h (.first a)) (Sender.rounds Closed ids First.shape.depth
+      (Folding.start (s := First.shape) (claim a z.1) z.1.points z.1.values) w) z.2 := by
+  rw [first,localFirst,scope,Algo.replay,Option.bind_eq_some_iff] at sent
+  obtain ⟨points,hit,run⟩ := sent
+  rw [scope_replay] at run
+  change Pass _ (_ >>= _) _ at run
+  simp only [pass_bind,pass_pure] at run
+  obtain ⟨r,ok,rfl⟩ := run
+  refine ⟨?_,ok⟩
+  rw [entry,Algo.replay,hit]
+  rfl
 
 /-- For every released first stage, the public verifier recovers the
 same exit and the private column is the correct projection. -/
@@ -35,12 +54,7 @@ theorem firstCorrect (a : Stamp) (h : Online.Log) (pin : EntryPin)
     Pass h (atKey (.first a) (folds (O := Closed)
       (Folding.start (s := First.shape) (claim a pin) pin.points pin.values) r.message)) r.exit ∧
     r.exit.exact r.column ∧ Wire.linear r.exit ∧ r.exit.path.apply w = r.column := by
-  rw [first,Algo.replay_bind,Option.bind_eq_some_iff] at sent
-  obtain ⟨u,seen,run⟩ := sent
-  rw [scope_replay] at run
-  change Pass _ (_ >>= _) _ at run
-  simp only [pass_bind,pass_pure,Prod.mk.injEq] at run
-  obtain ⟨_,ok,rfl,rfl⟩ := run
+  obtain ⟨seen,ok⟩ := firstTrace ids w claim a h (pin,r) sent
   obtain ⟨entryHit,exact⟩ := entryExact w a h _ seen _ valid
   obtain ⟨played,rest⟩ := Sender.correct Closed ids _ w _ w _ rfl exact lin ok
   refine ⟨entryHit,?_,rest⟩
@@ -58,7 +72,7 @@ theorem firstBound (distinct : ids.Nodup) (x : Security.Public) (h : Online.Log)
     cases e : l.lookup ⟨.first a,i⟩ with
     | none => rfl
     | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) rfl).elim
-  simp only [first,entry,Algo.bind,Algo.expect,independent,branch,reduceCtorEq,ite_false,miss]
+  simp only [first,localFirst,scope,Algo.expect,independent,branch,reduceCtorEq,ite_false,miss]
   apply Finset.expect_congr rfl
   intro points _
   apply Sender.draws (.first a) (by simp [branch]) _ _ (fun k => k ≠ .entry)

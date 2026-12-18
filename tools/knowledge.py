@@ -109,7 +109,7 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-OUTER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover")
+OUTER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete")
 
 
 def signatures(roots):
@@ -240,7 +240,7 @@ def render():
 | Both outer results, counting shared lines once | {outer:,} |
 """
     extra = f"| Including replay of the standalone outer prover | {with_replay:,} |\n"
-    extra += f"| Including full challenge replacement | {with_prover:,} |\n"
+    extra += f"| Including challenge replacement and completeness | {with_prover:,} |\n"
     intro = intro.replace("<!-- Contents -->", counts + extra + "\n" + contents)
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in outer_blocks.items())
     (TARGET / "outer.md").write_text(intro + chapters)
@@ -264,7 +264,7 @@ def render():
         raise ValueError("Missing or duplicate contents table")
     guide = guide.replace("<!-- Contents -->", counts.removesuffix(" · "))
     (TARGET / "knowledge.md").write_text(guide)
-    if with_prover > 1467 or with_replay > 1452:
+    if with_prover > 1466 or with_replay > 1451:
         raise ValueError("Standalone outer prover review budget exceeded. See target/outer.md.")
     if core >= 500 or review >= 900 or outer > 1283 or full > 2585:
         raise ValueError("Review budget exceeded. See target/knowledge.md for the breakdown.")

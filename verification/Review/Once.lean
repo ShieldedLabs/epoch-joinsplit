@@ -154,14 +154,7 @@ private theorem laterOnce (tree : FirstTree) (a : Stamp) (r : FirstResult) :
 
 private theorem allOnce (tree : FirstTree) (a : Stamp) :
     once (fun k => branch k.1 = some a) (send ids w claim tree a).run := by
-  let localFirst : Check (Online.Reply (.first a)) FirstResult :=
-    ⟨.query .entry fun p =>
-      let pin : EntryPin := ⟨p,fun i => Binary.eval (p i) w⟩
-      let start := Folding.start (s := First.shape) (claim a pin) p pin.values
-      (do
-        let r ← Sender.rounds Routes.Closed ids.first First.shape.depth start w
-        pure (pin,r) : Check (Online.Reply (.first a)) FirstResult).run⟩
-  change once _ (atKey (.first a) localFirst >>= fun r => do
+  change once _ (atKey (.first a) (localFirst ids.first w claim a) >>= fun r => do
     let p ← afterFirst ids w tree a r
     pure (⟨a,claim a r.1⟩,p) : Check Online.Oracle (Statement × Proof)).run
   refine stageBind _ _ _ _ (by exact nofun) (fun _ => rfl) ?_ ?_

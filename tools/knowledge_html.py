@@ -90,7 +90,7 @@ mark();
 
 
 OUTER_ROUTES = {
-    "Prover": ["OuterProof.prove", "OuterProof.send", "OuterProof.first", "afterFirst", "Sender.next", "Sender.terminal"],
+    "Prover": ["OuterProof.prove", "OuterProof.send", "OuterProof.first", "localFirst", "afterFirst", "Sender.next", "Sender.terminal"],
     "Freshness": ["full", "Sender.rounds", "Search.find", "branch", "independent"],
     "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],

@@ -1,7 +1,7 @@
 # Outer proof security review
 
 Start with the statements below, printed by Lean. Follow the definitions
-in **Knowledge** and **Privacy**, then use the other chapters for the calls
+in **Knowledge**, **Prover** and **Privacy**, then use the other chapters for the calls
 they make. Shared source lines appear once. Run `./check security` to rebuild
 this guide and the [Recovery reader](Knowledge.md).
 
@@ -38,7 +38,7 @@ recovers the remaining 32 from the evaluation constraints.
 For a true linear claim, every released proof replays successfully on
 the public verifier. This holds even if earlier calls reused keys. The
 sender refuses on exhaustion, a zero opening coefficient or a singular
-terminal system. The theorem does not bound the overall refusal rate.
+terminal system.
 
 <!-- outer-replay -->
 
@@ -52,12 +52,33 @@ trials. Both experiments reuse raw compression answers.
 
 <!-- outer-prover -->
 
-**Remaining gap.** These two theorems run the same standalone sender.
-They compare two ways of answering its queries, without replacing the
-witness. The privacy theorem above uses a different experiment with
-indexed whole-leaf hashing, a public parent function and public release
-tests. A Fiat–Shamir simulation still needs to handle observable
-compression queries, relate the field disclosures and account for
-refusals. Recovery also inserts the inner proof and bridge after entry.
+**Honest completeness.** Run the sender and public verifier on the same
+typed oracle. The equation may depend on the stamp and entry evaluations.
+It must be linear and true for every honest entry. A single attempt fails
+if the sender refuses or the verifier rejects. From an empty log this has
+probability at most 255 / 2¹²⁸, below 2⁻¹²⁰.
+
+| Cause | Bound in units of 2⁻¹²⁸ |
+| --- | ---: |
+| Exhausting one of 13 fold, three position or two weight searches | 18 |
+| Drawing 1 in a fold, making the opening coefficient zero | 13 |
+| Singular final system of 32 equations | 224 |
+
+Each search has at least 128 blocks of trials, each as long as the tag
+space. Each block fails with probability at most one half. For the
+[final system](../verification/Review/TerminalRank.lean), start with the
+32 coordinate readings and replace them one at a time by the 27 projected
+anchors and five fresh probes. Each replacement can lose rank only if
+a nonzero multilinear polynomial in seven variables vanishes. Earlier
+queries cost the challenge replacement term once for the entire attempt.
+
+<!-- outer-complete -->
+
+**Remaining gap.** The standalone sender still uses the witness in both
+challenge experiments. The privacy theorem uses indexed whole-leaf hashing,
+a public parent function and public release tests. A Fiat–Shamir simulator
+must account for observable compression queries, reproduce the field
+disclosures and match the distribution of refusals. Recovery also inserts
+the inner proof and bridge after entry.
 
 <!-- Contents -->
