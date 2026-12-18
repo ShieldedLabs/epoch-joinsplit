@@ -36,17 +36,7 @@ private theorem oracle {A : Type} (p : Algo Answer A) (r : History) (f g : Histo
     · apply ih
     · exact mean fun y => ih y _
 
-private theorem search {I A : Type} [Fintype A] [Nonempty A] {m : ℕ} [NeZero m]
-    (ids : List I) (f g : SearchTape I m A → ℝ) (ok : ∀ t, Part (f t) (g t)) :
-    Part (SearchTape.draw ids f (fun _ => 0)) (SearchTape.draw ids g (fun _ => 0)) := by
-  induction ids generalizing f g with
-  | nil => rw [SearchTape.draw,SearchTape.draw]; exact zero
-  | cons i ids ih =>
-    rw [SearchTape.draw,SearchTape.draw]
-    apply mean; intro j
-    split
-    · apply ok
-    · exact mean fun _ => ih _ _ (fun _ => ok _)
+private theorem law : ClosedUnderMean Part := ⟨zero,fun h => mean h⟩
 
 private theorem jobs {s : Schedule} (ids : List (Nonce s.shape)) (n : ℕ)
     (f g : Jobs s n → ℝ) (ok : ∀ u, Part (f u) (g u)) :
@@ -55,7 +45,7 @@ private theorem jobs {s : Schedule} (ids : List (Nonce s.shape)) (n : ℕ)
   | zero => apply ok
   | succ n ih =>
     rw [work,work]
-    apply search
+    apply law.search
     exact fun _ => ih _ _ (fun _ => ok _)
 
 private theorem links {s t : Schedule} [Nonempty (Query.Sample s)] (ids : List Link.Trial)
@@ -66,8 +56,8 @@ private theorem links {s t : Schedule} [Nonempty (Query.Sample s)] (ids : List L
   unfold linkWork
   split
   · apply mean; intro a
-    apply search; intro i
-    apply search; intro j
+    apply law.search; intro i
+    apply law.search; intro j
     exact jobs _ _ _ _ (ok a i j)
   exact zero
 
@@ -105,33 +95,8 @@ private theorem pathPart (x : Security.Public) (d : Digest) (h : Online.Log)
   split
   swap; · exact zero
   apply mean; intro aux''
-  apply search; intro k
+  apply law.search; intro k
   exact observe _ _ _ _ _
-
-private theorem samplePart (I : Composition.Circuit) (f g : Path → Batching.Tape → ℝ)
-    (ok : ∀ s t, Part (f s t) (g s t)) : Part (sample I f) (sample I g) := by
-  have aux {Q A : Type} {O : Q → Type} [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
-      (q : Algo O A) (u v : Log O → A → ℝ) (le : ∀ l a, Part (u l a) (v l a)) :
-      Part (logged q u) (logged q v) := by
-    induction q generalizing u v with
-    | done => apply le
-    | query i next ih =>
-      rw [logged,logged]
-      apply mean; intro a
-      apply ih; exact fun l x => le _ x
-  unfold sample
-  apply mean; intro y
-  unfold released
-  apply aux
-  rintro l (_|r)
-  · exact zero
-  rw [Option.elim_some,Option.elim_some]
-  apply mean; intro u
-  split
-  · apply mean; intro ad
-    apply search
-    apply ok
-  · exact zero
 
 variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
   {C : R1CS.ChipCircuit} (dims : Dimensions C) (h : Online.Log) (parent : Privacy.Trees.Parent)
@@ -139,8 +104,8 @@ variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
 private theorem publication (d : Digest) :
     Part (published x p d after dims h parent) (mass x p d dims h parent) := by
   unfold mass published
-  apply samplePart
-  intro s t
+  apply law.sampleRel
+  intro s _ t
   apply pathPart
 
 theorem probability (d : Digest) : mass x p d dims h parent ∈ Set.Icc (0:ℝ) 1 := by

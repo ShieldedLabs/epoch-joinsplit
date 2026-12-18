@@ -13,39 +13,41 @@ set_option maxRecDepth 6500
 set_option maxHeartbeats 1000000
 attribute [local irreducible] full Finset.expect Batching.nonces released SearchTape.draw
 
-variable {ε : ℝ}
+/-- Search failure contributes zero. A relation on two scores that holds at
+zero and survives averaging therefore passes through both searches. -/
+structure ClosedUnderMean (R : ℝ → ℝ → Prop) : Prop where
+  zero : R 0 0
+  mean : ∀ {A : Type} [Fintype A] [Nonempty A] {f g : A → ℝ},
+    (∀ a, R (f a) (g a)) → R (𝔼 a, f a) (𝔼 a, g a)
 
-private theorem search {I A : Type} [Fintype A] [Nonempty A] {n : ℕ} [NeZero n]
-    (pos : 0 ≤ ε) (ids : List I) (f g : SearchTape I n A → ℝ)
-    (ok : ∀ t, |f t - g t| ≤ ε) :
-    |SearchTape.draw ids f (fun _ => 0) - SearchTape.draw ids g (fun _ => 0)| ≤ ε := by
+variable {R : ℝ → ℝ → Prop} (closed : ClosedUnderMean R)
+include closed in
+theorem ClosedUnderMean.search {I A : Type} [Fintype A] [Nonempty A] {n : ℕ} [NeZero n]
+    (ids : List I) (f g : SearchTape I n A → ℝ) (ok : ∀ t, R (f t) (g t)) :
+    R (SearchTape.draw ids f (fun _ => 0)) (SearchTape.draw ids g (fun _ => 0)) := by
   induction ids generalizing f g with
-  | nil => simpa only [SearchTape.draw,sub_zero,abs_zero] using pos
+  | nil => rw [SearchTape.draw,SearchTape.draw]; exact closed.zero
   | cons i ids ih =>
     rw [SearchTape.draw,SearchTape.draw]
-    apply uniform
-    intro b
+    apply closed.mean; intro b
     split
     · apply ok
-    apply uniform
-    intro y
-    exact ih _ _ fun _ => ok _
+    exact closed.mean fun _ => ih _ _ (fun _ => ok _)
 
+include closed in
 private theorem release {Q A : Type} {O : Q → Type} [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
-    (pos : 0 ≤ ε) (p : Check O A) (f g : Log O → A → ℝ)
-    (ok : ∀ l a, |f l a - g l a| ≤ ε) : |released p f - released p g| ≤ ε := by
+    (p : Check O A) (f g : Log O → A → ℝ)
+    (ok : ∀ l a, R (f l a) (g l a)) : R (released p f) (released p g) := by
   unfold released
   induction p.run generalizing f g with
   | done y =>
     rw [logged,logged]
     cases y
-    · simpa using pos
+    · exact closed.zero
     · apply ok
   | query i next ih =>
     rw [logged,logged]
-    apply uniform
-    intro y
-    exact ih y _ _ fun _ _ => ok _ _
+    exact closed.mean fun y => ih y _ _ (fun _ _ => ok _ _)
 
 variable (I : Circuit)
 
@@ -55,22 +57,25 @@ def sample (pay : Path → Batching.Tape → ℝ) :=
       SearchTape.draw Batching.nonces (pay ⟨y,l,r.1,r.2,u,ad⟩) (fun _ => 0)
     else 0
 
-theorem sampleBound (pos : 0 ≤ ε) (f g : Path → Batching.Tape → ℝ)
-    (ok : ∀ s, s.u ≠ 0 → ∀ t, |f s t - g s t| ≤ ε) :
-    |sample I f - sample I g| ≤ ε := by
+include closed in
+theorem ClosedUnderMean.sampleRel (f g : Path → Batching.Tape → ℝ)
+    (ok : ∀ s, s.u ≠ 0 → ∀ t, R (f s t) (g s t)) : R (sample I f) (sample I g) := by
   unfold sample
-  apply uniform
-  intro y
-  apply release pos
-  intro l r
-  apply uniform
-  intro u
+  apply closed.mean; intro y
+  apply release closed; intro l r
+  apply closed.mean; intro u
   split
   · rename_i nz
-    apply uniform
-    intro ad
-    exact search pos _ _ _ (ok _ nz)
-  · simpa using pos
+    apply closed.mean; intro ad
+    exact closed.search _ _ _ (ok _ nz)
+  · exact closed.zero
+
+theorem sampleBound {ε : ℝ} (pos : 0 ≤ ε) (f g : Path → Batching.Tape → ℝ)
+    (ok : ∀ s, s.u ≠ 0 → ∀ t, |f s t - g s t| ≤ ε) :
+    |sample I f - sample I g| ≤ ε := by
+  have law : ClosedUnderMean (fun x y => |x - y| ≤ ε) :=
+    ⟨by simpa using pos,fun h => uniform h⟩
+  exact law.sampleRel I f g ok
 
 variable (x : Security.Public) (id : Digest) (h : Online.Log) (p : Placement.Checked)
     {n : ℕ} (w : R1CS.Witness n) (after : Follow)

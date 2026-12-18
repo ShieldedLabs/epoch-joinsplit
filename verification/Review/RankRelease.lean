@@ -90,29 +90,9 @@ theorem releasedPrivacy (parent : Privacy.Trees.Parent)
 theorem sample_le {b : ℝ} (pos : 0 ≤ b) (I : Circuit)
     (f : Path → Batching.Tape → ℝ) (ok : ∀ s t, f s t ≤ b) :
     sample I f ≤ b := by
-  unfold sample
-  apply expect_le univ_nonempty
-  intro y _
-  have aux {Q A : Type} {O : Q → Type} [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
-      (q : Algo O A) (pay : Log O → A → ℝ) (le : ∀ l a, pay l a ≤ b) : logged q pay ≤ b := by
-    induction q generalizing pay with
-    | done => apply le
-    | query i next ih =>
-      rw [logged]
-      exact expect_le univ_nonempty fun a _ => ih a _ (fun l x => le _ x)
-  unfold released
-  apply aux
-  rintro l (_|r)
-  · exact pos
-  rw [Option.elim_some]
-  apply expect_le univ_nonempty
-  intro u _
-  split
-  · apply expect_le univ_nonempty
-    intro ad _
-    apply Guard.search_le pos
-    apply ok
-  · exact pos
+  have law : ClosedUnderMean (fun x _ => x ≤ b) :=
+    ⟨pos,fun h => expect_le univ_nonempty fun i _ => h i⟩
+  exact law.sampleRel I f f (fun s _ => ok s)
 
 include covers sat in
 theorem rankCharge :
