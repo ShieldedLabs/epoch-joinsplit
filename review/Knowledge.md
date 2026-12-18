@@ -15,9 +15,9 @@ failure probability given acceptance is at most ε / p.
 [Recovery reader](../review/Recovery.md) and `target/recovery.md`.
 With a satisfying witness and covering placement, the public rank
 guard gives honest failure at most 9.216% on a fresh attempt.
-The simulation bound is 3560 / 2¹²⁸ for up to 2⁶³ adaptive calls
-before and after release or refusal. The observer retains state.
-Sender inputs are fixed before the first call. The inner and bridge
+The simulation bound is 3561 / 2¹²⁸ for up to 2⁶³ adaptive calls.
+The observer can choose valid sender inputs using prior answers
+and retain its state after release or refusal. The inner and bridge
 searches run on the typed oracle. The unguarded comparison and exact
 fixed-entry simulation are in `target/recovery-attempt.md`.
 

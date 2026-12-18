@@ -63,7 +63,7 @@ the first commitment at more than the cutoff number of positions.
 **Scope.** This outer experiment fixes the inner tape and bridge
 challenges externally. The [full guarded contract](../review/Recovery.md)
 runs both searches on the typed oracle. It gives a simulation bound of
-3560 / 2¹²⁸ including refusals for fixed sender inputs.
+3561 / 2¹²⁸ including refusals even when prior answers determine sender inputs.
 The native certificate checker and file reads remain trusted. Run `./check security` for the exact
 statements and their transitive definitions. The [Recovery reader](../review/Knowledge.md)
 explains counting and the separate parameter check.

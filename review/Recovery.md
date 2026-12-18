@@ -13,12 +13,14 @@ compression. The native certificate checker and file reads remain trusted.
 1. Follow `Secure` to the verifier, the extractor's inputs, and the
    specification of a valid transfer for the submitted bytes.
 2. In [RankSession](../verification/Review/RankSession.lean), read
-   `Guarantees`, then `failure` and `session`. Both use the same
+   `Guarantees`, then `failure` and `guarded`. Both use the same
    [public rank check](../review/Guarded.md) on the three multiproofs.
    The sender withholds the proof on failure. The verifier is unchanged.
-3. Compare `session` with `simulate`. Follow `published` to `sample`
-   for the inner and bridge searches and to `pathSim` for the outer proof.
-   The final term in `simulate` covers every refusal.
+3. Compare [`RecoveryObserver.view`](../verification/Review/RecoveryObserver.lean)
+   with the last line of `Guarantees`. Both run `start` to get an oracle
+   history and observer state. Only the real sender receives the witness.
+   Follow `simulate` through `published` to `sample` for the two searches
+   and `pathSim` for the outer proof.
 
 **Extraction.** For each layout, one extractor works for every adaptive
 prover. The probability of acceptance without extracting a transfer
@@ -33,13 +35,14 @@ oracle, the probability of refusal or verifier rejection is at most
 **9.216%**. This upper bound includes position rank failure. There is no
 retry or conditioning on success.
 
-**Zero knowledge.** Fix the statement, placement and satisfying witness
-before the observer starts. It can keep arbitrary state across two phases
-and make up to 2⁶³ adaptive calls in total. Between phases it receives the
-session identifier and either a proof or a refusal. The difference in
-positive response probabilities is at most **3560 / 2¹²⁸**. The simulator
-uses public inputs only. It runs the observer's first phase on the
-simulated oracle before giving it the outcome.
+**Zero knowledge.** The observer queries the oracle and uses the answers
+to choose a statement, placement and witness. Every possible first-phase
+state must select a covering placement and satisfying witness. The observer
+keeps its state and receives the identifier and either a proof or a
+refusal. The first phase's call bound plus a uniform bound for the second
+phase may total up to 2⁶³. The [difference in positive response probabilities](../verification/Review/RankSimulation.lean)
+is at most **3561 / 2¹²⁸**. For sender inputs fixed before the first call,
+`Rank.adaptive` retains the tighter 3560 / 2¹²⁸ bound.
 
 **How the simulator works**
 
@@ -52,14 +55,22 @@ Subsequent queries on a released proof see the populated cache.
 
 `published` counts joint release and a positive observation. With the
 always-true observer it gives `mass`, the probability of publication.
-The remaining probability returns a refusal with a fresh oracle for
-both observer phases. Repeated queries reuse their answers across
-phases. Lean proves that `mass` lies in [0, 1].
+The remaining probability returns a refusal and resumes the observer
+on its prior history. Both branches preserve every prior answer.
+Lean proves that `mass` and the total simulated probability lie in
+[0, 1] for every history.
 
 | Part of the comparison | Bound in units of 2⁻¹²⁸ |
 | --- | ---: |
 | [Release and a positive observation](../verification/Review/RankRelease.lean) | 1635 |
 | [Effect of hiding the proof on refusal](../verification/Review/RankRefusal.lean) | 1925 |
+| [Prior oracle history](../verification/Review/PriorCharge.lean) | 1 |
+
+For n prior calls, reusing structured challenges costs at most n / 2²⁵⁶.
+A compression collision or a correct guess of a future digest in the
+prior history costs at most 2n(n + 1) / 2²⁵⁶. On such a history both
+scores still lie in [0, 1], so the comparison pays this cost once.
+Together these terms are at most 1 / 2¹²⁸ for n ≤ 2⁶³.
 
 The refusal bound needs special care because the observer knows the
 identifier. Its queries can run before the sender when the proof is
@@ -77,9 +88,8 @@ calls and fixed private seeds and mask. Its release-only simulation
 bound is 9.216%. See `target/recovery-attempt.md` for this comparison and
 the exact simulation of both searches at a fixed entry.
 
-If prior answers determine sender inputs, the [challenge comparison](../verification/Review/RecoveryObserver.lean)
-still holds. That comparison retains the witness. Full simulation for
-adaptively chosen sender inputs and construction of a satisfying witness
-for every valid transfer remain open.
+The honest acceptance theorem starts with a satisfying circuit witness
+and a fresh oracle. Constructing such a witness for every valid transfer
+[remains open](../docs/verification/circuit.md).
 
 <!-- Contents -->

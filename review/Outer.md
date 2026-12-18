@@ -245,8 +245,7 @@ See [the focused contract](../review/Guarded.md).
 **Full Recovery.** The [guarded attempt](../review/Recovery.md)
 samples both searches, retains unsuccessful trials and binds them to
 the simulated commitment and entry evaluations. Its simulation bound
-is 3560 / 2¹²⁸ including refusals. The observer can query before
-commitment and keep its state. Full simulation for sender inputs
-chosen from prior answers remains open.
+is 3561 / 2¹²⁸ including refusals. The observer can use prior answers
+to select valid sender inputs and keep its state across the attempt.
 
 <!-- Contents -->

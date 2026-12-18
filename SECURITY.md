@@ -72,13 +72,15 @@ covers the full attempt on the shared typed oracle. It samples all inner
 and bridge challenges and withholds proofs that fail the public rank
 check. With a covering placement and satisfying witness, a fresh attempt
 fails to release an accepting proof with probability at most 9.216%.
-Fix the sender inputs before any calls. The observer retains arbitrary
-state and makes at most 2⁶³ adaptive calls in total before the attempt
-and after receipt of the identifier and either a proof or a refusal.
-Its positive response probability differs from that in the
-[witness-free simulation](verification/Review/RankSimulation.lean)
-by at most 3560 / 2¹²⁸. Neither side conditions on release.
-Full simulation for inputs chosen from prior answers remains open.
+For simulation the observer can use prior answers to choose the statement,
+placement and witness. Every possible first-phase state must select a
+covering placement and satisfying witness. The observer keeps that state
+and receives the identifier and either a proof or a refusal. The prior
+call bound plus a uniform bound on later calls may total up to 2⁶³.
+The [witness-free simulator](verification/Review/RankSimulation.lean)
+preserves the prior history even on refusal. The difference in positive
+response probabilities is at most 3561 / 2¹²⁸, or 3560 / 2¹²⁸ for fixed
+sender inputs. Neither side conditions on release.
 
 The [unguarded Recovery comparison](verification/Review/RecoveryPrivacy.lean)
 starts with an empty history. The simulator takes no witness and samples

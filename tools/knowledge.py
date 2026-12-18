@@ -336,7 +336,7 @@ def render():
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     session = write_reader("recovery", ["recovery-session"], "")
     shared_session = spans("recovery-session")
-    if session > 2933:
+    if session > 2932:
         raise ValueError("Guarded Recovery review budget exceeded. See target/recovery.md.")
     extra_attempt = appendix("recovery-attempt", "Unguarded sender and fixed-entry simulation", 51,
                              shared_session, ["[Recovery reader](recovery.md)"])
