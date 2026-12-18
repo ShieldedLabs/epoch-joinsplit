@@ -33,7 +33,7 @@ of opened positions. The polynomials vanish at those positions. At any
 other address the tuple determines their three leading coefficients by
 interpolation. The same three values serve all trees.
 
-The [simulator](../../verification/Privacy/Leaves.lean) hashes determined
+The [simulator](../../verification/Privacy/Leaves.lean) hashes opened
 leaves and samples uniform digests for the others. It computes the roots
 and paths with the public parent function. Stage and position are part
 of the oracle input, so a guess identifies at most one triple.

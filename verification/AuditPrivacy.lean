@@ -50,15 +50,14 @@ cancel the masks and still distinguish two words satisfying the same
 claim? Covers rules this out. A repeated answer is harmless when the
 same relation holds on the whole word.
 
-**Leaves.** A leaf is known when every word giving these field messages
-gives the same tuple there. This can happen without requesting a path.
-Can three hidden values vary independently at every other leaf?
-Protected requires this. Only guesses of those hidden inputs cost anything.
+**Leaves.** Each reserved polynomial vanishes at every opened position.
+One more evaluation determines its leading coefficient. Thus every
+unopened leaf distinguishes all three hidden scalars. The simulator
+needs only the query positions to decide which leaves to hash.
 -/
 #print Plan.Covers
 #check Plan.covers_iff
-#print Stage.Known
-#check Stage.opened_known
+#print Stage.visible
 #check Stage.visible_eq
 #print Stage.Moves
 #print Tape.Protected
@@ -70,7 +69,7 @@ Protected requires this. Only guesses of those hidden inputs cost anything.
 **Experiment.** Match the intended public coins, independent private
 masks and public abort rule to PublicTape. Model indexed leaf hashing
 as an ideal oracle. The public parent function is arbitrary. The simulator
-hashes known leaves and samples the other digests. In both experiments
+hashes opened leaves and samples the other digests. In both experiments
 only requested paths are returned.
 Rust byte encoding, seed expansion, Fiat–Shamir and concrete BLAKE3
 security are outside the theorem.
@@ -231,7 +230,7 @@ run_cmd do
 run_cmd auditAxioms [
   ``Ironwood.Boundary.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
-  ``Stage.opened_known, ``Stage.visible_eq,
+  ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,

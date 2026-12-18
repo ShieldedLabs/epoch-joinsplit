@@ -234,17 +234,30 @@ private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.
     have e := spec x j ⟨(f x).natDegree-s.queries,by have := bound x j; unfold f at *; omega⟩
     simp only [Nat.add_sub_of_le lt.le, ite_eq_right (show (f x).natDegree-s.queries ≠ 0 by omega)] at e
     exact leadingCoeff_ne_zero.mpr (ne_zero_of_natDegree_gt lt) e
-  have sub : lane c t (v a - v b) (L j) = f a - f b := by
-    simp [f,lane,map_sub]
-  have test : Interpolates c t (L j) stage s.queries :=
-    of_known (count_openings c stage opened) enc
-  have zero : lane c t (v a - v b) (L j) = 0 := by
-    apply test _ (by rw [map_sub,fixed,fixed,sub_self])
-      (by rw [sub]; simpa using natDegree_sub_le_of_le (deg a) (deg b)) i hidden
-    have h : stage.encode (v a - v b) i = 0 := by rw [map_sub,Pi.sub_apply,same,sub_self]
-    rw [enc] at h
-    exact congrFun h ((Ironwood.Coding.index _).symm (L j))
-  rw [sub,sub_eq_zero] at zero
+  -- The opened positions plus i give one more evaluation than the degree.
+  let atLeaf := fun q => (addr _).symm (c.sample q)
+  let site : Option (Fin s.queries) → BitPath s.logN := fun q => q.elim i atLeaf
+  have distinct : Function.Injective site := by
+    have ne (q) : atLeaf q ≠ i := fun e => hidden (e ▸ opened q)
+    have inj : Function.Injective atLeaf := (addr _).symm.injective.comp c.sample.injective
+    rintro (_|q) (_|r) e
+    · rfl
+    · exact (ne r e.symm).elim
+    · exact (ne q e).elim
+    · exact congrArg some (inj e)
+  have zero : f a = f b := by
+    apply eq_of_natDegree_lt_card_of_eval_eq _ _
+      (c.code.points.injective.comp ((addr _).injective.comp distinct))
+    · intro q
+      have e : stage.encode (v a) (site q) = stage.encode (v b) (site q) := by
+        cases q with
+        | none => exact same
+        | some q =>
+          exact (stage.disclosed _ (fixed a) _ (opened q)).trans
+            (stage.disclosed _ (fixed b) _ (opened q)).symm
+      rw [enc] at e
+      exact congrFun e ((Ironwood.Coding.index _).symm (L j))
+    · simpa using Nat.lt_succ_of_le (max_le (deg a) (deg b))
   have head (x) : (f x).coeff s.queries = x j := by simpa [f] using spec x j ⟨0,hk⟩
   rw [← head a,← head b,zero]
 

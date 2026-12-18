@@ -106,7 +106,7 @@ theorem falsePass (bad : ¬p.Covers c) :
     _ ≤ _ := by rw [Draw.prob_uniform_eq,Ironwood.Inner.card_gf128,Nat.cast_pow,Nat.cast_ofNat,one_div]
 
 /-- A mask translation handles the field messages. Three private coordinates
-preserve the messages and vary independently at every undetermined leaf. -/
+preserve the messages and vary independently at every unopened leaf. -/
 structure Private : Prop where
   fields : p.Covers c
   leaves : p.tape.Protected
