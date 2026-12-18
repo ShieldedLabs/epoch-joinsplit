@@ -109,6 +109,16 @@ GUARDED_ROUTES = {
 }
 
 
+RECOVERY_ROUTES = {
+    "Extraction": ROUTES["Claim"],
+    "Acceptance": ["Complete", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
+    "Inner": ["InnerSender.send", "seek", "InnerSender.rounds", "InnerSender.switches"],
+    "Bridge": ["Batching.send", "Batching.work", "Search.find"],
+    "Verifier": ["verify", "Review.check", "inner", "bridge", "equation", "affine", "verifyStages"],
+    "Outer": ROUTES["Outer"],
+}
+
+
 def render(reader, roots, paths):
     md = MarkdownIt("commonmark").enable("table")
     source = (TARGET / f"{reader}.md").read_text()
@@ -136,7 +146,7 @@ def render(reader, roots, paths):
     declarations = signatures(roots)
     routes = {}
     for name in stops:
-        matches = [d for d in declarations if d["name"].endswith("." + name)
+        matches = [d for d in declarations if (d["name"] == name or d["name"].endswith("." + name))
                    and not d["module"].startswith("Spec.")
                    and (not d["module"].startswith("examples.") or "." in name)]
         if len(matches) != 1:
@@ -229,3 +239,4 @@ if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
     render("guarded", GUARDED, GUARDED_ROUTES)
+    render("recovery", ["recovery-complete"], RECOVERY_ROUTES)

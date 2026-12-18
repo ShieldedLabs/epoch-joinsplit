@@ -213,7 +213,10 @@ distinct positions, [the rank bound](../verification/Review/PositionLoss.lean)
 is 38,844 / 2²⁰ + (1 − 38,844 / 2²⁰) × 15,004 / 2¹⁸.
 
 **Certified Recovery.** The [checked loader](../verification/Review/Load.lean)
-returns two more results for a covering placement and a satisfying witness.
+pairs extraction with [honest Recovery acceptance](../review/Recovery.md)
+for a covering placement and a satisfying witness. This includes the
+inner and bridge searches. The full failure bound without the rank guard
+is 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior queries.
 [Honest acceptance](../verification/Review/JointComplete.lean) holds for
 every choice of private pads and mask. The inner tape and bridge draws
 can depend on the stamp and entry evaluations. From a history of length
@@ -239,10 +242,8 @@ comparison for each sender and each observation costs 4 × 1890 / 2¹²⁸.
 The acceptance bound adds `positionLoss` with uniform weights and multiplier.
 See [the focused contract](../review/Guarded.md).
 
-**Still open.** Handle sender inputs chosen using
-prior answers and run the inner and bridge procedures
-on the same typed oracle. The joint result supplies the inner tape,
-bridge challenges and uniform mask draws externally. It does not cover
-the full verifier's bridge nonce search or its rejection checks.
+**Still open.** Simulate the inner and bridge searches on the shared
+oracle, including unsuccessful trials and rejection checks. The current
+outer simulations also fix sender inputs before the first observer call.
 
 <!-- Contents -->

@@ -49,6 +49,15 @@ units under the [circuit model](verification/Review/Cost.lean), including
 decoder arithmetic. Verification and the one-time scan to index the
 compression log are separate. Each retained entry takes 256 trie edges.
 
+The [honest Recovery prover](verification/Review/RecoveryComplete.lean)
+uses this same typed verifier. Start with a satisfying circuit witness,
+a covering placement and any fixed private pads, helpers and mask.
+For a uniform session identifier and n prior calls, refusal or rejection
+costs at most 289 / 2¹²⁸ + n / 2²⁵⁶. The [proof](review/Recovery.md)
+includes the inner and bridge searches and all outer stages. This sender
+has no rank guard. Constructing a satisfying witness for every valid
+transfer remains open.
+
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
 arbitrary proof bytes. The adversary, transcript and Merkle checks share one
 ideal random compression function. Fix the certified circuit, layout and
@@ -96,8 +105,9 @@ fixed before the first call. The advantage is at most
 failure bound is 9.216% + n / 2²⁵⁶ for a prior history of length n.
 This [upper bound](review/Guarded.md) includes rank failure.
 Both simulations fix the inner tape and three bridge scalars with a nonzero
-response challenge. Sampling them on the shared typed oracle, allowing prior answers to determine the sender inputs
-and covering the bridge search remain open.
+response challenge. Simulating the inner and bridge queries on the shared oracle, including
+unsuccessful searches, remains open. So does allowing prior answers to
+determine the sender inputs.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

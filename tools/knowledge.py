@@ -182,12 +182,19 @@ def excerpt(module, numbers, types, reader=None):
 def sections(reader, roots):
     types = context(reader, roots)
     order_by_chapter = CHAPTERS
-    if reader in {"outer", "guarded"}:
+    if reader in {"outer", "guarded", "recovery"}:
         order_by_chapter = dict(CHAPTERS, Knowledge="Review.Outer " + CHAPTERS["Knowledge"],
                                 Freshness="Review.Observer Review.Fresh",
                                 Simulation="Review.RawPrivacy Review.Masking Review.Forest Review.ForestBudget",
                                 Prover="""Review.Prove Review.First Review.Trial Review.Commit
                                     Review.Link Review.Terminal Review.Folds Review.Search""")
+    if reader == "recovery":
+        order_by_chapter = {
+            "Contract": "Review.RecoveryComplete Review.Attempt",
+            "Inner": "Review.InnerProgram Review.InnerSearch Review.Batching Boundary.InnerRounds",
+            "Prover": order_by_chapter.pop("Prover"),
+            **order_by_chapter,
+        }
     if reader == "guarded":
         observer = order_by_chapter.pop("Freshness")
         order_by_chapter = {
@@ -277,6 +284,7 @@ def write_reader(reader, roots, summary):
         summary = f"**{size:,} definition lines** plus the Orchard arrays.\n"
     intro = intro.replace("<!-- Contents -->", summary + "\n" + contents)
     intro = intro.replace("](Knowledge.md)", "](knowledge.md)").replace("](../review/Guarded.md)", "](guarded.md)")
+    intro = intro.replace("](../review/Recovery.md)", "](recovery.md)")
     chapters = "".join(f"\n## {k}\n\n{block}\n" for k, block in blocks.items())
     (TARGET / f"{reader}.md").write_text(intro + chapters)
     return size
@@ -285,6 +293,7 @@ def write_reader(reader, roots, summary):
 def render():
     blocks, sizes = sections("knowledge", ["security"])
     guide = (ROOT / "review/Knowledge.md").read_text().replace("](Outer.md)", "](outer.md)")
+    guide = guide.replace("](../review/Recovery.md)", "](recovery.md)")
     knowledge = spans("review")
     extraction = spans("outer-knowledge")
     privacy = spans("outer-privacy")
@@ -314,6 +323,10 @@ def render():
     added = count(spans("outer-guarded") - spans("security"))
     if guarded > 2415 or added > 264:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
+    complete = write_reader("recovery", ["recovery-complete"], "")
+    increment = count(spans("recovery-complete") - spans("security") - spans("outer-guarded"))
+    if complete > 2237 or increment > 154:
+        raise ValueError("Recovery acceptance review budget exceeded. See target/recovery.md.")
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
@@ -324,6 +337,8 @@ def render():
 | **Both Recovery guarantees including the specification** | **{full:,}** |
 | [Guarded simulation and both extraction claims](guarded.md), including the specification | {guarded:,} |
 | Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
+| [Recovery extraction and honest acceptance](recovery.md), including the specification | {complete:,} |
+| Additional lines for `loadRecovery` beyond the Recovery and guarded readers | {increment:,} |
 | Additional lines for [the original typed sender](outer-joint.md) after both readers | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 

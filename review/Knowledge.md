@@ -11,12 +11,18 @@ p − ε. Here q bounds the combined number of prover and verifier queries,
 and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
+**Honest acceptance**  [The Recovery reader](../review/Recovery.md) and
+`target/recovery.md` pair extraction with honest acceptance on the same
+typed oracle. For a satisfying witness and covering placement, the bound
+on refusal or rejection is 289 / 2¹²⁸ + n / 2²⁵⁶ for n prior calls.
+This includes the inner and bridge searches and excludes the rank guard.
+
 **Privacy**  For a checked covering placement and satisfying assignment,
 one attempt with ideal challenges and an indexed leaf oracle has a public
 simulator. Its distinguishing advantage includes refusal and is less than
 2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
-from the shared typed oracle above. Fiat–Shamir privacy and honest acceptance
-for the full Recovery pipeline remain open.
+from the shared typed oracle above. Fiat–Shamir privacy
+for the full Recovery pipeline remains open.
 
 **Typed outer prover**  Start with [the guarded contract](../review/Guarded.md)
 and the generated `target/guarded.md`. `Review.loadGuarded` combines full
