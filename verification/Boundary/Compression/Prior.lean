@@ -53,7 +53,7 @@ variable {plan : Schedule d}
 theorem Walk.size (walk : Walk plan.rule l h c) : (Online.raw h).length = l.length := by
   simpa using congrArg List.length walk.projection
 
-theorem Walk.available (walk : Walk plan.rule l h c) (r : Digest) (p : Online.EntryPin)
+theorem Walk.available (walk : Walk plan.rule l h c) (r : Verifier.Recovery.FirstCommitment) (p : Online.EntryPin)
     (fits : i < 2^128) : Available i (stamp r i) p h := by
   induction walk with
   | start => right; simp [active,slice]
@@ -79,7 +79,7 @@ theorem Walk.available (walk : Walk plan.rule l h c) (r : Digest) (p : Online.En
         contradiction
     exact (ih.snoc y ok).snoc (j := .raw) (k := k) a (by simp)
 
-theorem Walk.early (walk : Walk plan.rule l h c) (r : Digest) (p : Online.EntryPin)
+theorem Walk.early (walk : Walk plan.rule l h c) (r : Verifier.Recovery.FirstCommitment) (p : Online.EntryPin)
     (fits : i < 2^128) (used : i < l.length) :
     ∃ t : History, Online.raw h = Online.raw (prior h (stamp r i) p) ++ t ∧
       i < (Online.raw (prior h (stamp r i) p)).length := by

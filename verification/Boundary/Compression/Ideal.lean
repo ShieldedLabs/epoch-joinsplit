@@ -19,15 +19,15 @@ def policy (f : Choose) : Adaptive.Policy := fun h a p =>
 def chosen (f : Choose) (h : Online.Log) (t : Composition.Transcript) :=
   f (Adaptive.prior h t.outer.a t.pin) t.outer.a t.pin
 
-def Failure (s : Setup) (f : Choose) (h : Online.Log) : Prop :=
+def Failure (s : Codes) (f : Choose) (h : Online.Log) : Prop :=
   ∃ t : Composition.Transcript,
     let z := chosen f h t
-    t.Accepts s (binary d z.1) z.2 h ∧
-    ¬∃ w, extract d cert s z.1 z.2 h t = some w ∧ Security.Opens z.1 w
+    t.Accepts (s t.outer.a) (binary d z.1) z.2 h ∧
+    ¬∃ w, extract d cert (s t.outer.a) z.1 z.2 h t = some w ∧ Security.Opens z.1 w
 
 set_option maxHeartbeats 900000 in
 theorem covered {s f} (h : Online.Log) (safe : Commitment.Safe Commitment.LaneCodec.iv (raw h))
-    (early : hits h < 1) (bad : Failure d cert s f h) : Adaptive.Failure (policy d f) s h := by
+    (early : hits h < 1) (bad : Failure d cert s f h) : Adaptive.FailureAt (policy d f) s h := by
   obtain ⟨t,pass,miss⟩ := bad
   let z := chosen f h t
   refine ⟨t,?_⟩
@@ -37,15 +37,15 @@ theorem covered {s f} (h : Online.Log) (safe : Commitment.Safe Commitment.LaneCo
   obtain ⟨result,decoded,valid⟩ := opens d cert z.1 w sol
   apply miss
   refine ⟨result,?_,valid⟩
-  change t.extract s (binary d z.1) z.2 h = some w at found
+  change t.extract (s t.outer.a) (binary d z.1) z.2 h = some w at found
   unfold extract
   rw [ite_eq_left (And.intro safe early),found,Option.bind_some]
   exact decoded
 
-theorem extraction_bound {s : Setup} (ok : Valid s) (f : Choose) {X : Type}
+theorem extraction_bound {s : Codes} (ok : ∀ a, Valid (s a)) (f : Choose) {X : Type}
     (p : Drift.Algo Online.Oracle X) :
     p.prob (fun l _ => Failure d cert s f l) ≤ p.expect [] (fun l _ => Composition.bound l) :=
-  Adaptive.control (policy d f) ok (covered d cert) p
+  Adaptive.controlAt (policy d f) ok (covered d cert) p
 
 -- Call depth bounds fresh entries, even if a program retries known keys.
 def Calls {X : Type} : Drift.Algo Online.Oracle X → ℕ → Prop

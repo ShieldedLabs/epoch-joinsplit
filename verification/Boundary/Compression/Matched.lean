@@ -11,10 +11,10 @@ open scoped Classical
 set_option maxHeartbeats 1000000
 set_option maxRecDepth 5000
 
-variable (f : Channel.Table) (d : Digest) (x : Public) (r : Digest)
+variable (f : Channel.Table) (d : Digest) (x : Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) (n : BitVec 64) (l : Speculation.RawLog) (h : Online.Log)
 
-def outcome (f : Channel.Table) (d : Digest) (x : Public) (r : Digest)
+def outcome (f : Channel.Table) (d : Digest) (x : Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) (n : BitVec 64) :=
   (Entry.run n f d (Entry.headerBytes x r) (Entry.answerBytes v)).2
 

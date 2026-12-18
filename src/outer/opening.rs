@@ -26,7 +26,9 @@ pub(super) fn authenticate<'a>(
     let mut scratch = [F128::ZERO; 32];
     let leaf = &mut scratch[..width];
     let mut nodes = Vec::with_capacity(positions.len());
-    for (i, &pos) in positions.iter().enumerate() {
+    let mut i = 0;
+    while i < positions.len() {
+        let pos = positions[i];
         let start = i * (width - 1);
         reconstruct_leaf(
             folds,
@@ -36,6 +38,7 @@ pub(super) fn authenticate<'a>(
             leaf,
         );
         nodes.push((pos, hash_leaf_with(oracle, stage_id, pos as u64, leaf)));
+        i += 1;
     }
     let window = reader.digest_window();
     let (root, used) = frontier::prefix(&mut nodes, levels, window, oracle)?;

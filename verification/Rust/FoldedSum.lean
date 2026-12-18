@@ -59,22 +59,4 @@ theorem folded_sum {d : Domain} (table : Table (n+m) b d)
       rw [inv,stop,List.take_length,List.sum_ofFn]
   · simp
 
-theorem link_value {code : outer.encoder.Encoder} (table : Table (n+m) b code.domain)
-    (small : b < 32) (fits : n+m ≤ b)
-    (v : Slice F128) (a : Cube m F128)
-    (data : v.val = List.ofFn (a ∘ (Drift.Coding.index m).symm))
-    (l : outer.claim.Link) (folds : Slice F128) (r : Fin n → F128)
-    (depth : l.depth.val ≤ folds.val.length)
-    (rs : folds.val.drop l.depth.val = List.ofFn r)
-    (p : Fin k → Fin (2^b))
-    (order : l.positions.val = List.ofFn fun j => Positions.index small (p j))
-    (w : Fin k → F128) (bound : l.split.val ≤ l.weights.val.length)
-    (draw : l.weights.val.drop l.split.val = List.ofFn w) :
-    l.value code v folds ⦃ z => z = ∑ i, w i * foldedValue (atPosition (p i)) r a ⦄ := by
-  unfold outer.claim.Link.value
-  step as ⟨ws,hw,_⟩
-  step as ⟨fs,hf,_⟩
-  exact folded_sum table small fits v a data fs r (hf.trans rs) l.positions.deref p
-    (by simpa only [alloc.vec.Vec.deref,Slice.from_val] using order) ws w (hw.trans draw)
-
 end Ironwood.Verifier.Rust.Native

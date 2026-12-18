@@ -9,22 +9,9 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import Lean4Lexer
 
 from knowledge import (
-    GUARDED, OUTER, RSM4, RSM4_COMPONENTS, TARGET, drift_lines, from_drift, rsm4_chapters,
-    rsm4_sections, signatures, system_chapters,
+    RECOVERY, RECOVERY_COMPONENTS, TARGET, from_drift, review_chapters,
+    review_sections, signatures,
 )
-
-# Each stop must identify exactly one declaration in the audited excerpts.
-ROUTES = {
-    "Claim": ["Secure", "Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
-    "Oracle": ["family", "Question.shape", "Masked", "verifierKey", "draw", "Algo.prob",
-               "Algo.expect", "maxCalls"],
-    "Verifier": ["verify", "check", "inner", "bridge", "equation", "affine", "verifyStages"],
-    "Inner": ["startSum", "LaneSkip.proposed", "rounds", "Sumcheck.advance", "BinaryR1CS.rhs", "transpose",
-              "Review.start", "switches", "Frobenius.advance"],
-    "Outer": ["folds", "foldVerifier", "Folding.advance", "Boundary.link", "Boundary.encode", "carry", "close", "solve"],
-    "Openings": ["authenticate", "root", "leaf"],
-}
-
 
 def anchor(name):
     return "step-" + name.replace(".", "-")
@@ -92,27 +79,7 @@ mark();
 """
 
 
-OUTER_ROUTES = {
-    "Prover": ["OuterProof.prove", "OuterProof.send", "OuterProof.first", "localFirst", "afterFirst", "Sender.next", "Sender.terminal"],
-    "Freshness": ["realView", "releasedView", "full", "Sender.rounds", "Search.find", "branch", "independent"],
-    "Extraction": ["FailureBound", "exitInputs", "Cost", "valid", "ceiling"],
-    "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
-    "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
-    "Simulation": ["Forest.advantage", "release", "Sender.Pass", "plan", "masked", "fromPublic", "Forest.simulate", "simLeaf", "dummy"],
-}
-
-
-GUARDED_ROUTES = {
-    "Contract": ["Guard.Joint", "Secure", "FailureBound", "exitInputs", "OuterProof.valid"],
-    "Simulation": ["realJoint", "simulateJoint", "dummy", "session", "realView"],
-    "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings", "Sender.suffix", "Sender.embed"],
-    "Prover": OUTER_ROUTES["Prover"],
-    "Verifier": ["verify", "OuterProof.verifier", "verifyStages", "foldVerifier", "carry", "close"],
-    "Oracle": ["family", "Algo.expect", "maxCalls", "one", "authenticate"],
-}
-
-
-RSM4_ROUTES = {
+RECOVERY_ROUTES = {
     "Knowledge soundness": ["Recovery.Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
     "Honest acceptance": ["Recovery.Complete", "Recovery.sender", "Recovery.verify"],
     "Zero knowledge": ["Recovery.ZeroKnowledge", "Recovery.realView", "Rank.Sampler",
@@ -123,93 +90,17 @@ RSM4_ROUTES = {
     "Verifier": ["Recovery.verify", "Review.check", "verifyStages"],
 }
 
-RSM4_COMPONENT_ROUTES = {
+RECOVERY_COMPONENT_ROUTES = {
     "Observation": ["Recovery.releasedView"],
     "Outer simulation": ["Transcript.real", "Transcript.simulate", "Transcript.watch"],
 }
 
-SYSTEM_ROUTES = {
-    "Contract": ["Review.System", "System.Secure", "System.failure", "System.real"],
-    "Extraction": ["Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
-    "Specification": ["Statement.encode", "RecoveryJoinSplit.opens", "transferRules",
-                      "Transfer.balanced", "openInput", "membershipRoot", "Sequential.defined"],
-    "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "BinaryR1CS.parity", "kept"],
-    "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
-    "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
-    "Verifier": ROUTES["Verifier"],
-    "Inner": ROUTES["Inner"],
-    "Outer": ROUTES["Outer"],
-    "Openings": ROUTES["Openings"],
-}
-
-
-RECOVERY_ROUTES = {
-    "Extraction": ROUTES["Claim"],
-    "Acceptance": ["Rank.Guarantees", "Rank.failure", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
-    "Inner": ["InnerSender.send", "seek", "InnerSender.rounds", "InnerSender.switches"],
-    "Bridge": ["Batching.send", "Batching.work", "Search.find"],
-    "Observation": ["RecoveryObserver.view", "Algo.expect", "maxCalls", "Rank.guarded", "Rank.release"],
-    "Release": ["Guard.Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings"],
-    "Refusal": ["Rank.simulate", "Rank.mass", "Rank.published", "Rank.only", "Prefix.yes"],
-    "Simulation": ["Prefix.sample", "InnerSender.simulate", "Prefix.pathSim", "Prefix.simulated",
-                   "Prefix.watchPath", "Fields.watch", "Fields.publicWork", "Fields.resumeLog"],
-    "Verifier": ["verify", "Review.check", "inner", "bridge", "equation", "affine", "verifyStages"],
-    "Outer": ROUTES["Outer"],
-}
-
-
-GUIDE = {
-    "Games": "Start at `System.Secure`. For each probability, check who chooses the inputs, "
-             "what the observer sees and when the shared oracle log changes.",
-    "Equations": "Check that the bit equations bind the same 200 public bytes as the opening relation. "
-                 "The shared types `Public` and `Bytes` appear here.",
-    "Cost": "Check which operations the extractor may use, which are free and how log access is priced.",
-    "Specification": "Read `Statement.encode` for the byte order and `opens` for the full relation. "
-                     "Check the signed balance, both inputs and both outputs. Zero value bypasses only "
-                     "membership. Each output uses the corresponding input nullifier as rho. "
-                     "`Sequential.defined` requires all five Sinsemilla computations to be defined. "
-                     "Anchor recognition and duplicate nullifier rejection are separate consensus checks.",
-    "Recovery": "Check the released proof type, the keys that select fresh or repeated answers "
-                "and the projection of the shared log onto the compression history.",
-    "Verifier": "The equality at the top fixes this algorithm on the returned key. Start with "
-                "`verify` and `check`. Follow the inner claim through the bridge, the three "
-                "folding stages and the final authentication checks.",
-    "Parameters": "These literal tables are part of the specification. Their definitions are counted "
-                  "separately. The parameter check compares the resulting 1,030 points and 201 field "
-                  "elements to the generated fixture. Agreement with that fixture alone cannot "
-                  "establish its provenance.",
-}
-
-
 def render(reader, roots, paths):
     md = MarkdownIt("commonmark").enable("table")
     source = (TARGET / f"{reader}.md").read_text()
-    links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
-    # The verifier appendix contains exactly the extra definitions. Its
-    # signature file covers the union, including shared types and calls.
-    portable = reader in {"system", "rsm4", "rsm4-components"}
-    if reader in {"rsm4", "rsm4-components"}:
-        ranges = rsm4_chapters(rsm4_sections(reader))
-        links = dict(re.findall(r"^\| \[(.+?)\]\(#[^)]+\) \| [\d,]+ \| ([\d,]+) \|$", source, re.M))
-        source = source.replace("\n\nSee the [proof guide](../docs/verification/rank-free.md).", "")
-    elif reader == "system":
-        ranges = system_chapters()
-        appendix = (TARGET / "system-verifier.md").read_text().split("```lean\n", 1)[1]
-        statement, extra = appendix.split("```\n", 1)
-        source = source.replace((TARGET / "recovery-system-statement.txt").read_text(), statement)
-        links["Verifier"] = str(sum(map(int, re.findall(r"^\[.+? · (\d+)$", extra, re.M))))
-        total = sum(int(n) for title, n in links.items() if title != "Parameters")
-        drift = drift_lines(ranges["Verifier"])
-        guide = (f"The verifier adds **{links['Verifier']} lines**, including {drift} from Drift. "
-                 f"Read through **Verifier** for all {total:,} definition lines. "
-                 "The final **Parameters** chapter contains the literal Orchard tables. "
-                 "Each section includes its own Lean signatures. All links stay on this page.")
-        source = source.replace("**What to check**", guide + "\n\n**What to check**")
-        source = source.replace("## Parameters", "## Verifier\n" + extra + "\n## Parameters")
-    else:
-        inferred = (TARGET / f"{reader}-types.md").read_text()
-        types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", inferred, re.M))
-    source = re.sub(r"^\[\w+\]\(#\w+\) \(\d+\).*?$", "", source, flags=re.M)
+    ranges = review_chapters(review_sections(reader))
+    links = dict(re.findall(r"^\| \[(.+?)\]\(#[^)]+\) \| [\d,]+ \| ([\d,]+) \|$", source, re.M))
+    source = source.replace("\n\nSee the [proof guide](../docs/verification/knowledge.md).", "")
     intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
     body = [md.render(intro)]
     menu = ['<a href="#start">Overview</a>']
@@ -222,9 +113,6 @@ def render(reader, roots, paths):
     body.append("</dl>")
     menu.append('<a href="#route">Follow the calls</a>')
     menu.append('<label><input type="checkbox" id="comments" checked>Show comments</label>')
-    labels = {"Guarantees": "Claim and protocol", "Privacy": "Simulation", "Schedule": "Parameters and checks",
-              "Computation": "Shared definitions", "Interface": "Witness interface",
-              "Transfer": "Application specification", "Orchard parameters": "Appendix"}
     # Tie the reading links to the elaborated declarations. Only link a
     # call when the enclosing Lean definition actually depends on it.
     declarations = signatures(roots)
@@ -288,30 +176,24 @@ def render(reader, roots, paths):
 
     for title, content in zip(chapters[::2], chapters[1::2]):
         key = title.lower().replace(" ", "-")
-        if title in labels:
-            menu.append(f"<small>{labels[title]}</small>")
+        if title == "Orchard parameters":
+            menu.append("<small>Appendix</small>")
         menu.append(f'<a href="#{key}">{escape(title)}<span>{links.get(title,"")}</span></a>')
         body.append(f'<h2 id="{key}">{escape(title)}</h2>')
-        if reader == "system":
-            body.append(md.render(GUIDE[title]))
         parts = re.split(r"^\[([\w.]+)\]\(([^)]+)\).*? · (\d+)\n\n````lean\n([\s\S]+?)\n````", content, flags=re.M)
         body.append(md.render(parts[0]))
         for i in range(1, len(parts), 5):
-            mod, url, count, text, tail = parts[i:i+5]
+            mod, _, count, text, tail = parts[i:i+5]
             unit = "line" if count == "1" else "lines"
             body.append("<section>")
-            if portable:
-                heading = ("Drift · " if from_drift(mod) else "") + escape(mod)
-                local = sorted((d for d in declarations if d["module"] == mod and
-                                (mod, d["line"]) in ranges[title]), key=lambda d: d["line"])
-                sig = "\n\n".join(d["signature"] for d in local)
-                for d in local:
-                    if d["id"] in shown:
-                        raise ValueError(f"Duplicate signature for {d['name']}")
-                    shown.add(d["id"])
-            else:
-                heading = f'<a href="{escape(url)}">{escape(mod)}</a>'
-                sig = types.get(mod)
+            heading = ("Drift · " if from_drift(mod) else "") + escape(mod)
+            local = sorted((d for d in declarations if d["module"] == mod and
+                            (mod, d["line"]) in ranges[title]), key=lambda d: d["line"])
+            sig = "\n\n".join(d["signature"] for d in local)
+            for d in local:
+                if d["id"] in shown:
+                    raise ValueError(f"Duplicate signature for {d['name']}")
+                shown.add(d["id"])
             body.append(f'<h3>{heading} · {count} {unit}</h3>')
             body.append(code(text, mod))
             if sig:
@@ -320,39 +202,33 @@ def render(reader, roots, paths):
             body.append(md.render(tail))
     if stops != found:
         raise ValueError(f"Missing reading links to {stops - found}")
-    if set(links) != set(chapters[::2]) - {"Audit boundary"} or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
+    if set(links) != set(chapters[::2]) or source.count("````lean") != sum(s.startswith("<h3>") for s in body):
         raise ValueError("Incomplete reader")
     title = escape(source.splitlines()[0].removeprefix("# "))
-    for other in ("knowledge", "outer", "system", "guarded", "recovery"):
-        body[0] = body[0].replace(f'href="{other}.md"', f'href="{other}.html"')
     document = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title><style>{CSS}</style>
 <main><nav aria-label="Chapters">{''.join(menu)}</nav><article id="start">{''.join(body)}</article></main>
 <script>{SCRIPT}</script></html>"""
-    if portable:
-        ids = re.findall(r' id="([^"]+)"', document)
-        refs = set(re.findall(r' (?:href|src)="([^"]+)"', document))
-        if len(set(ids)) != len(ids) or refs - {"#" + i for i in ids}:
-            raise ValueError("The standalone review has missing, external or duplicate anchors")
-        if shown != {d["id"] for d in declarations}:
-            raise ValueError("Missing declaration signatures")
-        for root in roots:
-            text = (TARGET / f"{root}-statement.txt").read_text()
-            if escape(text.strip()) not in document:
-                raise ValueError(f"Missing statement for {root}")
-        folder = TARGET / "review"
-        folder.mkdir(exist_ok=True)
-        filename = "index.html" if reader == "system" else f"{reader}.html"
-        (folder / filename).write_text(document)
+    ids = re.findall(r' id="([^"]+)"', document)
+    refs = set(re.findall(r' (?:href|src)="([^"]+)"', document))
+    if len(set(ids)) != len(ids) or refs - {"#" + i for i in ids}:
+        raise ValueError("The standalone review has missing, external or duplicate anchors")
+    if shown != {d["id"] for d in declarations}:
+        raise ValueError("Missing declaration signatures")
+    for root in roots:
+        text = (TARGET / f"{root}-statement.txt").read_text()
+        if escape(text.strip()) not in document:
+            raise ValueError(f"Missing statement for {root}")
+    folder = TARGET / "review"
+    folder.mkdir(exist_ok=True)
+    filename = "index.html" if reader == "guarantees" else f"{reader}.html"
+    (folder / filename).write_text(document)
     (TARGET / f"{reader}.html").write_text(document)
 
 
+
 if __name__ == "__main__":
-    render("knowledge", ["review"], ROUTES)
-    render("outer", OUTER, OUTER_ROUTES)
-    render("guarded", GUARDED, GUARDED_ROUTES)
-    render("system", ["system-verifier"], SYSTEM_ROUTES)
-    render("recovery", ["recovery-session"], RECOVERY_ROUTES)
-    render("rsm4", RSM4, RSM4_ROUTES)
-    render("rsm4-components", RSM4_COMPONENTS, RSM4_COMPONENT_ROUTES)
+    render("circuit", ["circuit"], {"Circuit": ["Key.Satisfies", "publicBits", "Opens"]})
+    render("guarantees", RECOVERY, RECOVERY_ROUTES)
+    render("components", RECOVERY_COMPONENTS, RECOVERY_COMPONENT_ROUTES)

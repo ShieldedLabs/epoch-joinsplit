@@ -20,7 +20,7 @@ theorem miss_snoc {q j : Request} {y : Online.Oracle j} (miss : h.lookup q = non
 
 variable {plan : Schedule d}
 
-theorem Walk.free_pin (walk : Walk plan.rule l h c) (r : Digest) {i : ℕ}
+theorem Walk.free_pin (walk : Walk plan.rule l h c) (r : Verifier.Recovery.FirstCommitment) {i : ℕ}
     (le : l.length ≤ i) (fits : i < 2^128) : h.lookup (pinRequest (stamp r i)) = none := by
   induction walk with
   | start => rfl

@@ -1,5 +1,5 @@
 use epoch_joinsplit::{
-    composition::{MAGIC, MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, build_qos_pool},
+    composition::{MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, build_qos_pool},
     outer::{PROTOCOL_DOMAIN, STAGES},
     r1cs::circuit::KernelCircuit,
     recovery as proof,
@@ -95,7 +95,7 @@ fn measure(
         last = (prove, verify, bytes.len());
     }
     let report = json!({
-        "wire":std::str::from_utf8(MAGIC).unwrap(), "protocol":PROTOCOL_DOMAIN,
+        "protocol":PROTOCOL_DOMAIN,
         "setup":"none",
         "case":case,"kernel":file,"digest":kernel.kernel_digest().iter().map(|b|format!("{b:02x}")).collect::<String>(),
         "blowups":blowups,"workers":workers,"verify_workers":workers,

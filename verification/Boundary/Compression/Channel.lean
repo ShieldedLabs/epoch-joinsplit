@@ -90,20 +90,18 @@ theorem full (cv : Digest) (calls : List Key) (a rest : Bytes)
   rw [append,chunk f (empty cv calls) a (by simp [empty,ha]),refill _ _ _ more]
   simp [room,empty,ha,compressBuffer,resume,input]
 
-/-- Both entry boundaries have three full blocks. The tail is 16 + 32
-bytes at entry and 32 bytes before the initial inner nonce. Neither
-preparing the draw nor splitting these messages adds a compression. -/
+/-- The last 64 bytes stay pending until the first untagged squeeze. -/
 theorem three_blocks (cv : Digest) (calls : List Key) (a b c tail : Bytes)
     (ha : a.length = 64) (hb : b.length = 64) (hc : c.length = 64)
-    (more : tail ≠ []) (fit : tail.length ≤ 56) (bits : ℕ) :
+    (more : tail ≠ []) (fit : tail.length ≤ 64) :
     let q₀ : Key := (cv,pack a,0,64,16)
     let q₁ : Key := ((f q₀).1,pack b,0,64,16)
     let q₂ : Key := ((f q₁).1,pack c,0,64,16)
-    prepare f (absorb f (empty cv calls) (a ++ b ++ c ++ tail)) bits =
+    absorb f (empty cv calls) (a ++ b ++ c ++ tail) =
       ⟨(f q₂).1,tail,calls ++ [q₀,q₁,q₂]⟩ := by
   simp only [List.append_assoc]
   rw [full _ _ _ _ _ ha (by simp [more]),full _ _ _ _ _ hb (by simp [more]),
     full _ _ _ _ _ hc more,chunk _ _ _ (by simp [empty]; omega)]
-  simp [empty,prepare,Nat.not_lt_of_ge fit]
+  simp [empty]
 
 end Ironwood.Boundary.Channel

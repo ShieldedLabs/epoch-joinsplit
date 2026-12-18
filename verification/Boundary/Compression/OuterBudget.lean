@@ -47,10 +47,10 @@ theorem within (i : Input) : (run u circ layout i).within total := by
   refine Lane.within _ _ _ _ ?_
   intro d w exit count
   rw [ite_eq_right (by decide : First.shape.depth ≠ 0)] at count
-  exact first_cap u i.root exit d w count
+  exact first_cap u i.commitment.digest exit d w count
 
 theorem bounded (key : Security.Setup) : Tail.Bounded (finish circ layout) key := by
   intro i _
-  exact Squeeze.weaken (within (setup key) circ layout i) (by rw [charges.2.2.2]; decide)
+  exact Squeeze.weaken (within (basisSetup i.commitment.basis) circ layout i) (by rw [charges.2.2.2]; decide)
 
 end Ironwood.Boundary.Simulator.Flow.Pipe

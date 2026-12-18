@@ -1,8 +1,5 @@
 # Recovery JoinSplit with one ideal compression function
 
-This page and the translated Rust driver describe RSM3. See the
-[RSM4 prototype](rank-free.md) for the changed encoding and proof boundaries.
-
 [Compression.knowledge](../../verification/Boundary/Compression.lean) proves
 knowledge soundness for the **Lean byte verifier**. The
 [Rust bound](../../verification/Rust/Prepared.lean) covers successful calls
@@ -20,7 +17,7 @@ dimensions and the deterministic pairing computed by the circuit evaluator.
 2. Fix a certified circuit, layout and public domain digest. The attacker
    makes at most `q` adaptive compression calls and chooses **both** the 200
    public bytes and arbitrary proof bytes. The verifier has a separate
-   allowance of `2^20` calls and rejects proofs longer than 83,564 bytes.
+   allowance of `2^20` calls and rejects proofs longer than 83,576 bytes.
 3. With `N = q + 2^20`, the [joint probability](../../lean/Security/Verifier.lean)
    of acceptance and failed extraction is at most
    `N / 2^128 + 8 N (N + 1) / 2^256`. The extractor gets the submission and
@@ -55,8 +52,10 @@ Two details prevent a simple substitution of hash outputs for typed coins.
   would change the extractor's input.
 
 The extractor replays the proof using the completed history to find the
-three exits. It then invokes the same [backward extractor](../../verification/Boundary/Reference.lean)
-as the typed proof, using the fixed private addresses to recover the transfer.
+three exits and the public basis scalar. The [backward decoder](../../verification/Boundary/Compression/Recovery.lean)
+uses the scalar to undo the two basis changes and recovers the transfer
+using the fixed private addresses. The first query fixes the scalar before
+the entry challenges, even for a malicious prover.
 
 ## What reaches production Rust
 
@@ -97,10 +96,11 @@ Completeness and privacy have separate placement requirements.
 
 The [production entry point](../../src/composition/recovery.rs) shares
 `begin_with_oracle` with the [translated prefix proof](../../verification/Rust/Begin.lean).
-This includes the canonical public packing into 26 words, the proof size
-and magic checks, the 2,004-byte frame at packet log 21, the remaining reader
-and the state of the supplied oracle after absorbing the public words.
-The last 16 bytes remain buffered for the first root.
+This includes the canonical public packing into 26 words, the proof length
+check and the 2,016-byte frame at packet log 21. The ciphertext starts at
+offset zero. The basis scalar starts at byte 1,918 and the digest at byte
+1,934. The channel buffers the last 16 public bytes and absorbs the scalar
+before the first root.
 
 [First.lean](../../verification/Rust/First.lean) connects the actual
 `Key.bind_first` call. Its key condition is two anchors, a stage size of
@@ -357,8 +357,7 @@ Given the schedule, path, root, prior message and aligned input,
 * [Echelon.lean](../../verification/Rust/Echelon.lean) proves that
   successful forward elimination on a square system with one appended
   right-hand side yields a unit upper triangular system with the same
-  solutions. Each skipped column puts the pivot count behind the column
-  count, so such a run cannot report success. [Pivot.lean](../../verification/Rust/Pivot.lean)
+  solutions. A column without an available pivot causes immediate rejection. [Pivot.lean](../../verification/Rust/Pivot.lean)
   checks the normalization and elimination operations on the augmented
   equations. [Back.lean](../../verification/Rust/Back.lean) proves that
   the Rust reverse loop computes the unique solution. At each step,
@@ -416,6 +415,13 @@ order and the slice of weights after the probes. Rust contracts each
 requested RS evaluation directly, using the same domain evaluator
 as the terminal opening. It stores the split index so the two parts
 of the weight vector can be read without moving either part.
+
+[LowWeights.lean](../../verification/Rust/LowWeights.lean) checks the first
+56 or 38 entries of the weighted evaluation vector. The [correction](../../verification/Rust/Correction.lean)
+multiplies them by the public scalar. At each source index the quotient
+selects a terminal value and the remainder selects its fold weight.
+[LinkDot.lean](../../verification/Rust/LinkDot.lean) proves that adding these
+terms evaluates the same basis change that the encoder applies to the word.
 
 [HistoryDot.lean](../../verification/Rust/HistoryDot.lean) reads the
 three stages backwards from the 128 reconstructed values. Each fold

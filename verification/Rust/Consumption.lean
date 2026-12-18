@@ -21,7 +21,7 @@ def report {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
     (used : ℕ) : Front.End := fun p _ cv batch alpha =>
   Front.chain (Tail.consume used)
     (Pipe.finish (binary kernel.dimensions) (fun _ => layout) u
-      ⟨x,a.root,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
+      ⟨x,a.commitment,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
 
 namespace Fold
 
@@ -36,7 +36,7 @@ theorem consume {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
     (run : outer.protocol.Key.verify_stages (Framing.keyOracle f) key r c entry vc.target =
       ok (.Ok (out,word),last,after))
     {tbl y} (weights : epoch_joinsplit.eq.eq_table_boolean out.folds.deref = ok tbl)
-    (terminalRun : out.terminal key.encoders vc.mask_weights vc.alpha word.deref tbl.deref = ok y)
+    (terminalRun : out.terminal key.encoders frame.z vc.mask_weights vc.alpha word.deref tbl.deref = ok y)
     {linear : F128} (value : out.folds.val.length = 13 → word.val.length = 128 →
       linear = linearValue layout (binary kernel.dimensions q) batch word.val out.folds.val)
     (check : linear + y = out.target) (finish : last.finish = ok (.Ok ()))
@@ -44,17 +44,18 @@ theorem consume {C : R1CS.ChipCircuit} (kernel : Certified C) (layout : Layout)
     InnerDraw.play f l c (report kernel layout u q a a.tailBytes.size p t cv batch alpha) =
       (Channel.log f l after.oracle,true) := by
   obtain ⟨z,h,used,hist,target,data,aligned,exits,play⟩ :=
-    pipeline Online.Setup.standard (binary kernel.dimensions) (fun _ => layout) q
+    pipeline (basisSetup a.commitment.basis) (binary kernel.dimensions) (fun _ => layout) q
       config parsed bound cross clean run ok
   have complete : used = a.tailBytes.size := (Wire.finish aligned).mp finish
   subst used
   have wordEq : word.deref.val = word.val := by simp [alloc.vec.Vec.deref]
   rw [value hist.buffers.1 (by rw [data,List.length_ofFn]; rfl),← wordEq] at check
+  rw [parsed.basis] at terminalRun
   have holds := (terminal_iff (circ := binary kernel.dimensions) (layout := fun _ => layout)
     (q := q) (pin := Simulator.pin p a.answers) (h := h) (b := batch) (alpha := alpha) hist target config prepared cross (wordEq.trans data) weights
     terminalRun).mpr check
   rw [ite_eq_left holds] at play
-  unfold InnerDraw.play report Pipe.finish setup
+  unfold InnerDraw.play report Pipe.finish
   rw [Front.chain_play,play]
   simp only [Tail.consume,beq_self_eq_true]
   rw [Raw.program,Drift.Table.play]

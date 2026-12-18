@@ -10,9 +10,9 @@ set_option maxRecDepth 4000
 
 variable {finish : Tail} {u : Setup} {x : Public} {a : Frame}
 theorem fits {π : Proof} (parsed : Verifier.Recovery.parse (Entry.words x) π = some a) :
-    π.size ≤ 83564 ∧ a.tailBytes.size ≤ 83564 := by
+    π.size ≤ 83576 ∧ a.tailBytes.size ≤ 83576 := by
   simp only [Verifier.Recovery.parse,Bind.bind,Option.bind_eq_some_iff] at parsed
-  obtain ⟨_,_,_,size,_,_,tail⟩ := parsed
+  obtain ⟨_,_,_,size,tail⟩ := parsed
   simp only [guard] at size
   split at size <;> [skip; contradiction]
   rename_i lim
@@ -29,7 +29,7 @@ attribute [local irreducible] Front.game Front.chain
 theorem limits (bound : Bounded finish u) (d : Digest) (circ : Public → Composition.Circuit)
     (x : Public) (π : Proof) :
     (raw finish u x d circ π).within verifierCalls ∧
-    (π.size > 83564 → raw finish u x d circ π = .done false) := by
+    (π.size > 83576 → raw finish u x d circ π = .done false) := by
   unfold raw
   split
   · exact ⟨trivial,fun _ => rfl⟩
@@ -40,7 +40,7 @@ theorem limits (bound : Bounded finish u) (d : Digest) (circ : Public → Compos
   refine Front.within _ _ _ _ ?_
   intro p t cv v alpha
   unfold invoke
-  have cap := bound ⟨x,frame.root,Simulator.pin p frame.answers,cv,v,alpha,frame.tailBytes⟩ rest
+  have cap := bound ⟨x,frame.commitment,Simulator.pin p frame.answers,cv,v,alpha,frame.tailBytes⟩ rest
   have done (z : Output) : (consume frame.tailBytes.size z).within 0 := by
     cases z <;> trivial
   exact Front.chain_cost cap done
@@ -102,7 +102,7 @@ theorem unpack (x : Public) : publicInput (Entry.words x) = x := by
 
 structure Initial where
   x : Public
-  root : Digest
+  commitment : Verifier.Recovery.FirstCommitment
   pin : Online.EntryPin
 
 inductive State
@@ -118,7 +118,7 @@ inductive State
 
 variable (domain : Digest) (circ : Public → Composition.Circuit) (f : Channel.Table)
 
-def enter (xs : List UInt64) (r : Digest) (v : Entry.Values) : Option State :=
+def enter (xs : List UInt64) (r : Verifier.Recovery.FirstCommitment) (v : Entry.Values) : Option State :=
   let x := publicInput xs
   let a := Initial.mk x r (pin (points f domain x r) v)
   some (.entered a (Entry.childPath f domain x r v).1 v)
@@ -169,7 +169,7 @@ variable (finish : Tail) (u : Setup)
 
 def exit : State → ByteArray → Option (ℕ × State)
   | .ready a cv v alpha,π =>
-    (Drift.Table.play f (Raw.program (finish u ⟨a.x,a.root,a.pin,cv,v,alpha,π⟩)) []).2.map
+    (Drift.Table.play f (Raw.program (finish u ⟨a.x,a.commitment,a.pin,cv,v,alpha,π⟩)) []).2.map
       (fun p => (p.1,.done p.2))
   | _,_ => none
 

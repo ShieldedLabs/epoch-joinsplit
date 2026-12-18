@@ -78,13 +78,13 @@ theorem answer_tail (v : Values) (nonce : BitVec 64) :
 def frame (b : Fin 3 → Block) (tail : Bytes) :=
   wire (b 0) 8 ++ wire (b 1) 8 ++ wire (b 2) 8 ++ tail
 
-def headerBytes (x : Security.Public) (r : Digest) :=
-  frame (Fin.init (Header.blocks x r)) (wire (Header.blocks x r (Fin.last 3)) 6)
+def headerBytes (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) :=
+  frame (Fin.init (Header.blocks x r)) (wire (Header.blocks x r (Fin.last 3)) 8)
 
 def answerBytes (v : Values) := answerTail v
 
-@[simp] theorem header_len (x : Security.Public) (r : Digest) :
-    (headerBytes x r).length = 240 := by simp [headerBytes,frame]
+@[simp] theorem header_len (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) :
+    (headerBytes x r).length = 256 := by simp [headerBytes,frame]
 
 @[simp] theorem answer_len (v : Values) : (answerBytes v).length = 32 := by
   simp [answerBytes,answerTail]
@@ -98,15 +98,15 @@ def three (d : Digest) (bs : Fin 3 → Block) : Digest × List Key :=
   ((f c).1,[a,b,c])
 
 theorem absorb_frame (d : Digest) (bs : Fin 3 → Block) (tail : Bytes)
-    (more : tail ≠ []) (fit : tail.length ≤ 56) :
+    (more : tail ≠ []) (fit : tail.length ≤ 64) :
     Channel.absorb f (Channel.empty d) (frame bs tail) =
       ⟨(three f d bs).1,tail,(three f d bs).2⟩ := by
   have h := Channel.three_blocks f d [] (wire (bs 0) 8) (wire (bs 1) 8)
-    (wire (bs 2) 8) tail (by simp) (by simp) (by simp) more fit 0
-  simpa only [Channel.prepare,lt_self_iff_false,false_and,ite_false,full,
+    (wire (bs 2) 8) tail (by simp) (by simp) (by simp) more fit
+  simpa only [full,
     List.nil_append,three,frame] using h
 
-variable (d : Digest) (x : Security.Public) (r : Digest) (v : Values) (n : BitVec 64)
+variable (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) (v : Values) (n : BitVec 64)
 
 def headPath := three f d (Fin.init (Header.blocks x r))
 def parent := ((headPath f d x r).1,Header.blocks x r (Fin.last 3))
@@ -129,14 +129,14 @@ theorem frames :
       else (prelude f d x r v ++ [key b 0],none) := by
   intro p b points z
   have first := absorb_frame f d (Fin.init (Header.blocks x r))
-    (wire (Header.blocks x r (Fin.last 3)) 6) (by intro h; have := congrArg List.length h; simp at this)
+    (wire (Header.blocks x r (Fin.last 3)) 8) (by intro h; have := congrArg List.length h; simp at this)
     (by simp)
   have second := Channel.chunk f (Channel.empty (f (key p 0)).1) (answerTail v)
     (by simp [Channel.empty,answerTail])
   rw [run,headerBytes,first]
-  have hp : Channel.block ⟨(headPath f d x r).1,wire (Header.blocks x r (Fin.last 3)) 6,
+  have hp : Channel.block ⟨(headPath f d x r).1,wire (Header.blocks x r (Fin.last 3)) 8,
       (headPath f d x r).2⟩ 0 0 = p := by
-    simp only [Channel.block,lt_self_iff_false,ite_false,header_tail]; rfl
+    simp only [Channel.block,lt_self_iff_false,ite_false,full]; rfl
   unfold headPath at hp
   simp only [hp,answerBytes,show (stream f p 10 0).1 = (f (key p 0)).1 from rfl,second]
   have hc : Channel.block ⟨(childPath f d x r v).1,answerTail v,(childPath f d x r v).2⟩ 5 n =
@@ -203,7 +203,7 @@ structure Bound (h : History) : Prop where
     some (stream f (parent f d x r) 10 i)
   entry : ∀ (l t : History) (e : Drift.Entry Answer), h = l ++ [e] ++ t →
     Counters.blockOf e.input = parent f d x r →
-    Header.atKey d l e.input = some (x,r) ∧ Fixed l h r
+    Header.atKey d l e.input = some (x,r) ∧ Fixed l h r.digest
   inner : ∀ (l t : History) (e : Drift.Entry Answer), h = l ++ [e] ++ t →
     Counters.blockOf e.input = child f d x r v n →
     atInner d l e.input = some (x,r,v,n)

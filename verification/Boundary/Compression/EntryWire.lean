@@ -52,23 +52,4 @@ theorem full (b : Block) : pack (wire b 8) = b := by
   unfold Channel.pack
   exact eight.symm_apply_eq.mpr (funext fun i => lane b 8 i i.isLt)
 
-theorem header_tail (x : Security.Public) (root : Digest) :
-    let b := Header.blocks x root (Fin.last 3)
-    pack (wire b 6) = b := by
-  intro b
-  apply eight.symm_apply_eq.mpr
-  funext i
-  by_cases lt : i.val < 6
-  · exact lane b 6 i lt
-  rw [pad _ _ _ (by omega)]
-  have z : b.2.2 = 0 := by
-    change Header.padded x 31 ++ Header.padded x 30 = (0 : BitVec 128)
-    simp only [Header.padded,dite_eq_right (by decide : ¬ 31 < 26),dite_eq_right (by decide : ¬ 30 < 26)]
-    rfl
-  rcases show i = 6 ∨ i = 7 by omega with rfl|rfl
-  · change 0 = (Ironwood.Verifier.Query.halves b.2.2).1
-    rw [z]; rfl
-  · change 0 = (Ironwood.Verifier.Query.halves b.2.2).2
-    rw [z]; rfl
-
 end Ironwood.Boundary.Entry

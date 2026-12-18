@@ -29,7 +29,7 @@ binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
 groups and root copy addresses used in extraction.
 
 Run `./check fit` to check the [public placement](../../verification/Boundary/Fit.lean)
-used by [the high-level verifier](../readers/System.md). It assigns live
+used by [the high-level verifier](../../verification/Review/Protocol/Load.lean). It assigns live
 private pairs in order to free slots, skipping reserved positions, then
 places the pads and helpers. Lean checks that every referenced private pair
 survives and that all occupied slots are distinct and allowed. This supplies

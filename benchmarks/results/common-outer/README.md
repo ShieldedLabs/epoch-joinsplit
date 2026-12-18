@@ -2,8 +2,7 @@
 
 [Paired samples](eight.csv) · [Run log](eight.log) · [Summary script](report.py)
 
-This captures an earlier Johnson schedule (RSB1) and circuit. It predates
-RSM2 and uses a different mask layout. The public input matched across both
+This captures an earlier Johnson schedule (RSB1) and circuit. It uses a different mask layout. The public input matched across both
 implementations. Run `python3 benchmarks/results/common-outer/report.py` to validate
 the accounting and recompute the means from the archived samples.
 The generator for this dataset used a separate experimental source tree.

@@ -30,24 +30,24 @@ private theorem combine_dot {a b c d e f p i j : F128} (last : f-p = e)
   rw [sub_eq_iff_eq_add.mp last,right,second,left,first]
   abel
 
-theorem History.dot {off start out z} (hist : History Online.Setup.standard off start out z)
+theorem History.dot {scalar : F128} {off start out z} (hist : History (Review.Protocol.setup scalar) off start out z)
     {l r : Link} (links : out.links.val = [l,r])
     {v : List F128} {h : Outer.Terminal.Column F128}
     (word : v = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm)) :
     Outer.Equation.dot z.ordinary.linear h =
       Outer.Equation.dot (current start) (pulledTable v out.folds.val) +
-        extras out (h Fin.elim0) l r := by
+        extras scalar out (h Fin.elim0) l r := by
   obtain ⟨d,a,d₁,b,d₂,x,y,u,w,empty,none,base,first,left,second,right,last⟩ := hist
   let col := h Fin.elim0
   obtain ⟨r₅,path₅,c₃⟩ := last.dot (rs := out.folds.val) col (t := 0) Fin.elim0
     (by simp) rfl
   obtain ⟨path₂,j,js,e₂⟩ := right.dot r₅ col path₅ (by decide) rfl
-    (test_split r₅ col rfl) (fun i => encoded (s := Outer.Second.schedule)
-      (by decide) (by decide) i r₅ col (by decide))
+    (test_split r₅ col rfl) Review.Protocol.secondaryTaps scalar (fun i => sheared Review.Protocol.secondaryTaps scalar
+      (by decide) (by decide) (by decide) i r₅ col (by decide) (by decide))
   obtain ⟨r₉,path₉,c₂⟩ := second.dot col r₅ path₂ rfl
   obtain ⟨path₁,i,is,e₁⟩ := left.dot r₉ col path₉ (by decide) rfl
-    (test_split (n := 4) (m := 12) r₉ col rfl) (fun i => encoded (s := Outer.First.schedule)
-      (by decide) (by decide) i r₉ col (by decide))
+    (test_split (n := 4) (m := 12) r₉ col rfl) Review.Protocol.primaryTaps scalar (fun i => sheared Review.Protocol.primaryTaps scalar
+      (by decide) (by decide) (by decide) i r₉ col (by decide) (by decide))
   obtain ⟨r₁₃,path,c₁⟩ := first.dot col r₉ path₁ rfl
   rw [chain_links last,js,chain_links second,is,chain_links first,base] at links
   change [i,j] = [l,r] at links

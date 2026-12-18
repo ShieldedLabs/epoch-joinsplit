@@ -15,8 +15,8 @@ use encoder::Encoder;
 pub(crate) use layout::{LinearClaim, MaskSchedule};
 
 /// Domain for deriving the outer parameter digest. Benchmarks record this
-/// alongside the kernel digest and the Recovery wire prefix.
-pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs-shear/v1";
+/// alongside the kernel digest.
+pub const PROTOCOL_DOMAIN: &str = "epoch-joinsplit/rs";
 
 pub const WORD_LOG: usize = 20;
 pub const WORD_LEN: usize = 1 << WORD_LOG;
@@ -93,7 +93,7 @@ pub const STAGES: [Stage; 3] = [
 ];
 
 // High coordinates beyond the local mask prefix, by stage. Projection
-// only drops low coordinates. See Review/RSM4/Suffix.lean.
+// only drops low coordinates. See Review/Protocol/Suffix.lean.
 const MASK_SUFFIX: [usize; 3] = [9, 5, 2];
 
 pub(crate) const MASK_BITS: u32 = 8;
@@ -142,7 +142,7 @@ fn metadata_header() -> [u8; METADATA_BYTES] {
 
 pub(crate) fn parameter_digest() -> [u8; 32] {
     let digest = crate::compression::derive_key_concat(
-        "epoch-joinsplit/RSM4/rs/v1",
+        "epoch-joinsplit/rs-parameters",
         &metadata_header(),
         &[],
     );

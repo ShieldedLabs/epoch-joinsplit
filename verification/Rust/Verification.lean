@@ -25,10 +25,11 @@ theorem verified_calls
     (dims : ev.verifier_dimensions key.circuit = ok (21#usize,17#usize,26#usize))
     {f : Channel.Table} {w : Statement.Words} {input calls}
     (run : key.verify_with_oracle (Framing.keyOracle f) ev w.to_slice input [] = ok (.Ok calls)) :
-    ∃ r c frame entry live chals after vc mid out word last final tbl packed linear y,
+    ∃ r c frame seeded entry live chals after vc mid out word last final tbl packed linear y,
     begin_with_oracle (Framing.keyOracle f) key.domain 26#usize w.to_slice
       input 21#usize [] = ok (.Ok (r,c,frame)) ∧
-    outer.protocol.Key.bind_first (Framing.keyOracle f) key.outer frame.root frame.answers c =
+    (First.methods f).observe c frame.z = ok seeded ∧
+    outer.protocol.Key.bind_first (Framing.keyOracle f) key.outer frame.root frame.answers seeded =
       ok (.Ok entry,live) ∧
     inner.replay.verify_inner_transcript (First.methods f) 21#usize frame.inner
       INNER live = ok (.Ok chals,after) ∧
@@ -40,7 +41,7 @@ theorem verified_calls
     r1cs.witness.pack_witness_f128 w.to_slice = ok packed ∧
     eval_linear_terminal ev key.circuit key.layout packed.deref vc.batch word.deref tbl.deref =
       ok linear ∧
-    out.terminal key.outer.encoders vc.mask_weights vc.alpha word.deref tbl.deref = ok y ∧
+    out.terminal key.outer.encoders frame.z vc.mask_weights vc.alpha word.deref tbl.deref = ok y ∧
     linear + y = out.target ∧ last.finish = ok (.Ok ()) ∧ final.oracle = calls := by
   rw [Key.verify_with_oracle,dims,bind_ok] at run
   obtain ⟨res,start,run⟩ := bind_eq_ok run
@@ -50,6 +51,7 @@ theorem verified_calls
   | Ok data =>
     obtain ⟨r,c,frame⟩ := data
     simp [core.result.Result.Insts.CoreOpsTry.branch] at run
+    obtain ⟨seeded,scalar,run⟩ := bind_eq_ok run
     obtain ⟨⟨res,live⟩,bound,run⟩ := bind_eq_ok run
     cases res
     case Err => simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at run
@@ -87,7 +89,7 @@ theorem verified_calls
       cases res
       case Err => simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at run
       simp at run
-      exact ⟨r,c,frame,_,live,_,after,_,mid,out,word,last,final,tbl,packed,linear,y,
-        start,bound,innerRun,cross,stages,weights,pub,app,terminal,by simpa using pass,done,run⟩
+      exact ⟨r,c,frame,seeded,_,live,_,after,_,mid,out,word,last,final,tbl,packed,linear,y,
+        start,scalar,bound,innerRun,cross,stages,weights,pub,app,terminal,by simpa using pass,done,run⟩
 
 end Ironwood.Verifier.Rust

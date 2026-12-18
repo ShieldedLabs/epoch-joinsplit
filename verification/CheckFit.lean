@@ -1,7 +1,7 @@
 import Boundary.Fit
 import Circuit.Recovery
 
-/-! Run the placement step of Review.loadVerifier on the actual compiled
+/-! Run the placement step of Review.Protocol.Recovery.loadSession on the actual compiled
 circuit, independently of Rust and the proof of the security games. -/
 open Ironwood.Boundary.Placement Ironwood.R1CS.Circuit.JoinSplit
 

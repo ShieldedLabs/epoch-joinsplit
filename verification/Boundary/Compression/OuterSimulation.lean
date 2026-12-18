@@ -19,16 +19,16 @@ variable (circ : Public → Composition.Circuit) (layout : Public → Compositio
 attribute [local irreducible] Linkage.game Last.game Lane.game
 
 theorem sound : Machine.Sound circ layout (finish circ layout) key seed
-    (selector (setup key) circ layout) := by
-  intro g data m z _ _ _ root pin entry reach ok play
-  let s := setup key
+    (selector circ layout (setup key)) := by
+  intro g data m z _ _ _ root basis pin entry reach ok play
+  let s := setup key g.stamp
   let a := g.stamp
   let y := initial circ layout data.statement g.pin data.batch data.alpha
   let w : WireIn := ⟨data.remaining,0⟩
   let l := Lane.first a
   change Live g data.cv (l.sequence (visitA s a) First.shape.depth le_rfl y) at reach
   unfold finish run at play
-  rw [Lane.game_eq _ l,← root,← pin] at play
+  rw [Lane.game_eq _ l,← root,← basis,← pin] at play
   change Drift.Table.play g.table (Raw.program (l.game (first s a.root) First.shape.depth
     data.cv w y)) m = _ at play
   obtain ⟨ms,x,d,v,k,folded,good,linear,count,pos,stable,more⟩ :=

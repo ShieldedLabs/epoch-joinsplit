@@ -10,7 +10,7 @@ open scoped Classical
 abbrev Proof := ByteArray
 abbrev Verify := Setup → Public → Proof → Game Bool
 
-def rsMaxBytes : ℕ := 83564
+def rsMaxBytes : ℕ := 83576
 
 -- Accepting proof lengths are bounded even for malformed inputs.
 def VerifierLimits (v : Verify) (u : Setup) : Prop :=

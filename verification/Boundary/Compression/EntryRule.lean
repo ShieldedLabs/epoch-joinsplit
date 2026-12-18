@@ -12,7 +12,7 @@ set_option maxRecDepth 5000
 
 def issuePin (l : History) (h : Online.Log) (c : Codec) (b : Counters.Block) :
     Option (Offer h c) :=
-  let s := stamp (b.2.1.2,b.2.2.1) l.length
+  let s := stamp (Header.commitment b.2) l.length
   if fresh : h.lookup (pinRequest s) = none then some (pinOffer s b fresh) else none
 
 def issueTrial (d : Digest) (l : History) (h : Online.Log) (c : Codec) (k : Key)
@@ -40,7 +40,7 @@ theorem repeated {d : Digest} {l : History} {h : Online.Log} {c : Codec} {k : Ke
     {b : Counters.Block} (hit : family k = some b) (old : index l b ≠ l.length) :
     entryRule d l h c k = none := by simp [entryRule,hit,guard,old]
 
-variable (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest)
+variable (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) (n : BitVec 64) {l t : History} {e : Drift.Entry Answer}
     {h : Online.Log} {c : Codec}
 
@@ -54,7 +54,7 @@ theorem entry_rule (good : ¬Entry.Bad d (l ++ [e] ++ t))
   have eq : Counters.blockOf e.input = Entry.parent f d x r := by
     unfold family at current; split at current <;> simp_all only [Option.some.injEq,reduceCtorEq]
   have src := header_source f d x r v good seen eq
-  have middle : ((Entry.parent f d x r).2.1.2,(Entry.parent f d x r).2.2.1) = r := rfl
+  have middle : Header.commitment (Entry.parent f d x r).2 = r := rfl
   simp [entryRule,current,guard,first,src,issuePin,middle]
   exact fresh
 

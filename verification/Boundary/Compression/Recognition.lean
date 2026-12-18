@@ -30,15 +30,20 @@ theorem family_merkle (k : Key) (tree : k.2.2.2.2.toNat ≤ 4) : family k = none
 def index (l : History) (b : Counters.Block) :=
   l.findIdx fun e => decide (family e.input = some b)
 
-def stamp (r : Digest) (i : ℕ) : Online.Stamp := Verifier.Recovery.familyStamp (BitVec.ofNat 128 i,0) r
+def stamp (r : Verifier.Recovery.FirstCommitment) (i : ℕ) : Online.Stamp :=
+  Verifier.Recovery.familyStamp (BitVec.ofNat 128 i,r.basis) r.digest
 
-theorem stamp_iff {r s : Digest} {i j : ℕ} (hi : i < 2^128) (hj : j < 2^128) :
+theorem stamp_iff {r s : Verifier.Recovery.FirstCommitment} {i j : ℕ} (hi : i < 2^128) (hj : j < 2^128) :
     stamp r i = stamp s j ↔ i = j ∧ r = s := by
   constructor
   · intro eq
     have pos := congrArg (fun a : Online.Stamp => a.state.1.toNat) eq
     simp only [stamp,Verifier.Recovery.familyStamp,BitVec.toNat_ofNat,Nat.mod_eq_of_lt hi,Nat.mod_eq_of_lt hj] at pos
-    exact ⟨pos,congrArg Online.Stamp.root eq⟩
+    refine ⟨pos,?_⟩
+    have basis := congrArg (fun a : Online.Stamp => a.state.2) eq
+    have digest := congrArg Online.Stamp.root eq
+    cases r; cases s
+    exact congrArg₂ Verifier.Recovery.FirstCommitment.mk basis digest
   · rintro ⟨rfl,rfl⟩; rfl
 
 theorem index_first {l t : History} {e : Drift.Entry Answer} {b : Counters.Block}
@@ -64,7 +69,7 @@ theorem avoids {d : Digest} {h : History} (good : ¬Entry.Bad d h)
   obtain ⟨l,t,rfl⟩ := List.append_of_mem mem
   exact good (.inr ⟨l,t,e,by simp,by simp [Entry.watch,eq]⟩)
 
-variable (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest)
+variable (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) (n : BitVec 64) {l t : History} {e : Drift.Entry Answer}
 
 theorem header_source (good : ¬Entry.Bad d (l ++ [e] ++ t))

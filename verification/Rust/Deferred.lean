@@ -16,24 +16,24 @@ set_option maxRecDepth 7000
 def pulled (word rs : List F128) (a : ℕ) :=
   MaskRuns.pull (Native.lookup word) (Native.Equality.weight (Native.lookup rs) 13) a
 
-def extras (d : Deferred) (a : Cube 7 F128) (l r : Link) :=
+def extras (scalar : F128) (d : Deferred) (a : Cube 7 F128) (l r : Link) :=
   (d.probes.val.map (Native.probeTerm d.folds.val a)).sum +
-    Native.linkTerm 9 d.folds.val a l + Native.linkTerm 5 d.folds.val a r
+    Native.linkTerm 9 Review.Protocol.primaryTaps scalar d.folds.val a l + Native.linkTerm 5 Review.Protocol.secondaryTaps scalar d.folds.val a r
 
 private theorem reads {n : ℕ} (s : Slice F128) (len : s.val.length = n) :
     MaskRuns.Values s n (Native.lookup s.val) :=
   ⟨len,fun i hi => by simp [Native.lookup,List.getElem?_eq_getElem hi]⟩
 
-theorem terminal {setup off start d z} (history : History setup off start d z)
+theorem terminal {scalar : F128} {setup off start d z} (history : History setup off start d z)
     {key : outer.Key} (config : Stage.Configured key) (prepared : MaskRuns.Prepared key.masks)
     {port t vc b alpha} (cross : BridgeProof.Represents port t key.masks vc b alpha)
     {v : Slice F128} {a : Cube 7 F128}
     (word : v.val = List.ofFn (a ∘ (Drift.Coding.index 7).symm))
     {tbl y} (weights : epoch_joinsplit.eq.eq_table_boolean d.folds.deref = ok tbl)
-    (run : d.terminal key.encoders vc.mask_weights vc.alpha v tbl.deref = ok y) :
+    (run : d.terminal key.encoders scalar vc.mask_weights vc.alpha v tbl.deref = ok y) :
     ∃ l r, d.links.val = [l,r] ∧
       y = alpha * Outer.Equation.dot b.weights (fun i j => pulled v.val d.folds.val (flat i j)) +
-        extras d a l r := by
+        extras scalar d a l r := by
   obtain ⟨size,fit,l,r,links,left,right⟩ := history.buffers
   have path : d.folds.deref.val = d.folds.val := by simp [alloc.vec.Vec.deref]
   have first : Native.StoredLink Outer.First.schedule 9 d.folds.deref.val l := path.symm ▸ left
@@ -63,13 +63,15 @@ theorem terminal {setup off start d z} (history : History setup off start d z)
   step as ⟨i,hi⟩
   have head : i = l := by simp [hi,links]
   rw [head]
-  apply spec_bind (Native.StoredLink.value pa.2 (by decide) rfl (by decide) v a word _ first)
+  apply spec_bind (Native.StoredLink.value pa.2 (by decide) rfl pa.1.queries (by decide) (by decide)
+    (Native.primary_tapped pa) scalar v a word _ first)
   rintro _ rfl
   rw [Native.xor_eq,bind_ok]
   step as ⟨j,hj⟩
   have next : j = r := by simp [hj,links]
   rw [next]
-  apply spec_bind (Native.StoredLink.value pb.2 (by decide) rfl (by decide) v a word _ second)
+  apply spec_bind (Native.StoredLink.value pb.2 (by decide) rfl pb.1.queries (by decide) (by decide)
+    (Native.secondary_tapped pb) scalar v a word _ second)
   rintro _ rfl
   rw [Native.xor_eq,spec_ok,cross.coefficient]
   simp only [path,extras,pulled,add_assoc]

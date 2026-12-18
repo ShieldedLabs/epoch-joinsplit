@@ -38,7 +38,7 @@ Each device uses the same five worker counts and five rounds as the controls. Ea
 
 **Hinoki with direct placement.** The port reserves 1,425 positions for random masks around 30,231 data words in a 32,768-word message. The backward placement calculation uses Hinoki's four and three folds. A batched mask evaluation and a native work nonce replace the mixer seed. The opening change has its own transcript tag and pinned Recovery key digest. The public Recovery input is unchanged.
 
-Both ports check capacity against disclosure counts. R1CS uses upper bounds of 2,786 for Fast, 2,290 for standard and 2,018 for Compact. Hinoki counts 1,137 disclosed field elements including the mask evaluation. Neither has a corresponding full hiding argument here. In particular, the RSM2 rank audit is specific to its own geometry. The negative checks exercise verifier rejection on altered proofs and are separate from timing.
+Both ports check capacity against disclosure counts. R1CS uses upper bounds of 2,786 for Fast, 2,290 for standard and 2,018 for Compact. Hinoki counts 1,137 disclosed field elements including the mask evaluation. Neither has a corresponding full hiding argument here. The negative checks exercise verifier rejection on altered proofs and are separate from timing.
 
 ## Replay
 

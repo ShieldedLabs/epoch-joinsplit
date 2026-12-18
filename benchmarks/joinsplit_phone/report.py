@@ -12,9 +12,8 @@ WORKERS = (1, 4, 8)
 BLOCKS = ("first", "repeat1", "repeat2")
 ROOT = HERE.parent.parent
 DIGEST = (ROOT / "fixtures/recovery/kernel.blake3").read_text().strip()
-WIRE = "RSM3"
-PROTOCOL = "epoch-joinsplit/rs-query/v1"
-MAX_PROOF_BYTES = 83_564
+PROTOCOL = "epoch-joinsplit/rs"
+MAX_PROOF_BYTES = 83_576
 
 
 def read(path):
@@ -27,8 +26,7 @@ def read(path):
         raise ValueError(f"invalid proof, low power mode or verifier count in {path}")
     series = data["series"]
     if (
-        series.get("wire") != WIRE
-        or series.get("protocol") != PROTOCOL
+        series.get("protocol") != PROTOCOL
         or series.get("setup") != "none"
         or series.get("digest") != DIGEST
     ):
@@ -85,7 +83,6 @@ def summaries(directory):
             ),
             max(s["peak_prove_bytes"] for s in samples),
             sum(bool(s["thermal_before"] or s["thermal_after"]) for s in samples),
-            WIRE,
             PROTOCOL,
             DIGEST,
             "none",
@@ -106,7 +103,6 @@ def report(directory):
             "median_bytes",
             "peak_through_proof_bytes",
             "non_nominal_launches",
-            "wire",
             "protocol",
             "kernel_blake3",
             "setup",

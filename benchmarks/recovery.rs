@@ -1,8 +1,6 @@
 //! End-to-end timing on the Recovery fixture.
 use epoch_joinsplit::{
-    composition::{
-        MAGIC, RecoveryCircuit, RecoveryKey, build_qos_pool, elevate_current_thread_qos,
-    },
+    composition::{RecoveryCircuit, RecoveryKey, build_qos_pool, elevate_current_thread_qos},
     outer::{PROTOCOL_DOMAIN, STAGES},
     r1cs::KernelCircuit,
     recovery::parse_public_words,
@@ -60,8 +58,7 @@ fn run(launch: Instant, runs: usize) -> Result<(), String> {
     let kernel = KernelCircuit::load_recovery("circuits/recovery.bin")?;
     let load_ms = launch.elapsed().as_secs_f64() * 1000.;
     println!(
-        "wire={} protocol={PROTOCOL_DOMAIN} kernel_blake3={} setup=none os={} arch={} debug_assertions={}",
-        std::str::from_utf8(MAGIC).unwrap(),
+        "protocol={PROTOCOL_DOMAIN} kernel_blake3={} setup=none os={} arch={} debug_assertions={}",
         blake3::Hash::from_bytes(*kernel.digest()),
         std::env::consts::OS,
         std::env::consts::ARCH,

@@ -41,16 +41,7 @@ set_option maxHeartbeats 800000
 set_option synthInstance.maxSize 5000
 open scoped Classical
 
-abbrev table := Backward.table View.log View.exits
-abbrev pub := fun v : View => statementBits v.statement
 variable (groups : RootGroups) (atWord : Fin N → Option Slot)
-def packed (v : View) := Layout.restore atWord (pub v) (table v)
-def compute (v : View) := Output.read groups (readPacked (packed atWord v))
-
-theorem backward : Cost View.log inputs table Backward.price := by
-  simp only [inputs,exitInputs,publicBits_eq]
-  apply Backward.cost <;> apply Cost.input <;>
-    simp only [Set.mem_insert_iff,Set.mem_singleton_iff] <;> tauto
 
 section
 variable {U : Type} {history : U → History} {g : Bank U}
@@ -98,13 +89,5 @@ theorem readCost :
       (readPacked (Layout.restore atWord (bits v) (word v)))) 32768 :=
   Output.cost groups fun _ _ _ => pin atWord hp ht _ _
 end
-
-theorem cost : Cost View.log inputs (compute groups atWord) (2^54) := by
-  refine Cost.pad (backward.use ?_) Backward.small
-  intro t inc prev
-  have src : Cost View.log inputs pub 0 := by
-    simp only [inputs,exitInputs,publicBits_eq]
-    exact .input (Set.mem_insert ..)
-  exact readCost groups atWord (src.more inc) prev
 
 end Review.Extract

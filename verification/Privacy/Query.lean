@@ -28,30 +28,6 @@ theorem Sender.solve (o : Sender) (c : Claim)
   rw [Block.actual_eq _ _ pass.alpha (o.equations c pass)]
   exact good i
 
-/-!
-## Inherited readings in the RSM3 position guard
-
-This is the historical RSM3 test. The RSM4 sender uses the public shear
-and has no position guard.
-
-At fixed exit E = (1+r)U + rV, an inherited reading U + sV has
-coefficient s + r/(1+r) on V. The subfield check excludes zero.
-The first fold absorbs every inherited reading. Later folds
-only need the openings of the current stage.
-
-For the position matrix let G vanish at the new openings, w be the stage
-width and L_x send new basis element j to old element w·j at x.
-The test in independent eliminates the functionals
-
-    ∑ k, L_x(G Y^k) P_k(X(x)),    deg P_k < number of free lanes.
-
-Here X is the next normalized coordinate and k runs over the spare
-low degrees. For weights v at x choose a nonzero pivot p of greatest
-remaining dimension. Replace e_p by (X+X(x))e_p and each other e_k
-by v_p e_k + v_k e_p. These span the kernel of the reading within
-the new degree limits. The RSM3 test evaluated these updates at later points.
--/
-
 /-- Share three leading coefficients across all stages and clear the higher ones. -/
 private def tail (a : Secret) (k : ℕ) (j : Fin 3) (i : Fin k) :=
   if i.val = 0 then a j else 0

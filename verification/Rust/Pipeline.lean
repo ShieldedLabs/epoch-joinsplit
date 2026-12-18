@@ -54,7 +54,7 @@ theorem pipeline (setup : Online.Setup) (circ : Security.Public → Circuit)
       word.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm) ∧
       Wire.Aligned a.tailBytes last ⟨a.tailBytes,used⟩ ∧
       ∃ exits, Drift.Table.play f (Raw.program (Pipe.run setup circ layout
-        ⟨q,a.root,pin,cv,batch,alpha,a.tailBytes⟩)) (Channel.log f l c.oracle) =
+        ⟨q,a.commitment,pin,cv,batch,alpha,a.tailBytes⟩)) (Channel.log f l c.oracle) =
         (Channel.log f l after.oracle,if z.ordinary.holds h then some (used,exits) else none) := by
   intro off pin
   obtain ⟨ca,cb,cc,d,e₁,d₁,r₁,c₁,e₂,d₂,r₂,c₂,_,_,_,pa,pb,pc,new,left,right,endRun⟩ :=
@@ -92,13 +92,13 @@ theorem pipeline (setup : Online.Setup) (circ : Security.Public → Circuit)
   let A := OuterMerkle.toDigest entry.root
   let B := OuterMerkle.toDigest e₁.root
   let C := OuterMerkle.toDigest e₂.root
-  have root : A = a.root := by
+  have root : A = a.commitment.digest := by
     unfold A OuterMerkle.toDigest
     rw [bound.1,OuterMerkle.seed_rootBytes]
   refine ⟨z,h,w₃.offset,⟨d,m,d₁,m',d₂,x,y,y₀,z₀,folds,probes,links,chain₁,carry₁,
     chain₂,carry₂,chain₃⟩,target,packed,?_,⟨A,B,C,x.path,y.path,z.path,h⟩,?_⟩
   · simpa only [← move₃.2.2.1] using move₃
-  rw [← root]
+  simp only [Pipe.run, ← root]
   exact (play₁ (Lane.first (familyStamp cv A)) (fun v => Linkage.second (familyStamp v A))
     (fun i b => Pipe.second setup A b i)).trans
     ((play₂ ((Linkage.second (familyStamp s₁ A)).lane (familyStamp s₁ B))

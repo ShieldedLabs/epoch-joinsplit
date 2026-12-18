@@ -15,12 +15,6 @@ open scoped Classical
 open Boundary.Reference (maxCalls)
 set_option synthInstance.maxSize 5000
 
-structure View where
-  statement : Public
-  -- The verifier returns roots, fold challenges and a reconstructed column.
-  exits : Exits
-  log : Commitment.History
-
 /-- A 64-bit one, followed by the 200 statement bytes, low bit first.
 Values past the statement are zero. -/
 def publicBits (x : Security.Public) (j : Fin (Composition.N*128)) :=
@@ -33,11 +27,6 @@ def exitInputs {V : Type} (z : V → Exits) : Bank V :=
   {wire (fun v => (z v).a), wire (fun v => (z v).b), wire (fun v => (z v).c),
    wire (fun v => (z v).first), wire (fun v => (z v).second), wire (fun v => (z v).third),
    wire (fun v => (z v).column)}
-
-def inputs : Bank View :=
-  insert (wire (fun v => publicBits v.statement)) (exitInputs View.exits)
-
-abbrev Verifier {Q : Type} (O : Q → Type) (P : Type) := Public → P → Algo O (Option Exits)
 
 variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
 
@@ -53,11 +42,5 @@ def FailureBound {X P : Type} (verify : X → P → Algo O (Option Exits))
       | (_,none) => False
       | (x,some z) => ¬success x z log
     run.prob failure ≤ Composition.ceiling (maxCalls run)
-
-def Knowledge {P : Type} (raw : Drift.Log O → Commitment.History) (verify : Verifier O P) : Prop :=
-  -- Fix one circuit before the prover makes any queries.
-  ∃ extract : View → Payload.Data, Cost View.log inputs extract (2^54) ∧
-    FailureBound verify fun x z log =>
-      Opens x (Payload.unpack (extract ⟨x,z,raw log⟩))
 
 end Review

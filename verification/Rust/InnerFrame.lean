@@ -28,15 +28,15 @@ theorem nonce_value (xs : List U8) (i : ℕ) (fit : i+2 ≤ (proof xs).size) :
   scalar_tac
 
 structure Layout (xs : List U8) (f : Recovery.Frame) : Prop where
-  cipher : ∀ i, Recovery.value (f.ciphertext i) = Fields.field xs (4+16*i.val)
-  nonce : ∀ i, (f.nonces i).toNat = nonceAt xs (1828+2*i.val)
-  x : Recovery.value f.x = Fields.field xs 1890
-  y : Recovery.value f.y = Fields.field xs 1906
+  cipher : ∀ i, Recovery.value (f.ciphertext i) = Fields.field xs (16*i.val)
+  nonce : ∀ i, (f.nonces i).toNat = nonceAt xs (1824+2*i.val)
+  x : Recovery.value f.x = Fields.field xs 1886
+  y : Recovery.value f.y = Fields.field xs 1902
 
 theorem layout {xs : List U8} {f : Recovery.Frame} {ws : List UInt64}
     (pass : Recovery.parse ws (proof xs) = some f) : Layout xs f := by
   simp only [Recovery.parse,_root_.Bind.bind,Option.bind_eq_some_iff] at pass
-  obtain ⟨_,_,_,_,_,_,pass⟩ := pass
+  obtain ⟨_,_,_,_,pass⟩ := pass
   split at pass
   · obtain rfl := Option.some.inj pass
     refine ⟨fun i => ?_,fun i => nonce_value _ _ _,?_,?_⟩
@@ -69,14 +69,15 @@ theorem matches_frame {xs : List U8} {f : Recovery.Frame} {a : inner.InnerProof}
   · rw [p.skip,fieldsAt]
     apply congrArg List.ofFn
     funext i
+    rw [Nat.zero_add]
     exact (h.cipher ⟨i.val,by omega⟩).symm
   · rw [p.sumcheck]
     apply congrArg List.ofFn
     funext i
     rw [h.cipher,h.cipher]
     dsimp only
-    rw [show 4+16*(63+2*i.val) = 1012+32*i.val by omega,
-      show 4+16*(64+2*i.val) = 1012+32*i.val+16 by omega]
+    rw [show 16*(63+2*i.val) = 1008+32*i.val by omega,
+      show 16*(64+2*i.val) = 1008+32*i.val+16 by omega]
   · exact p.ma.trans (h.cipher 105).symm
   · exact p.mb.trans (h.cipher 106).symm
   · rw [p.frobenius,fieldsAt]
@@ -84,7 +85,7 @@ theorem matches_frame {xs : List U8} {f : Recovery.Frame} {a : inner.InnerProof}
     funext i
     rw [h.cipher]
     dsimp only
-    rw [show 4+16*(107+i.val) = 1716+16*i.val by omega]
+    rw [show 16*(107+i.val) = 1712+16*i.val by omega]
   · exact p.initial.trans (h.nonce 0).symm
   · exact p.skipNonce.trans (h.nonce 1).symm
   · rw [p.roundNonce,noncesAt]
@@ -92,13 +93,13 @@ theorem matches_frame {xs : List U8} {f : Recovery.Frame} {a : inner.InnerProof}
     funext i
     rw [Tagged.round_at,h.nonce]
     dsimp only
-    rw [show 1828+2*(2+i.val) = 1832+2*i.val by omega]
+    rw [show 1824+2*(2+i.val) = 1828+2*i.val by omega]
   · exact p.mix.trans (h.nonce 23).symm
   · rw [p.frobNonce,noncesAt]
     apply congrArg List.ofFn
     funext i
     rw [Tagged.frob_at,h.nonce]
     dsimp only
-    rw [show 1828+2*(24+i.val) = 1876+2*i.val by omega]
+    rw [show 1824+2*(24+i.val) = 1872+2*i.val by omega]
 
 end Ironwood.Verifier.Rust.EntryCodec

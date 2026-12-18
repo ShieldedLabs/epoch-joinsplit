@@ -51,6 +51,7 @@ theorem quad (b : Block) :
 def words (x : Security.Public) := List.ofFn fun i => UInt64.ofBitVec (Public.pack x i)
 def publicBytes (ws : List UInt64) := ws.flatMap fun w => le64 w.toBitVec
 def rootBytes (r : Digest) := le128 r.1 ++ le128 r.2
+def commitmentBytes (r : Verifier.Recovery.FirstCommitment) := le128 r.basis ++ rootBytes r.digest
 def fields (xs : List Inner.GF128) := xs.flatMap fun y => le128 (LaneCodec.bits y)
 def answers (v : Values) := List.ofFn fun i => Recovery.value (v i)
 
@@ -64,8 +65,8 @@ theorem fields_eq (v : Values) : fields (answers v) = answerBytes v := by
     Recovery.value,Equiv.apply_symm_apply,List.append_nil,answerBytes,tail]
   rfl
 
-theorem public_eq (x : Security.Public) (r : Digest) :
-    publicBytes (words x) ++ rootBytes r = headerBytes x r := by
+theorem public_eq (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) :
+    publicBytes (words x) ++ commitmentBytes r = headerBytes x r := by
   have group (i : Fin 4) (lt : i.val < 3) :
       wire (Header.blocks x r i) 8 =
         (List.ofFn fun j : Fin 8 => le64 (Header.padded x (8*i.val+j.val))).flatten := by
@@ -75,20 +76,20 @@ theorem public_eq (x : Security.Public) (r : Digest) :
         ((w 1 ++ w 0,w 3 ++ w 2),(w 5 ++ w 4,w 7 ++ w 6)) := by
       have step (j : Fin 4) :
           LaneCodec.quad.symm (Header.blocks x r i) j = w (2*j.val+1) ++ w (2*j.val) := by
-        rw [Header.blocks,Equiv.symm_apply_apply,ite_eq_right (by omega),ite_eq_right (by omega)]
+        rw [Header.blocks,Equiv.symm_apply_apply,ite_eq_right (by omega),ite_eq_right (by omega),ite_eq_right (by omega)]
         simp only [w,Nat.add_assoc]
       exact Prod.ext (Prod.ext (step 0) (step 1)) (Prod.ext (step 2) (step 3))
     rw [form]
     simp only [pair,List.ofFn_succ,List.ofFn_zero,List.flatten_cons,List.flatten_nil,
       List.append_nil,List.append_assoc]
     rfl
-  have tail : wire (Header.blocks x r (Fin.last 3)) 6 =
-      le64 (Header.padded x 24) ++ le64 (Header.padded x 25) ++ rootBytes r := by
+  have tail : wire (Header.blocks x r (Fin.last 3)) 8 =
+      le64 (Header.padded x 24) ++ le64 (Header.padded x 25) ++ commitmentBytes r := by
     rw [limbs _ (by decide)]
     have h := pair (Header.padded x 24) (Header.padded x 25)
     rw [← h]
     simp only [List.ofFn_succ,List.ofFn_zero,List.flatten_cons,List.flatten_nil,List.append_nil,
-      rootBytes,le128,List.append_assoc]
+      commitmentBytes,rootBytes,le128,List.append_assoc]
     rfl
   rw [headerBytes,frame,tail]
   simp only [Fin.init]
@@ -104,6 +105,6 @@ theorem nonce_lt (a : Recovery.Frame) : (nonce a).toNat < 2^16 := by
   exact BitVec.isLt _
 
 def trace (f : Channel.Table) (d : Digest) (x : Security.Public) (a : Recovery.Frame) :=
-  calls f d x a.root a.answers (nonce a)
+  calls f d x a.commitment a.answers (nonce a)
 
 end Ironwood.Boundary.Entry

@@ -37,15 +37,15 @@ private theorem replace_below {rest out : Matrix} {pivot : Line}
     rw [same k hk x h (by omega)]
     exact ok _ (List.getElem_mem _)
 
-theorem pivot {a : Matrix} {i j : Usize} {k : Fin n} (index : k.val = j.val)
+theorem pivot {a : Matrix} {j : Usize} {k : Fin n} (index : k.val = j.val)
     {pre post : List Line} {v : Line} (cut : a.val = pre ++ v :: post)
-    (len : pre.length = i.val) (free : Free n j.val v)
+    (len : pre.length = j.val) (free : Free n j.val v)
     (ne : coeff v k ≠ 0) (restFree : ∀ w ∈ post, Free n j.val w) :
-    eliminate a i j ⦃ out => ∃ w tail,
+    eliminate a j ⦃ out => ∃ w tail,
       out.val = pre ++ w :: tail ∧ Free n j.val w ∧ coeff w k = 1 ∧
       tail.length = post.length ∧ (∀ y ∈ tail, Free n (j.val+1) y) ∧
       ∀ x : Fin n → F128, solves out.val x ↔ solves a.val x ⦄ := by
-  have sz : a.val.length = i.val + 1 + post.length := by
+  have sz : a.val.length = j.val + 1 + post.length := by
     rw [cut,List.length_append,List.length_cons,len]; omega
   unfold eliminate
   step as ⟨u,hu⟩

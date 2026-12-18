@@ -174,8 +174,8 @@ mod tests {
                 3 => {
                     assert_eq!(flags, FLAGS_FS_SQUEEZE);
                     assert_eq!(block[..4], [0x11111111; 4]);
-                    assert_eq!(block[4..12], [0x22222222; 8]);
-                    assert_eq!(block[12..], [0; 4]);
+                    assert_eq!(block[4..8], [0x44444444; 4]);
+                    assert_eq!(block[8..], [0x22222222; 8]);
                 }
                 7 => {
                     assert_eq!(flags, FLAGS_FS_SQUEEZE);
@@ -194,6 +194,7 @@ mod tests {
         let mut channel =
             ChainedChannel::from_public([0; 32], 26, &[0x1111111111111111; 26], &mut oracle)
                 .unwrap();
+        channel.absorb(&[0x44; 16], &mut oracle);
         channel.absorb(&[0x22; 32], &mut oracle);
         channel
             .verify_fields(0, 0, 1, 2, |_| true, &mut oracle)

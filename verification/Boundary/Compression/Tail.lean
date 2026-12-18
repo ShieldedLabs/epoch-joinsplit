@@ -14,7 +14,7 @@ set_option maxRecDepth 5500
 
 structure Input where
   statement : Public
-  root : Digest
+  commitment : Verifier.Recovery.FirstCommitment
   pin : Online.EntryPin
   cv : Digest
   batch : Composition.Batch
@@ -33,7 +33,7 @@ def consume (n : ℕ) : Output → Game Bool
 
 def invoke : Front.End := fun p _ cv batch alpha =>
   Front.chain (consume a.tailBytes.size)
-    (finish u ⟨x,a.root,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
+    (finish u ⟨x,a.commitment,Simulator.pin p a.answers,cv,batch,alpha,a.tailBytes⟩)
 
 def raw (domain : Digest) (circ : Public → Composition.Circuit) (π : Proof) : Game Bool :=
   match Verifier.Recovery.parse (Entry.words x) π with
@@ -43,7 +43,7 @@ def raw (domain : Digest) (circ : Public → Composition.Circuit) (π : Proof) :
 variable {finish u x a}
 
 def Bounded (finish : Tail) (u : Security.Setup) :=
-  ∀ data : Input, data.remaining.size ≤ 83564 →
+  ∀ data : Input, data.remaining.size ≤ 83576 →
     (finish u data).within (verifierCalls - 743)
 
 end Tail

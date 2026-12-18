@@ -28,8 +28,8 @@ private theorem finish_eq (x m e off y : F128) :
     x + m + e = y ↔ x + off + (m + e) = y + off := by
   rw [show x + off + (m + e) = x + m + e + off by abel,add_left_inj]
 
-theorem terminal_iff {circ : Security.Public → Circuit} {layout : Security.Public → Layout}
-    {q pin b alpha d z} (hist : History Online.Setup.standard (publicTerm (layout q) (circ q) b)
+theorem terminal_iff {scalar : F128} {circ : Security.Public → Circuit} {layout : Security.Public → Layout}
+    {q pin b alpha d z} (hist : History (Review.Protocol.setup scalar) (publicTerm (layout q) (circ q) b)
       (Pipe.initial circ layout q pin b alpha) d z)
     (target : d.target = z.ordinary.target + correction (publicTerm (layout q) (circ q) b) d)
     {key : outer.Key} (config : Stage.Configured key) (prepared : MaskRuns.Prepared key.masks)
@@ -37,7 +37,7 @@ theorem terminal_iff {circ : Security.Public → Circuit} {layout : Security.Pub
     {v : Slice F128} {h : Outer.Terminal.Column F128}
     (word : v.val = List.ofFn (h Fin.elim0 ∘ (Drift.Coding.index 7).symm))
     {tbl y} (weights : epoch_joinsplit.eq.eq_table_boolean d.folds.deref = ok tbl)
-    (run : d.terminal key.encoders vc.mask_weights vc.alpha v tbl.deref = ok y) :
+    (run : d.terminal key.encoders scalar vc.mask_weights vc.alpha v tbl.deref = ok y) :
     z.ordinary.holds h ↔ linearValue (layout q) (circ q) b v.val d.folds.val + y = d.target := by
   obtain ⟨l,r,links,outerEq⟩ := terminal hist config prepared cross word weights run
   have dot := hist.dot links word

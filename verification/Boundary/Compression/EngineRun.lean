@@ -17,7 +17,7 @@ private theorem execute {S : Type} {e : Engine S} {xs : List UInt64} {π : Proof
     {a : Frame} {en z r m w b out : S} {u l h alpha : BitVec 128}
     {weights : Privacy.Mask.Addresses 16 4 13 → BitVec 128}
     (parse : Verifier.Recovery.parse xs π = some a)
-    (entry : e.enter xs a.root a.answers = some en)
+    (entry : e.enter xs a.commitment a.answers = some en)
     (plan : e.inner en a.ciphertext a.nonces = some z)
     (resp : e.respond z = some (u,r)) (active : u ≠ 0)
     (mix : e.mix r a.x a.y = some (l,h,m))
@@ -36,8 +36,8 @@ theorem word_active {w : GF128} (active : w ≠ 0) : LaneCodec.bits w ≠ 0 := b
 variable (d : Digest) (x : Public) (a : Frame) (f : Channel.Table)
     (circ : Public → Composition.Circuit) (cv : Digest) (t : InnerTape)
 
-def initial : Initial := ⟨x,a.root,pin (Front.here d x a f) a.answers⟩
-def entered := State.entered (initial d x a f) (Entry.childPath f d x a.root a.answers).1 a.answers
+def initial : Initial := ⟨x,a.commitment,pin (Front.here d x a f) a.answers⟩
+def entered := State.entered (initial d x a f) (Entry.childPath f d x a.commitment a.answers).1 a.answers
 def planned := State.planned (initial d x a f) cv (t.plan (circ x) (Tagged.pads a))
 
 def record (z : Online.Exits) : Trace State :=
@@ -48,16 +48,16 @@ def record (z : Online.Exits) : Trace State :=
 
 def data : Input :=
   let c := Front.input a (circ x) cv t
-  ⟨x,a.root,(initial d x a f).pin,Bridge.resume f (Crossing.trial c f),Crossing.v c f,
+  ⟨x,a.commitment,(initial d x a f).pin,Bridge.resume f (Crossing.trial c f),Crossing.v c f,
     (Crossing.result c f).2,a.tailBytes⟩
 
 theorem check_inner
-    (tag : outcome f d x a.root a.answers (Entry.nonce a) = Front.packet d x a f)
+    (tag : outcome f d x a.commitment a.answers (Entry.nonce a) = Front.packet d x a f)
     (read : Forward.body f a (Bridge.resume f (Front.child d x a f)) (Front.high d x a f) =
       some (cv,t)) :
     inner circ f (entered d x a f) a.ciphertext a.nonces = some (planned d x a f circ cv t) := by
   have ok : (Verifier.Query.eight (f (key (Front.child d x a f) 0)) 7).val < 2^59 := by
-    have h := Entry.frames f d x a.root a.answers (Entry.nonce a)
+    have h := Entry.frames f d x a.commitment a.answers (Entry.nonce a)
     dsimp only at h
     rw [ite_eq_right (not_le.mpr ((Entry.nonce_lt a).trans (by decide)))] at h
     rw [outcome,h] at tag
@@ -78,7 +78,7 @@ def Valid (c : Crossing.Input) (f : Channel.Table) :=
 
 theorem verified {π : Proof} {finish : Tail} {u : Security.Setup} {z : Online.Exits}
     (parsed : Verifier.Recovery.parse (Entry.words x) π = some a)
-    (tag : outcome f d x a.root a.answers (Entry.nonce a) = Front.packet d x a f)
+    (tag : outcome f d x a.commitment a.answers (Entry.nonce a) = Front.packet d x a f)
     (read : Forward.body f a (Bridge.resume f (Front.child d x a f)) (Front.high d x a f) =
       some (cv,t))
     (valid : Valid (Front.input a (circ x) cv t) f)
@@ -100,7 +100,7 @@ theorem verified {π : Proof} {finish : Tail} {u : Security.Setup} {z : Online.E
   refine execute (r := r) (m := m) (w := w) (b := b) parsed ?_
     (check_inner d x a f circ cv t tag read) rfl (word_active active) rfl rfl ?_
     (word_active nz) ?_
-  · change enter d f (Entry.words x) a.root a.answers = _
+  · change enter d f (Entry.words x) a.commitment a.answers = _
     rw [enter,unpack]
     rfl
   · change mask f w a.mu a.nonce = _

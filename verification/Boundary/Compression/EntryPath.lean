@@ -9,9 +9,9 @@ open scoped Classical
 set_option maxHeartbeats 600000
 
 variable {d : Digest} {l : History} {f : Channel.Table} {x : Security.Public}
-  {r : Digest} {v : Entry.Values}
+  {r : Verifier.Recovery.FirstCommitment} {v : Entry.Values}
 
-def initialKeys (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest)
+def initialKeys (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) :=
   (Entry.headPath f d x r).2 ++ [key (Entry.parent f d x r) 0] ++ (Entry.childPath f d x r v).2
 

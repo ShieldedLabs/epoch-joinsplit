@@ -66,14 +66,5 @@ theorem check_eq (layout : Layout) (x : Security.Public) (p : Reference.Proof) :
   simp only [check,instance_eq,inner_eq,map_scope,eq]
   rfl
 
-theorem sound (kernel : Certified C) : Secure (key kernel.dimensions) := by
-  intro layout
-  unfold verify
-  simp only [check_eq]
-  exact reference kernel layout
-
-def certify (kernel : Certified C) : {k : Key // Secure k} :=
-  ⟨key kernel.dimensions,sound kernel⟩
-
-run_cmd auditAxioms [``check_eq,``certify]
+run_cmd auditAxioms [``check_eq]
 end Review

@@ -86,7 +86,7 @@ theorem Played.replays {sel : Select} {l : Speculation.RawLog} {c : Codec} {d : 
 
 end Sequence
 
-theorem Matched.packet {t : InnerTape} {f : Channel.Table} {d r cv : Security.Digest}
+theorem Matched.packet {t : InnerTape} {f : Channel.Table} {d cv : Security.Digest} {r : Verifier.Recovery.FirstCommitment}
     {x : Security.Public} {v : Entry.Values} {n : BitVec 64}
     {l : Speculation.RawLog} {h : Online.Log}
     (entry : Matched f d x r v n l h (some (cv,points f d x r,t.high)))

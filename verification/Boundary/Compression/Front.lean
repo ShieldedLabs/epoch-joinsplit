@@ -2,7 +2,7 @@ import Boundary.Compression.RawChain
 import Boundary.Compression.ReadBody
 import Boundary.Compression.BridgeGame
 
-/-! End-to-end channel prefix on a parsed RSM3 frame. The continuation
+/-! End-to-end channel prefix on a parsed frame. The continuation
 runs on the same oracle, including all earlier first answers. -/
 noncomputable section
 namespace Ironwood.Boundary.Simulator.Flow.Front
@@ -26,7 +26,7 @@ def begin (k : End) : Entry.Result → Game Bool
   | some (cv,p,high) =>
     Tagged.body a cv high fun out t => Crossing.game (input a I out t) (k p t)
 
-def entry := Entry.game (Entry.nonce a) d (Entry.publicBytes (Entry.words x) ++ Entry.rootBytes a.root)
+def entry := Entry.game (Entry.nonce a) d (Entry.publicBytes (Entry.words x) ++ Entry.commitmentBytes a.commitment)
   (Entry.fields (Entry.answers a.answers))
 
 def game (k : End) := chain (begin a I k) (entry d x a)
@@ -45,25 +45,25 @@ theorem within {k : End} {q : ℕ} (cap : ∀ p t cv v alpha, (k p t cv v alpha)
 
 variable (f : Channel.Table) (m : RawLog)
 
-def child := Entry.child f d x a.root a.answers (Entry.nonce a)
+def child := Entry.child f d x a.commitment a.answers (Entry.nonce a)
 def high := (Entry.innerSplit (stream f (child d x a f) 4)).2.2.1
-def here := points f d x a.root
+def here := points f d x a.commitment
 def after := Channel.log f m (Entry.trace f d x a)
 def packet : Entry.Result := some (Bridge.resume f (child d x a f),here d x a f,high d x a f)
 
 theorem enters {l : RawLog} {k : End} (ok : Sampling.Consistent f m)
     (run : Drift.Table.play f (Raw.program (game d x a I k)) m = (l,true)) :
-    outcome f d x a.root a.answers (Entry.nonce a) = packet d x a f ∧
+    outcome f d x a.commitment a.answers (Entry.nonce a) = packet d x a f ∧
     Drift.Table.play f (Raw.program (Tagged.body a (Bridge.resume f (child d x a f)) (high d x a f)
       (fun out t => Crossing.game (input a I out t) (k (here d x a f) t)))) (after d x a f m) =
         (l,true) := by
   rw [game,chain_play,entry,Entry.public_eq,Entry.fields_eq,Entry.play _ _ _ _ _ ok] at run
-  change Drift.Table.play f (Raw.program (begin a I k (outcome f d x a.root a.answers (Entry.nonce a))))
+  change Drift.Table.play f (Raw.program (begin a I k (outcome f d x a.commitment a.answers (Entry.nonce a))))
     (after d x a f m) = (l,true) at run
-  have h := Entry.frames f d x a.root a.answers (Entry.nonce a)
+  have h := Entry.frames f d x a.commitment a.answers (Entry.nonce a)
   dsimp only at h
   rw [ite_eq_right (not_le.mpr ((Entry.nonce_lt a).trans (by decide)))] at h
-  have out : outcome f d x a.root a.answers (Entry.nonce a) = packet d x a f := by
+  have out : outcome f d x a.commitment a.answers (Entry.nonce a) = packet d x a f := by
     unfold outcome at run ⊢
     rw [h] at run ⊢
     split at run
@@ -75,7 +75,7 @@ theorem enters {l : RawLog} {k : End} (ok : Sampling.Consistent f m)
   exact ⟨out,run⟩
 
 theorem observed {l : RawLog} (ok : Sampling.Consistent f m) (cut : after d x a f m <+: l) :
-    Observed f x a.root a.answers d l ∧
+    Observed f x a.commitment a.answers d l ∧
     l.lookup (key (child d x a f) 0) = some (f (key (child d x a f) 0)) := by
   have logged (k) (hk : k ∈ Entry.trace f d x a) : l.lookup k = some (f k) := by
     obtain ⟨t,eq⟩ := cut
@@ -83,9 +83,9 @@ theorem observed {l : RawLog} (ok : Sampling.Consistent f m) (cut : after d x a 
     have seen := Channel.logged f ok hk
     rw [seen]
     rfl
-  refine ⟨fun k hk => logged k ((Entry.includes f d x a.root a.answers (Entry.nonce a)).subset hk),
+  refine ⟨fun k hk => logged k ((Entry.includes f d x a.commitment a.answers (Entry.nonce a)).subset hk),
     logged _ ?_⟩
-  have frame := Entry.frames f d x a.root a.answers (Entry.nonce a)
+  have frame := Entry.frames f d x a.commitment a.answers (Entry.nonce a)
   dsimp only at frame
   rw [ite_eq_right (not_le.mpr ((Entry.nonce_lt a).trans (by decide)))] at frame
   rw [Entry.trace,Entry.calls,frame]
@@ -97,21 +97,21 @@ variable {d x a f m} {g : Context}
 
 theorem enter_live (ok : Sampling.Consistent g.table m)
     (cut : after g.domain x a g.table m <+: g.raw) (len : g.raw.length < 2^128)
-    (tag : outcome g.table g.domain x a.root a.answers (Entry.nonce a) = packet g.domain x a g.table)
-    (stamp_eq : g.stamp = branch g.table g.domain x a.root g.raw)
+    (tag : outcome g.table g.domain x a.commitment a.answers (Entry.nonce a) = packet g.domain x a g.table)
+    (stamp_eq : g.stamp = branch g.table g.domain x a.commitment g.raw)
     (pin_eq : g.pin = pin (here g.domain x a g.table) a.answers) :
     let b := child g.domain x a g.table
-    Matched g.table g.domain x a.root a.answers (Entry.nonce a) g.raw g.ideal
+    Matched g.table g.domain x a.commitment a.answers (Entry.nonce a) g.raw g.ideal
       (packet g.domain x a g.table) ∧
     Live g (Bridge.resume g.table b) (g.start x g.stamp g.pin (high g.domain x a g.table)) := by
   intro b
   obtain ⟨c,walk⟩ := g.walk
   obtain ⟨seen,zero⟩ := observed _ _ _ _ _ ok cut
-  have entry := Walk.matched (plan := schedule g.domain (select g.start)) g.table x a.root a.answers
+  have entry := Walk.matched (plan := schedule g.domain (select g.start)) g.table x a.commitment a.answers
     (Entry.nonce a) walk len g.good ok ((Entry.nonce_lt a).trans (by decide)) cut
   rw [tag] at entry
   have ready := started (n := Entry.nonce a) walk len g.good seen zero entry
-  refine ⟨entry,base g.table g.domain x a.root a.answers (Entry.nonce a),?_⟩
+  refine ⟨entry,base g.table g.domain x a.commitment a.answers (Entry.nonce a),?_⟩
   rw [stamp_eq,pin_eq]
   exact ready
 
@@ -129,7 +129,7 @@ def continuation (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog) :=
   Drift.Table.play g.table (Raw.program (k g.pin.points t cv v alpha)) p = (g.raw,true)
 
 structure Replayed (bs : Sequence.Blocks) (t : InnerTape) (p : RawLog) : Prop where
-  matched : Matched g.table g.domain x a.root a.answers (Entry.nonce a) g.raw g.ideal
+  matched : Matched g.table g.domain x a.commitment a.answers (Entry.nonce a) g.raw g.ideal
     (packet g.domain x a g.table)
   reader : Forward.body g.table a (Bridge.resume g.table (child g.domain x a g.table))
     (high g.domain x a g.table) = some (finalCV g.table bs,t)
@@ -149,7 +149,7 @@ variable {g x a circ k cont}
 theorem replays (ok : Sampling.Consistent g.table m)
     (run : Drift.Table.play g.table (Raw.program (game g.domain x a (circ x) k)) m = (g.raw,true))
     (len : g.raw.length < 2^128) (start_eq : g.start = driver circ cont)
-    (stamp_eq : g.stamp = branch g.table g.domain x a.root g.raw)
+    (stamp_eq : g.stamp = branch g.table g.domain x a.commitment g.raw)
     (pin_eq : g.pin = pin (here g.domain x a g.table) a.answers) :
     after g.domain x a g.table m <+: g.raw ∧
     ∃ bs t p, Replayed x a g circ k cont bs t p := by

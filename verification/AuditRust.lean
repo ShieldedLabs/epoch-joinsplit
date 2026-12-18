@@ -32,7 +32,9 @@ open Ironwood.Verifier.Rust
 #check Native.equality
 #check Native.folded
 #check Native.folded_sum
-#check Native.link_value
+#check Native.low_sum
+#check Native.corrected
+#check Fold.sheared
 #check Native.inv_eq
 #check Native.sq_ok
 #check Native.skip_domain_eq
@@ -228,17 +230,18 @@ run_cmd auditAxioms [
   ``MaskRuns.evaluate, ``MaskRuns.bridge,
   ``Native.precompute, ``Native.Equality.basis_eq, ``Native.Equality.table, ``MaskRuns.fromFolds,
   ``Native.Monomials.weights, ``Native.terminal_loop, ``Native.terminal_value, ``Native.terminal_values,
-  ``Native.mul_base, ``Native.scale, ``Native.equality, ``Native.folded, ``Native.folded_sum, ``Native.link_value,
+  ``Native.mul_base, ``Native.scale, ``Native.equality, ``Native.folded, ``Native.folded_sum,
+  ``Native.low_add, ``Native.low_sum, ``Native.corrected, ``Native.primary_tapped, ``Native.secondary_tapped,
   ``OuterMerkle.siblings_eq, ``Stage.calls, ``Stage.Opened.play, ``Stage.link, ``Stage.drawWeights, ``Wire.sample, ``Stage.last,
   ``Wire.foldDraw, ``Fold.target, ``Fold.project, ``Fold.fresh, ``Fold.mix, ``Wire.foldTranscript, ``Fold.round, ``Fold.reduce,
   ``Fold.offset, ``Fold.factor, ``Fold.init, ``Fold.firstReady, ``Fold.successor, ``Fold.combine, ``Fold.handoff,
   ``Stage.driver, ``Stage.transition, ``Stage.disclosure, ``Fold.transition,
   ``Gauss.pivot, ``Gauss.search, ``Gauss.swap, ``Gauss.forward, ``Gauss.back,
   ``Gauss.table, ``Gauss.build, ``Gauss.unique, ``Gauss.reconstruct, ``Fold.disclose, ``Fold.pipeline,
-  ``Native.probes, ``Native.linkTerm_eq, ``Native.StoredLink.value,
+  ``Native.probes, ``Native.baseTerm_eq, ``Native.StoredLink.value,
   ``Fold.History.buffers, ``Fold.History.holds_iff, ``Fold.terminal,
   ``Fold.adjoint, ``Fold.initial_test, ``Fold.probe_dot, ``Fold.Chain.dot,
-  ``Fold.encoded, ``Fold.Carried.dot, ``Fold.History.dot, ``Fold.terminal_iff,
+  ``Fold.encoded, ``Fold.sheared, ``Fold.link_total, ``Fold.Carried.dot, ``Fold.History.dot, ``Fold.terminal_iff,
   ``Fold.consume, ``Statement.pack_public, ``Statement.packed_statement,
   ``PadSum.reads, ``PadSum.sum_loop, ``PadSum.eval,
   ``PadSum.evaluated, ``PadSum.total_eq, ``PadSum.linear,

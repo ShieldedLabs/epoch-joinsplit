@@ -42,7 +42,7 @@ theorem block_of {k : Key} (hit : family k = some b) : Counters.blockOf k = b :=
   unfold family at hit
   split at hit <;> simp_all only [Option.some.injEq,reduceCtorEq]
 
-variable (f : Channel.Table) (x : Security.Public) (r : Digest) (v : Entry.Values) (n : BitVec 64)
+variable (f : Channel.Table) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) (v : Entry.Values) (n : BitVec 64)
 
 def Observed (d : Digest) (l : History) :=
   ∀ k ∈ Entry.prelude f d x r v, l.lookup k = some (f k)
@@ -74,10 +74,10 @@ theorem Walk.reserved {t : History} (walk : Walk plan.rule l h c)
   funext z
   exact congrFun clear _
 
-def points (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest) :=
+def points (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) :=
   (Entry.entrySplit (stream f (Entry.parent f d x r) 10)).2.1
 
-def branch (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Digest) (l : History) :=
+def branch (f : Channel.Table) (d : Digest) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) (l : History) :=
   stamp r (index l (Entry.parent f d x r))
 
 theorem Walk.pins (walk : Walk plan.rule l h c)
