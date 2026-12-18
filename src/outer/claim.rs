@@ -102,10 +102,26 @@ impl Link {
     fn value(&self, code: &Encoder, h: &[F128], folds: &[F128], z: F128) -> F128 {
         let tail = &folds[self.depth..];
         let weights = &self.weights[self.split..];
-        let mut y = code.domain.folded_sum(h, &self.positions, weights, tail);
+        let y = code.domain.folded_sum(h, &self.positions, weights, tail);
         let eq = eq_table_boolean(tail);
-        for (src, a) in code.corrections(&self.positions, weights, z) {
+        let low = code.low_weights(&self.positions, weights);
+        Self::correct(code.schedule(), h, z, &eq, &low, y)
+    }
+
+    fn correct(
+        taps: super::shear::Taps,
+        h: &[F128],
+        z: F128,
+        eq: &[F128],
+        low: &[F128; 64],
+        mut y: F128,
+    ) -> F128 {
+        let mut j = 0;
+        while j < taps.count {
+            let src = taps.source(j);
+            let a = z.mul(low[j]);
             y = y.xor(a.mul(eq[src % eq.len()]).mul(h[src / eq.len()]));
+            j += 1;
         }
         y
     }

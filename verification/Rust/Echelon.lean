@@ -1,8 +1,7 @@
 import Rust.Search
 
 /-! Forward elimination on a square system with one right hand side.
-A skipped column puts the pivot count strictly behind the column
-counter forever. Thus on success the diagonal consists of ones. -/
+A missing pivot rejects immediately. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.Gauss
 open Aeneas Aeneas.Std Result WP
@@ -28,16 +27,16 @@ private theorem remaining (h : Shape n i.val j.val a) :
   intro k hk le
   simpa only [form,ite_eq_right (not_lt.mpr le)] using h.2 k hk
 
-private theorem advance (h : Shape n i.val j.val a) (lt : i.val < n)
+private theorem advance (h : Shape n j.val j.val a) (lt : j.val < n)
     {p : Fin (n+1)} (index : p.val = j.val)
-    (ne : ∀ hi : i.val < a.val.length, coeff a.val[i.val] p ≠ 0) :
-    eliminate a i j ⦃ b => Shape n (i.val+1) (j.val+1) b ∧
+    (ne : ∀ hi : j.val < a.val.length, coeff a.val[j.val] p ≠ 0) :
+    eliminate a j ⦃ b => Shape n (j.val+1) (j.val+1) b ∧
       ∀ x : Fin (n+1) → F128, solves b.val x ↔ solves a.val x ⦄ := by
   have hi := lt.trans_eq h.1.symm
-  let pre := a.val.take i.val
-  let post := a.val.drop (i.val+1)
-  have len : pre.length = i.val := by simp [pre,hi.le]
-  have cut : a.val = pre ++ a.val[i.val] :: post := by
+  let pre := a.val.take j.val
+  let post := a.val.drop (j.val+1)
+  have len : pre.length = j.val := by simp [pre,hi.le]
+  have cut : a.val = pre ++ a.val[j.val] :: post := by
     unfold pre post
     rw [← List.drop_eq_getElem_cons hi,List.take_append_drop]
   have free : ∀ v ∈ post, Free (n+1) j.val v := by
@@ -52,18 +51,17 @@ private theorem advance (h : Shape n i.val j.val a) (lt : i.val < n)
   · rw [out,List.length_append,List.length_cons,len,size]
     simp only [post,List.length_drop,h.1]; omega
   intro k hk
-  by_cases early : k < i.val
-  · simp only [form,ite_eq_left (by omega : k < i.val+1),Nat.add_right_cancel_iff]
+  by_cases early : k < j.val
+  · simp only [form,ite_eq_left (by omega : k < j.val+1)]
     have prev := h.2 k (by omega)
     simp only [form,ite_eq_left early] at prev
     simp only [out,List.getElem_append_left (show k < pre.length by omega),pre,List.getElem_take]
     exact prev
-  by_cases here : k = i.val
+  by_cases here : k = j.val
   · subst k
-    simp only [form,ite_eq_left (by omega : i.val < i.val+1),Nat.add_right_cancel_iff,
+    simp only [form,ite_eq_left (by omega : j.val < j.val+1),
       out,List.getElem_append_right len.le,len,Nat.sub_self,List.getElem_cons_zero]
-    intro same
-    rw [same]
+    intro _
     exact ⟨fw,fun q eq => by rw [show q = p from Fin.ext (eq.trans index.symm),one]⟩
   rw [form,ite_eq_right (by omega)]
   simp only [out,List.getElem_append_right (show pre.length ≤ k by omega)]
@@ -74,33 +72,16 @@ private theorem advance (h : Shape n i.val j.val a) (lt : i.val < n)
       | zero => omega
       | succ l => exact List.getElem_mem (l := tail) (n := l) (by simpa using hl)) _ _ (by omega)
 
-private theorem skip (h : Shape n i.val j.val a) (le : i.val ≤ j.val)
+private theorem found (h : Shape n j.val j.val a) (lt : j.val < n)
     {p : Fin (n+1)} (index : p.val = j.val)
-    (zero : ∀ k (hk : k < a.val.length), i.val ≤ k → coeff a.val[k] p = 0) :
-    Shape n i.val (j.val+1) a := by
-  refine ⟨h.1,?_⟩
-  intro k hk
-  unfold form
-  split
-  · intro eq; omega
-  have free := remaining h k hk (by omega)
-  refine ⟨free.1,?_⟩
-  intro q lt
-  by_cases same : q.val = j.val
-  · rw [show q = p from Fin.ext (same.trans index.symm)]
-    exact zero _ _ (by omega)
-  exact free.2 _ (by omega)
-
-private theorem found (h : Shape n i.val j.val a) (lt : i.val < n)
-    {p : Fin (n+1)} (index : p.val = j.val)
-    {r : Usize} (lo : i.val ≤ r.val) (hi : r.val < a.val.length)
+    {r : Usize} (lo : j.val ≤ r.val) (hi : r.val < a.val.length)
     (ne : coeff a.val[r.val] p ≠ 0) :
     (do
-      let b ← core.slice.Slice.swap a i r
-      eliminate b i j) ⦃ c => Shape n (i.val+1) (j.val+1) c ∧
+      let b ← core.slice.Slice.swap a j r
+      eliminate b j) ⦃ c => Shape n (j.val+1) (j.val+1) c ∧
         ∀ x : Fin (n+1) → F128, solves c.val x ↔ solves a.val x ⦄ := by
-  have stable : ∀ k l, i.val ≤ k → i.val ≤ l → ∀ w, form n i.val j.val l w →
-      form n i.val j.val k w := by
+  have stable : ∀ k l, j.val ≤ k → j.val ≤ l → ∀ w, form n j.val j.val l w →
+      form n j.val j.val k w := by
     intro k l hk hl w
     simp [form,not_lt.mpr hk,not_lt.mpr hl]
   apply spec_bind (swap (n := n+1) lo hi _ stable h.2)
@@ -114,54 +95,37 @@ theorem forward (columns : Usize) (len : a.val.length = columns.val)
     (width : ∀ k (h : k < a.val.length), a.val[k].val.length = columns.val + 1) :
     echelon a columns ⦃ result => result.1 = true → Upper columns.val result.2 ∧
       ∀ x : Fin (columns.val+1) → F128, solves result.2.val x ↔ solves a.val x ⦄ := by
-  simp only [echelon,core.slice.Slice.is_empty,Slice.length,bind_ok,decide_eq_true_eq]
-  split
-  · rename_i empty
-    apply (spec_ok _).mpr
-    exact fun _ => ⟨⟨len,fun _ h => by dsimp only at h; omega⟩,fun _ => Iff.rfl⟩
-  unfold echelon_loop0
-  apply loop.spec_decr_nat (fun q => columns.val - q.2.2.val)
-    (fun q => q.2.1.val ≤ q.2.2.val ∧ q.2.1.val < columns.val ∧
-      Shape columns.val q.2.1.val q.2.2.val q.1 ∧
+  unfold echelon echelon_loop0
+  apply loop.spec_decr_nat (fun q => columns.val - q.2.val)
+    (fun q => q.2.val ≤ columns.val ∧ Shape columns.val q.2.val q.2.val q.1 ∧
       ∀ x : Fin (columns.val+1) → F128, solves q.1.val x ↔ solves a.val x)
-  · rintro ⟨b,i,j⟩ ⟨le,lt,h,eq⟩
+  · rintro ⟨b,j⟩ ⟨le,h,eq⟩
     dsimp only at *
     simp only [echelon_loop0.body]
     split
     · have hj : j.val < columns.val := by scalar_tac
       have size := h.1
       let p : Fin (columns.val+1) := ⟨j.val,by omega⟩
-      apply spec_bind (search (p := p) rfl (by omega) (remaining h))
-      rintro r ⟨lo,_,zeros,ne⟩
+      apply spec_bind (search (p := p) (i := j) rfl (by omega) (remaining h))
+      rintro r ⟨lo,bound,_,ne⟩
       split
-      · have hi : r.val < b.val.length := by scalar_tac
-        rw [← Aeneas.Std.bind_assoc (core.slice.Slice.swap b i r) (fun u => eliminate u i j)]
-        apply spec_bind (found h lt (p := p) rfl lo hi (ne hi))
-        rintro c ⟨hc,cb⟩
-        have sz := hc.1
-        step as ⟨next,inc⟩
-        split
-        · have full : i.val + 1 = columns.val := by scalar_tac
-          have same : i.val = j.val := by omega
-          apply (spec_ok _).mpr
-          refine fun _ => ⟨⟨sz,?_⟩,fun x => (cb x).trans (eq x)⟩
-          intro k hk
-          dsimp only at hk
-          have ready := hc.2 k hk
-          rw [form,ite_eq_left (by omega)] at ready
-          exact ready (by omega)
-        · have more : next.val < columns.val := by scalar_tac
-          step as ⟨j',inc'⟩
-          refine ⟨by omega,more,?_,fun x => (cb x).trans (eq x),by omega⟩
-          rw [inc,inc']; exact hc
-      · have hi : b.val.length ≤ r.val := by scalar_tac
-        step as ⟨j',inc⟩
-        refine ⟨by omega,lt,?_,eq,by omega⟩
-        rw [inc]
-        exact skip h le (p := p) rfl (fun k hk low => zeros k hk low (by omega))
-    · exact (spec_ok _).mpr (by simp)
-  · refine ⟨le_rfl,?_,⟨len,?_⟩,fun _ => Iff.rfl⟩
-    · change 0 < columns.val; omega
+      · exact (spec_ok _).mpr (by simp)
+      have hi : r.val < b.val.length := by scalar_tac
+      rw [← Aeneas.Std.bind_assoc (core.slice.Slice.swap b j r) (fun u => eliminate u j)]
+      apply spec_bind (found h hj (p := p) rfl lo hi (ne hi))
+      rintro c ⟨hc,cb⟩
+      step as ⟨next,inc⟩
+      refine ⟨by omega,?_,fun x => (cb x).trans (eq x),by omega⟩
+      rw [inc]; exact hc
+    · have stop : j.val = columns.val := by scalar_tac
+      apply (spec_ok _).mpr
+      refine fun _ => ⟨⟨h.1,?_⟩,eq⟩
+      intro k hk
+      change k < b.val.length at hk
+      have size := h.1
+      exact (show j.val = j.val → Leading columns.val k b.val[k] from
+        by simpa only [form,ite_eq_left (show k < j.val by omega)] using h.2 k hk) rfl
+  · refine ⟨by simp,⟨len,?_⟩,fun _ => Iff.rfl⟩
     intro k hk
     simp only [form,show (0#usize).val = 0 by rfl,Nat.not_lt_zero,ite_false]
     exact ⟨width k hk,fun _ h => by omega⟩

@@ -1,5 +1,4 @@
 import Boundary.Compression.OuterSimulation
-import Boundary.Reference
 
 /-!
 # Recovery knowledge with one random compression function
@@ -24,9 +23,10 @@ def verifier : Verify :=
 
 def exits := (Pipe.reader (fun _ => layout) (fun _ => seed) kernel.dimensions).reader
 
-def extractor : Extractor := fun u x π log =>
-  (exits kernel layout seed u x π log).bind fun z =>
-    Reference.extract kernel.certificate.root.groups layout.privateAt x z (Raw.entries log)
+/-- Replay the byte proof to obtain the submitted basis and all exits.
+The same basis drives both links of the backward decoder. -/
+def extractor : Extractor :=
+  backwardDecoder kernel.dimensions kernel.certificate layout.privateAt (exits kernel layout seed)
 
 theorem limits (u : Setup) : VerifierLimits (verifier kernel layout seed) u :=
   (Pipe.verified (fun _ => layout) (fun _ => seed) kernel.dimensions kernel.certificate
@@ -34,13 +34,6 @@ theorem limits (u : Setup) : VerifierLimits (verifier kernel layout seed) u :=
 
 theorem knowledge (u : Setup) (q : ℕ) :
     Knowledge (verifier kernel layout seed) u q (extractor kernel layout seed) := by
-  have same : extractor kernel layout seed =
-      backwardDecoder kernel.dimensions kernel.certificate layout.privateAt
-        (exits kernel layout seed) := by
-    funext v x π l
-    simp only [extractor,backwardDecoder,fromTable]
-    cases exits kernel layout seed v x π l <;> rfl
-  rw [same]
   exact (Pipe.verified (fun _ => layout) (fun _ => seed) kernel.dimensions kernel.certificate
     layout.privateAt (fun _ => rfl)).knowledge u (always_ready u) q
 

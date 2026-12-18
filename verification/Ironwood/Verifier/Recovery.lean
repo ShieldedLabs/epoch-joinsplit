@@ -4,7 +4,7 @@ public import Drift.Data.Bytes
 public import Ironwood.Privacy.Algebra.Folded
 import Drift.Core.Proofs.Theorems
 
-/-! The executable boundary for a prepared RSM3 key. Wire order and
+/-! The executable boundary for a prepared key. Wire order and
 challenge order differ. In particular the two responses are physically
 before the first root but cannot be observed before the response draw.
 The state type is private to the implementation. It can retain deferred
@@ -19,8 +19,13 @@ open Drift.Data (readLE)
 def fieldAt (bytes : ByteArray) (offset : Nat) (fits : offset + 16 ≤ bytes.size) : Word :=
   BitVec.ofNat 128 (readLE bytes offset 16 fits)
 
-def prefixSize := 4 + 114*16 + 31*2 + 2*16
-def tailStart := prefixSize + 32 + 2*16 + 16 + 2
+def prefixSize := 114*16 + 31*2 + 2*16
+def tailStart := prefixSize + 16 + 32 + 2*16 + 16 + 2
+
+/-- The first commitment binds the basis word before the Merkle digest. -/
+structure FirstCommitment where
+  basis : Word
+  digest : Word × Word
 
 /-- All fixed reads are guarded at once. The sibling count in the
 variable part must come from the sampled positions. -/
@@ -29,7 +34,7 @@ structure Frame where
   nonces : Fin 31 → UInt16
   x : Word
   y : Word
-  root : Word × Word
+  commitment : FirstCommitment
   answers : Fin 2 → Word
   mu : Word
   nonce : UInt32
@@ -37,19 +42,20 @@ structure Frame where
 
 def parse (statement : List UInt64) (bytes : ByteArray) : Option Frame := do
   guard (statement.length = 26 ∧ ((statement.head?.getD 0) &&& 1) = 1)
-  guard (bytes.size ≤ 83564 ∧ bytes.size % 32 = 83564 % 32)
-  guard (bytes.extract 0 4 == "RSM3".toUTF8)
+  guard (bytes.size ≤ 83576 ∧ bytes.size % 32 = 83576 % 32)
   if h : tailStart ≤ bytes.size then
-    have bound : 2004 ≤ bytes.size := h
-    let muStart := prefixSize + 32 + 2*16
+    have bound : 2016 ≤ bytes.size := h
+    let muStart := prefixSize + 16 + 32 + 2*16
     return {
-      ciphertext := fun i => fieldAt bytes (4 + 16*i.val) (by omega)
-      nonces := fun i => UInt16.ofNat (readLE bytes (4 + 114*16 + 2*i.val) 2 (by omega))
+      ciphertext := fun i => fieldAt bytes (16*i.val) (by omega)
+      nonces := fun i => UInt16.ofNat (readLE bytes (114*16 + 2*i.val) 2 (by omega))
       x := fieldAt bytes (prefixSize - 32) (by unfold prefixSize; omega)
       y := fieldAt bytes (prefixSize - 16) (by unfold prefixSize; omega)
-      root := (fieldAt bytes prefixSize (by unfold prefixSize; omega),
-        fieldAt bytes (prefixSize + 16) (by unfold prefixSize; omega))
-      answers := fun i => fieldAt bytes (prefixSize + 32 + i.val*16) (by unfold prefixSize; omega)
+      commitment := {
+        basis := fieldAt bytes prefixSize (by unfold prefixSize; omega)
+        digest := (fieldAt bytes (prefixSize + 16) (by unfold prefixSize; omega),
+          fieldAt bytes (prefixSize + 32) (by unfold prefixSize; omega)) }
+      answers := fun i => fieldAt bytes (prefixSize + 48 + i.val*16) (by unfold prefixSize; omega)
       mu := fieldAt bytes muStart (by unfold muStart prefixSize; omega)
       nonce := UInt32.ofNat (readLE bytes (muStart + 16) 2 h)
       tailBytes := bytes.extract tailStart bytes.size
@@ -59,7 +65,7 @@ def parse (statement : List UInt64) (bytes : ByteArray) : Option Frame := do
 /-- Each operation receives just the messages available at its turn.
 The final operation returns the number of bytes it consumed. -/
 structure Engine (S : Type) where
-  enter : List UInt64 → Word × Word → (Fin 2 → Word) → Option S
+  enter : List UInt64 → FirstCommitment → (Fin 2 → Word) → Option S
   inner : S → (Fin 114 → Word) → (Fin 31 → UInt16) → Option S
   respond : S → Option (Word × S)
   mix : S → Word → Word → Option (Word × Word × S)
@@ -83,7 +89,7 @@ variable {S : Type}
 def verify (e : Engine S) (statement : List UInt64) (bytes : ByteArray) :
     Option (Trace S) := do
   let f ← parse statement bytes
-  let entered ← e.enter statement f.root f.answers
+  let entered ← e.enter statement f.commitment f.answers
   let plan ← e.inner entered f.ciphertext f.nonces
   let (u, state) ← e.respond plan
   guard (u ≠ 0)
@@ -145,7 +151,7 @@ def transcript (m : Interpretation S) (I : Circuit) (L : Layout) (t : Trace S) :
   let coefficients : Composition.Word := Privacy.Mask.scatter (value ∘ t.weights)
   let batch : Batch := ⟨response,value t.a,value t.d,coefficients,value t.frame.mu⟩
   let o := m.outer t.exit
-  let entry : Stamp := familyStamp (m.stamp t.entered) t.frame.root
+  let entry : Stamp := familyStamp (m.stamp t.entered) t.frame.commitment.digest
   let outer := { o with
     a := entry
     claim := L.claim I batch (value t.alpha)

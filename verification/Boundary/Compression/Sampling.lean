@@ -1,7 +1,7 @@
 import Boundary.Compression.Counters
 import Ironwood.Verifier.Prefix
 
-/-! Execute an RSM3 position nonce in the same Game as the attacker.
+/-! Execute a position nonce in the same Game as the attacker.
 The read order matters because extraction receives the first-answer log. -/
 noncomputable section
 namespace Ironwood.Boundary.Sampling

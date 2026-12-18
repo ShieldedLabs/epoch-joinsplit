@@ -40,8 +40,8 @@ structure Simulation (v : Security.Verify) (u : Security.Setup) (q : ℕ)
   replay : ∀ h z, program.replay h = some z → ¬exception h z → z.accepted = true →
     ∃ t : Composition.Transcript,
       let b := chosen choose h t
-      b.1 = z.x ∧ t.Accepts (setup u) (binary d z.x) b.2 h ∧
-      ∀ w, extract d cert (setup u) z.x b.2 h t = some w →
+      b.1 = z.x ∧ t.Accepts (setup u t.outer.a) (binary d z.x) b.2 h ∧
+      ∀ w, extract d cert (setup u t.outer.a) z.x b.2 h t = some w →
         recover u z.x z.proof z.log = some w
 
 variable {d cert} {v : Security.Verify} {u : Security.Setup} {q : ℕ}

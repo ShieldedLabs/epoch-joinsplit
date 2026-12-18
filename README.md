@@ -36,28 +36,27 @@ and stops.
 ## What Lean proves
 
 The [circuit](docs/verification/circuit.md) and the [transaction rules](lean/Spec/RecoveryJoinSplit.lean)
-agree in both directions. The Rust example uses **RSM4**. Its verifier accepts
-only RSM4 proofs.
+agree in both directions.
 
-The [RSM4 theorems](docs/verification/rank-free.md) use a **typed random oracle**.
+The [Recovery theorems](docs/verification/knowledge.md) use a **typed random oracle**.
 Extraction, honest acceptance and statistical zero knowledge refer to the same
 checked circuit and key.
 
-| Question | RSM4 result |
+| Question | Result |
 | --- | --- |
 | Can an accepted proof fail to yield a valid transfer opening? | The probability of acceptance with extraction failure is at most q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶ for q total prover and verifier calls. |
 | Can an honest attempt fail? | Given a satisfying witness and covering placement, refusal or rejection costs at most 690 / 2¹²⁸ + h / 2²⁵⁶ per attempt for h prior calls. |
-| Is the full proof zero knowledge? | Yes. For one attempt and up to 2⁶³ adaptive observer calls, [distinguishing advantage](docs/verification/rank-free.md#statistical-zero-knowledge) is at most 977 / 2¹²⁸. This includes refusal. |
+| Is the full proof zero knowledge? | Yes. For one attempt and up to 2⁶³ adaptive observer calls, [distinguishing advantage](docs/verification/knowledge.md#statistical-zero-knowledge) is at most 977 / 2¹²⁸. This includes refusal. |
 
-The [security boundary](SECURITY.md#rsm4) explains the oracle assumptions,
+The [security boundary](SECURITY.md#recovery) explains the oracle assumptions,
 the absence of a simulator runtime bound and the remaining gap to compiled
-Rust and concrete hashing. The [earlier guarded RSM3 results](SECURITY.md#recovery-on-a-typed-oracle)
-apply to a different protocol.
+Rust and concrete hashing.
 
 ## Review the proofs
 
-Run `./check security` without preparing the circuit. Start with
-**`target/rsm4.md`** and read through **Zero knowledge** for all three
-guarantees. The [verification guide](verification/README.md#rsm4)
+Run `./check security` without preparing the circuit. For the circuit alone, read
+[`target/circuit.md`](verification/Review/Circuit.lean). For the protocol, open
+**`target/guarantees.md`** and read through **Zero knowledge** for all three
+guarantees. The [verification guide](verification/README.md#recovery)
 maps each statement to its source and explains how to generate a standalone
 HTML reader.

@@ -12,12 +12,13 @@ set_option maxRecDepth 6100
 structure Decoded (π : Slice U8) (a : Recovery.Frame) (r : WireReader)
     (f : composition.recovery.Frame) : Prop where
   inner : Matches a f.inner f.responses
-  root : bytes f.root.val = Entry.rootBytes a.root
+  basis : f.z = Recovery.value a.commitment.basis
+  root : bytes f.root.val = Entry.rootBytes a.commitment.digest
   answers : f.answers.val = Entry.answers a.answers
   mask : f.mask.value = Recovery.value a.mu
   nonce : f.mask.nonce.val = a.nonce.toNat
   source : r.bytes = π
-  offset : r.pos.val = 2004
+  offset : r.pos.val = 2016
   fits : Fits π.val
   tail : proof (r.bytes.val.drop r.pos.val) = a.tailBytes
 
@@ -29,27 +30,27 @@ def Parses (x : Security.Public) (π : Slice U8)
 
 theorem finalFields {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
     (pass : Recovery.parse ws (proof xs) = some a) :
-    Fields.field xs 1986 = Recovery.value a.mu ∧
-    nonceAt xs 2002 = a.nonce.toNat ∧ proof (xs.drop 2004) = a.tailBytes := by
+    Fields.field xs 1998 = Recovery.value a.mu ∧
+    nonceAt xs 2014 = a.nonce.toNat ∧ proof (xs.drop 2016) = a.tailBytes := by
   have sz := (parsed pass).fits
   simp only [Recovery.parse,_root_.Bind.bind,Option.bind_eq_some_iff] at pass
-  obtain ⟨_,_,_,_,_,_,pass⟩ := pass
+  obtain ⟨_,_,_,_,pass⟩ := pass
   split at pass
   · obtain rfl := Option.some.inj pass
     refine ⟨?_,?_,?_⟩
     · dsimp only
       rw [field_value]
       rfl
-    · have two : (xs.drop 2002).take 2 = [xs[2002],xs[2003]] := by
+    · have two : (xs.drop 2014).take 2 = [xs[2014],xs[2015]] := by
         apply List.ext_getElem
         · simp; omega
         intro j _ hj
         simp only [List.length_cons,List.length_nil] at hj
         interval_cases j <;> simp
-      change nonceAt xs 2002 = (UInt32.ofNat (Drift.Data.readLE (proof xs) 2002 2 (by rw [size]; omega))).toNat
+      change nonceAt xs 2014 = (UInt32.ofNat (Drift.Data.readLE (proof xs) 2014 2 (by rw [size]; omega))).toNat
       rw [number,two]
-      simp [nonceAt,bytes,little,show 2002 < xs.length by omega,
-        show 2003 < xs.length by omega]
+      simp [nonceAt,bytes,little,show 2014 < xs.length by omega,
+        show 2015 < xs.length by omega]
       scalar_tac
     · apply ByteArray.ext
       apply Array.toList_inj.mp
@@ -58,14 +59,14 @@ theorem finalFields {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
   · contradiction
 
 theorem reject (x : Security.Public) (π : Slice U8) (e : Str)
-    (bad : ¬(Fits π.val ∧ π.val.take 4 = magic)) : Parses x π (.Err e) := by
+    (bad : ¬Fits π.val) : Parses x π (.Err e) := by
   unfold Parses
   split
   · exact ⟨_,rfl⟩
   · rename_i a pass
-    exact (bad ⟨valid_size pass,(parsed pass).tag⟩).elim
+    exact (bad (valid_size pass)).elim
 
-theorem offset : composition.recovery.TAIL_START ⦃ i => i = 2004#usize ⦄ := by
+theorem offset : composition.recovery.TAIL_START ⦃ i => i = 2016#usize ⦄ := by
   unfold composition.recovery.TAIL_START
   step*
 
@@ -95,72 +96,67 @@ theorem parse_frame (x : Security.Public) (π : Slice U8) :
   have fits : Fits π.val := by unfold Fits; scalar_tac
   apply WP.spec_bind (show WireReader.new π ⦃ r => r = ⟨π,0#usize⟩ ⦄ from (WP.spec_ok _).mpr rfl)
   rintro _ rfl
-  apply WP.spec_bind (read_prefix_eq π (by have := fits.1; omega))
-  rintro ⟨res,r⟩ h
-  split at h
-  · rename_i tag
-    obtain ⟨i,v,rfl,matchIV,src,off⟩ := h
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    have sz := fits.1
-    obtain ⟨a,pass⟩ := success x fits tag
-    apply WP.spec_bind (digest r (by rw [src,off]; omega))
-    rintro ⟨res,r1⟩ ⟨root,rfl,rootEq,b1,p1⟩
-    rw [src,off] at rootEq
-    rw [src] at b1
-    rw [off] at p1
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    apply WP.spec_bind (scalar r1 (by rw [b1,p1]; omega))
-    rintro ⟨res,r2⟩ ⟨rfl,b2,p2⟩
-    rw [b1] at b2
-    rw [p1] at p2
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    apply WP.spec_bind (scalar r2 (by rw [b2,p2]; omega))
-    rintro ⟨res,r3⟩ ⟨rfl,b3,p3⟩
-    rw [b2] at b3
-    rw [p2] at p3
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    apply WP.spec_bind (scalar r3 (by rw [b3,p3]; omega))
-    rintro ⟨res,r4⟩ ⟨rfl,b4,p4⟩
-    rw [b3] at b4
-    rw [p3] at p4
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    apply WP.spec_bind (u16 r4 (by rw [b4,p4]; omega))
-    rintro ⟨res,r5⟩ ⟨n,rfl,eq,b5,p5⟩
-    rw [b4] at b5
-    rw [p4] at p5
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-    rintro _ rfl
-    apply (WP.spec_ok _).mpr
-    unfold Parses
-    rw [pass]
-    obtain ⟨mu,nonce,tail⟩ := finalFields pass
-    refine ⟨_,_,rfl,matches_frame (layout pass) matchIV,?_,?_,?_,?_,b5,p5,valid_size pass,?_⟩
-    · dsimp only
-      rw [rootEq,(parsed pass).root]
-    · dsimp only
-      rw [b1,p1,b2,p2,(parsed pass).answers,List.ofFn_succ,List.ofFn_succ]
-      rfl
-    · dsimp only
-      rw [b3,p3,← mu]
-    · dsimp only
-      rw [eq,← nonce]
-      have h4 : r4.bytes.val = π.val := congrArg (fun b : Slice U8 => b.val) b4
-      simp [nonceAt,h4,p4,show 2002 < π.val.length by omega,show 2003 < π.val.length by omega]
-    · rw [b5,p5]; exact tail
-  · rename_i tag
-    dsimp only at h
-    subst res
-    apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Err.spec _)
-    rintro _ rfl
-    apply WP.spec_mono
-      (core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual_Err.spec _
-        (core.convert.FromSame Str) _ (toStr "expected RSM3 proof") rfl)
-    rintro _ rfl
-    exact reject x π _ (fun h => tag h.2)
+  apply WP.spec_bind (read_inner_eq π ⟨π,0#usize⟩ rfl rfl (by have := fits.1; omega))
+  rintro ⟨res,inner⟩ ⟨i,v,rfl,matchIV,buf,pos⟩
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  have sz := fits.1
+  obtain ⟨a,pass⟩ := success x fits
+  apply WP.spec_bind (scalar inner (by rw [buf,pos]; omega))
+  rintro ⟨_,r⟩ ⟨rfl,src,off⟩
+  rw [buf] at src
+  rw [pos] at off
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply WP.spec_bind (digest r (by rw [src,off]; omega))
+  rintro ⟨res,r1⟩ ⟨root,rfl,rootEq,b1,p1⟩
+  rw [src,off] at rootEq
+  rw [src] at b1
+  rw [off] at p1
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply WP.spec_bind (scalar r1 (by rw [b1,p1]; omega))
+  rintro ⟨res,r2⟩ ⟨rfl,b2,p2⟩
+  rw [b1] at b2
+  rw [p1] at p2
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply WP.spec_bind (scalar r2 (by rw [b2,p2]; omega))
+  rintro ⟨res,r3⟩ ⟨rfl,b3,p3⟩
+  rw [b2] at b3
+  rw [p2] at p3
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply WP.spec_bind (scalar r3 (by rw [b3,p3]; omega))
+  rintro ⟨res,r4⟩ ⟨rfl,b4,p4⟩
+  rw [b3] at b4
+  rw [p3] at p4
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply WP.spec_bind (u16 r4 (by rw [b4,p4]; omega))
+  rintro ⟨res,r5⟩ ⟨n,rfl,eq,b5,p5⟩
+  rw [b4] at b5
+  rw [p4] at p5
+  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
+  rintro _ rfl
+  apply (WP.spec_ok _).mpr
+  unfold Parses
+  rw [pass]
+  obtain ⟨mu,nonce,tail⟩ := finalFields pass
+  refine ⟨_,_,rfl,matches_frame (layout pass) matchIV,?_,?_,?_,?_,?_,b5,p5,valid_size pass,?_⟩
+  · dsimp only
+    rw [buf,pos,(parsed pass).basis]
+  · dsimp only
+    rw [rootEq,(parsed pass).root]
+  · dsimp only
+    rw [b1,p1,b2,p2,(parsed pass).answers,List.ofFn_succ,List.ofFn_succ]
+    rfl
+  · dsimp only
+    rw [b3,p3,← mu]
+  · dsimp only
+    rw [eq,← nonce]
+    have h4 : r4.bytes.val = π.val := congrArg (fun b : Slice U8 => b.val) b4
+    simp [nonceAt,h4,p4,show 2014 < π.val.length by omega,show 2015 < π.val.length by omega]
+  · rw [b5,p5]; exact tail
 
 end Ironwood.Verifier.Rust.EntryCodec

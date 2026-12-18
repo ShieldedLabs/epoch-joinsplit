@@ -55,8 +55,8 @@ def fromTable (_dims : Dimensions C) (cert : Recovery.Certificate C) (addr : Add
 private theorem fromTable_eq {addr : Addresses} {find : Reader Word} {u x π l L h}
     {t : Composition.Transcript} (layout : addr = Layout.privateAt L)
     (same : Commitment.Safe Commitment.LaneCodec.iv (raw h) → hits h < 1 → ∀ word,
-      t.outer.extract (setup u) h = some word → find u x π l = some word)
-    {w} (found : extract d cert (setup u) x L h t = some w) :
+      t.outer.extract (setup u t.outer.a) h = some word → find u x π l = some word)
+    {w} (found : extract d cert (setup u t.outer.a) x L h t = some w) :
     fromTable d cert addr find u x π l = some w := by
   unfold extract at found
   split at found
@@ -71,19 +71,19 @@ private theorem fromTable_eq {addr : Addresses} {find : Reader Word} {u x π l L
 
 /-- Implementation target. No enumeration of pin candidates, ideal log
 or ideal cutoff is passed to the decoder. -/
-def backwardDecoder (addr : Addresses) (read : Reader Exits) : Decoder :=
+def backwardDecoder (addr : Addresses) (read : Reader (BitVec 128 × Exits)) : Decoder :=
   fromTable d cert addr fun u x π l =>
-    (read u x π l).map fun z => Online.backward (setup u) z (z.trees (Raw.treeCalls l))
+    (read u x π l).map fun p => Online.backward (basisSetup p.1) p.2 (p.2.trees (Raw.treeCalls l))
 
 /-- Sufficient for the witness clause of Simulation.replay. The histories
 may differ on transcript calls. -/
-theorem backwardDecoder_eq {addr : Addresses} {read : Reader Exits}
+theorem backwardDecoder_eq {addr : Addresses} {read : Reader (BitVec 128 × Exits)}
     {u x π l L h} {t : Composition.Transcript} {col}
     (layout : addr = Layout.privateAt L)
     (exit : Outer.Terminal.reconstruct t.outer.z t.outer.last.1 = some col)
-    (seen : read u x π l = some (t.outer.exits col))
+    (seen : read u x π l = some (t.outer.a.state.2,t.outer.exits col))
     (calls : Raw.treeCalls l = Commitment.treeLog (raw h))
-    {w} (found : extract d cert (setup u) x L h t = some w) :
+    {w} (found : extract d cert (setup u t.outer.a) x L h t = some w) :
     backwardDecoder d cert addr read u x π l = some w := by
   refine fromTable_eq d cert layout ?_ found
   intro safe early word picked

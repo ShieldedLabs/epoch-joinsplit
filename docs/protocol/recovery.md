@@ -5,10 +5,6 @@ Public setup is empty.
 The prover and verifier use the same pinned circuit, stage parameters
 and public statement encoding.
 
-The verifier accepts one proof format, `RSM4`. The digit identifies the
-protocol revision. The transcript binds this tag. See the [RSM4 proof status](../verification/rank-free.md)
-before applying any earlier security claim to this version.
-
 ## Encoding and schedule
 
 The [encoder](../../src/outer/encoder/domain.rs) evaluates on the binary
@@ -36,10 +32,10 @@ evaluations.
 ## Transcript
 
 The parameter digest first binds the [stage metadata](../../src/outer/mod.rs)
-under `epoch-joinsplit/RSM4/rs/v1`, then binds the thirteen mask prefix counts
-as little-endian 32-bit words under `epoch-joinsplit/rs-shear/v1`.
+under `epoch-joinsplit/rs-parameters`, then binds the thirteen mask prefix counts
+as little-endian 32-bit words under `epoch-joinsplit/rs`.
 The [channel](../../src/transcript/channel.rs)
-binds the wire tag, kernel digest, parameter digest and inner work bits.
+binds the kernel digest, parameter digest and inner work bits.
 The domain strings in the transcript and blinding code are fixed protocol
 inputs. Changing them would invalidate the published vector.
 Before the first root the prover absorbs a fresh public field scalar,
@@ -52,15 +48,16 @@ addresses in increasing order.
 
 ## Wire
 
-The [wire layout](../../src/composition/wire.rs) uses the counts above. The fixed prefix through
-the first root, mask evaluation and mask nonce occupies 2,020 bytes. The
+The [wire layout](../../src/composition/wire.rs) starts with the inner ciphertext at byte zero.
+The fixed prefix through
+the first root, mask evaluation and mask nonce occupies 2,016 bytes. The
 last stage sends 96 terminal coefficients and 31 lane values per opened
-position. The maximum is 83,580 bytes and the length is 28 modulo 32.
+position. The maximum is 83,576 bytes and the length is 24 modulo 32.
 Run `python3 benchmarks/codes/recovery.py` to reproduce the cost calculation.
 
 With the [fixture](../../fixtures/recovery/README.md) and 32 private seed
 bytes all equal to 0x5a and public scalar `F128::new(37, 53)`, the [test vector](../../fixtures/recovery/proof.txt)
-has 80,156 bytes. Run `./check integration` after `./check prepare` to
+has 80,568 bytes. Run `./check integration` after `./check prepare` to
 reproduce this vector. These tests cover execution and rejection cases.
 
 ## Why these agreement thresholds?
@@ -72,9 +69,8 @@ positions. The first two stages use Johnson counting. At the exit, each
 candidate owns a disjoint family of 128-subsets of its 134 or more hits.
 Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
-The [knowledge theorem](../verification/knowledge.md) uses the RSM3 bases.
-The [RSM4 outer extractor](../../verification/Review/RSM4/Knowledge.lean)
-allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/Review/RSM4/Extract.lean)
+The [outer extractor](../../verification/Review/Protocol/Knowledge.lean)
+allows any public scalar fixed by the first stamp. The [Recovery extractor](../../verification/Review/Protocol/Extract.lean)
 uses the low 128 state bits and proves extraction through the bridge
 to the original opening predicate.
 

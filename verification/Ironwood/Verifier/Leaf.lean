@@ -5,7 +5,7 @@ public import Mathlib.Algebra.CharP.Defs
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Tactic.Ring
 
-/-! Executable RSM3 leaf projection over field operations. The flat list order
+/-! Executable leaf projection over field operations. The flat list order
 is the same `Drift.Coding.index` used by the commitment hash. -/
 @[expose] public section
 namespace Ironwood.Verifier.Leaf

@@ -11,10 +11,8 @@ use crate::{
 };
 use std::time::Instant;
 
-pub const MAGIC: &[u8; 4] = b"RSM4";
-
 /// Fixed Recovery wire plus the maximum number of distinct Merkle siblings.
-pub const MAX_PROOF_BYTES: usize = 83_580;
+pub const MAX_PROOF_BYTES: usize = 83_576;
 
 const INNER: InnerPowConfig = InnerPowConfig {
     init_pow_bits: 5,
@@ -33,29 +31,16 @@ pub(crate) const fn inner_pow_bytes() -> [u8; 5] {
 
 /// Recovery transcript seed for the pinned circuit and fixed parameters.
 fn fixed_domain(kernel_digest: &[u8; 32]) -> [u8; 32] {
-    ChainedChannel::seed_from_four_parts(
-        MAGIC,
+    ChainedChannel::seed_from_parts(&[
         kernel_digest,
         &outer::parameter_digest(),
         &inner_pow_bytes(),
-    )
-}
-
-fn read_prefix(
-    reader: &mut WireReader<'_>,
-    packet_log: usize,
-) -> Result<(InnerProof, Responses), &'static str> {
-    let magic: &[u8] = MAGIC;
-    if reader.take(4)? != magic {
-        return Err("expected RSM4 proof");
-    }
-    wire::read_inner(reader, packet_log, INNER)
+    ])
 }
 
 // The pinned inner prefix, basis scalar, first digest and its entry answers, mask evaluation
 // and mask nonce must all fit before the verifier can start the channel.
-
-const TAIL_START: usize = 1922 + 16 + 32 + 2 * 16 + 16 + 2;
+const TAIL_START: usize = 1918 + 16 + 32 + 2 * 16 + 16 + 2;
 
 struct Frame {
     inner: InnerProof,
@@ -73,10 +58,10 @@ fn parse_frame(bytes: &[u8], packet_log: usize) -> Result<(WireReader<'_>, Frame
         || bytes.len() > MAX_PROOF_BYTES
         || bytes.len() % 32 != MAX_PROOF_BYTES % 32
     {
-        return Err("invalid RSM4 length");
+        return Err("invalid proof length");
     }
     let mut reader = WireReader::new(bytes);
-    let (inner, responses) = read_prefix(&mut reader, packet_log)?;
+    let (inner, responses) = wire::read_inner(&mut reader, packet_log, INNER)?;
     let z = reader.read_f128()?;
     let root = reader.read_digest()?;
     let answers = [reader.read_f128()?, reader.read_f128()?];
@@ -339,7 +324,6 @@ impl RecoveryKey<'_> {
         let witness_ms = start.elapsed().as_secs_f64() * 1000.;
         let mut inner_bridge_ms = 0.;
         let mut proof = Vec::with_capacity(MAX_PROOF_BYTES);
-        proof.extend_from_slice(MAGIC);
         io.fields(&[z]);
         self.outer.execute(&mut io, word, z, |channel, word| {
             let witness = WitnessView::committed(word, &packed);
@@ -484,15 +468,11 @@ mod tests {
             );
             assert_eq!(calls, 0);
         };
-        reject(&public, &bytes);
-        bytes[..4].copy_from_slice(b"BAD0");
-        reject(&public, &bytes);
-        bytes[..4].copy_from_slice(MAGIC);
         reject(&public, &bytes[..LEN - 32]);
         reject(&public, &bytes[..LEN - 1]);
         reject(&public[..25], &bytes);
         reject(&[0; 26], &bytes);
-        bytes[1922 + 16] = 42;
+        bytes[1918 + 16] = 42;
         let mut calls = 0;
         let (mut reader, _, frame) =
             begin_with_oracle([0; 32], 26, &public, &bytes, 21, PrefixOracle(&mut calls)).unwrap();
@@ -693,7 +673,6 @@ mod tests {
         let (mut proof, _) = prover
             .pool
             .install(|| key.run(&public, private, &[0x5a; 32], F128::new(37, 53)))?;
-        assert_eq!(&proof[..4], MAGIC);
         let vector = format!(
             "bytes {}\ndomain {}\nBLAKE3 {}\n",
             proof.len(),
@@ -703,17 +682,9 @@ mod tests {
         assert_eq!(vector, VECTOR);
         key.verify(&public, &proof)?;
         crate::composition::build_qos_pool(1).install(|| key.verify(&public, &proof))?;
-        // The verifier accepts exactly one format. Vary every byte of its tag.
-        let mut wrong_tag = proof.clone();
-        for (i, &expected) in MAGIC.iter().enumerate() {
-            for byte in u8::MIN..=u8::MAX {
-                if byte != expected {
-                    wrong_tag[i] = byte;
-                    assert!(key.verify(&public, &wrong_tag).is_err());
-                }
-            }
-            wrong_tag[i] = expected;
-        }
+        let mut prefixed = vec![0; 4];
+        prefixed.extend_from_slice(&proof);
+        assert!(key.verify(&public, &prefixed).is_err());
         let mut padded = proof.clone();
         padded.extend([0; 32]);
         assert!(key.verify(&public, &padded).is_err());
@@ -723,9 +694,9 @@ mod tests {
         assert!(key.verify(&other, &proof).is_err());
         assert!(key.verify(&public[1..], &proof).is_err());
 
-        // Magic, inner, bridge, root, anchor, mask, polynomial, slope,
+        // Inner, bridge, basis, root, anchor, mask, polynomial, slope,
         // fresh endpoints, fold nonce, later links, terminal and path.
-        let root = 1922 + 16;
+        let root = 1918 + 16;
         let anchor = root + 32;
         let mu = anchor + outer::STAGES[0].anchors * 16;
         let round = mu + 18;
@@ -734,8 +705,8 @@ mod tests {
         let end = proof.len();
         for at in [
             0,
-            4,
-            1922,
+            1886,
+            1918,
             root - 1,
             root,
             anchor,

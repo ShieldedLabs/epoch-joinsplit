@@ -43,7 +43,7 @@ private theorem publicStep (u : Security.Setup) (f : Channel.Table)
   let seed := Channel.seed (bytes d.val)
   let k := Entry.firstGame (Entry.nonce a) (Entry.fields (Entry.answers a.answers))
   let xs := Entry.publicBytes (Entry.words x)
-  let ys := Entry.rootBytes a.root
+  let ys := Entry.commitmentBytes a.commitment
   have full := Channel.receive_eq f k (Channel.empty seed) (xs ++ ys) consistent
   have root := Channel.receive_eq f k (initial f d x) ys consistent
   rw [Channel.append] at full
@@ -68,8 +68,8 @@ theorem refines {u : Security.Setup}
     Refines (acceptsCall ev key)
       (verifier kernel layout (Channel.seed (bytes key.domain.val))) u := by
   rintro f _ _ calls ⟨b,input,w,rfl,rfl,pub,pass⟩ m consistent
-  obtain ⟨r,c,frame,entry,live,chals,after,vc,mid,deferred,word,last,final,tbl,packed,linear,y,
-    start,bound,innerRun,cross,stages,weights,pack,app,terminal,check,done,rfl⟩ :=
+  obtain ⟨r,c,frame,seeded,entry,live,chals,after,vc,mid,deferred,word,last,final,tbl,packed,linear,y,
+    start,scalar,bound,innerRun,cross,stages,weights,pack,app,terminal,check,done,rfl⟩ :=
     verified_calls ev key dims (w := w) pass
   let d := key.domain
   have hw := statement kernel.dimensions b
@@ -84,7 +84,7 @@ theorem refines {u : Security.Setup}
   obtain ⟨_,_,_,eq,decoded,stored⟩ := h
   cases eq
   obtain ⟨shape,tracked⟩ := First.bind_first f
-    (s := initial f d (Statement.bytes b)) (c := ⟨_,_⟩) ⟨stored,rfl⟩ config.entry decoded bound
+    (s := initial f d (Statement.bytes b)) (c := ⟨_,_⟩) ⟨stored,rfl⟩ config.entry decoded scalar bound
   obtain ⟨t,out,rep,clean,replay⟩ := InnerReplay.transcript_eq f decoded.inner
     InnerReplay.inner_pow tracked (space _ _ _) (First.pins f (initial f d (Statement.bytes b)) a) innerRun
   let I := binary kernel.dimensions (Statement.bytes b)

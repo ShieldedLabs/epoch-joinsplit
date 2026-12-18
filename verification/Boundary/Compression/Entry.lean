@@ -98,7 +98,7 @@ def game (domain : Digest) (xs ys : Channel.Bytes) :=
   Channel.receive (firstGame nonce ys) (Channel.empty domain) xs
 
 theorem within (domain : Digest) (xs ys : Channel.Bytes)
-    (hx : xs.length = 240) (hy : ys.length = 32) :
+    (hx : xs.length = 256) (hy : ys.length = 32) :
     (game nonce domain xs ys).within 19 := by
   have last (p : Pins) (s : Channel.State) : (innerGame nonce p s).within 5 := by
     unfold innerGame

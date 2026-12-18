@@ -79,8 +79,6 @@ theorem authenticate_eq (f : Channel.Table) {s : Outer.Schedule}
     rw [shift,Nat.shiftLeft_eq,depth,one_mul,Nat.mod_eq_of_lt bound]
   step as ⟨leaf,back,buf⟩
   have space : leaf.val.length = 2 ^ s.shape.depth := by simp [buf,hw,hfits]
-  simp only [core.slice.Slice.iter,core.iter.traits.iterator.Iterator.enumerate.trait_default,
-    core.iter.traits.iterator.Iterator.enumerate.default,bind_ok]
   apply WP.spec_bind (batch_with_oracle_eq f stage_id width hn_pos hn_le hfits hlog_le
     path pos pos_u hpos_eq y f_fronts folds positions values sent leaf hcoins hids hys hsent
     space cap widthU hw prior consistent)

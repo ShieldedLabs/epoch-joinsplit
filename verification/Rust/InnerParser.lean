@@ -1,6 +1,6 @@
 import Rust.InnerCodec
 
-/-! Production RSM3 work widths, all 114 inner ciphertexts, 31 nonces,
+/-! Production work widths, all 114 inner ciphertexts, 31 nonces,
 and the two blinded bridge responses. -/
 noncomputable section
 namespace Ironwood.Verifier.Rust.EntryCodec
@@ -21,25 +21,25 @@ def noncesAt (xs : List U8) (offset n : ℕ) :=
   List.ofFn fun i : Fin n => nonceAt xs (offset + 2*i.val)
 
 structure InnerParsed (xs : List U8) (a : inner.InnerProof) (v : composition.bridge.Responses) : Prop where
-  skip : a.cts.skip.val = fieldsAt xs 4 63
+  skip : a.cts.skip.val = fieldsAt xs 0 63
   sumcheck : a.cts.sumcheck.val = List.ofFn fun i : Fin 21 =>
-    ⟨Fields.field xs (1012 + 32*i.val),Fields.field xs (1012 + 32*i.val + 16)⟩
-  ma : a.cts.m_a = Fields.field xs 1684
-  mb : a.cts.m_b = Fields.field xs 1700
-  frobenius : a.cts.frob.val = fieldsAt xs 1716 7
-  initial : a.nonces.init_nonce.val = nonceAt xs 1828
-  skipNonce : a.nonces.skip_nonce.val = nonceAt xs 1830
-  roundNonce : a.nonces.sumcheck_nonces.val.map UScalar.val = noncesAt xs 1832 21
-  mix : a.nonces.rlc_nonce.val = nonceAt xs 1874
-  frobNonce : a.nonces.frob_nonces.val.map UScalar.val = noncesAt xs 1876 7
-  x : v.x = Fields.field xs 1890
-  y : v.y = Fields.field xs 1906
+    ⟨Fields.field xs (1008 + 32*i.val),Fields.field xs (1008 + 32*i.val + 16)⟩
+  ma : a.cts.m_a = Fields.field xs 1680
+  mb : a.cts.m_b = Fields.field xs 1696
+  frobenius : a.cts.frob.val = fieldsAt xs 1712 7
+  initial : a.nonces.init_nonce.val = nonceAt xs 1824
+  skipNonce : a.nonces.skip_nonce.val = nonceAt xs 1826
+  roundNonce : a.nonces.sumcheck_nonces.val.map UScalar.val = noncesAt xs 1828 21
+  mix : a.nonces.rlc_nonce.val = nonceAt xs 1870
+  frobNonce : a.nonces.frob_nonces.val.map UScalar.val = noncesAt xs 1872 7
+  x : v.x = Fields.field xs 1886
+  y : v.y = Fields.field xs 1902
 
-theorem read_inner_eq (π : Slice U8) (r0 : WireReader) (b0 : r0.bytes = π) (p0 : r0.pos.val = 4)
-    (fit : 1922 ≤ π.val.length) :
+theorem read_inner_eq (π : Slice U8) (r0 : WireReader) (b0 : r0.bytes = π) (p0 : r0.pos.val = 0)
+    (fit : 1918 ≤ π.val.length) :
     read_inner r0 21#usize composition.recovery.INNER ⦃ z =>
       ∃ a v, z.1 = .Ok (a,v) ∧ InnerParsed π.val a v ∧
-        z.2.bytes = π ∧ z.2.pos.val = 1922 ⦄ := by
+        z.2.bytes = π ∧ z.2.pos.val = 1918 ⦄ := by
   unfold read_inner composition.recovery.INNER inner.InnerPowConfig.TARGET_128
   apply WP.spec_bind (array r0 63#usize (by rw [b0,p0]; simp; omega))
   rintro ⟨_,r1⟩ ⟨skip,rfl,skipEq,b1,p1⟩
@@ -142,45 +142,5 @@ theorem read_inner_eq (π : Slice U8) (r0 : WireReader) (b0 : r0.bytes = π) (p0
     initEq,skEq,nsEq,mixEq,nfEq,b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,
     p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11]
   all_goals rfl
-
-abbrev magic := composition.recovery.MAGIC.val
-
-theorem read_prefix_eq (π : Slice U8) (fit : 1922 ≤ π.val.length) :
-    composition.recovery.read_prefix ⟨π,0#usize⟩ 21#usize ⦃ z =>
-      if π.val.take 4 = magic then
-        ∃ a v, z.1 = .Ok (a,v) ∧ InnerParsed π.val a v ∧
-          z.2.bytes = π ∧ z.2.pos.val = 1922
-      else z.1 = .Err (toStr "expected RSM3 proof") ⦄ := by
-  unfold composition.recovery.read_prefix
-  step
-  apply WP.spec_bind (take ⟨π,0#usize⟩ 4#usize (by simp))
-  rintro ⟨res,next⟩ h
-  simp only [show (4#usize).val = 4 from rfl,show (0#usize).val = 0 from rfl,Nat.zero_add,
-    List.drop_zero,ite_eq_left (show 4 ≤ π.val.length by omega)] at h
-  obtain ⟨x,rfl,eq,buf,pos⟩ := h
-  apply WP.spec_bind (core.result.Result.Insts.CoreOpsTry.branch_Ok.spec _)
-  rintro _ rfl
-  have byte (x y : U8) : core.cmp.PartialEqU8.ne x y ⦃ v => v ↔ ¬ x = y ⦄ := by
-    apply (WP.spec_ok _).mpr
-    simp
-  have cmp : core.cmp.impls.PartialEqShared.ne (Slice.Insts.CoreCmpPartialEqSlice
-      core.cmp.PartialEqU8) x magic ⦃ v => v ↔ ¬ x = magic ⦄ :=
-    by
-      unfold core.cmp.impls.PartialEqShared.ne
-      simp only [core.cmp.PartialEq.ne.default]
-      apply WP.spec_bind (core.slice.cmp.PartialEqSlice.eq_homo_spec _ x magic byte)
-      intro b eqv
-      simp [eqv]
-  apply WP.spec_bind cmp
-  intro b h
-  rw [Slice.eq_iff,eq,magic_post,Array.val_to_slice] at h
-  change b = true ↔ ¬π.val.take 4 = EntryCodec.magic at h
-  split
-  · rename_i yes
-    simp [h.mp yes]
-  · rename_i no
-    have good := not_not.mp (mt h.mpr no)
-    simp only [ite_eq_left good]
-    exact read_inner_eq π next buf pos fit
 
 end Ironwood.Verifier.Rust.EntryCodec

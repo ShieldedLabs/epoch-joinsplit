@@ -2,7 +2,7 @@ import Security.Verifier
 import Boundary.Compression.Entry
 import Mathlib.Tactic.Linarith
 
-/-! The entry root occupies the middle 256 bits of the final block.
+/-! The entry root occupies the last 256 bits of the final block.
 These positions need protection even for speculative continuation calls. -/
 noncomputable section
 namespace Ironwood.Boundary.Entry
@@ -10,10 +10,10 @@ open Drift FiatShamir.Blake3 Ironwood.Commitment
 open scoped Classical BigOperators
 set_option maxHeartbeats 900000
 
-def middle (k : Key) : Digest := (k.2.1.1.2,k.2.1.2.1)
+def entryDigest (k : Key) : Digest := k.2.1.2
 
 def watch (domain : Digest) (h : History) (k : Key) : Finset Digest :=
-  (domain :: middle k :: h.map (fun e => middle e.input)).toFinset
+  (domain :: entryDigest k :: h.map (fun e => entryDigest e.input)).toFinset
 
 def Miss (domain : Digest) (l : History) :=
   ∃ (h t : History) (e : Drift.Entry Answer),
@@ -61,7 +61,7 @@ private theorem drift : HasDrift (fun l => if Miss domain l then 1 else 0) price
 
 theorem root_fixed {h t : History} {e : Drift.Entry Answer}
     (ok : Safe LaneCodec.iv (h ++ [e] ++ t)) (clean : ¬ Miss domain (h ++ [e] ++ t)) :
-    Fixed h (h ++ [e] ++ t) (middle e.input) := by
+    Fixed h (h ++ [e] ++ t) (entryDigest e.input) := by
   induction t using List.reverseRecOn with
   | nil =>
     simp only [List.append_nil] at *
@@ -113,11 +113,11 @@ abbrev Values := Fin 2 → Word
 
 def lastBlock (v : Values) (n : BitVec 64) : Block := ((v 0,v 1),(0,n ++ (0 : BitVec 64)))
 
-def prefixBlocks (x : Security.Public) (root : Digest) (_ : Values) := Header.blocks x root
+def prefixBlocks (x : Security.Public) (root : Verifier.Recovery.FirstCommitment) (_ : Values) := Header.blocks x root
 
 def flags (i : ℕ) (_ : Bool) : BitVec 32 := if i = 3 then 24 else 16
 
-def prefixRun (x : Security.Public) (root : Digest) (v : Values) :=
+def prefixRun (x : Security.Public) (root : Verifier.Recovery.FirstCommitment) (v : Values) :=
   Blocks.hash flags domain 0 4 false (prefixBlocks x root v)
 
 def values (_ : Fin 4 → Block) (last : Block) : Values := fun i =>
@@ -128,7 +128,7 @@ def atInner (h : History) (k : Key) := do
   let (x,root) := Header.identify fun i => bs (Fin.castAdd 0 i)
   return (x,root,values bs k.2.1,k.2.1.2.2.extractLsb' 64 64)
 
-private theorem values_roundtrip (x : Security.Public) (root : Digest) (v : Values) (n : BitVec 64) :
+private theorem values_roundtrip (x : Security.Public) (root : Verifier.Recovery.FirstCommitment) (v : Values) (n : BitVec 64) :
     values (prefixBlocks x root v) (lastBlock v n) = v := by
   funext i
   fin_cases i <;> rfl
@@ -137,7 +137,7 @@ private theorem values_roundtrip (x : Security.Public) (root : Digest) (v : Valu
 statement, root, two claimed values and nonce are already determined.
 No assumption that the parent continuation counters have been read. -/
 theorem before_inner {h t : History} {e : Drift.Entry Answer}
-    {x : Security.Public} {root : Digest} {v : Values} {nonce : BitVec 64}
+    {x : Security.Public} {root : Verifier.Recovery.FirstCommitment} {v : Values} {nonce : BitVec 64}
     (ok : ¬ Bad domain (h ++ [e] ++ t))
     (run : (prefixRun domain x root v).replay (h ++ [e] ++ t) = some e.input.1)
     (msg : e.input.2.1 = lastBlock v nonce) :
@@ -154,13 +154,13 @@ theorem before_inner {h t : History} {e : Drift.Entry Answer}
   simp only [lastBlock,BitVec.extractLsb'_append_eq_left]
 
 theorem before_entry {h t : History} {e : Drift.Entry Answer}
-    {x : Security.Public} {root : Digest}
+    {x : Security.Public} {root : Verifier.Recovery.FirstCommitment}
     (ok : ¬ Bad domain (h ++ [e] ++ t))
     (run : (Header.prefixHash domain x root).replay (h ++ [e] ++ t) = some e.input.1)
     (msg : e.input.2.1 = Header.blocks x root (Fin.last 3)) :
-    Header.atKey domain h e.input = some (x,root) ∧ Fixed h (h ++ [e] ++ t) root := by
+    Header.atKey domain h e.input = some (x,root) ∧ Fixed h (h ++ [e] ++ t) root.digest := by
   have safe := not_not.mp (not_or.mp ok).1
-  have eq : middle e.input = root := by rw [middle,msg]; rfl
+  have eq : entryDigest e.input = root.digest := by rw [entryDigest,msg]; rfl
   exact ⟨Header.at_query safe run msg, eq ▸ root_fixed domain safe (not_or.mp ok).2⟩
 
 end Ironwood.Boundary.Entry

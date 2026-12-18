@@ -1,18 +1,46 @@
 //! Triangular RS basis change at a stage with a successor.
 //! Keep the original word for sumcheck and the public equation. Only the
-//! RS evaluations and their duals change. See Review/RSM4/LinkShear.lean.
-use super::{STAGES, encoder::Encoder};
+//! RS evaluations and their duals change. See Review/Protocol/LinkShear.lean.
+use super::{
+    STAGES,
+    encoder::{Encoder, domain::Domain},
+};
 use crate::{F128, eq::monomial_weights_gf64};
 
+pub(super) struct Taps {
+    pub count: usize,
+    width: usize,
+    offset: usize,
+}
+
+impl Taps {
+    pub fn source(&self, j: usize) -> usize {
+        let lanes = self.width - 3;
+        2 * (self.width * (self.offset + j / lanes) + j % lanes) + 1
+    }
+}
+
 impl Encoder {
-    // Enumerate unreserved lanes in order of increasing degree. Each
-    // source is the odd member of a pair in the old folded column.
+    pub(super) fn schedule(&self) -> Taps {
+        let next = STAGES[self.id as usize + 1];
+        Taps {
+            count: self.shape.queries,
+            width: next.width() / 2,
+            offset: next.queries,
+        }
+    }
+
     pub(super) fn taps(&self) -> impl Iterator<Item = (usize, usize)> {
-        let next = STAGES.get(self.id as usize + 1);
-        (0..self.shape.queries).zip(next.into_iter().flat_map(|s| {
-            let width = s.width() / 2;
-            (s.queries..).flat_map(move |d| (0..width - 3).map(move |l| 2 * (d * width + l) + 1))
-        }))
+        let taps = if self.id as usize + 1 < STAGES.len() {
+            self.schedule()
+        } else {
+            Taps {
+                count: 0,
+                width: 0,
+                offset: 0,
+            }
+        };
+        (0..taps.count).map(move |j| (j, taps.source(j)))
     }
 
     // The source degrees are above the destination prefix. Applying
@@ -29,21 +57,39 @@ impl Encoder {
 
     // Only the first q coefficients contribute to the transpose update.
     // Both sides compute these same q weights without decoding a word.
+    pub(super) fn low_weights(&self, positions: &[usize], weights: &[F128]) -> [F128; 64] {
+        low_weights(&self.domain, positions, weights, self.shape.queries)
+    }
+
     pub(super) fn corrections(
         &self,
         positions: &[usize],
         weights: &[F128],
         z: F128,
     ) -> impl Iterator<Item = (usize, F128)> {
-        let mut low = [F128::ZERO; 64];
-        for (&x, &w) in positions.iter().zip(weights) {
-            let basis = monomial_weights_gf64(&self.domain.coords(x, 0, 6));
-            for (a, b) in low.iter_mut().zip(basis).take(self.shape.queries) {
-                *a = a.xor(w.mul_gf64(b));
-            }
-        }
+        let low = self.low_weights(positions, weights);
         self.taps().map(move |(j, src)| (src, z.mul(low[j])))
     }
+}
+
+fn low_weights(domain: &Domain, positions: &[usize], weights: &[F128], count: usize) -> [F128; 64] {
+    let mut low = [F128::ZERO; 64];
+    let mut i = 0;
+    while i < positions.len() {
+        let basis = monomial_weights_gf64(&domain.coords(positions[i], 0, 6));
+        low = add_weights(low, &basis, weights[i], count);
+        i += 1;
+    }
+    low
+}
+
+fn add_weights(mut low: [F128; 64], basis: &[u64], weight: F128, count: usize) -> [F128; 64] {
+    let mut j = 0;
+    while j < count {
+        low[j] = low[j].xor(weight.mul_gf64(basis[j]));
+        j += 1;
+    }
+    low
 }
 
 #[cfg(test)]

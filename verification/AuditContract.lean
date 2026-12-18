@@ -1,10 +1,10 @@
-import Lean
-import Review.Contract
+import Checks
+import Review.Circuit
+import Review.Protocol.Load
 
-/-! The contract can be read and elaborated without importing the loaders
-or the supporting Review subdirectories, even through indirect imports. -/
-run_cmd do
-  for m in (← Lean.getEnv).header.moduleNames do
-    if (`Review).isPrefixOf m &&
-        (m.getPrefix != `Review || m == `Review.Load || m == `Review.System) then
-      throwError "Review.Contract depends on {m}"
+#check Review.loadCircuit
+#check Review.Protocol.Recovery.loadSession
+#print Review.Key.Satisfies
+#print Review.Protocol.Recovery.Complete
+#print Review.Protocol.Recovery.ZeroKnowledge
+run_cmd auditAxioms [``Review.circuit_iff, ``Review.Protocol.Recovery.loadSession]

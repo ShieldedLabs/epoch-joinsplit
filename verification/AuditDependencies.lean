@@ -1,6 +1,6 @@
 import Lean
-import Review.System
-import Review.RSM4.Audit
+import Review.Circuit
+import Review.Protocol.Audit
 import Privacy.RSEndToEnd
 import Boundary.Compression.Implementation
 
@@ -35,13 +35,12 @@ private def inventory (root : Name) (ideal : Bool) : Elab.Command.CommandElabM U
 
 run_cmd do
   IO.FS.createDirAll "../target"
-  inventory ``Review.loadVerifier false
   inventory ``Ironwood.Boundary.Compression.knowledge false
   inventory ``Ironwood.Boundary.privacy true
-  inventory ``Review.RSM4.Recovery.load false
-  inventory ``Review.RSM4.Recovery.loadSession false
-  inventory ``Review.RSM4.privacy true
-  inventory ``Review.RSM4.Transcript.adaptive false
-  inventory ``Review.RSM4.Recovery.observerBound false
-  inventory ``Review.RSM4.Recovery.prefixBound false
-  inventory ``Review.RSM4.Recovery.zeroKnowledge false
+  inventory ``Review.Protocol.Recovery.load false
+  inventory ``Review.Protocol.Recovery.loadSession false
+  inventory ``Review.Protocol.privacy true
+  inventory ``Review.Protocol.Transcript.adaptive false
+  inventory ``Review.Protocol.Recovery.observerBound false
+  inventory ``Review.Protocol.Recovery.prefixBound false
+  inventory ``Review.Protocol.Recovery.zeroKnowledge false

@@ -19,12 +19,8 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
         system.push(weights);
         i += 1;
     }
-    for j in 0..n {
-        let pivot = (j..n)
-            .find(|&i| system[i][j] != F128::ZERO)
-            .ok_or("singular terminal OOD system")?;
-        system.swap(j, pivot);
-        eliminate(&mut system, j);
+    if !echelon(&mut system, n) {
+        return Err("singular terminal OOD system");
     }
 
     // Full rank in a square system gives a unit diagonal.
@@ -38,6 +34,24 @@ pub(super) fn reconstruct(eqs: &[Evaluation], tail: &[F128]) -> Result<Vec<F128>
     }
     word.extend_from_slice(tail);
     Ok(word)
+}
+
+// In the square system every column must have a pivot.
+fn echelon(a: &mut [Vec<F128>], n: usize) -> bool {
+    let mut j = 0;
+    while j < n {
+        let mut k = j;
+        while k < a.len() && a[k][j] == F128::ZERO {
+            k += 1;
+        }
+        if k == a.len() {
+            return false;
+        }
+        a.swap(j, k);
+        eliminate(a, j);
+        j += 1;
+    }
+    true
 }
 
 fn eliminate(a: &mut [Vec<F128>], j: usize) {

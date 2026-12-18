@@ -137,7 +137,7 @@ for part in Arithmetic Simd Scalar Precomp Equality SkipDomain FriendlyPoint Sta
     Digests MerkleParent MerkleLeaf Frontier MerklePrefix Reconstruct MerkleBatch Authentication \
     Anchors First ProbeDraw FoldValue Fresh OuterFields OuterDraw Opening History \
     FoldDraw FoldMessage FoldTranscript FoldCalls Mix FoldStep FoldRound Ordered Resume \
-    Subfield Monomials TerminalValues Coordinates Evaluation Scale FoldedValue FoldedSum Basis Layer Domain \
+    Subfield Monomials TerminalValues Coordinates Evaluation Scale FoldedValue FoldedSum LowWeights Correction Basis Layer Domain \
     Siblings StageCalls StageOpening Schedule Key FoldLoop FoldStage StageLink StageLast \
     MaskRuns MaskIterator MaskOrder Masks \
     InnerDraw ScalarDraw RoundOrder Rounds Frobenius InnerReplay \

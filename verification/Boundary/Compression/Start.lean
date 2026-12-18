@@ -9,11 +9,11 @@ open scoped Classical
 set_option maxHeartbeats 380000
 set_option maxRecDepth 6000
 
-def base (f : Channel.Table) (d : Digest) (x : Public) (r : Digest)
+def base (f : Channel.Table) (d : Digest) (x : Public) (r : Verifier.Recovery.FirstCommitment)
     (v : Entry.Values) (n : BitVec 64) :=
   initialKeys f d x r v ++ [key (Entry.child f d x r v n) 0]
 
-variable {d r : Digest} {start : Start} {f : Channel.Table} {x : Public} {v : Entry.Values}
+variable {d : Digest} {r : Verifier.Recovery.FirstCommitment} {start : Start} {f : Channel.Table} {x : Public} {v : Entry.Values}
     {n : BitVec 64} {l m : RawLog} {h u : Online.Log} {c : Codec}
 
 theorem initial :

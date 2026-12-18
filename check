@@ -9,8 +9,8 @@ review_security() {
         return 1
     }
     python3 tools/knowledge.py
-    echo "Audit details in target/system-paths.md and target/knowledge-audit.txt"
-    echo "Read the three Recovery guarantees in target/rsm4.md. Component experiments are in target/rsm4-components.md."
+    echo "Audit details in target/knowledge-audit.txt"
+    echo "Read the three Recovery guarantees in target/guarantees.md. Component experiments are in target/components.md."
 }
 
 case "${1:-}" in
@@ -23,13 +23,13 @@ case "${1:-}" in
         ./check security
         ;;
     security)
-        (cd verification && lake --wfail build Review.System Review.RSM4.Audit)
+        (cd verification && lake --wfail build Review.Circuit Review.Protocol.Audit)
         review_security
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
             python3 tools/knowledge_html.py
-            echo "Read target/review/rsm4.html for RSM4 or target/review/index.html for guarded RSM3."
+            echo "Read target/review/index.html or target/review/circuit.html."
         else
-            echo "Install markdown-it-py and Pygments for standalone HTML. The RSM3 Markdown files are target/system.md and target/system-verifier.md."
+            echo "Install markdown-it-py and Pygments for standalone HTML. Read target/circuit.md for the circuit alone."
         fi
         ;;
     docs)
@@ -64,13 +64,13 @@ case "${1:-}" in
         ;;
     reference)
         cd verification
-        lake --wfail build Boundary.Reference Checks
+        lake --wfail build Review.Protocol.Extract Checks
         mkdir -p ../target
         lake env lean -DwarningAsError=true AuditTyped.lean > ../target/typed-review.txt || {
             cat ../target/typed-review.txt
             exit 1
         }
-        echo "Read verification/Boundary/Reference.lean and verification/AuditTyped.lean"
+        echo "Read verification/Review/Protocol/Extract.lean and verification/AuditTyped.lean"
         ;;
     compression)
         cd verification

@@ -92,42 +92,27 @@ theorem field_bytes (xs : List U8) (i : ℕ) (fit : i+16 ≤ (proof xs).size) :
     ← List.drop_drop,show 16 = 8+8 from rfl,List.take_add]
   exact List.map_append.symm
 
-theorem magic_eq (xs : List U8) (tag : (proof xs).extract 0 4 = "RSM3".toUTF8) :
-    xs.take 4 = magic := by
-  have eq := congrArg (fun a => a.data.toList) tag
-  simp only [ByteArray.data_extract,proof,Array.toList_extract,
-    List.extract,List.drop_zero,Nat.sub_zero,← List.map_take] at eq
-  have inj : Function.Injective (fun x : U8 => UInt8.ofBitVec x.bv) := by
-    intro x y same
-    exact UScalar.eq_of_val_eq (congrArg UInt8.toNat same)
-  apply List.map_injective_iff.mpr inj
-  refine eq.trans ?_
-  unfold magic epoch_joinsplit.composition.recovery.MAGIC
-  rfl
-
 structure Parsed (xs : List U8) (a : Recovery.Frame) : Prop where
-  fits : 2004 ≤ xs.length
-  tag : xs.take 4 = magic
-  root : Entry.rootBytes a.root = bytes ((xs.drop 1922).take 32)
+  fits : 2016 ≤ xs.length
+  basis : Recovery.value a.commitment.basis = Fields.field xs 1918
+  root : Entry.rootBytes a.commitment.digest = bytes ((xs.drop 1934).take 32)
   answers : Entry.answers a.answers =
-    List.ofFn fun i : Fin 2 => Fields.field xs (1954+16*i.val)
-  nonce : (Entry.nonce a).toNat = xs[1828].val + 256 * xs[1829].val
+    List.ofFn fun i : Fin 2 => Fields.field xs (1966+16*i.val)
+  nonce : (Entry.nonce a).toNat = xs[1824].val + 256 * xs[1825].val
 
 theorem parsed {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
     (pass : Recovery.parse ws (proof xs) = some a) : Parsed xs a := by
   simp only [Recovery.parse,_root_.Bind.bind,Option.bind_eq_some_iff] at pass
-  obtain ⟨_,_,_,_,_,tag,pass⟩ := pass
-  simp only [guard] at tag
-  split at tag <;> [skip; contradiction]
-  rename_i valid
+  obtain ⟨_,_,_,_,pass⟩ := pass
   split at pass
   · rename_i fit
     obtain rfl := Option.some.inj pass
-    have len : 2004 ≤ xs.length := (size xs) ▸ fit
-    refine ⟨len,magic_eq xs (eq_of_beq valid),?_,?_,?_⟩
+    have len : 2016 ≤ xs.length := (size xs) ▸ fit
+    refine ⟨len,?_,?_,?_,?_⟩
+    · dsimp only; rw [field_value]; rfl
     · dsimp only [Entry.rootBytes]
-      rw [field_bytes,field_bytes,← List.drop_drop,show 32 = 16+16 from rfl,List.take_add]
-      exact List.map_append.symm
+      rw [field_bytes,field_bytes,show 32 = 16+16 from rfl,List.take_add]
+      simp only [List.drop_drop,bytes,List.map_append,Recovery.prefixSize]
     · unfold Entry.answers
       apply congrArg List.ofFn
       funext i
@@ -137,13 +122,13 @@ theorem parsed {xs : List U8} {a : Recovery.Frame} {ws : List UInt64}
       rfl
     · dsimp only [Entry.nonce]
       rw [BitVec.toNat_setWidth_of_le (by decide),number]
-      have two : (xs.drop 1828).take 2 = [xs[1828],xs[1829]] := by
+      have two : (xs.drop 1824).take 2 = [xs[1824],xs[1825]] := by
         apply List.ext_getElem
         · simp; omega
         intro j _ hj
         simp only [List.length_cons,List.length_nil] at hj
         interval_cases j <;> simp
-      change (UInt16.ofNat (little (bytes ((xs.drop 1828).take 2)))).toBitVec.toNat = _
+      change (UInt16.ofNat (little (bytes ((xs.drop 1824).take 2)))).toBitVec.toNat = _
       rw [two]
       simp [bytes,little]
       scalar_tac

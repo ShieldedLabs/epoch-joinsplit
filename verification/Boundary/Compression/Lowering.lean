@@ -17,9 +17,9 @@ structure Driver (S : Type) where
 
 variable {S : Type} (driver : Driver S)
 
-def Driver.reader : Reader Online.Exits := fun u x π l => do
+def Driver.reader : Reader (BitVec 128 × Online.Exits) := fun u x π l => do
   let t ← verify (driver.engine u (Entry.table l)) (Entry.words x) π
-  driver.exit t.exit
+  return (t.frame.commitment.basis, ← driver.exit t.exit)
 
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C) (cert : Recovery.Certificate C)
     (layout : Security.Public → Composition.Layout) (domain : Security.Digest)
@@ -36,8 +36,8 @@ def Implements :=
 def interpretation (f : Channel.Table) (l : Speculation.RawLog) (x : Security.Public)
     (t : Trace S) (model : Interpretation S) : Interpretation S :=
   {model with
-    stamp := fun _ => (branch f domain x t.frame.root l).state
-    points := fun _ => points f domain x t.frame.root}
+    stamp := fun _ => (branch f domain x t.frame.commitment l).state
+    points := fun _ => points f domain x t.frame.commitment}
 
 /-- Obligations after the first tagged draw. The entry lookup, the
 statement choice, the tree projection, and backward extraction are
@@ -50,7 +50,7 @@ structure Suffix (h : Online.Log) (x : Security.Public) (t : Trace S)
     some z.batch.response.u
   mix : (Outer.Family.slice h z.bridgeKey).lookup (.mix z.batch.response) = some (z.batch.a,z.batch.d)
   mask : (Outer.Family.slice h z.bridgeKey).lookup (.mask z.batch z.nonce) = some (0,z.alpha)
-  outer : z.outer.accepts (setup u) h
+  outer : z.outer.accepts (setup u z.outer.a) h
   exits : ∀ col, Outer.Terminal.reconstruct z.outer.z z.outer.last.1 = some col →
     driver.exit t.exit = some (z.outer.exits col)
 
@@ -63,8 +63,8 @@ def Continues :=
     verify (driver.engine u f) (Entry.words x) π = some t →
     Channel.log f m (Entry.trace f domain x t.frame) <+: l →
     Walk plan.rule l h c → l.length < 2^128 → ¬Entry.Bad domain l →
-    Matched f domain x t.frame.root t.frame.answers (Entry.nonce t.frame) l h
-      (outcome f domain x t.frame.root t.frame.answers (Entry.nonce t.frame)) →
+    Matched f domain x t.frame.commitment t.frame.answers (Entry.nonce t.frame) l h
+      (outcome f domain x t.frame.commitment t.frame.answers (Entry.nonce t.frame)) →
     ∃ model, Suffix driver dims u h x t
       (transcript (interpretation domain f l x t model) (binary dims x) (layout x) t)
 
@@ -102,7 +102,7 @@ def lower {q : ℕ} (limits : Security.VerifierLimits v u)
     rw [accepted] at check
     have prior := consistent.before pre
     obtain ⟨t,verified,cut⟩ := run f m l z.x z.proof prior check
-    have entry := walk.matched f z.x t.frame.root t.frame.answers (Entry.nonce t.frame)
+    have entry := walk.matched f z.x t.frame.commitment t.frame.answers (Entry.nonce t.frame)
       len good prior ((Entry.nonce_lt t.frame).trans (by decide)) cut
     obtain ⟨model,rest⟩ := suffix f m l z.x z.proof t h c prior check verified cut walk len good entry
     let T := transcript (interpretation domain f l z.x t model) (binary dims z.x) (layout z.x) t
@@ -114,9 +114,11 @@ def lower {q : ℕ} (limits : Security.VerifierLimits v u)
     obtain ⟨col,_,exit,_⟩ := rest.outer.2.2.2
     apply backwardDecoder_eq dims cert (offsets z.x) exit _ _ found
     · unfold Driver.reader
-      change (verify (driver.engine u f) (Entry.words z.x) z.proof).bind (fun t => driver.exit t.exit) = _
+      change (verify (driver.engine u f) (Entry.words z.x) z.proof).bind (fun t =>
+        (driver.exit t.exit).bind fun z => some (t.frame.commitment.basis,z)) = _
       rw [verified,Option.bind_some]
-      exact rest.exits col exit
+      rw [rest.exits col exit]
+      rfl
     · rw [Raw.treeCalls,← walk.tree]
 
 end Ironwood.Boundary.Simulator

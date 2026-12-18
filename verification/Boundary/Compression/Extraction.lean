@@ -32,7 +32,7 @@ Repeated calls cost budget even though they do not extend the history. -/
 theorem failure_mono {v : Verify} {u : Setup} (limits : VerifierLimits v u)
     {a : Game (Public × Proof)} {q : ℕ} (cap : a.within q)
     {P Q : Public → Proof → History → Prop}
-    (imp : ∀ x π l, π.size ≤ 83564 → l.length ≤ q + verifierCalls → Q x π l → P x π l) :
+    (imp : ∀ x π l, π.size ≤ 83576 → l.length ≤ q + verifierCalls → Q x π l → P x π l) :
     a.mean [] (fun h (x,π) => (v u x π).mean h fun l ok =>
       indicator (ok = true ∧ ¬P x π l)) ≤
     a.mean [] (fun h (x,π) => (v u x π).mean h fun l ok =>
@@ -40,7 +40,7 @@ theorem failure_mono {v : Verify} {u : Setup} (limits : VerifierLimits v u)
   apply mean_mono cap
   rintro h ⟨x,π⟩ len
   simp only [List.length_nil,zero_add] at len
-  by_cases size : π.size ≤ 83564
+  by_cases size : π.size ≤ 83576
   · apply mean_mono (limits x π).1
     intro l ok bound
     have step := imp x π l size (bound.trans (Nat.add_le_add_right len _))

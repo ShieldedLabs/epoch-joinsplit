@@ -222,10 +222,6 @@ impl ChainedChannel {
         out.extend_from_slice(part);
     }
 
-    pub fn seed_from_four_parts(a: &[u8], b: &[u8], c: &[u8], d: &[u8]) -> [u8; 32] {
-        Self::seed_from_parts(&[a, b, c, d])
-    }
-
     /// Hash arbitrary domain-separation slices into an initial 32-byte `seed` via standard BLAKE3.
     pub fn seed_from_parts(parts: &[&[u8]]) -> [u8; 32] {
         let capacity = parts.iter().map(|part| 8 + part.len()).sum();

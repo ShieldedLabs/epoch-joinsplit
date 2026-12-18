@@ -8,7 +8,7 @@ public import Mathlib.Logic.Equiv.Fin.Basic
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.FinCases
 
-/-! One RSM3 query nonce. Factor the nine 512-bit compression replies
+/-! One query nonce. Factor the nine 512-bit compression replies
 into the next chaining value, work tag and 64 masked draws. Unused bits
 are marginalized. The actual cursor can consume a shorter prefix. -/
 @[expose] public section

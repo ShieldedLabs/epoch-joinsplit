@@ -102,7 +102,7 @@ theorem points {ps : alloc.vec.Vec Values} {after : Live}
     exact split _ ⟨i,by simpa using hj⟩
 
 def header (s : Channel.State) (a : Recovery.Frame) :=
-  Channel.absorb f s (Entry.rootBytes a.root)
+  Channel.absorb f s (Entry.commitmentBytes a.commitment)
 
 def pins (s : Channel.State) (a : Recovery.Frame) :=
   (Entry.entrySplit (batch f (header f s a))).2.1
@@ -111,23 +111,35 @@ def state (s : Channel.State) (a : Recovery.Frame) :=
   Channel.absorb f (drawn f (header f s a)) (Entry.fields (Entry.answers a.answers))
 
 def Bound (a : Recovery.Frame) (p : Entry.Pins) (e : VerifiedEntry) :=
-  Framing.bytes e.root.val = Entry.rootBytes a.root ∧
+  Framing.bytes e.root.val = Entry.rootBytes a.commitment.digest ∧
     ∃ ps : List Values, ps.map alloc.vec.Vec.val = List.ofFn (coords p) ∧
       e.anchors.val = List.zipWith outer.probes.Evaluation.mk ps (Entry.answers a.answers)
 
 include stored in
 theorem bind (stage : outer.Stage) (anchors : stage.anchors = 2#usize)
     (dim : stage.dim ⦃ t => t.val = 20 ⦄) {a : Recovery.Frame}
-    {x : Aeneas.Std.Array U8 32#usize} (hx : Framing.bytes x.val = Entry.rootBytes a.root)
+    {mid : Live} (scalar : (methods f).observe c (Recovery.value a.commitment.basis) = ok mid)
+    {x : Aeneas.Std.Array U8 32#usize} (hx : Framing.bytes x.val = Entry.rootBytes a.commitment.digest)
     {ys : Values} (hy : ys.val = Entry.answers a.answers)
     {e : VerifiedEntry} {after : Live}
-    (run : VerifiedEntry.bind (keyOracle f) x ys c stage = ok (.Ok e,after)) :
+    (run : VerifiedEntry.bind (keyOracle f) x ys mid stage = ok (.Ok e,after)) :
     Bound a (pins f s a) e ∧ Tracks (state f s a) after := by
   unfold VerifiedEntry.bind at run
   obtain ⟨_,_,run⟩ := bind_eq_ok run
   obtain ⟨ch,obs,run⟩ := bind_eq_ok run
-  have h := post obs (root f stored x)
-  rw [hx] at h
+  let b := Recovery.value a.commitment.basis
+  change VerifierChannel.observe.default (methods f) c b = _ at scalar
+  unfold VerifierChannel.observe.default at scalar
+  obtain ⟨bs,hs,scalar⟩ := bind_eq_ok scalar
+  have inputs : bs.val = [b] := by
+    have val := post (P := fun t => t = (Aeneas.Std.Array.make 1#usize [b]).to_slice)
+      hs (by step; assumption)
+    simp [val,Array.val_to_slice,Array.make_val]
+  have base := post scalar (observe f stored bs)
+  have h := post obs (root f base x)
+  rw [hx,← Channel.append,inputs] at h
+  simp only [Entry.fields,b,Recovery.value,List.flatMap_cons,List.flatMap_nil,
+    List.append_nil,Equiv.apply_symm_apply] at h
   rw [anchors] at run
   obtain ⟨d,heq,run⟩ := bind_eq_ok run
   have eq : d = 20#usize := UScalar.eq_of_val_eq (post (P := fun t => t.val = 20) heq dim)
@@ -205,7 +217,8 @@ include stored in
 theorem bind_first {k : outer.Key} (config : Parameters k)
     {input a r frame} (parsed : EntryCodec.Decoded input a r frame)
     {e : VerifiedEntry} {after : Live}
-    (run : Key.bind_first (keyOracle f) k frame.root frame.answers c = ok (.Ok e,after)) :
+    {mid : Live} (scalar : (methods f).observe c frame.z = ok mid)
+    (run : Key.bind_first (keyOracle f) k frame.root frame.answers mid = ok (.Ok e,after)) :
     Bound a (pins f s a) e ∧ Tracks (state f s a) after := by
   unfold Key.bind_first at run
   obtain ⟨xs,slice,run⟩ := bind_eq_ok run
@@ -218,7 +231,8 @@ theorem bind_first {k : outer.Key} (config : Parameters k)
   have src : xs = frame.answers.to_slice := post (P := fun t => t = frame.answers.to_slice)
     slice (by step; assumption)
   rw [src,Array.val_to_slice,parsed.answers] at eq
-  exact bind f stored _ count dim (a := a) parsed.root eq run
+  rw [parsed.basis] at scalar
+  exact bind f stored _ count dim (a := a) scalar parsed.root eq run
 
 open Drift
 
@@ -245,7 +259,7 @@ theorem play (s : Channel.State) (a : Recovery.Frame)
     {l : Log Raw.O} (ok : Sampling.Consistent f l) :
     Drift.Table.play f (Raw.program (Channel.receive
       (Entry.firstGame (Entry.nonce a) (Entry.fields (Entry.answers a.answers)))
-      s (Entry.rootBytes a.root))) (Channel.log f l s.calls) =
+      s (Entry.commitmentBytes a.commitment))) (Channel.log f l s.calls) =
     Drift.Table.play f (Raw.program (Entry.innerGame (Entry.nonce a) (pins f s a) (state f s a)))
       (Channel.log f l (state f s a).calls) := by
   rw [Channel.receive_eq _ _ _ _ ok]

@@ -56,9 +56,9 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
     (cap : sent.val.length < Usize.max) (w : Usize) (hw : w.val = 2 ^ s.shape.depth)
     (prior : List Key) {l : Speculation.RawLog} (consistent : Sampling.Consistent f l) :
     let fmt := Commitment.LaneCodec.layout stage_id.bv s.shape.depth n_blocks width
-    authenticate_loop (Framing.keyOracle f) ⟨⟨positions,0⟩,0#usize⟩ prior stage_id folds values
+    authenticate_loop (Framing.keyOracle f) prior stage_id folds positions values
       sent (Drift.Projection.coefficient path)⁻¹ w scratch
-        (alloc.vec.Vec.with_capacity _ positions.len) ⦃ q =>
+        (alloc.vec.Vec.with_capacity _ positions.len) 0#usize ⦃ q =>
       let ds := dview q.2.slice q.2.slice.val.length
       ds.map Prod.fst = (List.finRange s.queries).map (fun i => (pos i).val) ∧
       Drift.Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts))
@@ -71,30 +71,27 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
   have htwo_pos : 0 < 2 ^ s.shape.depth := Nat.two_pow_pos _
   unfold authenticate_loop
   apply loop.spec_decr_nat
-    (fun (p : core.iter.adapters.enumerate.Enumerate (core.slice.iter.Iter Usize) × List Key ×
-      Slice F128 × alloc.vec.Vec (Usize × Wire.Digest)) => s.queries - p.1.count.val)
+    (fun p => s.queries - p.2.2.2.val)
     (fun p =>
-      let i := p.1.count.val
+      let i := p.2.2.2.val
       let js := (List.finRange s.queries).take i
-      let ds := p.2.2.2.val.map fun a => (a.1.val,toDigest a.2)
-      p.1.iter = ⟨positions,i⟩ ∧ p.2.2.1.val.length = 2 ^ s.shape.depth ∧
-      p.2.2.2.val.length = i ∧ i ≤ s.queries ∧
+      let ds := p.2.2.1.val.map fun a => (a.1.val,toDigest a.2)
+      p.2.1.val.length = 2 ^ s.shape.depth ∧
+      p.2.2.1.val.length = i ∧ i ≤ s.queries ∧
       ds.map Prod.fst = js.map (fun j => (pos j).val) ∧
       Drift.Table.play f (Raw.program (Tree.each (Flow.Tree.node fmt path pos y (Opening.sent f_fronts)) js))
-        (Channel.log f l prior) = (Channel.log f l p.2.1,ds))
-  · rintro ⟨⟨it,idx⟩,calls,sc_cur,nd_cur⟩ ⟨hit,hsc_len,hnd_len,hle,ids,played⟩
+        (Channel.log f l prior) = (Channel.log f l p.1,ds))
+  · rintro ⟨calls,sc_cur,nd_cur,idx⟩ ⟨hsc_len,hnd_len,hle,ids,played⟩
     dsimp only at *
-    subst it
-    simp only [authenticate_loop.body,core.iter.adapters.enumerate.IteratorEnumerate.next,
-      core.slice.iter.IteratorSliceIter.next]
+    simp only [authenticate_loop.body]
     split
     · rename_i lt
       have hi : idx.val < s.queries := by scalar_tac
       let j : Fin s.queries := ⟨idx.val, hi⟩
       have hupper := Nat.mul_le_mul_right (w.val-1) hi
       rw [Nat.succ_mul, ← hwire] at hupper
-      simp only [bind_ok]
-      step as ⟨idx_next,hidx_next⟩
+      step as ⟨position,posEq⟩
+      subst position
       step as ⟨stride,hstep⟩
       step as ⟨start,hstart⟩
       step as ⟨fv,hfv⟩
@@ -143,11 +140,12 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
         unfold Flow.Tree.node Flow.Tree.leaf
         rw [Front.chain_play, ← hpos64_val, ← leaf]
         rfl
+      step as ⟨idx_next,hidx_next⟩
       have take : (List.finRange s.queries).take idx_next.val =
           (List.finRange s.queries).take idx.val ++ [j] := by
         rw [hidx_next,List.take_succ_eq_append_getElem (by simp [hi])]
         simp [j]
-      refine ⟨by rw [hidx_next],by rw [hfull,Verifier.Leaf.length_lanes],
+      refine ⟨by rw [hfull,Verifier.Leaf.length_lanes],
         by simp [pushed,hnd_len,hidx_next],by omega,?_,?_,by omega⟩
       · rw [pushed,List.map_append,List.map_append,ids,take,List.map_append]
         simp only [List.map_cons,List.map_nil,hpos_eq]
@@ -155,13 +153,11 @@ theorem batch_with_oracle_eq (f : Channel.Table) {s : Outer.Schedule}
         simp only [List.map_cons,List.map_nil,hpos_eq]
         exact each_append_play f _ _ j _ _ _ _ _ played node
     · have eq : idx.val = s.queries := by scalar_tac
-      rw [bind_ok]
-      erw [bind_ok]
       refine (WP.spec_ok _).mpr ?_
       simp only [eq,List.take_of_length_le (by simp : (List.finRange s.queries).length ≤ s.queries)]
         at ids played
       simp only [dview,List.take_length]
       exact ⟨ids,played⟩
-  · exact ⟨rfl,hspace,rfl,Nat.zero_le _,rfl,rfl⟩
+  · exact ⟨hspace,rfl,Nat.zero_le _,rfl,rfl⟩
 
 end Ironwood.Verifier.Rust.OuterMerkle

@@ -33,14 +33,14 @@ theorem continues (sound : Sound (binary dims) layout finish u seed cont) :
   obtain ⟨a,parse,raw⟩ := parsed d x f (binary dims) finish u play
   have consistent : Sampling.Consistent f l := by
     exact consistent prior play
-  let g : Context := ⟨d,driver (binary dims) cont,l,h,f,branch f d x a.root l,
+  let g : Context := ⟨d,driver (binary dims) cont,l,h,f,branch f d x a.commitment l,
     pin (Front.here d x a f) a.answers,⟨c,walk⟩,good,consistent⟩
   obtain ⟨_,bs,t,p,front⟩ := Front.replays (g := g) (cont := cont) prior raw len rfl rfl rfl
   let cv := finalCV f bs
   let arg := data d x a f (binary dims) cv t
   obtain ⟨live,ok,run⟩ := front.rest
   obtain ⟨z,used,done⟩ := Tail.consumed (input := arg) (finish := finish) (u := u) ok run
-  obtain ⟨o,closed⟩ := sound g arg p z rfl rfl len rfl rfl front.matched.entry live ok used
+  obtain ⟨o,closed⟩ := sound g arg p z rfl rfl len rfl rfl rfl front.matched.entry live ok used
   have tag := (Front.enters _ _ _ _ _ _ prior raw).1
   have record_eq := verified d x a f (binary dims) cv t (finish := finish) (u := u) (z := z)
     parse tag front.reader front.valid done

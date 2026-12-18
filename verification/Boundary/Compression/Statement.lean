@@ -75,7 +75,7 @@ def choose (d : Digest) (layout : Security.Public → Composition.Layout) : Choo
     (x,layout x)
 
 theorem Walk.statement (walk : Walk plan.rule l h c)
-    (f : Channel.Table) (x : Security.Public) (r : Digest) (v : Entry.Values)
+    (f : Channel.Table) (x : Security.Public) (r : Verifier.Recovery.FirstCommitment) (v : Entry.Values)
     (fits : l.length < 2^128) (good : ¬Entry.Bad d l)
     (seen : Observed f x r v d l)
     (p : Online.EntryPin) (layout : Security.Public → Composition.Layout) :

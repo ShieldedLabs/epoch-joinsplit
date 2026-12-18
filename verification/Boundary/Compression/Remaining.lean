@@ -69,13 +69,13 @@ variable (circ : Public → Composition.Circuit) (layout : Public → Compositio
 def Close (g : Context) (input : Input) (z : Online.Exits) (o : Online.Transcript) :=
   o.a = g.stamp ∧ o.first.1 = g.pin.values ∧
   o.claim = (layout input.statement).claim (circ input.statement) input.batch input.alpha ∧
-  o.accepts (setup u) g.ideal ∧
+  o.accepts (setup u o.a) g.ideal ∧
   ∀ col, Ironwood.Outer.Terminal.reconstruct o.z o.last.1 = some col → z = o.exits col
 
 def Sound :=
   ∀ (g : Context) (input : Input) (p : RawLog) (z : Online.Exits),
     g.domain = seed u → g.start = driver circ cont → g.raw.length < 2^128 →
-    g.stamp.root = input.root → g.pin = input.pin →
+    g.stamp.root = input.commitment.digest → g.stamp.state.2 = input.commitment.basis → g.pin = input.pin →
     (Ironwood.Outer.Family.slice g.ideal (.first g.stamp)).lookup .entry = some g.pin.points →
     Live g input.cv (cont input.statement g.stamp g.pin input.batch input.alpha) →
     Sampling.Consistent g.table p →
@@ -95,7 +95,7 @@ variable {circ layout finish u seed cont}
 
 theorem agreement {g : Context} {x : Public} {a : Frame} {bs : Sequence.Blocks}
     {t : InnerTape} {o : Online.Transcript} {z : Online.Exits}
-    (stamp_eq : g.stamp = branch g.table g.domain x a.root g.raw)
+    (stamp_eq : g.stamp = branch g.table g.domain x a.commitment g.raw)
     (pin_eq : g.pin = pin (Front.here g.domain x a g.table) a.answers)
     (closed : Close circ layout u g (data g.domain x a g.table circ (finalCV g.table bs) t) z o) :
     let c := Front.crossed x a g circ bs t
@@ -119,18 +119,18 @@ theorem agreement {g : Context} {x : Public} {a : Frame} {bs : Sequence.Blocks}
     rfl
   have alphaEq : Verifier.Recovery.value tr.alpha = (Crossing.result c g.table).2 :=
     Commitment.LaneCodec.bits.symm_apply_apply _
-  have stamp' : familyStamp (branch g.table g.domain x a.root g.raw).state a.root = o.a :=
+  have stamp' : familyStamp (branch g.table g.domain x a.commitment g.raw).state a.commitment.digest = o.a :=
     (stamp.trans stamp_eq).symm
   have first' : (fun j => Verifier.Recovery.value (a.answers j)) = o.first.1 := by
     rw [first,pin_eq]; rfl
-  have pts : points g.table g.domain x a.root = g.pin.points := by rw [pin_eq]; rfl
+  have pts : points g.table g.domain x a.commitment = g.pin.points := by rw [pin_eq]; rfl
   change o.claim = (layout x).claim (circ x) (Crossing.v c g.table) (Crossing.result c g.table).2 at claim
   simp only [Verifier.Recovery.transcript,interpretation,model]
   change Composition.Transcript.mk { o with
-    a := (familyStamp (branch g.table g.domain x a.root g.raw).state a.root)
+    a := (familyStamp (branch g.table g.domain x a.commitment g.raw).state a.commitment.digest)
     claim := (layout x).claim (circ x) _ (Verifier.Recovery.value tr.alpha)
     first := (fun i => Verifier.Recovery.value (a.answers i),o.first.2) }
-    (points g.table g.domain x a.root) bs.labels _ a.nonce (Verifier.Recovery.value tr.alpha) = _
+    (points g.table g.domain x a.commitment) bs.labels _ a.nonce (Verifier.Recovery.value tr.alpha) = _
   erw [batchEq,alphaEq,stamp',first',pts,← claim]
 
 end Ironwood.Boundary.Simulator.Flow.Machine

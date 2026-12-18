@@ -16,13 +16,13 @@ class Certificates(unittest.TestCase):
         stages = recovery.production()
         first, second, last = stages
         self.assertEqual([s.ramp for s in stages], [197, 64, 4])
-        self.assertEqual(size.PREFIX + 32 + 16 * first.u, 2020)
+        self.assertEqual(size.PREFIX + 32 + 16 * first.u, 2016)
         self.assertEqual(first.code.k, second.code.k << second.b)
         self.assertEqual(second.code.k, last.code.k << last.b)
         self.assertLess(last.code.a**2, last.code.n * (last.code.k - 1))
         self.assertEqual((last.u, last.t, last.fresh), (27, 11, (3, 3, 3, 3, 5)))
         self.assertEqual(
-            (round(size.size(stages)), size.size(stages, True)), (80863, 83580)
+            (round(size.size(stages)), size.size(stages, True)), (80859, 83576)
         )
         lines = ["k,log_n,anchors,fresh,queries,fold_bits,query_bits"]
         for s in stages:

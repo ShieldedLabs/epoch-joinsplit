@@ -27,7 +27,7 @@ theorem stable_index (used : index l b < l.length) (t : History) :
 
 inductive Routed (l : History) (h : Online.Log) (c : Codec) (b : Counters.Block) :
     Offer h c → Prop
-  | header (r : Digest) (fresh : h.lookup (pinRequest (stamp r l.length)) = none) :
+  | header (r : Verifier.Recovery.FirstCommitment) (fresh : h.lookup (pinRequest (stamp r l.length)) = none) :
     Routed l h c b (pinOffer (stamp r l.length) b fresh)
   | trial (s : Online.Stamp) (p : Online.EntryPin)
       (reserved : h.lookup (pinRequest s) = some p.points)

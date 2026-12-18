@@ -58,10 +58,11 @@ def initial (q : Public) (pin : Online.EntryPin) (batch : Composition.Batch) (al
   Folding.start (s := First.shape) ((layout q).claim (circ q) batch alpha) pin.points pin.values
 
 def run (data : Input) : Game Output :=
-  (Lane.first (familyStamp data.cv data.root)).game (first u data.root) First.shape.depth
+  (Lane.first (familyStamp data.cv data.commitment.digest)).game (first u data.commitment.digest) First.shape.depth
     data.cv ⟨data.remaining,0⟩ (initial circ layout data.statement data.pin data.batch data.alpha)
 
-def finish : Tail := fun key => run (setup key) circ layout
+def finish : Tail := fun _ data =>
+  run (basisSetup data.commitment.basis) circ layout data
 
 def visitB (a b : Online.Stamp) (y : B) :=
   Linkage.visit (right u) (Linkage.third a b) y (fun c z => Last.selector a b c z (Format.vector 96))
@@ -69,8 +70,8 @@ def visitB (a b : Online.Stamp) (y : B) :=
 def visitA (a : Online.Stamp) (x : A) :=
   Linkage.visit (left u) (Linkage.second a) x (visitB u a)
 
-def selector : Flow.Outer := fun q a pin batch alpha =>
-  (Lane.first a).sequence (visitA u a) First.shape.depth le_rfl (initial circ layout q pin batch alpha)
+def selector (codes : Online.Codes) : Flow.Outer := fun q a pin batch alpha =>
+  (Lane.first a).sequence (visitA (codes a) a) First.shape.depth le_rfl (initial circ layout q pin batch alpha)
 
 end Pipe
 end Ironwood.Boundary.Simulator.Flow

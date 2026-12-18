@@ -21,5 +21,5 @@ dimension conditions in Lean. The proof constructs the minors for
 arbitrary lower corrections without invoking this script. The script
 provides a separate calculation and checks selected Rust parameters.
 It does not certify Rust correspondence or measure failure probabilities.
-For RSM4, [Lean bounds exceptional scalars](../../docs/verification/rank-free.md)
+[Lean bounds exceptional scalars](../../docs/verification/knowledge.md)
 for every fixed set of positions. The prover does no elimination.
