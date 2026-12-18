@@ -21,7 +21,7 @@ def chance :=
   𝔼 r, 𝔼 m, (Review.prove dims p x w r m d).run.expect h
     fun _ out => if (release out).isSome then 1 else 0
 
-private def weight (pass : Bool) :=
+def weight (pass : Bool) :=
   𝔼 m, 𝔼 r, seen (Review.prove dims p x w r m d) h fun l a =>
     yes l (select pass d (some a))
 
@@ -76,7 +76,7 @@ variable (kernel : Certified C) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
 
 include covers sat in
-private theorem weight_le (pass : Bool) :
+theorem weight_le (pass : Bool) :
     weight x p d h kernel.dimensions w pass ≤ portion pass := by
   let I := binary kernel.dimensions x
   unfold weight
@@ -110,7 +110,7 @@ private theorem all (q : Algo Online.Oracle (Option Reference.Proof)) :
       · simp only [← expect_add_distrib,ih,Fintype.expect_const]
     · simp only [← expect_add_distrib,ih,Fintype.expect_const]
 
-private theorem total :
+theorem total :
     1 ≤ weight x p d h dims w true + weight x p d h dims w false + 289 / 2^128 := by
   let I := binary dims x
   have low (m : Masks) (r : Privacy.Bridge.Seeds) :
@@ -130,13 +130,13 @@ private theorem total :
 
 include covers sat in
 theorem rate (cap : h.length ≤ 2^63) :
-    |chance x p d h kernel.dimensions w - (1 - Tests.positionLoss)| ≤ 290 / 2^128 := by
+    chance x p d h kernel.dimensions w ∈ Set.Icc
+      (1 - Tests.positionLoss - 290 / 2^128) (1 - Tests.positionLoss + 1 / 2^128) := by
   have yes := weight_le x p d h w kernel covers sat true
   have no := weight_le x p d h w kernel covers sat false
   simp only [portion,ite_true,Bool.false_eq_true,ite_false] at yes no
   have diff := abs_le.mp (fixed x p d h kernel.dimensions w cap)
   have sum := total x p d h kernel.dimensions w
-  rw [abs_le]
   constructor <;> linarith only [yes,no,diff.1,diff.2,sum]
 
 end Review.Prefix.Rank

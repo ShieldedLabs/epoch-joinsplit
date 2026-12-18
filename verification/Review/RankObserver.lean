@@ -18,9 +18,9 @@ variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
 
 def guarded : Follow := fun d out => after d (release out)
 
-private def erased : Follow := fun d _ => after d none
+def erased : Follow := fun d _ => after d none
 
-private theorem center :
+theorem center :
     observation x p (guarded after) dims w - (𝔼 d, yes [] (after d none)) =
       observation x p (only after) dims w - observation x p (only (erased after)) dims w := by
   have base : observation x p (erased after) dims w = 𝔼 d, yes [] (after d none) := by
