@@ -17,7 +17,7 @@ theorem uniform {A : Type} [Fintype A] [Nonempty A] {f g : A → ℝ} {ε : ℝ}
     (ok : ∀ a, |f a - g a| ≤ ε) : |(𝔼 a, f a) - 𝔼 a, g a| ≤ ε :=
   (OuterProof.average _ _ (fun _ => ε) ok).trans (Fintype.expect_const _).le
 
-variable (x : Security.Public) (id : Digest) (I : Circuit) (L : Layout)
+variable (x : Security.Public) (id : Digest) (h : Online.Log) (I : Circuit) (L : Layout)
   (w : Word) (s : Path) (t : Batching.Tape) (after : Follow)
 
 def publish (α : F) : Follow :=
@@ -26,7 +26,7 @@ def publish (α : F) : Follow :=
 def masked (v : Masks) (α : F) :=
   𝔼 m, let word := w + scatter m
        s.resume I v α t (Outer.Equation.dot (scatter v) word)
-         (outer x id [] I L word (fun l p => yes l (publish after α id (some p))))
+         (outer x id h I L word (fun l p => yes l (publish after α id (some p))))
 
 private theorem zero {A : Type} (p : Algo Online.Oracle A) (h : Online.Log)
     (pay : Online.Log → A → ℝ) (ok : ∀ h a, pay h a = 0) :
@@ -44,8 +44,8 @@ private theorem zero {A : Type} (p : Algo Online.Oracle A) (h : Online.Log)
 theorem accepted (v : Masks) (α : F) :
     (if α ≠ 0 then 𝔼 m, let word := w + scatter m
                         s.resume I v α t (Outer.Equation.dot (scatter v) word)
-                          (outer x id [] I L word (fun l p => yes l (after id (some p))))
-     else 0) = masked x id I L w s t after v α := by
+                          (outer x id h I L word (fun l p => yes l (after id (some p))))
+     else 0) = masked x id h I L w s t after v α := by
   by_cases nz : α ≠ 0
   · simp only [masked,publish,ite_eq_left nz]
   rw [ite_eq_right nz]
@@ -85,15 +85,15 @@ local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance
 
 theorem maskedMean (parent : Privacy.Trees.Parent) :
-    (𝔼 v, 𝔼 α, masked x id I L w s t after v α) =
-      𝔼 k, 𝔼 y, 𝔼 z, 𝔼 m, trees x id [] I L (w + scatter m) s t (publish after)
+    (𝔼 v, 𝔼 α, masked x id h I L w s t after v α) =
+      𝔼 k, 𝔼 y, 𝔼 z, 𝔼 m, trees x id h I L (w + scatter m) s t (publish after)
         ((controls parent k).sender y) z := by
   unfold masked
   conv_lhs =>
     arg 2; ext v
     rw [expect_comm]
   rw [expect_comm]
-  simp only [fun m => disclose x id [] I L (w + scatter m) s t (publish after) parent]
+  simp only [fun m => disclose x id h I L (w + scatter m) s t (publish after) parent]
   rw [reorder]
 
 theorem publishCap (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) (α p) :
@@ -106,9 +106,9 @@ theorem publishCap (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63
 theorem pathBound (parent : Privacy.Trees.Parent)
     (valid : ∀ m, (s.claim I L).claim.holds (w + scatter m))
     (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) :
-    |(𝔼 v, 𝔼 α, masked x id I L w s t after v α) - pathSim x id I L s t after parent| ≤
+    |(𝔼 v, 𝔼 α, masked x id [] I L w s t after v α) - pathSim x id I L s t after parent| ≤
       1 / 2^128 + testLoss := by
-  rw [maskedMean _ _ _ _ _ _ _ _ parent,pathSim,← independentLoss parent (s.claim I L)]
+  rw [maskedMean _ _ _ _ _ _ _ _ _ parent,pathSim,← independentLoss parent (s.claim I L)]
   unfold Fields.failure
   rw [← Fintype.expect_const (ι := Choices) (1 / (2:ℝ)^128),← expect_add_distrib]
   apply OuterProof.average

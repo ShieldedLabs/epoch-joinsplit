@@ -69,6 +69,13 @@ private theorem sendLoss (tree : FirstTree) (a : Stamp) (h : Online.Log) :
     exact le_of_eq (by ring)
   exact fun r _ => finishLoss L I w tree a _ m r
 
+theorem independentRefusal (x : Security.Public) (h : Online.Log) (d : Digest) :
+    independent (prove L I w make x d).run h refused ≤
+      risk make (fun _ => 0) + 258 / 2^128 := by
+  rw [← mul_one_div]
+  dsimp only [prove,firstTree,commit]
+  exact rawLoss _ _ _ fun _ _ => sendLoss L I w make _ _ _
+
 theorem refusal (unique : Sender.unique (fun _ => True) make.run)
     (x : Security.Public) (h : Online.Log) :
     (𝔼 d, (prove L I w make x d).run.expect h refused) ≤
@@ -79,9 +86,7 @@ theorem refusal (unique : Sender.unique (fun _ => True) make.run)
   refine (sub_le_iff_le_add'.mp (abs_le.mp diff).2).trans (add_le_add_left ?_ _)
   apply expect_le univ_nonempty
   intro d _
-  rw [← mul_one_div]
-  dsimp only [prove,firstTree,commit]
-  exact rawLoss _ _ _ fun _ _ => sendLoss L I w make _ _ _
+  exact independentRefusal L I w make x h d
 
 theorem complete {C : R1CS.ChipCircuit} (d : Dimensions C) (x : Security.Public)
     (unique : Sender.unique (fun _ => True) make.run)

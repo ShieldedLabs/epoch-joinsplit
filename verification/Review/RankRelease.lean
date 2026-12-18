@@ -52,7 +52,7 @@ theorem releasedPrivacy (parent : Privacy.Trees.Parent)
   intro s nz t
   exact path _ _ _ _ _ s t _ (cap id) parent (valid p s kernel x w covers sat nz)
 
-private theorem sample_le {b : ℝ} (pos : 0 ≤ b) (I : Circuit)
+theorem sample_le {b : ℝ} (pos : 0 ≤ b) (I : Circuit)
     (f : Path → Batching.Tape → ℝ) (ok : ∀ s t, f s t ≤ b) :
     sample I f ≤ b := by
   unfold sample
@@ -91,6 +91,8 @@ theorem rankCharge :
   apply expect_le univ_nonempty
   intro id _
   apply sample_le pos
-  exact fun s t => rankLoss _ _ _ _ _ s t
+  intro s t
+  simpa only [portion,Bool.false_eq_true,ite_false] using
+    rankLoss x id (binary kernel.dimensions x) p.layout (s.word (binary kernel.dimensions x) p w) s t [] false
 
 end Review.Prefix.Rank

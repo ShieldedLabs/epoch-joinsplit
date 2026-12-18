@@ -15,7 +15,7 @@ set_option maxHeartbeats 1000000
 attribute [local irreducible] full Finset.expect Batching.nonces released SearchTape.draw
 attribute [local irreducible] Review.prove Attempt.prove InnerSender.send independent
 
-private theorem distance {A : Type} (p : Algo Online.Oracle A) (h : Online.Log)
+theorem distance {A : Type} (p : Algo Online.Oracle A) (h : Online.Log)
     (f g b : Online.Log → A → ℝ) (ok : ∀ l y, |f l y - g l y| ≤ b l y) :
     |p.expect h f - p.expect h g| ≤ p.expect h b := by
   induction p generalizing h with
@@ -93,13 +93,13 @@ theorem releaseLaw :
     let I := binary kernel.dimensions x
     releases x p after kernel.dimensions w =
       𝔼 id, sample I fun s t => 𝔼 v, 𝔼 α,
-        masked x id I p.layout (s.word I p w) s t after v α := by
+        masked x id [] I p.layout (s.word I p w) s t after v α := by
   intro I
   unfold releases
   apply expect_congr rfl
   intro id _
   simp only [fun m => prepare x id [] (fun l proof => yes l (after id (some proof))) p w m kernel covers sat]
-  exact draw I x id p w after
+  exact draw I x id [] p w after
 
 include covers sat cap in
 theorem releaseBound (parent : Privacy.Trees.Parent) :

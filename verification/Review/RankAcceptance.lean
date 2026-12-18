@@ -55,7 +55,7 @@ private theorem splitFailure :
   dsimp only [Bind.bind,Check.bind]
   apply Algo.expect_bind_of_replay (Review.prove kernel.dimensions p x w r m id).run
   rintro h (_|proof) hit
-  · simp [Algo.expect,refused,denied]
+  · simp [Algo.expect,refused,denied,select]
   obtain ⟨out,pass⟩ := Attempt.replay p.layout (p.rsWord w r + scatter m) make kernel.dimensions x
     ok id ([] ++ h) proof hit
   have eq := Algo.expect_of_replay (check (key kernel.dimensions) p.layout x proof).run _ (some out)
@@ -63,10 +63,10 @@ private theorem splitFailure :
   change (Check.need (release (some proof)) >>= fun q =>
     check (key kernel.dimensions) p.layout x q).run.expect _ _ = _
   by_cases allowed : Guard.Allowed proof.stages
-  · simp only [release,Option.filter,allowed,decide_true,ite_true,denied,refused,
+  · simp only [release,Option.filter,allowed,decide_true,ite_true,denied,select,result,refused,
       Option.elim_some,Algo.expect,not_true,decide_false,Bool.false_eq_true,ite_false,zero_add]
     exact eq
-  · simp only [release,Option.filter,allowed,decide_false,Bool.false_eq_true,ite_false,denied,
+  · simp only [release,Option.filter,allowed,decide_false,Bool.false_eq_true,ite_false,denied,select,result,
       refused,Option.elim_some,Algo.expect,not_false_eq_true,decide_true,ite_true,zero_add]
     rfl
 

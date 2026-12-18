@@ -72,15 +72,15 @@ theorem sampleBound (pos : 0 ≤ ε) (f g : Path → Batching.Tape → ℝ)
     exact search pos _ _ _ (ok _ nz)
   · simpa using pos
 
-variable (x : Security.Public) (id : Digest) (p : Placement.Checked)
+variable (x : Security.Public) (id : Digest) (h : Online.Log) (p : Placement.Checked)
     {n : ℕ} (w : R1CS.Witness n) (after : Follow)
 
 theorem draw :
     (𝔼 m, coupled I m (p.rsBits w) fun r =>
-      outer x id [] I p.layout (p.rsWord w r + scatter m)
+      outer x id h I p.layout (p.rsWord w r + scatter m)
         (fun l proof => yes l (after id (some proof)))) =
-    sample I fun s t => 𝔼 v, 𝔼 α, masked x id I p.layout (s.word I p w) s t after v α := by
-  rw [maskLast I p w (fun word => outer x id [] I p.layout word
+    sample I fun s t => 𝔼 v, 𝔼 α, masked x id h I p.layout (s.word I p w) s t after v α := by
+  rw [maskLast I p w (fun word => outer x id h I p.layout word
     (fun l proof => yes l (after id (some proof))))]
   unfold paths Batching.samples sample
   apply expect_congr rfl
@@ -99,7 +99,7 @@ theorem draw :
     intro α _
     apply SearchTape.congr
     intro t _
-    exact accepted _ _ _ _ _ _ _ _ _ _
+    exact accepted _ _ _ _ _ _ _ _ _ _ _
   · rfl
 
 end Review.Prefix
