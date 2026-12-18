@@ -76,19 +76,48 @@ theorem entryExact (w : Composition.Word) (a : Stamp) (h : Online.Log) (pin : En
 
 abbrev FirstTree := Tree First.schedule.logN
 
+variable {A : Type}
+
+private theorem inRange {I : Type} [Fintype I] [Nonempty I] (f : I → ℝ)
+    (ok : ∀ i, f i ∈ Set.Icc (0:ℝ) 1) : (𝔼 i, f i) ∈ Set.Icc (0:ℝ) 1 :=
+  ⟨Finset.expect_nonneg fun i _ => (ok i).1,
+   Finset.expect_le Finset.univ_nonempty fun i _ => (ok i).2⟩
+
+private theorem boundedDraws (p : Algo Online.Oracle A) (l : Online.Log)
+    (pay : Online.Log → A → ℝ) (bound : ∀ l y, pay l y ∈ Set.Icc 0 1) :
+    p.expect l pay ∈ Set.Icc 0 1 ∧ independent p l pay ∈ Set.Icc 0 1 := by
+  induction p generalizing l with
+  | done => exact ⟨bound ..,bound ..⟩
+  | query k f ih =>
+    rw [Algo.expect,independent]
+    constructor
+    · split
+      · exact (ih _ _).1
+      · exact inRange _ fun i => (ih i _).1
+    · split
+      · split
+        · exact (ih _ _).2
+        · exact inRange _ fun i => (ih i _).2
+      · exact inRange _ fun i => (ih i _).2
+
 /-- The continuation can retain the cached tree, inspect the trial state
 and continue on the populated oracle. A refusal can also be observed. -/
 def trial (x : Security.Public) (w : Composition.Word) (h : Online.Log)
-    (run : Algo Online.Oracle EntryPin → Online.Log → (Online.Log → EntryPin → ℝ) → ℝ)
-    (pay : FirstTree → Stamp → Online.Log → EntryPin → ℝ) :=
+    (send : Stamp → Algo Online.Oracle A)
+    (run : Algo Online.Oracle A → Online.Log → (Online.Log → A → ℝ) → ℝ)
+    (pay : FirstTree → Stamp → Online.Log → A → ℝ) :=
   (firstTree w).expect h fun l t => 𝔼 d : Digest,
     let a := Reference.stamp x ⟨d,t.digest⟩
-    run (entry w a) l (pay t a)
+    run (send a) l (pay t a)
 
-theorem entryBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
-    (pay : FirstTree → Stamp → Online.Log → EntryPin → ℝ)
-    (bounded : ∀ t a l pin, pay t a l pin ∈ Set.Icc 0 1) :
-    |trial x w h Algo.expect pay - trial x w h independent pay| ≤ (h.length : ℝ) / 2^256 := by
+theorem trialBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
+    (send : Stamp → Algo Online.Oracle A)
+    (pay : FirstTree → Stamp → Online.Log → A → ℝ)
+    (bounded : ∀ t a l y, pay t a l y ∈ Set.Icc 0 1)
+    (replace : ∀ t a l, Fresh l a →
+      (send a).expect l (pay t a) = independent (send a) l (pay t a)) :
+    |trial x w h send Algo.expect pay - trial x w h send independent pay| ≤
+      (h.length : ℝ) / 2^256 := by
   unfold trial firstTree commit
   apply rawBound
   intro l fresh t
@@ -100,24 +129,23 @@ theorem entryBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
   unfold DriftLab.Coding.chance
   apply average
   intro d
-  let k : Request := ⟨.first (stamp d),.entry⟩
   by_cases good : Fresh h (stamp d)
-  · have miss : l.lookup k = none := by
-      cases e : l.lookup k with
-      | none => rfl
-      | some y => exact (fresh _ good _ (DriftLab.Log.mem_of_lookup e) rfl).elim
-    rw [ite_eq_right (not_not.mpr good)]
-    simp only [entry,Algo.expect,independent,branch,reduceCtorEq,ite_false]
-    unfold k stamp at miss
-    rw [miss,sub_self,abs_zero]
-  · rw [ite_eq_left good]
-    simp only [entry,Algo.expect,independent,branch,reduceCtorEq,ite_false]
-    split
-    · rw [abs_sub_le_iff]
-      constructor
-      · exact sub_le_self _ (Finset.expect_nonneg fun _ _ => (bounded ..).1) |>.trans (bounded ..).2
-      · exact (sub_le_self _ (bounded ..).1).trans
-          (Finset.expect_le Finset.univ_nonempty fun _ _ => (bounded ..).2)
-    · rw [sub_self,abs_zero]; exact zero_le_one
+  · rw [ite_eq_right (not_not.mpr good),replace _ _ _ (fresh _ good),sub_self,abs_zero]
+  · rw [ite_eq_left good,abs_sub_le_iff]
+    obtain ⟨u,v⟩ := boundedDraws (send (stamp d)) l _ (bounded t (stamp d))
+    exact ⟨(sub_le_self _ v.1).trans u.2,(sub_le_self _ u.1).trans v.2⟩
+
+theorem entryBound (x : Security.Public) (w : Composition.Word) (h : Online.Log)
+    (pay : FirstTree → Stamp → Online.Log → EntryPin → ℝ)
+    (bounded : ∀ t a l pin, pay t a l pin ∈ Set.Icc 0 1) :
+    |trial x w h (entry w) Algo.expect pay - trial x w h (entry w) independent pay| ≤
+      (h.length : ℝ) / 2^256 := by
+  apply trialBound _ _ _ _ _ bounded
+  intro t a l fresh
+  have miss : l.lookup ⟨.first a,.entry⟩ = none := by
+    cases e : l.lookup ⟨.first a,.entry⟩ with
+    | none => rfl
+    | some y => exact (fresh _ (DriftLab.Log.mem_of_lookup e) rfl).elim
+  simp only [entry,Algo.expect,independent,branch,reduceCtorEq,ite_false,miss]
 
 end Review.OuterProof

@@ -1,7 +1,7 @@
 import Lean
 import Review.Load
 import Review.Fresh
-import Review.Trial
+import Review.First
 
 open Lean
 set_option maxHeartbeats 0
@@ -14,6 +14,9 @@ noncomputable example : IO {i : Review.Instance //
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.OuterProof.firstStage, ``Review.OuterProof.firstCorrect,
+  ``Review.Sender.correct, ``Review.Sender.workLaw, ``Review.Sender.uniqueRounds,
+  ``Review.OuterProof.columnAuthentic,
   ``Review.OuterProof.entryBound, ``Review.OuterProof.entryValues, ``Review.OuterProof.entryExact,
   ``Review.OuterProof.authentic, ``Review.OuterProof.disclosed,
   ``Review.OuterProof.freshChallenges, ``Review.OuterProof.adaptiveChallenges,
@@ -89,6 +92,7 @@ run_cmd do
   traceReview "review" ``Review.Secure
   traceReview "security" ``Review.load
   traceReview "outer-knowledge" ``Review.OuterProof.knowledge
+  traceReview "outer-first" ``Review.OuterProof.firstStage
   traceReview "outer-fresh" ``Review.OuterProof.priorQueries
   traceReview "outer-privacy" ``Ironwood.Privacy.RS.Query.outerPrivacy
 

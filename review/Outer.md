@@ -51,15 +51,27 @@ preserves every continuation, including one that reruns the verifier.
 
 For a uniform 256-bit value mapped injectively to first stamps after fixing
 the prior log, the probability that the two expectations differ is at most
-the log length divided by 2²⁵⁶. [The first sender step](../verification/Review/Trial.lean) hashes the masked
-table and samples a uniform 256-bit state for the typed stamp. Replacing
-the first entry query by an independent draw changes any continuation with
-values in [0,1] by at most that bound, even when it retains the tree and
-sees the resulting log. This uses a random public trial identifier, with
-no assumption that a hash-derived identifier is uniform. Later nonce
-searches need their own analysis. Simulation of the observable compression
-queries remains open.
+the log length divided by 2²⁵⁶.
 
 <!-- outer-fresh -->
+
+**Standalone first stage.** [The sender](../verification/Review/First.lean)
+hashes the masked table, samples a public 256-bit trial identifier and
+uses it as the typed stamp’s state. It queries entry points, computes their
+values and runs four folds. Each fold tries up to 2¹⁹ distinct nonces
+and refuses if none returns a zero tag. For fresh keys, [workLaw](../verification/Review/Folds.lean)
+gives an exhaustion probability of (1 − 2⁻¹²)^(2¹⁹) per fold. The successful
+scalar and mixing weights are uniform.
+
+Replacing all these structured draws by independent ones changes any
+continuation in [0,1] by at most the prior log length divided by 2²⁵⁶.
+The continuation can see the cached tree, failed queries and private
+column. [firstCorrect](../verification/Review/First.lean) proves that, for
+a true linear claim, every release replays to the same exit in the public
+verifier. These results cover the first stage of the outer argument alone.
+Recovery inserts inner and bridge queries after entry. The two links,
+terminal check and simulation of observable compression queries remain open.
+
+<!-- outer-first -->
 
 <!-- Contents -->

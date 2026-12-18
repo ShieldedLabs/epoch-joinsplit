@@ -90,6 +90,7 @@ mark();
 
 
 OUTER_ROUTES = {
+    "Prover": ["OuterProof.trial", "firstTree", "OuterProof.first", "Sender.rounds", "Search.find"],
     "Freshness": ["Plays", "prefixOf", "challenges", "branch", "independent"],
     "Extraction": ["KnowledgeSound", "exitInputs", "Cost", "valid", "ceiling"],
     "Verifier": ["verifier", "verifyStages", "folds", "foldVerifier", "link", "carry", "close"],
@@ -152,10 +153,12 @@ def render(reader, roots, paths):
                     calls = {}
                 if decl:
                     name = decl[1]
-                    if module.startswith("examples."):
-                        name = f"{module.split('.')[-1]}.{name}"
-                    if name not in routes or routes[name]["module"] != module:
+                    matches = [route for route, target in routes.items()
+                               if target["module"] == module and
+                               (route == name or route.endswith("." + name))]
+                    if not matches:
                         continue
+                    name, = matches
                     if name in found:
                         raise ValueError(f"Ambiguous reading link to {name}")
                     found.add(name)
