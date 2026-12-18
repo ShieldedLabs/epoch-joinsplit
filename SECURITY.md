@@ -71,9 +71,24 @@ sampled 256-bit public state names the attempt. Each stage uses its own
 typed context and commitment root. [Challenge replacement](verification/Review/Games.lean)
 changes the expectation of any observation in [0,1] by at most the
 prior query count divided by 2²⁵⁶. Both games use the witness and retain
-the compression oracle. This covers refusal as an outcome, with no
-bound yet on its total probability. Linking these games to a witness-free
-simulation and inserting the inner proof and bridge remain open.
+the compression oracle.
+
+For a checked covering placement and satisfying witness,
+[honest outer acceptance](verification/Review/JointComplete.lean) allows
+the inner and bridge challenges to depend on the first stamp and entry
+evaluations. From a prior history of length n, refusal or rejection costs
+at most 255 / 2¹²⁸ + n / 2²⁵⁶. This covers the outer verifier only.
+
+The [joint simulation](verification/Review/JointPrivacy.lean) starts with
+an empty history. The observer sees the inner ciphertext and responses
+and may query the typed oracle adaptively after the attempt. For at most
+2⁶³ calls on release, the comparison costs at most 256 / 2¹²⁸ + `testLoss`.
+The real observation includes refusals and the simulated score counts
+only releases. [The extra term](verification/Review/TestLoss.lean) is
+the probability that the public draws fail the privacy proof's tests.
+Its magnitude remains open. The inner tape and three bridge scalars
+are fixed with a nonzero response challenge. Sampling them on the same
+typed oracle and covering the bridge search remain open.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

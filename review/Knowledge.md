@@ -16,9 +16,15 @@ one attempt with ideal challenges and an indexed leaf oracle has a public
 simulator. Its distinguishing advantage includes refusal and is less than
 2⁻²³³ for at most 2¹²⁸ leaf queries. The simulator uses a different experiment
 from the shared typed oracle above. Fiat–Shamir privacy and honest acceptance
-for the full Recovery pipeline remain open. The standalone outer results
-below cover the sender’s honest acceptance and a separate simulation
-with block compression. Neither requires reasoning about Rust.
+for the full Recovery pipeline remain open.
+
+**Typed outer prover**  `Review.loadWithOuter` adds honest outer
+acceptance and a witness-free simulation for the same checked circuit.
+Simulation starts with no prior calls and fixes the inner tape and bridge
+challenges. Its bound includes the probability of failing extra public
+tests, which still needs a numerical bound. See the
+[outer reader](Outer.md) and the generated `target/outer-joint.md` for
+the additional definitions.
 
 Run `./check security` to build the expanded reader in `target/knowledge.md`.
 Run `./check review` after preparation to check the artifacts too.

@@ -187,12 +187,49 @@ comparison still costs at most 255 / 2¹²⁸ plus the maximum number of
 prior calls divided by 2²⁵⁶. The caller supplies the inner response
 and mixing scalars as a function of the stamp and entry evaluations.
 
-**Remaining gap.** The field game still computes the view, first
-evaluations and real caches from the private word. The simulation
-theorem above assumes an empty compression history, a fixed equation
-and its own release tests. We need to justify the replacement with
-simulated data for the actual observer and account for differences in
-refusals. Recovery also needs to sample the inner and bridge queries
-on the same oracle after entry.
+**Simulation of the typed outer attempt.**
+[Fields.attemptPrivacy](../verification/Review/AttemptPrivacy.lean)
+starts with an empty history and a fixed inner response and mixing scalars.
+The public equation must hold for every masking of the word.
+The observer gets the trial identifier, learns whether the prover refused
+and can issue adaptive queries. On a release it gets the statement and
+proof and can make up to 2⁶³ calls. Refusals contribute zero to the
+simulated probability. The comparison pays for every real refusal.
+
+The simulator starts with a public solution and a fresh mask. It
+[builds the caches](../verification/Review/RandomObserver.lean) with
+independent hidden digests and uses the same public work and observation
+procedure as the field game. Fixing the work tapes and private observer
+coins leaves a bounded compression algorithm for every possible history.
+The observer can still adapt its next call to each answer.
+
+The bound is 256 / 2¹²⁸ + `testLoss`. The first term combines the
+observer comparison with the cost of simulating disclosures and caches.
+[The remaining term](../verification/Review/TestLoss.lean) is the chance
+that the draws fail the [privacy checks](../verification/Privacy/Sender.lean)
+on position matrices, projections, multiplier, points and fold regularity.
+Those checks are sufficient conditions for the privacy proof. The sender
+does not enforce all of them. Lean proves the probability is independent
+of the equation, witness and circuit. **Its size remains unproved.**
+
+**Certified Recovery.** The [checked loader](../verification/Review/Load.lean)
+returns two more results for a covering placement and a satisfying witness.
+[Honest acceptance](../verification/Review/JointComplete.lean) holds for
+every choice of private pads and mask. The inner tape and bridge draws
+can depend on the stamp and entry evaluations. From a history of length
+n, the outer prover refuses or its verifier rejects with probability
+at most 255 / 2¹²⁸ + n / 2²⁵⁶.
+
+[Joint simulation](../verification/Review/JointPrivacy.lean) fixes the
+inner tape and bridge scalars u, a and d with u nonzero. The observer
+also sees the ciphertext and the two response values. The simulator
+draws these uniformly and runs the outer simulator on the resulting
+equation. The bound stays 256 / 2¹²⁸ + `testLoss`.
+
+**Still open.** Bound `testLoss`, include adaptive queries before the
+commitment in the simulation and run the inner and bridge procedures
+on the same typed oracle. The joint result supplies the inner tape,
+bridge challenges and uniform mask draws externally. It does not cover
+the full verifier's bridge nonce search or its rejection checks.
 
 <!-- Contents -->

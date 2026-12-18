@@ -49,6 +49,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
 | [Standalone outer prover](verification/Review/Prove.lean) | Every released proof for a true linear claim replays on the public verifier. For a uniform public trial identifier, replacing all structured draws with independent ones costs at most the prior query count divided by 2²⁵⁶. |
+| [Certified outer attempt](verification/Review/Load.lean) | For a satisfying witness and covering placement, Lean bounds refusal or rejection by the typed outer verifier. The witness-free comparison fixes the inner tape and bridge scalars, starts with an empty history and still charges a test-failure probability whose size is open. |
 | [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
 Run `./check security` to generate two mathematical reviews. Start with
@@ -56,6 +57,7 @@ Run `./check security` to generate two mathematical reviews. Start with
 It includes the [sender](verification/Review/Prove.lean) and its
 [challenge replacement theorem](verification/Review/Games.lean). Open `target/knowledge.md` for the
 [Recovery guarantees](verification/Review/Load.lean) on one checked circuit.
+See `target/outer-joint.md` for the extra definitions used by the certified outer attempt.
 With `markdown-it-py` and `Pygments` installed, both readers also have HTML
 versions with links between calls and expandable Lean signatures.
 
