@@ -107,6 +107,15 @@ def initial (mu : F) : Boundary.Claim :=
   ⟨0,(o.plan c z).first.coeff ⟨3,by decide⟩,
     c.rhs + Draws.alpha z * mu⟩
 
+theorem firstReady (mu : F) : Ready (first o c z) (initial o c z mu) := by
+  let a := first o c z
+  refine ⟨rfl,?_⟩
+  have top : Running.run a.r a.c.fresh a.q S₁.shape.depth le_rfl = a.q :=
+    Nat.decreasingInduction_self ..
+  exact (a.installed ⟨3,by decide⟩).trans
+    (congrArg₂ (· + ·) (congrArg Running.vector top)
+      (congrArg (fun t => a.α • t (scatter a.mask)) a.top))
+
 variable (u : Attempts S₁) (v : Attempts S₂) (r : Attempts S₃)
 
 /-- The public replay uses just the view at the chosen plan. The exit
@@ -133,15 +142,8 @@ theorem folds (ids : OuterProof.Trials) (w : Composition.Word)
     Link.splitColumn F 5 7 (Running.out (o.plan c z).second (o.plan c z).middle w) = (o.plan c z).last w ∧
     Running.out (o.plan c z).third (o.plan c z).last w = d.2.2.2.2 := by
   intro d out q f
-  have start : Ready (first o c z) (initial o c z d.1) := by
-    let a := first o c z
-    refine ⟨rfl,?_⟩
-    have top : Running.run a.r a.c.fresh a.q S₁.shape.depth le_rfl = a.q :=
-      Nat.decreasingInduction_self ..
-    exact (a.installed ⟨3,by decide⟩).trans
-      (congrArg₂ (· + ·) (congrArg Running.vector top)
-        (congrArg (fun t => a.α • t (scatter a.mask)) a.top))
-  obtain ⟨ha,a⟩ := stageTrace Routes.Closed (first o c z) (initial o c z d.1) u ids.first w start one
+  obtain ⟨ha,a⟩ := stageTrace Routes.Closed (first o c z) (initial o c z d.1) u ids.first w
+    (firstReady o c z d.1) one
   have ready : Ready (second o c z) q :=
     ⟨rfl,a.carry (b := Second.shape) (Link.splitColumn F 4 12)
       (Running.split_dot (n := 4) (m := 12))
