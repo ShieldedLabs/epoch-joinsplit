@@ -1,7 +1,7 @@
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
 import Review.GuardedJoint
-import Review.RecoveryComplete
+import Review.RecoveryObserver
 
 /-! A successful check gives one circuit for both experiments. Extraction works
 for every layout. Privacy needs a covering placement and a satisfying witness.

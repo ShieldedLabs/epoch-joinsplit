@@ -58,6 +58,13 @@ includes the inner and bridge searches and all outer stages. This sender
 has no rank guard. Constructing a satisfying witness for every valid
 transfer remains open.
 
+The [adaptive comparison](verification/Review/RecoveryObserver.lean)
+allows prior responses to determine the statement, witness and placement.
+The observer can query again after seeing the session identifier and
+either the proof or refusal. Replacing structured sender draws with
+independent samples costs at most the prior call bound divided by 2²⁵⁶.
+Both experiments retain cached compression and use the witness.
+
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
 arbitrary proof bytes. The adversary, transcript and Merkle checks share one
 ideal random compression function. Fix the certified circuit, layout and

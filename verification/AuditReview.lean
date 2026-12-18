@@ -18,7 +18,7 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
 run_cmd auditAxioms [``Review.loadRecovery, ``Review.complete, ``Review.Attempt.certified,
   ``Review.InnerSender.honest, ``Review.InnerSender.order, ``Review.InnerSender.replay,
   ``Review.InnerSender.Runs.loss, ``Review.Attempt.challenges, ``Review.Attempt.replay,
-  ``Review.Batching.replay, ``Review.Batching.bound,
+  ``Review.Batching.replay, ``Review.Batching.bound, ``Review.RecoveryObserver.replace,
   ``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
   ``Review.OuterProof.exchangeQueries, ``Review.Fields.Guard.adaptive,
@@ -134,6 +134,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 run_cmd do
   traceReview "review" ``Review.Secure
   traceReview "recovery-complete" ``Review.loadRecovery
+  traceReview "recovery-observer" ``Review.RecoveryObserver.replace
   traceReview "security" ``Review.load
   traceReview "outer-knowledge" ``Review.OuterProof.knowledge
   traceReview "outer-prover" ``Review.OuterProof.challengesBound

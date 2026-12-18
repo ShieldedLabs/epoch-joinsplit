@@ -327,6 +327,9 @@ def render():
     increment = count(spans("recovery-complete") - spans("security") - spans("outer-guarded"))
     if complete > 2237 or increment > 154:
         raise ValueError("Recovery acceptance review budget exceeded. See target/recovery.md.")
+    adaptive = appendix("recovery-observer", "Adaptive Recovery challenge replacement", 18,
+                        spans("recovery-complete"), ["[Recovery extraction and acceptance](recovery.md)"],
+                        first=("Review.RecoveryObserver",))
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
@@ -338,7 +341,8 @@ def render():
 | [Guarded simulation and both extraction claims](guarded.md), including the specification | {guarded:,} |
 | Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
 | [Recovery extraction and honest acceptance](recovery.md), including the specification | {complete:,} |
-| Additional lines for `loadRecovery` beyond the Recovery and guarded readers | {increment:,} |
+| Additional lines for `loadRecovery` beyond the ideal privacy and guarded readers | {increment:,} |
+| Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadRecovery` | {adaptive:,} |
 | Additional lines for [the original typed sender](outer-joint.md) after both readers | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 

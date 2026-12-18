@@ -27,7 +27,7 @@ private theorem distance (p : Algo Online.Oracle A) (h : Online.Log)
       · exact average _ _ _ fun i => ih i _
     · exact average _ _ _ fun i => ih i _
 
-private theorem prior (p : Algo Online.Oracle A) (h : Online.Log)
+theorem priorBound (p : Algo Online.Oracle A) (h : Online.Log)
     (f g : Online.Log → A → ℝ) (c : ℝ)
     (step : ∀ l y, |f l y - g l y| ≤ c + l.length / (2:ℝ)^256) :
     |p.expect h f - p.expect h g| ≤ c + (h.length + Reference.maxCalls p : ℕ) / (2:ℝ)^256 := by
@@ -91,7 +91,7 @@ theorem observerBound :
       releasedView start publicInput word claim observe| ≤
       255 / 2^128 + (Reference.maxCalls start : ℝ) / 2^256 := by
   unfold realView releasedView
-  refine (prior _ _ _ _ (255 / 2^128) ?_).trans (by simp)
+  refine (priorBound _ _ _ _ (255 / 2^128) ?_).trans (by simp)
   intro h a
   refine (average _ _ (fun _ => _) ?_).trans (Fintype.expect_const _).le
   intro m

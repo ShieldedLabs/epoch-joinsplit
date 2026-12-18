@@ -31,6 +31,14 @@ Start at `Complete`, follow `prove` through the three commitments and
 compare the proof with `check`. The inner ciphertext and nonces are
 generated during the attempt. The verifier reconstructs the challenge tape.
 
+**Adaptive observer.** The separate [challenge replacement theorem](../verification/Review/RecoveryObserver.lean)
+allows prior queries to determine the statement, witness and placement.
+The observer receives the identifier and either the full proof or a refusal.
+It can keep querying the populated oracle. Replacing all structured sender
+draws with independent samples changes its positive response probability by
+at most q₀ / 2²⁵⁶ for q₀ prior calls. Both experiments keep the shared
+compression oracle and use the witness. See `target/recovery-observer.md`.
+
 **Scope.** Acceptance starts from a satisfying assignment. Constructing
 one for every valid transfer remains open. This prover has no public rank
 guard. The [guarded outer simulation](../review/Guarded.md) fixes the inner
