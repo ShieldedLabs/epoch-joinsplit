@@ -82,7 +82,7 @@ theorem refusal :
 
 def simulator (parent : Privacy.Trees.Parent) :=
   let I := binary dims x
-  𝔼 id, sample I fun s t => pathSim x id I p.layout s t after parent
+  𝔼 id, sample I fun s t => pathSim x id [] I p.layout s t after parent
 
 variable (kernel : Certified C) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)

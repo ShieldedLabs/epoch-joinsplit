@@ -66,11 +66,22 @@ theorem exchange (f : Oracle → (I → Block) → ℝ) :
 
 def hit (t : Oracle) (l : History) := ∃ e ∈ l, e.input ∈ Set.range (s.key t)
 
-theorem hide (run : (I → Block) → Algo Answer Bool) :
-    |(𝔼 t, if eval t (run (s.read t)) then (1:ℝ) else 0) -
-     (𝔼 z, (run z).expect [] fun _ b => if b then 1 else 0)| ≤
-      𝔼 z, 𝔼 t, if s.hit t (trace t (run z)) then (1:ℝ) else 0 := by
-  rw [s.exchange (fun t z => if eval t (run z) then (1:ℝ) else 0)]
+/-- Choose the slots using the table completed with the prior cache.
+Only the still random coordinates of the table are exchanged. -/
+private def cached (h : History) : Slots I where
+  key t := s.key (fill h t)
+  distinct _ := s.distinct _
+  stable t u keep := by
+    apply s.stable
+    intro k outside
+    simp only [fill,keep k outside]
+
+theorem hide (h : History) (run : (I → Block) → Algo Answer Bool) :
+    |(𝔼 t, if eval (fill h t) (run (s.read (fill h t))) then (1:ℝ) else 0) -
+     (𝔼 z, (run z).expect h fun _ b => if b then 1 else 0)| ≤
+      𝔼 z, 𝔼 t, if s.hit (fill h t) (trace (fill h t) (run z) h) then (1:ℝ) else 0 := by
+  let slots := s.cached h
+  rw [slots.exchange (fun t _ => if eval (fill h t) (run (s.read (fill h t))) then (1:ℝ) else 0)]
   simp_rw [law]
   rw [← expect_sub_distrib]
   refine (abs_expect_le ..).trans (expect_le_expect ?_)
@@ -78,12 +89,22 @@ theorem hide (run : (I → Block) → Algo Answer Bool) :
   rw [← expect_sub_distrib]
   refine (abs_expect_le ..).trans (expect_le_expect ?_)
   intro t _
-  by_cases h : s.hit t (trace t (run z))
-  · rw [ite_eq_left h]
+  by_cases hit : s.hit (fill h t) (trace (fill h t) (run z) h)
+  · rw [ite_eq_left hit]
     split_ifs <;> norm_num
-  have eq := same t (s.write t z) (run z)
-    (fun e mem => s.outside t z _ (fun inside => h ⟨e,mem,inside⟩))
-  rw [eq,sub_self,abs_zero,ite_eq_right h]
+  have fresh (i : I) : h.lookup (slots.key t i) = none := by
+    cases eq : h.lookup (slots.key t i) with
+    | none => rfl
+    | some a => exact (hit ⟨_,(extendsLog _ _ _).subset (Log.mem_of_lookup eq),i,rfl⟩).elim
+  have read : s.read (fill h (slots.write t z)) = z := by
+    have keys : s.key (fill h (slots.write t z)) = slots.key t := slots.keys t z
+    funext i
+    rw [Slots.read,keys,fill,fresh,Option.getD_none,slots.inside]
+  have eq := same (fill h t) (fill h (slots.write t z)) (run z) h (filled _ _) (by
+    intro e mem
+    have outside : e.input ∉ Set.range (slots.key t) := fun inside => hit ⟨e,mem,inside⟩
+    simp only [fill,slots.outside t z _ outside])
+  rw [read,eq,sub_self,abs_zero,ite_eq_right hit]
 
 end Slots
 end Review.Raw

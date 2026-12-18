@@ -53,14 +53,14 @@ private theorem empty {A : Type} (p : Algo FiatShamir.Blake3.Answer A) (r : Hist
     · apply ih
     · simp only [ih,Fintype.expect_const]
 
-variable (x : Security.Public) (id : Digest) (I : Circuit) (L : Layout)
+variable (x : Security.Public) (id : Digest) (l : Online.Log) (I : Circuit) (L : Layout)
   (w : Word) (s : Path) (t : Batching.Tape) (after : Follow)
   (o : Query.Sender) (z : Query.Draws Query.OOD.count)
-  (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63)
+  {q : ℕ} (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ q)
 
 include cap in
 theorem limited (p : Reference.Proof) :
-    Reference.maxCalls (only after id (some p)) ≤ 2^63 := by
+    Reference.maxCalls (only after id (some p)) ≤ q := by
   unfold only
   cases release (some p)
   · simp [Reference.maxCalls]
@@ -69,7 +69,7 @@ theorem limited (p : Reference.Proof) :
 include cap in
 private theorem noRelease (bad : ¬ o.FullRank) (d : Concrete.View) (a : OuterProof.Tree 20)
     (b : OuterProof.Tree 18) (e : OuterProof.Tree 17) (r : History) :
-    watchPath x id [] I L s t (publish (only after)) o z d a b e r = 0 := by
+    watchPath x id l I L s t (publish (only after)) o z d a b e r = 0 := by
   unfold watchPath
   apply le_antisymm
   · apply Guard.watch_le _ _ _ _ _ _ _ _ _ _ _ _ le_rfl
@@ -113,10 +113,10 @@ theorem charge (h : Online.Log) (pass : Bool) :
   split <;> simp
 
 include cap in
-theorem path (parent : Privacy.Trees.Parent)
+theorem path (prior : Cache l q) (parent : Privacy.Trees.Parent)
     (holds : ∀ m, (s.claim I L).claim.holds (w + scatter m)) :
-    |(𝔼 v, 𝔼 α, masked x id [] I L w s t (only after) v α) -
-      pathSim x id I L s t (only after) parent| ≤ 1635 / 2^128 := by
+    |(𝔼 v, 𝔼 α, masked x id l I L w s t (only after) v α) -
+      pathSim x id l I L s t (only after) parent| ≤ 1635 / 2^128 := by
   rw [maskedMean _ _ _ _ _ _ _ _ _ parent,pathSim]
   apply uniform
   intro k
@@ -125,13 +125,13 @@ theorem path (parent : Privacy.Trees.Parent)
   · let ε := fun y => 1 / (2:ℝ)^128 + loss (key.sender y) (s.claim I L)
     refine (OuterProof.average _ _ ε ?_).trans ?_
     · intro y
-      exact pathPrivacy _ _ _ _ _ _ _ _ _ holds (publishCap id _ (limited id after cap))
+      exact pathPrivacy _ _ _ _ _ _ _ _ _ _ prior holds (publishCap id _ (limited id after cap))
     unfold ε
     rw [expect_add_distrib,Fintype.expect_const]
     exact (add_le_add_right (Tests.regular key _ good) _).trans (by norm_num)
-  · have zero (y : Winners) := noRelease x id I L s t after (key.sender y)
+  · have zero (y : Winners) := noRelease x id l I L s t after (key.sender y)
     have none (y : Winners) (z : Query.Draws Query.OOD.count) :
-        watchPath x id [] I L s t (publish (only after)) ((controls parent k).sender y) z =
+        watchPath x id l I L s t (publish (only after)) ((controls parent k).sender y) z =
           fun _ _ _ _ _ => 0 := by
       funext d a b e r
       exact zero y z cap good d a b e r

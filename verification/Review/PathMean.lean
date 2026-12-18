@@ -78,7 +78,7 @@ theorem accepted (v : Masks) (α : F) :
   · simp [publish,nz,yes,Algo.expect]
 
 def pathSim (parent : Privacy.Trees.Parent) :=
-  𝔼 k, 𝔼 y, simulated x id I L s t (publish after) ((controls parent k).sender y)
+  𝔼 k, 𝔼 y, simulated x id h I L s t (publish after) ((controls parent k).sender y)
 
 open Outer Binary Folding Privacy.RS.Concrete in
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
@@ -96,8 +96,8 @@ theorem maskedMean (parent : Privacy.Trees.Parent) :
   simp only [fun m => disclose x id h I L (w + scatter m) s t (publish after) parent]
   rw [reorder]
 
-theorem publishCap (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) (α p) :
-    Reference.maxCalls (publish after α id (some p)) ≤ 2^63 := by
+theorem publishCap {q : ℕ} (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ q) (α p) :
+    Reference.maxCalls (publish after α id (some p)) ≤ q := by
   unfold publish
   split
   · apply cap
@@ -106,7 +106,7 @@ theorem publishCap (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63
 theorem pathBound (parent : Privacy.Trees.Parent)
     (valid : ∀ m, (s.claim I L).claim.holds (w + scatter m))
     (cap : ∀ p, Reference.maxCalls (after id (some p)) ≤ 2^63) :
-    |(𝔼 v, 𝔼 α, masked x id [] I L w s t after v α) - pathSim x id I L s t after parent| ≤
+    |(𝔼 v, 𝔼 α, masked x id [] I L w s t after v α) - pathSim x id [] I L s t after parent| ≤
       1 / 2^128 + testLoss := by
   rw [maskedMean _ _ _ _ _ _ _ _ _ parent,pathSim,← independentLoss parent (s.claim I L)]
   unfold Fields.failure
@@ -116,6 +116,6 @@ theorem pathBound (parent : Privacy.Trees.Parent)
   rw [← Fintype.expect_const (ι := Winners) (1 / (2:ℝ)^128),← expect_add_distrib]
   apply OuterProof.average
   intro y
-  exact pathPrivacy _ _ _ _ _ _ _ _ _ valid (publishCap id after cap)
+  exact pathPrivacy _ _ _ _ _ _ _ _ _ _ Cache.empty valid (publishCap id after cap)
 
 end Review.Prefix

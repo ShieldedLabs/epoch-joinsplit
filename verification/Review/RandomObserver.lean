@@ -55,18 +55,18 @@ theorem fixObserver [Finite Z] [Finite Y] (f : Z → RandomObserver Y) {q : ℕ}
   exact ⟨s,fun u z d a b e => D u (z,d,a,b,e),fun u z d a b e => cap u (z,d,a,b,e),
     fun z d a b e => law (z,d,a,b,e)⟩
 
-variable [AddCommGroup Y] [Module F Y] (p : Tape Y) (x : Composition.Word)
+variable [AddCommGroup Y] [Module F Y] (h : History) (p : Tape Y) (x : Composition.Word)
   (f : RandomObserver Y)
 
 def withReal :=
-  (Forest.realTree p.first x LaneCodec.first).expect [] fun r₁ a =>
+  (Forest.realTree p.first x LaneCodec.first).expect h fun r₁ a =>
   (Forest.realTree p.middle x LaneCodec.second).expect r₁ fun r₂ b =>
   (Forest.realTree p.last x LaneCodec.third).expect r₂ fun r₃ e =>
     f (p.view x) a b e r₃
 
 def withSim :=
   𝔼 u : Forest.Index p → FiatShamir.Blake3.Block,
-  (Forest.simTree p.first x LaneCodec.first (fun i => u (.inl i))).expect [] fun r₁ a =>
+  (Forest.simTree p.first x LaneCodec.first (fun i => u (.inl i))).expect h fun r₁ a =>
   (Forest.simTree p.middle x LaneCodec.second (fun i => u (.inr (.inl i)))).expect r₁ fun r₂ b =>
   (Forest.simTree p.last x LaneCodec.third (fun i => u (.inr (.inr i)))).expect r₂ fun r₃ e =>
     f (p.view x) a b e r₃
@@ -77,10 +77,10 @@ variable {I : Type} [Fintype I] (D : I → Forest.Observe Y)
 
 include law
 
-theorem withReal_eq : withReal p x f = 𝔼 i, Forest.actual p (D i) x := by
+theorem withReal_eq : withReal h p x f = 𝔼 i, Forest.actual h p (D i) x := by
   simp only [withReal,law,Forest.actual,Forest.real,Algo.expect_bind,OuterProof.commute]
 
-theorem withSim_eq : withSim p x f = 𝔼 i, Forest.ideal p (D i) x := by
+theorem withSim_eq : withSim h p x f = 𝔼 i, Forest.ideal h p (D i) x := by
   unfold Forest.ideal
   rw [expect_comm]
   simp only [withSim,law,Forest.simulate,Algo.expect_bind,OuterProof.commute]

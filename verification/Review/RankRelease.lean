@@ -50,7 +50,7 @@ theorem releasedPrivacy (parent : Privacy.Trees.Parent)
   intro id
   apply sampleBound _ (by norm_num)
   intro s nz t
-  exact path _ _ _ _ _ s t _ (cap id) parent (valid p s kernel x w covers sat nz)
+  exact path _ _ _ _ _ _ s t _ (cap id) Cache.empty parent (valid p s kernel x w covers sat nz)
 
 theorem sample_le {b : ℝ} (pos : 0 ≤ b) (I : Circuit)
     (f : Path → Batching.Tape → ℝ) (ok : ∀ s t, f s t ≤ b) :

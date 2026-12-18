@@ -12,16 +12,16 @@ set_option maxRecDepth 6000
 set_option synthInstance.maxSize 5000
 set_option maxHeartbeats 240000
 
-variable {Y : Type} [AddCommGroup Y] [Module F Y] (p : Tape Y)
+variable {Y : Type} [AddCommGroup Y] [Module F Y] (h : History) (p : Tape Y)
   (D : Observe Y) (x z : Composition.Word)
 
-def actual := (real p x D).expect [] fun _ b => if b then 1 else 0
+def actual := (real p x D).expect h fun _ b => if b then 1 else 0
 
 def ideal :=
-  𝔼 coins, (simulate p z D coins).expect [] fun _ b => if b then (1:ℝ) else 0
+  𝔼 coins, (simulate p z D coins).expect h fun _ b => if b then (1:ℝ) else 0
 
-def masked := (Draw.uniform Masks).mean fun m => actual p D (x + p.scatter m)
-def fromPublic := (Draw.uniform Masks).mean fun m => ideal p D (z + p.scatter m)
+def masked := (Draw.uniform Masks).mean fun m => actual h p D (x + p.scatter m)
+def fromPublic := (Draw.uniform Masks).mean fun m => ideal h p D (z + p.scatter m)
 
 def error (q : ℕ) :=
   (((q + 2^23 : ℕ) : ℝ) / 2^384) + Raw.fee (q + 2^24)
@@ -45,11 +45,14 @@ private theorem cost (q : ℕ) :
   have limit (a b : ℕ) (ha : a ≤ b) : q + b + a ≤ q + (b+b) := by omega
   exact add_le_add_right (feeMono (limit _ _ (extra p))) _
 
+variable (clean : h.Clean) (safe : Safe LaneCodec.iv h)
+include clean safe
+
 private theorem compare {q : ℕ} (cap : Limited q D)
     (v : Secret → Composition.Word) (eq : p.view x = p.view z)
     (hv : ∀ a, p.view (v a) = 0)
     (m₁ : p.first.Moves v) (m₂ : p.middle.Moves v) (m₃ : p.last.Moves v) :
-    |(Draw.uniform Secret).mean (fun c => actual p D (x + v c)) - ideal p D z| ≤ error q := by
+    |(Draw.uniform Secret).mean (fun c => actual h p D (x + v c)) - ideal h p D z| ≤ error (h.length + q) := by
   have uniform (g : Secret → ℝ) : (Draw.uniform Secret).mean g = 𝔼 r, g r := by
     rw [Draw.mean_uniform,expect_eq_sum_div_card,card_univ]
   have repl (r : Secret) (t : Raw.Oracle) :=
@@ -58,13 +61,16 @@ private theorem compare {q : ℕ} (cap : Limited q D)
   unfold actual
   simp_rw [Raw.law,repl]
   unfold ideal
-  exact ((leaves p).hide (fun r => data p (x + v r))
-    (distinct p x v m₁ m₂ m₃) (simulate p z D) _ (simBound p z D cap)).trans (cost p q)
+  have le := (leaves p).hide (fun r => data p (x + v r))
+    (distinct p x v m₁ m₂ m₃) h clean (simulate p z D) _ (simBound p z D cap)
+  have ok : Raw.bad (leaves p).iv h = 0 := ite_eq_left safe
+  rw [ok,zero_add,← Nat.add_assoc h.length q] at le
+  exact le.trans (cost p (h.length + q))
 
 theorem between (move : p.Protected)
     (cover : ∃ w, p.view (p.scatter w) = p.view x - p.view z)
     {q : ℕ} (cap : Limited q D) :
-    |masked p D x - fromPublic p D z| ≤ error q :=
-  p.translate x z move cover (actual p D) (ideal p D) (fun a b => compare p D a b cap)
+    |masked h p D x - fromPublic h p D z| ≤ error (h.length + q) :=
+  p.translate x z move cover (actual h p D) (ideal h p D) (fun a b => compare h p D a b clean safe cap)
 
 end Review.Forest

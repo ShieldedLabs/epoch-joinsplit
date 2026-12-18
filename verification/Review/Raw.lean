@@ -110,37 +110,61 @@ theorem ran (p : Algo Answer A) (h : History) (ok : Agrees t h) :
     rw [step,eval,Algo.replay]
     exact ⟨kept,out,by change (Log.lookup (trace t _ l) k).bind _ = _; rw [hit]; exact replayed⟩
 
+-- Existing answers override a fresh table, even when the next program
+-- was chosen using those answers.
+def fill (h : History) (t : Oracle) : Oracle := fun k => (h.lookup k).getD (t k)
+
+theorem filled (h : History) : Agrees (fill h t) h := by
+  intro k a hit
+  simp [fill,hit]
+
+private theorem play_fill (p : Algo Answer A) (h l : History) (pre : h <+: l) :
+    Table.play (fill h t) p l = Table.play t p l := by
+  induction p generalizing l with
+  | done => rfl
+  | query k next ih =>
+    rw [Table.play,Table.play]
+    cases eq : l.lookup k with
+    | some a => exact ih a l pre
+    | none =>
+      have miss : h.lookup k = none := by
+        obtain ⟨u,rfl⟩ := pre
+        rw [Log.lookup_append] at eq
+        cases hit : h.lookup k
+        · rfl
+        · rw [hit] at eq; contradiction
+      simp only [fill,miss,Option.getD_none]
+      exact ih _ _ (pre.trans (List.prefix_append _ _))
+
 private theorem tableLaw {Q : Type} {O : Q → Type} [DecidableEq Q] [Fintype Q]
     [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
-    (p : Algo O A) (pay : Log O → A → ℝ) (inst : Fintype (∀ i, O i)) :
+    (p : Algo O A) (h : Log O) (pay : Log O → A → ℝ) (inst : Fintype (∀ i, O i)) :
     let _ := inst
-    p.expect [] pay = 𝔼 f, Function.uncurry pay (Table.play f p []) := by
+    p.expect h pay = 𝔼 f, Function.uncurry pay (Table.play f p h) := by
   rw [Table.law]
   congr 1
   exact congrArg (@Finset.univ _) (Subsingleton.elim _ _)
 
-theorem law (p : Algo Answer A) (pay : History → A → ℝ) :
-    p.expect [] pay = 𝔼 t : Oracle, pay (trace t p) (eval t p) := by
-  rw [tableLaw p pay (inferInstance : Fintype Oracle)]
-  have eq (f : Oracle) : Function.uncurry pay (Table.play f p []) = pay (trace f p) (eval f p) := by
-    unfold Function.uncurry
-    rw [(ran f p [] (empty f)).2.1]
-    rfl
-  simp only [eq]
-
+theorem law (p : Algo Answer A) (h : History) (pay : History → A → ℝ) :
+    p.expect h pay = 𝔼 t : Oracle, pay (trace (fill h t) p h) (eval (fill h t) p) := by
+  rw [tableLaw p h pay (inferInstance : Fintype Oracle)]
+  refine Finset.expect_congr rfl fun f _ => ?_
+  rw [← play_fill f p h h (List.prefix_refl _),Function.uncurry,(ran _ p _ (filled f h)).2.1]
+  rfl
 
 theorem same (u : Oracle) (p : Algo Answer A)
-    (agree : ∀ e ∈ trace t p, u e.input = t e.input) :
+    (h : History) (ok : Agrees t h)
+    (agree : ∀ e ∈ trace t p h, u e.input = t e.input) :
     eval u p = eval t p := by
-  have aux (q : Algo Answer A) (a : A) (ok : q.replay (trace t p) = some a) : eval u q = a := by
+  have aux (q : Algo Answer A) (a : A) (run : q.replay (trace t p h) = some a) : eval u q = a := by
     induction q with
-    | done x => exact Option.some.inj ok
+    | done x => exact Option.some.inj run
     | query k next ih =>
-      rw [Algo.replay,Option.bind_eq_some_iff] at ok
-      obtain ⟨b,hit,out⟩ := ok
+      rw [Algo.replay,Option.bind_eq_some_iff] at run
+      obtain ⟨b,hit,out⟩ := run
       rw [eval,show u k = b from (agree _ (Log.mem_of_lookup hit)).trans
-        ((ran t p [] (empty t)).1 k b hit).symm]
+        ((ran t p h ok).1 k b hit).symm]
       exact ih b out
-  exact aux p _ (ran t p [] (empty t)).2.2
+  exact aux p _ (ran t p h ok).2.2
 
 end Review.Raw

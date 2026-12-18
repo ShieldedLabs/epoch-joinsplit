@@ -86,16 +86,24 @@ theorem disclose (parent : Privacy.Trees.Parent) :
 
 def simulated :=
   let c := s.claim I L
-  𝔼 draws, 𝔼 m, withSim (o.plan c draws).tape (c.dummy + scatter m)
-    (watchPath x id [] I L s t after o draws)
+  𝔼 draws, 𝔼 m, withSim (Online.raw h) (o.plan c draws).tape (c.dummy + scatter m)
+    (watchPath x id h I L s t after o draws)
 
 /-- The continuation can inspect the multiplier, in particular to
 suppress release at zero. Account for the field release tests separately. -/
-theorem pathPrivacy (valid : ∀ m, (s.claim I L).claim.holds (w + scatter m))
-    (cap : ∀ α p, Reference.maxCalls (after α id (some p)) ≤ 2^63) :
-    |(𝔼 draws, 𝔼 m, trees x id [] I L (w + scatter m) s t after o draws) -
-      simulated x id I L s t after o| ≤ 1 / 2^128 + loss o (s.claim I L) := by
-  apply randomPrivacy o (s.claim I L) w (watchPath x id [] I L s t after o) valid
+structure Cache (log : Online.Log) (q : ℕ) : Prop where
+  clean : (Online.raw log).Clean
+  safe : Safe LaneCodec.iv (Online.raw log)
+  budget : (Online.raw log).length + q ≤ 2^63
+
+theorem Cache.empty : Cache [] (2^63) := ⟨.empty,Forest.safeNil _,by change 0 + _ ≤ _; simp⟩
+
+theorem pathPrivacy {q : ℕ} (prior : Cache h q) (valid : ∀ m, (s.claim I L).claim.holds (w + scatter m))
+    (cap : ∀ α p, Reference.maxCalls (after α id (some p)) ≤ q) :
+    |(𝔼 draws, 𝔼 m, trees x id h I L (w + scatter m) s t after o draws) -
+      simulated x id h I L s t after o| ≤ 1 / 2^128 + loss o (s.claim I L) := by
+  apply randomPrivacy o (s.claim I L) w (Online.raw h) prior.clean prior.safe
+    (watchPath x id h I L s t after o) valid prior.budget
   intro draws d a b e
   unfold watchPath
   exact watchMixed _ _ _ _ _ _ _ _ (fun _ => cap _ _) d a b e

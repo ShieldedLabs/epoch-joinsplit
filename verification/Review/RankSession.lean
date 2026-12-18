@@ -37,7 +37,7 @@ def session := RecoveryObserver.view dims start (fun _ => p) (fun _ => x) (fun _
 /-- A positive observation counts here only when a proof is published. -/
 def published (parent : Privacy.Trees.Parent) :=
   let I := binary dims x
-  sample I fun s t => pathSim x d I p.layout s t (only after) parent
+  sample I fun s t => pathSim x d [] I p.layout s t (only after) parent
 
 def accept : Follow := fun _ _ => .done true
 

@@ -34,7 +34,7 @@ private theorem approximate :
   rw [draw I x d [] p w (only accept)]
   apply sampleBound _ (by norm_num)
   intro s nz t
-  exact path _ _ _ _ _ s t _ (fun _ => by simp [accept,Reference.maxCalls]) parent
+  exact path _ _ _ _ _ _ s t _ (fun _ => by simp [accept,Reference.maxCalls]) Cache.empty parent
     (valid p s kernel x w covers sat nz)
 
 include covers sat in

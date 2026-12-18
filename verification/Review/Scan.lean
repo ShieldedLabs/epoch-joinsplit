@@ -75,18 +75,18 @@ theorem hashLength (iv : Digest) (c : BitVec 64) (n : ℕ) (last : Bool)
 
 def fee (n : ℕ) : ℝ := 2 * ((n:ℝ) * (n + (1:ℝ))) / 2^256
 
-theorem unsafeBound (iv : Digest) (g : Algo Answer A) (n : ℕ)
-    (limit : ∀ u, (trace u g).length ≤ n) :
-    (𝔼 u : Oracle, if ¬Safe iv (trace u g) then (1:ℝ) else 0) ≤ fee n := by
-  have h := Commitment.failure iv g
-  unfold Algo.prob at h
-  rw [law,law] at h
-  refine le_trans ?_ (h.trans (expect_le univ_nonempty ?_))
-  · apply expect_le_expect
-    intro u _
-    by_cases ok : Safe iv (trace u g) <;> simp [ok]
+def bad (iv : Digest) (h : History) : ℝ := if Safe iv h then 0 else 1
+
+theorem unsafeBound (iv : Digest) (g : Algo Answer A) (h : History) (clean : h.Clean) (n : ℕ)
+    (limit : ∀ u, (trace u g h).length ≤ n) :
+    (𝔼 u : Oracle, bad iv (trace (fill h u) g h)) ≤ bad iv h + fee n := by
+  have drift := Algo.bound_from (guard_drift iv) g h clean (fun l _ => bad iv l)
+    (fun _ _ _ _ => le_rfl)
+  rw [law,law] at drift
+  refine drift.trans ((sub_le_self _ (by unfold cost; positivity)).trans (add_le_add_right ?_ _))
+  apply expect_le univ_nonempty
   intro u _
-  have le : ((trace u g).length : ℝ) ≤ n := by exact_mod_cast limit u
+  have le : ((trace (fill h u) g h).length : ℝ) ≤ n := by exact_mod_cast limit _
   dsimp only [cost,fee]
   gcongr
 
