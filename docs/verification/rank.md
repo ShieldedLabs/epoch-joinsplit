@@ -102,11 +102,17 @@ chooses a prefix for each local target. If two choices give the same output,
 replay forces equal terminal words. At the last differing fold all later
 choices cancel, leaving a single fixed-exit change to check.
 
+The [mathematical sender](../../verification/Privacy/Sender.lean) fixes the
+three encoders and derives inherited readings from the public samples.
+[Points](../../verification/Privacy/Points.lean) numbers the 1,041 OOD draws
+in send order. The end of a point stays fixed as folds remove leading
+coordinates. Lean verifies that the short points used together in a fold
+select disjoint coordinates and are obtained from the actual disclosures.
+
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still needs the sender's draw labels and inherited readings, the implication
-from the position checker to the low-degree test, and proof that invisible
-fixed-exit changes have zero direct readings.
-The sender must also match the encoders and replay equations. The
+still requires the complete-band interpolation identity, the running claim
+updates, the position checker's low-degree guarantee and the implication
+from invisible fixed-exit changes to zero direct readings. The
 [offline calculation](../../benchmarks/offline-privacy/README.md) gives
 an independent numerical check.
 

@@ -48,32 +48,33 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 /-!
 ## 2. What remains to prove for the sender?
 
-Read PublicTape.Audited and Query.Certificate together. Follow each
-field to the definition it names. There are three questions.
+Read Sender.base for the three RS encoders and the public samples.
+Sender.Pass specifies the scalar exclusions, terminal reconstruction
+and final carry check. Query.Certificate has four open obligations.
 
-1. Do the encoders, query samples and carried addresses give the claimed
-   local readings? Each skipped link must follow from the new openings.
-   The position check must let low coefficients vary the remaining
-   inherited readings while preserving the new openings.
-2. Do public draws select the stated points and weights? On release,
-   check the scalar exclusions, terminal reconstruction and every update
-   of the running claim.
-3. If a mask change leaves the view and reserved tails unchanged, do its
-   direct readings vanish wherever it changes only the current fold
-   while fixing that fold's exit? This is LocalZero.
+1. covered. A complete band of new openings determines every old
+   reading omitted by Sender.incoming.
+2. updates. The running coefficients must start with the masked claim
+   and change only by folding and mixing disclosed values.
+3. positions. The public position checker must let low coefficients
+   prescribe Sender.old while preserving the new openings.
+4. localZero. A mask change invisible in the view and reserved tails
+   must have zero direct readings wherever it fixes the fold exit.
+
+The position checker decides which query patterns reach the sender.
+The third obligation remains explicit. Sender.Pass performs no rank test
+on the OOD or sumcheck messages.
 -/
 #print PublicTape.Audited
 #print Query.Certificate
-#print Concrete.Outer
-#print Query.prepare
-#print Offline.Encoders
-#print Query.Pattern.CoveredLinks
+#print Query.Sender
+#print Query.Sender.base
+#print Query.Sender.Pass
+#print Query.Sender.incoming
 #print Offline.Covered
-#print Query.Block
-#print Query.Fold.Positions
+#print Offline.Updates
+#print Query.Sender.old
 #print Query.Fold.PositionTest
-#print Query.Fold.Source
-#print Offline.Equations
 #print Query.LocalZero
 #print Query.Block.read
 
@@ -81,8 +82,12 @@ field to the definition it names. There are three questions.
 ## 3. What follows in Lean?
 
 Checked placement preserves the bridge equation for every mask and
-the inner permutation makes the response uniform. At fixed positions
-each fold has rank failure probability at most 2⁻²³⁷. On good draws,
+the inner permutation makes the response uniform. The sender and
+the proof use the same 1,041 OOD coordinates. A projected point
+keeps its suffix. Lean checks that within a fold the selected
+coordinates are distinct, even across stage boundaries.
+
+At fixed positions each fold has rank failure probability at most 2⁻²³⁷. On good draws,
 a mask translation reproduces every claim-preserving field change.
 Redundant readings are allowed.
 
@@ -96,6 +101,8 @@ three scalars protect all three trees.
 #check PublicTape.correct
 #check Bridge.exchange
 #check PublicTape.joint
+#check Query.OOD.total
+#check Query.Sender.sources
 #check Query.Fold.rankLoss
 #check Query.Block.failure
 #check Query.LocalZero.solve
@@ -125,6 +132,7 @@ run_cmd auditAxioms [
   ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
   ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
   ``Offline.interpolate, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Query.OOD.total, ``Query.Sender.sources, ``Query.Sender.ordered,
   ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,

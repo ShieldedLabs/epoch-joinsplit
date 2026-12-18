@@ -1,5 +1,6 @@
 import Privacy.Coverage
 import Privacy.Backwards
+import Privacy.Sender
 
 /-!
 # Conditional outer privacy
@@ -19,27 +20,26 @@ set_option maxRecDepth 4096
 
 variable {n : ℕ} {s : Ironwood.Outer.Schedule}
 
-structure Certificate (base : Crossing.Input n → Plan) (release : Draws n → Bool) (c : Claim) where
-  encoders : ∀ z, release z = true → Encoders (prepare base z)
-  pattern : Pattern
-  closed : pattern.Closed
-  covered : ∀ z, release z = true → pattern.CoveredLinks (prepare base z)
-  alpha : ∀ z, release z = true → Draws.alpha z ≠ 0
-  equations : ∀ z, release z = true → Equations (prepare base z) c
-  fold : ∀ i : Fin 13, Block n i
-  shape : ∀ i, (fold i).positions.carried = pattern.carried i
-  sources : ∀ z, release z = true → ∀ i, (fold i).Sources (prepare base z) z
-  localZero : ∀ z, release z = true → LocalZero pattern.keep fold (prepare base z)
+structure Certificate (o : Sender n) (c : Claim) where
+  covered : ∀ z, o.Pass z → o.pattern.CoveredLinks (o.plan z)
+  updates : ∀ z, o.Pass z → Updates (o.plan z) c (Draws.alpha z)
+  positions : o.PositionTest
+  localZero : ∀ z, o.Pass z → LocalZero o.pattern.keep (o.fold positions) (o.plan z)
 
-theorem Certificate.solve {base : Crossing.Input n → Plan} {release : Draws n → Bool}
-    {c : Claim} (cert : Certificate base release c)
-    (free : ∀ r, c.form (scatter r) = 0) (z) (pass : release z = true)
-    (good : ∀ i, ¬(cert.fold i).bad ((cert.fold i).inputs (prepare base) z)) :
-    Function.Surjective (output (prepare base z) cert.pattern.keep) := by
-  apply (cert.localZero z pass).solve (cert.sources z pass) cert.closed cert.shape free
-    (cert.equations z pass) (cert.pattern.links (cert.covered z pass))
+variable {o : Sender n} {c : Claim}
+
+theorem Certificate.equations (cert : Certificate o c) {z} (pass : o.Pass z) :
+    Equations (o.plan z) c :=
+  ⟨pass.regular, Draws.alpha z, pass.alpha, cert.updates z pass⟩
+
+theorem Certificate.solve (cert : Certificate o c)
+    (free : ∀ r, c.form (scatter r) = 0) (z) (pass : o.Pass z)
+    (good : ∀ i, ¬(o.fold cert.positions i).bad ((o.fold cert.positions i).inputs o.plan z)) :
+    Function.Surjective (output (o.plan z) o.pattern.keep) := by
+  apply (cert.localZero z pass).solve (o.sources cert.positions pass) pass.closed (fun _ => rfl) free
+    (cert.equations pass) (o.pattern.links (cert.covered z pass))
   intro i
-  rw [Block.actual_eq _ _ (cert.alpha z pass) (cert.equations z pass)]
+  rw [Block.actual_eq _ _ pass.alpha (cert.equations pass)]
   exact good i
 
 /-!
@@ -148,21 +148,20 @@ theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
     · exact moves (s := S₃) (view := p.view) (stage := p.tape.last) p.third p.last largeLane (k := 6) (by decide) rfl
         (fun j => ⟨j,rfl⟩) v fixed (fun a => shape.third (u a)) (fun a => congrArg (fun y => y.2.2.2) (spec a))
 
-variable {base : Crossing.Input n → Plan} {release : Draws n → Bool} {c : Claim}
-
-theorem Certificate.exception (cert : Certificate base release c)
+theorem Certificate.exception (cert : Certificate o c)
     (free : ∀ r, c.form (scatter r) = 0) :
-    (Draw.uniform (Draws n)).prob (fun z => release z = true ∧ ¬(prepare base z).Private c) ≤
+    (Draw.uniform (Draws n)).prob (fun z => o.release z = true ∧ ¬(o.plan z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
   let d := Draw.uniform (Draws n)
-  let fails := fun i z => (cert.fold i).bad ((cert.fold i).inputs (prepare base) z)
+  let fails := fun i z => (o.fold cert.positions i).bad ((o.fold cert.positions i).inputs o.plan z)
   have one (i) : d.prob (fails i) ≤ (2:ℝ)^19 / 2^256 :=
-    (cert.fold i).failure (prepare base)
+    (o.fold cert.positions i).failure o.plan
   refine le_trans (d.prob_mono ?_) (by simpa using Crossing.unionBound d fails one)
   rintro z _ ⟨pass,h⟩
+  have pass : o.Pass z := of_decide_eq_true pass
   by_contra! no
-  exact h (sufficient (cert.encoders z pass).ordered free (cert.equations z pass)
-    (cert.pattern.links (cert.covered z pass)) (cert.solve free z pass no))
+  exact h (sufficient (o.ordered z) free (cert.equations pass)
+    (o.pattern.links (cert.covered z pass)) (cert.solve free z pass no))
 
 def error (a b : ℕ) : ℝ := ((a:ℝ) + b) / 2^384 + 13 * ((2:ℝ)^19 / 2^256)
 
@@ -175,33 +174,33 @@ theorem budget {a b : ℕ} (cap : a + b ≤ 2^128) : error a b < 1 / (2:ℝ)^233
 
 /-- Compare publication and refusal in the two experiments. The observer
 sees the entire field tape. The simulator takes just the public claim. -/
-theorem privacy (cert : Certificate base release c) (abort : ℝ)
+theorem privacy (cert : Certificate o c) (abort : ℝ)
     (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
     (l : Log (Trees.Oracle F)) (D : Draws n → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
     let draws := Draw.uniform (Draws n)
-    let tape := fun z => (prepare base z).tape
-    |draws.mean (fun z => if release z then (tape z).real l (D z) x else abort) -
-     draws.mean (fun z => if release z then (tape z).simulateFrom l (D z) c.dummy else abort)| ≤
+    let tape := fun z => (o.plan z).tape
+    |draws.mean (fun z => if o.release z then (tape z).real l (D z) x else abort) -
+     draws.mean (fun z => if o.release z then (tape z).simulateFrom l (D z) c.dummy else abort)| ≤
       error a b := by
   have clear : c.form x = c.target := by simpa using valid 0
   have free (r) : c.form (scatter r) = 0 := by
     have h := valid r
     rw [map_add,clear] at h
     exact add_left_cancel (h.trans (add_zero _).symm)
-  exact (Plan.advantage _ (prepare base) release abort x clear l D prior cap).trans
+  exact (Plan.advantage _ o.plan o.release abort x clear l D prior cap).trans
     (add_le_add (le_refl _) (cert.exception free))
 
 /-- The concrete target for one attempt at a certified query pattern. -/
-theorem outerPrivacy (cert : Certificate base release c) (abort : ℝ)
+theorem outerPrivacy (cert : Certificate o c) (abort : ℝ)
     (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
     (l : Log (Trees.Oracle F)) (D : Draws n → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y))
     (queries : a + b ≤ 2^128) :
     let draws := Draw.uniform (Draws n)
-    let tape := fun z => (prepare base z).tape
-    |draws.mean (fun z => if release z then (tape z).real l (D z) x else abort) -
-     draws.mean (fun z => if release z then (tape z).simulateFrom l (D z) c.dummy else abort)| <
+    let tape := fun z => (o.plan z).tape
+    |draws.mean (fun z => if o.release z then (tape z).real l (D z) x else abort) -
+     draws.mean (fun z => if o.release z then (tape z).simulateFrom l (D z) c.dummy else abort)| <
       1 / (2:ℝ)^233 :=
   (privacy cert abort x valid l D prior cap).trans_lt (budget queries)
 

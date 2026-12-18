@@ -11,12 +11,6 @@ open scoped Classical
 set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
-/-- A fixed accepted query pattern with fresh independent field draws.
-The public release rule covers singular folds and terminal reconstruction. -/
-structure Outer (n : ℕ) where
-  base : Crossing.Input n → Plan
-  release : Query.Draws n → Bool
-
 /-- The outer query pattern can depend on the public inner message.
 None means the position check failed. No proof is published on that branch. -/
 structure PublicTape (n : ℕ) where
@@ -24,7 +18,7 @@ structure PublicTape (n : ℕ) where
   u : F
   a : F
   d : F
-  outer : Seeds → Option (Outer n)
+  outer : Seeds → Option (Query.Sender n)
 
 namespace PublicTape
 variable {n : ℕ} (e : PublicTape n) (L : Layout) (I : Circuit)
@@ -37,13 +31,13 @@ def claim (y : Seeds) : Claim :=
 
 /-- One certificate per public branch that passes the query check. -/
 def Audited : Prop :=
-  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o.base o.release (e.claim L I y))
+  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o (e.claim L I y))
 
 def publish (y : Seeds) (observe : Query.Draws n → Plan → ℝ) :=
   match e.outer y with
   | none => abort
   | some o => (Draw.uniform (Query.Draws n)).mean fun z =>
-      if o.release z then observe z (Query.prepare o.base z) else abort
+      if o.release z then observe z (o.plan z) else abort
 
 def real := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun p =>

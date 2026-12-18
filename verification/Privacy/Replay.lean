@@ -192,17 +192,22 @@ private theorem traceBack {v : Word} {wire : Word →ₗ[F] Wire} (hw : wire v =
     rw [LinearMap.add_apply,LinearMap.comp_apply,hw,map_zero,add_zero] at hy
     exact ih rest (fun a h => step a (List.mem_cons_of_mem _ h)) (step w List.mem_cons_self hy)
 
-/-- These are local public identities, with no witness or masks to solve for.
-The first pairing adds the mask equation. The final pairing evaluates
-the terminal word. Intermediate mixes may use arbitrary public weights. -/
-structure Equations (p : Plan) (c : Claim) : Prop where
+/-- The public checks on the fold challenges and the terminal system. -/
+structure Regular (p : Plan) : Prop where
   head : Head p.third
   first : ∀ i, p.first.r i ≠ 0 ∧ p.first.r i ≠ 1
   second : ∀ i, p.second.r i ≠ 0 ∧ p.second.r i ≠ 1
   third : ∀ i, p.third.r i ≠ 0 ∧ p.third.r i ≠ 1
-  updates : ∃ (α : F) (final : Table F 7 0 →ₗ[F] F), α ≠ 0 ∧ Batches p.wire
+
+/-- The first pairing adds the mask equation. The final pairing evaluates
+the terminal word. Intermediate mixes may use arbitrary public weights. -/
+def Updates (p : Plan) (c : Claim) (α : F) :=
+  ∃ final : Table F 7 0 →ₗ[F] F, Batches p.wire
     (pairings p.third p.last ++ pairings p.second p.middle ++ pairings p.first Plan.start)
     (final.comp p.terminal) (c.form + α • Equation.dot (scatter p.weights))
+
+structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
+  updates : ∃ α, α ≠ 0 ∧ Updates p c α
 
 /-- A position-only RS identity. The old evaluation factors through the
 new sampled evaluations after splitting the coefficients into lanes.
@@ -271,7 +276,7 @@ theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
     · exact first i
     · exact middle i
     · exact last i
-  obtain ⟨α,final,nz,updates⟩ := e.updates
+  obtain ⟨α,nz,final,updates⟩ := e.updates
   have firstZero := traceBack (v := v) hw updates (by
     intro w h
     rcases List.mem_append.mp h with h|h

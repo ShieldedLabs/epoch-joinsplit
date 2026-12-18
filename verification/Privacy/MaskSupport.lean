@@ -109,15 +109,6 @@ structure Bases (p : Plan) : Prop where
   two : Ordered p.second.code
   three : Ordered p.third.code
 
-/-- Match the three encoders to the standard Recovery profile. -/
-structure Encoders (p : Plan) : Prop where
-  first : p.first.code = Ironwood.Outer.RS.primary
-  second : p.second.code = Ironwood.Outer.RS.secondary
-  third : p.third.code = Ironwood.Outer.RS.exitCode
-
-theorem Encoders.ordered {p : Plan} (e : Encoders p) : Bases p :=
-  ⟨e.first ▸ additive_ordered _ _, e.second ▸ additive_ordered _ _, e.third ▸ additive_ordered _ _⟩
-
 variable {p : Plan}
 
 /-- Three odd lanes in the first fold of each stage. -/

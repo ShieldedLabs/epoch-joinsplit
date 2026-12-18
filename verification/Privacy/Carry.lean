@@ -103,10 +103,12 @@ theorem kept : Fintype.card ↥a.keep = 2153 + a.first.active.card + a.second.ac
   change 2247 - _ = 2153 + (56 - _) + (38 - _)
   omega
 
-def carried (i : Fin 13) :=
-  if i.val < 4 then 0
-  else if i.val < 8 then (Carry.reps (Carry.live a.first.active (i.val-4))).card
-  else (Carry.reps (Carry.live a.second.active (i.val-8))).card
+def remaining (i : Fin 13) : Finset ℕ :=
+  if i.val < 4 then ∅
+  else if i.val < 8 then Carry.reps (Carry.live a.first.active (i.val-4))
+  else Carry.reps (Carry.live a.second.active (i.val-8))
+
+def carried (i : Fin 13) := (a.remaining i).card
 
 def Closed : Prop :=
   Carry.live a.first.active 4 = ∅ ∧ Carry.live a.second.active 5 = ∅
@@ -117,7 +119,7 @@ theorem total (h : a.Closed) : ∑ i, a.carried i = a.first.active.card + a.seco
   rw [h.1,card_empty,add_zero] at x
   rw [h.2,card_empty,add_zero] at y
   rw [← x,← y]
-  simp [Fin.sum_univ_succ,carried,sum_range_succ,add_assoc]
+  simp [Fin.sum_univ_succ,carried,remaining,sum_range_succ,add_assoc]
 
 private def fixed (i : Fin 13) :=
   (recovery i).width * (stage i).queries +
