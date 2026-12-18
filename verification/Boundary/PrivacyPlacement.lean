@@ -58,19 +58,28 @@ theorem rsInstall {n : ℕ} (v : R1CS.Witness n) (a : Seeds) (r : RS.Masks)
     (Commitment.Address.flat i.val.1 i.val.2) then r (Mask.Weights.slot ⟨i.val,h⟩) else 0) = _
   rw [zero,zero_add,dite_eq_left i.property]
 
-variable (coverage : covers p.data C)
-    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
-include coverage sat
+/-- The placement discards unallocated pairs before the prover reads the
+witness. The equations need only hold on the values that remain. -/
+def Satisfies (I : R1CS.Instance) (width : I.publicWords = 26)
+    (input : Security.Public) (v : R1CS.Witness I.numWords) :=
+  I.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor width input) (trim p.data v)
+
+theorem of_cover (coverage : covers p.data C)
+    (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w) :
+    p.Satisfies C.toInstance kernel.certificate.publicSize x w :=
+  trim_satisfies kernel coverage sat
+
+variable (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
+include sat
 
 theorem rsStatement :
     DriftLab.R1CS.statement (binary kernel.dimensions x) (fun _ => p.rsBits w) () (p.rsBits w) :=
-  statement_of_satisfies kernel.dimensions kernel.certificate.publicSize x _
-    (trim_satisfies kernel coverage sat)
+  statement_of_satisfies kernel.dimensions kernel.certificate.publicSize x _ sat
 
 theorem rsPlaced (k : InnerTape) :
     Placed p.layout (binary kernel.dimensions x)
       (k.proof (binary kernel.dimensions x) (p.rsBits w)).2 (p.rsWord w) :=
   p.distinct.placed (publicPrefix kernel.dimensions x)
-    (p.rsStatement kernel x w coverage sat) (p.supported w) k
+    (p.rsStatement kernel x w sat) (p.supported w) k
 
 end Ironwood.Boundary.Placement.Checked

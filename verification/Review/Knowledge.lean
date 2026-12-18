@@ -15,25 +15,6 @@ open scoped Classical
 open Boundary.Reference (maxCalls)
 set_option synthInstance.maxSize 5000
 
-/-- One fixed extractor, chosen before the prover. Only the accepted
-public result and the specified observation of the log cross the boundary. -/
-def KnowledgeSound {Q X P Z V W : Type} {O : Q → Type}
-    [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
-    (verify : X → P → Algo O (Option Z)) (observe : X → Z → DriftLab.Log O → V)
-    (allowed : (V → W) → Prop) (valid : X → W → Prop) (error : ℕ → ℝ) : Prop :=
-  -- Choose one allowed extractor before considering any prover.
-  ∃ extract, allowed extract ∧ ∀ prover : Algo O (X × P),
-    -- The prover chooses statement x and proof p. Verification continues on the same log.
-    let run := prover.bind fun (x,p) =>
-      (verify x p).bind fun result => .done (x,result)
-    -- Count only acceptance with a bad witness. Rejection contributes zero.
-    let failure (log : DriftLab.Log O) (out : X × Option Z) :=
-      match out with
-      | (_,none) => False
-      | (x,some z) => ¬valid x (extract (observe x z log))
-    -- Average over oracle answers. Charge q for the longest prover-plus-verifier path.
-    run.prob failure ≤ error (maxCalls run)
-
 structure View where
   statement : Public
   -- The verifier returns roots, fold challenges and a reconstructed column.
@@ -47,22 +28,36 @@ def publicBits (x : Security.Public) (j : Fin (Composition.N*128)) :=
   if j.val < 64 then decide (j.val = 0)
   else ((⟨x.toArray⟩ : ByteArray)[j.val/8-8]?.getD 0).toBitVec.getLsbD (j.val%8)
 
+/-- These are the free inputs. The circuit must pay for lookups in the log. -/
+def exitInputs {V : Type} (z : V → Exits) : Bank V :=
+  {wire (fun v => (z v).a), wire (fun v => (z v).b), wire (fun v => (z v).c),
+   wire (fun v => (z v).first), wire (fun v => (z v).second), wire (fun v => (z v).third),
+   wire (fun v => (z v).column)}
+
 def inputs : Bank View :=
-  -- These are the free inputs. The circuit must pay for lookups in the log.
-  {wire (fun v => publicBits v.statement),
-   wire (fun v => v.exits.a), wire (fun v => v.exits.b), wire (fun v => v.exits.c),
-   wire (fun v => v.exits.first), wire (fun v => v.exits.second), wire (fun v => v.exits.third),
-   wire (fun v => v.exits.column)}
+  insert (wire (fun v => publicBits v.statement)) (exitInputs View.exits)
 
-abbrev Verifier (P : Type) := Public → P → Algo Online.Oracle (Option Exits)
+abbrev Verifier {Q : Type} (O : Q → Type) (P : Type) := Public → P → Algo O (Option Exits)
 
-def Knowledge {P : Type} (verify : Verifier P) : Prop :=
-  -- Keep the statement and verifier result, plus the compression part of the log.
-  KnowledgeSound verify (fun x z l => View.mk x z (raw l))
-    -- The circuit must fit this budget for every input.
-    (fun extract => Cost View.log inputs extract (2^54))
-    -- Decode the output bits w as a transfer that opens exactly the submitted bytes x.
-    (fun x w => Opens x (Payload.unpack w))
-    (fun q => (q : ℝ) / 2^128 + 4 * q * (q + 1) / 2^256)
+variable {Q : Type} {O : Q → Type} [DecidableEq Q] [∀ i, Fintype (O i)] [∀ i, Nonempty (O i)]
+
+/-- The prover chooses x and p. Verification continues on the same log.
+Only acceptance can produce a failure. Count calls by both parties. -/
+def FailureBound {X P : Type} (verify : X → P → Algo O (Option Exits))
+    (success : X → Exits → DriftLab.Log O → Prop) : Prop :=
+  ∀ prover : Algo O (X × P),
+    let run := prover.bind fun (x,p) =>
+      (verify x p).bind fun result => .done (x,result)
+    let failure (log : DriftLab.Log O) (out : X × Option Exits) :=
+      match out with
+      | (_,none) => False
+      | (x,some z) => ¬success x z log
+    run.prob failure ≤ Composition.ceiling (maxCalls run)
+
+def Knowledge {P : Type} (raw : DriftLab.Log O → Commitment.History) (verify : Verifier O P) : Prop :=
+  -- Fix one circuit before the prover makes any queries.
+  ∃ extract : View → Payload.Data, Cost View.log inputs extract (2^54) ∧
+    FailureBound verify fun x z log =>
+      Opens x (Payload.unpack (extract ⟨x,z,raw log⟩))
 
 end Review

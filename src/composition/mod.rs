@@ -6,10 +6,7 @@ mod wire;
 pub(crate) use bridge::Responses;
 pub(crate) use layout::CompositionLayout;
 
-pub use recovery::{
-    MAGIC, MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, RecoveryProver, domain_from_setup,
-    generate_setup,
-};
+pub use recovery::{MAGIC, MAX_PROOF_BYTES, RecoveryCircuit, RecoveryKey, RecoveryProver};
 /// Phase-by-phase wall-clock breakdown (in milliseconds) for `prove_with_timings`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ProofTimings {

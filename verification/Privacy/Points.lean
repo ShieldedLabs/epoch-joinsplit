@@ -111,7 +111,7 @@ def Assigned (x : ℕ → F) (p : Plan) : Prop :=
   ∀ {s : Outer.Schedule} {d : ℕ} {c : Coins s} {t : Input s}, AtStage p d c t →
     c.anchors = entryPoints s x d ∧ c.fresh = freshPoints s x d
 
-private theorem flatten {m l stop : ℕ} :
+theorem flatten {m l stop : ℕ} :
     Fin.append (point x stop m l).1 (point x stop m l).2 = suffix x stop (l+m) := by
   funext j
   cases j using Fin.addCases <;> simp [point,suffix] <;> congr 1 <;> omega

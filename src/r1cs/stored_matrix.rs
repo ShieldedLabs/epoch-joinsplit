@@ -9,40 +9,35 @@ use std::sync::{Arc, OnceLock};
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Side {
     program: ForwardSide,
-    original: Option<Box<[u8]>>,
+    original: Option<Matrix>,
     num_rows: usize,
     num_pins: usize,
 }
 
 impl Side {
-    fn compile(offsets: &[u32], pins: &[u32]) -> Self {
-        let (program, canonical) = ForwardSide::compile(offsets, pins);
-        let side = Self {
-            program,
-            original: (!canonical).then(|| {
-                let bytes = bincode::serialize(&(offsets, pins)).unwrap();
-                lz4_flex::compress_prepend_size(&bytes).into_boxed_slice()
-            }),
-            num_rows: offsets.len() - 1,
-            num_pins: pins.len(),
-        };
+    fn compile(matrix: Matrix) -> Self {
+        let (program, canonical) = ForwardSide::compile(&matrix.offsets, &matrix.pins);
+        let num_rows = matrix.offsets.len() - 1;
+        let num_pins = matrix.pins.len();
         // Compare against the actual serialized entries before releasing
         // them, including in the full Recovery fixture audit.
         #[cfg(test)]
-        {
-            let (starts, entries) = side.decode();
-            assert_eq!(starts, offsets);
-            assert_eq!(entries, pins);
+        if canonical {
+            let (starts, entries) = program.restore(num_rows, num_pins);
+            assert_eq!(starts, matrix.offsets);
+            assert_eq!(entries, matrix.pins);
         }
-        side
+        Self {
+            original: (!canonical).then_some(matrix),
+            program,
+            num_rows,
+            num_pins,
+        }
     }
 
     fn decode(&self) -> (Vec<u32>, Vec<u32>) {
         match &self.original {
-            Some(raw) => {
-                let bytes = lz4_flex::decompress_size_prepended(raw).unwrap();
-                bincode::deserialize(&bytes).unwrap()
-            }
+            Some(matrix) => (matrix.offsets.clone(), matrix.pins.clone()),
             None => self.program.restore(self.num_rows, self.num_pins),
         }
     }
@@ -58,6 +53,7 @@ pub(super) struct SideJobs<'a, 's> {
     pub pending: &'s AtomicUsize,
 }
 
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Matrix {
     offsets: Vec<u32>,
     pins: Vec<u32>,
@@ -105,12 +101,12 @@ impl Matrix {
 }
 
 impl SideJobs<'_, '_> {
-    pub(super) fn compile(&self, Matrix { offsets, pins }: Matrix) -> StoredCsr {
+    pub(super) fn compile(&self, matrix: Matrix) -> StoredCsr {
         let side = Arc::<OnceLock<Side>>::default();
         let dest = Arc::clone(&side);
-        let bytes = 4 * (offsets.len() + pins.len());
+        let bytes = 4 * (matrix.offsets.len() + matrix.pins.len());
         let compile = move || {
-            dest.set(Side::compile(&offsets, &pins))
+            dest.set(Side::compile(matrix))
                 .expect("one compiler per matrix side");
         };
         let pending = self.pending;
@@ -173,7 +169,10 @@ mod tests {
     fn dense_program_restores_pins_and_trailing_empty_packet() {
         let offsets: Vec<_> = (0..=128).map(|i| 64 * i.min(64)).collect();
         let pins: Vec<_> = (1..=64).cycle().take(4096).collect();
-        let side = Side::compile(&offsets, &pins);
+        let side = Side::compile(Matrix {
+            offsets: offsets.clone(),
+            pins: pins.clone(),
+        });
         assert!(side.original.is_none());
         assert_eq!(side.program.packets().next().unwrap().2.len(), 1);
         assert_eq!(side.decode(), (offsets, pins));
@@ -183,7 +182,10 @@ mod tests {
     fn preserve_order_and_duplicates_even_when_they_cancel() {
         let offsets = vec![0, 6];
         let pins = vec![9, 2, 9, 0, 0, 1];
-        let side = Side::compile(&offsets, &pins);
+        let side = Side::compile(Matrix {
+            offsets: offsets.clone(),
+            pins: pins.clone(),
+        });
         assert!(side.original.is_some());
         assert_eq!(side.decode(), (offsets, pins));
         for word in [0, 1, 2, 3, 256, 257] {

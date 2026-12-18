@@ -11,7 +11,6 @@ fn compare_merkle_layouts() -> Result<(), String> {
     elevate_current_thread_qos();
     let public = parse_public_words(include_bytes!("../../../fixtures/recovery/public.bin"))?;
     let private = include_bytes!("../../../fixtures/recovery/private.bin");
-    let setup = generate_setup()?;
     let variants = [
         (
             "parent",
@@ -93,10 +92,7 @@ fn compare_merkle_layouts() -> Result<(), String> {
         };
         kernels.push(prepared);
     }
-    let keys = kernels
-        .iter()
-        .map(|k| RecoveryKey::new(k, &setup))
-        .collect::<Result<Vec<_>, _>>()?;
+    let keys = kernels.iter().map(RecoveryKey::new).collect::<Vec<_>>();
     let workers = std::env::var("MERKLE_WORKERS")
         .unwrap_or_else(|_| "8".into())
         .parse::<usize>()

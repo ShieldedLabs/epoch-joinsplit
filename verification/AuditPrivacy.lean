@@ -1,4 +1,5 @@
 import Checks
+import Privacy.PositionRank
 import Privacy.RSEndToEnd
 
 /-!
@@ -32,7 +33,9 @@ concrete BLAKE3 security are outside this model.
 -/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
+#check PublicTape.firstClaim
 #check Ironwood.Boundary.privacy
+#print Ironwood.Boundary.Private
 #check Query.outerPrivacy
 #print Query.Sender.advantage
 #print Query.error
@@ -66,6 +69,9 @@ or sumcheck messages.
 #print Query.Sender.Pass
 #print Query.Sender.projects
 #print Query.Sender.FullRank
+#print Query.Sender.Eligible
+#check Query.Sender.eligible_iff
+#print Query.Fold.PositionTest
 #print Query.Fold.FullRank
 #print Query.Fold.positionMatrix
 #check Query.Fold.column
@@ -133,7 +139,7 @@ run_cmd do
       throwError "Unexpected dependency in the ideal privacy proof: {n}"
 
 run_cmd auditAxioms [
-  ``Ironwood.Boundary.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
+  ``Ironwood.Boundary.privacy, ``PublicTape.firstClaim, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
   ``Stage.visible_eq,
   ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,

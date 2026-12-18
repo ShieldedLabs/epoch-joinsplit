@@ -33,18 +33,20 @@ fn codec() -> impl Options {
 }
 
 fn encode<T: Serialize>(value: T) -> Vec<u8> {
-    lz4_flex::compress_prepend_size(&codec().serialize(&value).unwrap())
+    zstd::bulk::compress(&codec().serialize(&value).unwrap(), 11).unwrap()
 }
 
 fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
-    let (len, data) = lz4_flex::block::uncompressed_size(bytes).map_err(|e| e.to_string())?;
+    let len = zstd::zstd_safe::get_frame_content_size(bytes)
+        .map_err(|e| e.to_string())?
+        .ok_or("missing circuit block length")?;
     if len > 32 << 20 {
         return Err("oversized circuit block".into());
     }
     // Release large temporary blocks promptly instead of retaining their pages in worker heaps.
-    let mut raw = crate::phase_buffer::PhaseBuffer::filled(len, 0u8);
-    let n = lz4_flex::decompress_into(data, &mut raw).map_err(|e| e.to_string())?;
-    if n != len {
+    let mut raw = crate::phase_buffer::PhaseBuffer::filled(len as usize, 0u8);
+    let n = zstd::bulk::decompress_to_buffer(bytes, &mut *raw).map_err(|e| e.to_string())?;
+    if n != raw.len() {
         return Err("wrong circuit block length".into());
     }
     codec().deserialize(&raw).map_err(|e| e.to_string())

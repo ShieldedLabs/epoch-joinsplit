@@ -32,18 +32,13 @@ pub(crate) const fn inner_pow_bytes() -> [u8; 5] {
 }
 
 /// Recovery transcript seed for the pinned circuit and fixed parameters.
-pub fn domain_from_setup(kernel_digest: &[u8; 32], setup: &[u8]) -> Option<[u8; 32]> {
-    setup.is_empty().then(|| fixed_domain(kernel_digest))
-}
-
 fn fixed_domain(kernel_digest: &[u8; 32]) -> [u8; 32] {
-    domain_from_digests(kernel_digest, &outer::setup_digest())
-}
-
-pub(crate) fn domain_from_digests(kernel_digest: &[u8; 32], key_digest: &[u8; 32]) -> [u8; 32] {
-    let params = inner_pow_bytes();
-    let magic: &[u8] = MAGIC;
-    ChainedChannel::seed_from_four_parts(magic, kernel_digest, key_digest, &params)
+    ChainedChannel::seed_from_four_parts(
+        MAGIC,
+        kernel_digest,
+        &outer::parameter_digest(),
+        &inner_pow_bytes(),
+    )
 }
 
 fn read_prefix(
@@ -116,11 +111,6 @@ fn begin_with_oracle<'a, O: crate::compression::CompressionOracle>(
     Ok((reader, channel, frame))
 }
 
-/// Recovery has no public setup bytes.
-pub fn generate_setup() -> Result<Vec<u8>, String> {
-    Ok(Vec::new())
-}
-
 /// Pinned IWK1 circuit with the Recovery witness placement.
 pub type RecoveryCircuit = Compiled<CircuitLayout>;
 
@@ -177,23 +167,18 @@ pub struct Key<'c, C> {
     domain: [u8; 32],
 }
 impl<'c, C> Key<'c, C> {
-    pub(crate) fn new_checked(kernel: &'c Compiled<C>, setup: &[u8]) -> Option<Self> {
-        if !setup.is_empty() {
-            return None;
-        }
-        Some(Self {
+    /// Borrow the pinned circuit and derive the outer key from its mask schedule.
+    pub fn new(kernel: &'c Compiled<C>) -> Self {
+        Self {
             circuit: &kernel.circuit,
             layout: &kernel.layout,
             outer: outer::Key::new(&kernel.masks),
             domain: kernel.domain,
-        })
+        }
     }
 }
 
 impl<'c> RecoveryKey<'c> {
-    pub fn new(kernel: &'c RecoveryCircuit, setup: &'c [u8]) -> Result<Self, String> {
-        Self::new_checked(kernel, setup).ok_or_else(|| String::from("wrong outer setup length"))
-    }
     pub fn domain_seed(&self) -> [u8; 32] {
         self.domain
     }
@@ -446,9 +431,7 @@ mod tests {
         for (i, dst) in kernel.iter_mut().enumerate() {
             *dst = u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap();
         }
-        let setup = generate_setup().unwrap();
-        assert!(domain_from_setup(&kernel, &[0u8; 1]).is_none());
-        let domain = domain_from_setup(&kernel, &setup).unwrap();
+        let domain = fixed_domain(&kernel);
         let line = format!("domain {}", blake3::Hash::from_bytes(domain));
         assert_eq!(line, VECTOR.lines().nth(1).unwrap());
     }
@@ -677,10 +660,8 @@ mod tests {
         let kernel = KernelCircuit::load_recovery("circuits/recovery.bin")?;
         let public = parse_public_words(include_bytes!("../../fixtures/recovery/public.bin"))?;
         let private = include_bytes!("../../fixtures/recovery/private.bin");
-        let setup = generate_setup().unwrap();
         let kernel = RecoveryCircuit::compile(kernel)?;
-        assert!(RecoveryKey::new(&kernel, &[0u8; 1]).is_err());
-        let key = RecoveryKey::new(&kernel, &setup)?;
+        let key = RecoveryKey::new(&kernel);
         assert_eq!(key.outer.masks.total_masks, 2696);
         assert_eq!(key.outer.masks.terminal_len(), outer::TERMINAL);
         let masks = key.outer.masks;
@@ -727,7 +708,7 @@ mod tests {
         let mut padded = proof.clone();
         padded.extend([0; 32]);
         assert!(key.verify(&public, &padded).is_err());
-        // Caller-supplied public data and setup, never proof-selected.
+        // Caller-supplied public data, never proof-selected.
         let mut other = public.clone();
         *other.last_mut().unwrap() ^= 1;
         assert!(key.verify(&other, &proof).is_err());

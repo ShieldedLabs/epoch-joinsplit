@@ -18,13 +18,73 @@ copy equations are evaluated with [whole-word operations](../../lean/Proofs/Comp
 Neither theorem assumes honest witness generation or the improbability of
 exceptional points.
 
-**Completeness is proved for the five Sinsemilla hash computations.**
-For a valid opening, Lean constructs their local witness values, including
-the equal-point case, without extra hash restrictions. **Full packed
-completeness remains open.** A single assignment must jointly satisfy the
-parent frames, all other frame invocations, all physical copy lanes and the
-public encoding. Individual constructions and the Rust fixture audit do
-not discharge those premises of [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
+**Completeness is proved for the same certified circuit.** For every valid opening,
+[`openingComplete`](../../lean/Proofs/Recovery/Completeness.lean) gives one
+packed assignment satisfying all of [`Instance.Satisfies`](../../lean/Model.lean).
+Its public prefix matches the statement and decoding
+recovers the original transfer. The same assignment handles the transaction
+root, keys, four note frames and their callers, signed balance, both paths,
+66 tree compressions and all twelve key and note expansions. The checker
+binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
+groups and root copy addresses used in extraction.
+
+Run `./check fit` to check the [public placement](../../verification/Boundary/Fit.lean)
+used by [the high-level verifier](../../review/System.md). It assigns live
+private pairs in order to free slots, skipping reserved positions, then
+places the pads and helpers. Lean checks that every referenced private pair
+survives and that all occupied slots are distinct and allowed. This supplies
+one placement for every opening. The Rust allocator is independent.
+
+Both nullifier permutations use this assignment. Lean places their 128
+Poseidon rounds, two parents and 180 external arithmetic children. It
+proves the operand and return copies, including 97,920 round return bits,
+and connects the keys, rho values and permutation outputs to the input
+frames.
+
+[ChildPlan.install](../../lean/Proofs/Recovery/Children.lean) places all nine
+fixed-base multipliers with their window additions and field calls, both
+variable-base multipliers with their signed splits, lookups and double-add
+loops, and the 18 products and squares for the private points. Each batch
+preserves the previous batches at their checked invocation addresses.
+For each input, the [recipient proof](../../lean/Proofs/Curve/VariableBase/Recipient.lean)
+checks all 765 bits of the base point and selected viewing key sent to the
+variable-base multiplier, and all 510 bits of the diversified key returned
+to the input frame. The [fixed-base return proof](../../lean/Proofs/Curve/FixedBase/Returns.lean)
+connects all 510 result bits of each multiplication to the caller. It covers
+one authorization point, two viewing-key blinders, four note blinders and
+two nullifier products. The [blinding proof](../../lean/Proofs/Curve/FixedBase/Blinding.lean)
+identifies the two operands and the full sum for each of the last eight
+products. The [addition batch](../../lean/Proofs/Curve/FixedBase/BlindingBatch.lean)
+places the additions, their 24 arithmetic children and their caller copies
+on this same assignment. The [cached squares](../../lean/Proofs/Curve/FixedBase/BlindingSquares.lean)
+supply the squared x coordinate of the first operand. Both viewing keys
+share a single square, with one more for each note and nullifier.
+
+The five Sinsemilla chains read the key and note messages from that same
+assignment and agree with all 510 result bits per caller. The
+[hash batch](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
+places five starts, 964 position lookups, 482 additions and 964 products.
+The checker verifies that the 2,415 invocation addresses are active,
+distinct and disjoint from the other writes. On that assignment Lean proves
+the local gates and all 1,487,160 bit connections specified by the five
+chains. This counts obligations, since copies can share physical lanes.
+
+**Every gate equation holds.** The [coverage check](../../lean/Proofs/Compiler/Placement/Coverage.lean)
+starts from the compiled circuit. It finds every active invocation in the
+schedule by word base and invocation index. Disjoint word ranges make
+the base unique among active groups. The [gate proof](../../lean/Proofs/Recovery/FrameGates.lean)
+uses the final assignment for all 4,528 invocations. Checked packet
+placement [lifts these local proofs](../../lean/Proofs/Compiler/Gates.lean)
+to all packets, including padding.
+
+**Every copy equation holds.** The [wiring proofs](../../lean/Proofs/Recovery/CopySweep.lean)
+mark the physical lanes whose parity they prove zero. They include
+the [variable-base loop and field calls](../../lean/Proofs/Curve/VariableBase/CopyLanes.lean).
+A repeated connection sets the same bit again. The [coverage proof](../../lean/Proofs/Compiler/Wiring/Sweep.lean)
+requires every unmarked lane in the 70,578 stored ports to have an empty
+bit form. Ports beyond the stored array evaluate to zero by construction.
+The [circuit review](../../review/Circuit.lean) states both directions
+without mentioning a frame schedule or copy index.
 
 ## Artifact and scope
 
@@ -45,7 +105,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 20,600,845 bytes |
+| Rust deployment image | 17,363,678 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -140,17 +200,22 @@ The separate addition of commitment randomness uses complete addition.
   domains. [`opening_iff`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Transfer.lean)
   applies the equivalence to all five preimages.
 * [Table certificates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Tables.lean) cover
-  109 position tables and both starts. [`run`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Chain.lean)
-  checks the input digits, padding, direct child-to-child copies and result
-  spans for one 51-digit key hash and four 109-digit note hashes. All 482
+  109 position tables and both starts. [One wiring description](../../lean/Proofs/Hash/Sinsemilla/Sequential/Wiring.lean)
+  specifies the digits, padding, accumulator inputs, product calls and result
+  spans of one 51-digit key hash and four 109-digit note hashes.
+  [Extraction](../../lean/Proofs/Hash/Sinsemilla/Sequential/Soundness.lean)
+  reads these connections from a satisfying assignment. All 482
   post-start additions use [`frameSound`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Frame.lean)
   with two multiplications and one inline square each.
 * [`frameComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Witness.lean) constructs
   the arithmetic inputs, gates and child connections.
   [`hashComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Construction.lean) joins
   them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
-  also supplies the corresponding caller input and result spans. Their
-  joint placement in the full packed witness is the outstanding step.
+  ties every chain to the key and note frames of the decoded transfer.
+  [Batch.gates](../../lean/Proofs/Hash/Sinsemilla/Sequential/Batch.lean)
+  transfers the local constraints to their packed invocation addresses.
+  [Batch.place](../../lean/Proofs/Hash/Sinsemilla/Sequential/Wiring.lean) proves
+  that the same connections have zero parity on this witness.
 
 ## Deployment image
 
@@ -171,7 +236,9 @@ The deployment image stores the programs and each batch's frame bases.
 The loader builds the column index directly from them. Both the index and
 the cache of resolved whole words stay out of the image.
 
-LZ4 blocks allow parallel decoding of the wiring and chip data.
+Independent Zstandard frames allow parallel decoding of the wiring and chip
+data. The offline packer uses level 11. The loader checks the image pin
+before reading lengths and limits each decoded block to 32 MiB.
 A chip template contains the frame metadata, A and C programs and witness
 instructions. Each chip names a template and supplies its B program. The
 139 definitions use 27 templates. For example, the 109 Sinsemilla table

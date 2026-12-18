@@ -187,26 +187,4 @@ theorem WindowPlacement.install {C params width ix b ch ports} (a : @WindowPlace
   rw [same .a e,same .b e,same .c e]
   exact (localChild j).choose_spec.2.1 e
 
-/-- Combine the transfer, its nine fixed-base invocations and every
-window-addition child, while retaining the original opening's physical copies. -/
-def WindowPlacement.onOpening? {C params width ix b ch ports} (a : @WindowPlacement C params width ix b ch ports)
-    (hw : width=4 ∨ width=8) (m : TransferInputs.Members C) {hash roots constants} {path : Path.CertifiedPaths C m.groups hash roots constants}
-    {prf} {note : GroupMember C} {nd kd cm l idx slots copies}
-    (motion : TransferInputs.OpeningMotion path prf note.group nd kd cm l idx slots copies)
-    (prior : ∀ {s t}, RecoveryJoinSplit.transferRules RecoveryJoinSplit.Orchard.parameters s t →
-      ∃ old, TransferInputs.OpeningWitness path prf note.group nd kd cm l idx slots copies s t old ∧ ∀ i, (b.use i).Placed old) :
-    Option (PLift (∀ {s t}, RecoveryJoinSplit.transferRules RecoveryJoinSplit.Orchard.parameters s t →
-      ∃ W, TransferInputs.OpeningWitness path prf note.group nd kd cm l idx slots copies s t W ∧
-        (∀ i, (b.use i).Placed W) ∧ a.Holds W)) := do
-  if ok : checkWords C.numWords C.publicWords C.groups.toList ∧
-      (∀ cache, ∀ g∈TransferInputs.openingGroups path prf note.group, (ch cache).member.group.wordBase≠g.wordBase) then
-    return ⟨by
-      intro s t valid
-      obtain ⟨old,opening,fixed⟩ := prior valid
-      obtain ⟨W,pub,parents,children,keep⟩ := a.install hw old opening.1.rest.publicBytes ok.1 fixed
-      have now := motion valid opening pub (fun g hg i hi => keep g (TransferInputs.openingMember m path prf note hg)
-        i hi (fun j e => ok.2 (cached j) g hg (congrArg Prod.fst e)))
-      exact ⟨W,now,parents,children⟩⟩
-  else none
-
 end Ironwood.R1CS.Circuit.JoinSplit.FixedLookup

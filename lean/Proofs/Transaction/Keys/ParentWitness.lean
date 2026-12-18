@@ -4,7 +4,7 @@ import Proofs.Transaction.Keys.GuardWitness
 namespace Ironwood.R1CS.Circuit.JoinSplit.KeyParent
 open RecoveryJoinSplit HashBased PackedAdder Reduction
 
-def clear (l : Layout) (pin size : Nat) := (List.finRange 17).all fun i =>
+def clear (l : Layout) (pin size : Nat) := (List.finRange 18).all fun i =>
   decide ((region l i).start+(region l i).width≤pin ∨ pin+size≤(region l i).start)
 
 private theorem Values.keep {l s t w z} (inputs : Values l s t w) {pin size} (apart : clear l pin size)

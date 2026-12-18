@@ -2,14 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-review_knowledge() {
+review_security() {
     mkdir -p target
     (cd verification && lake env lean -DwarningAsError=true AuditReview.lean) >target/knowledge-audit.txt || {
         cat target/knowledge-audit.txt
         return 1
     }
     python3 tools/knowledge.py
-    echo "Read target/knowledge.md and target/knowledge-audit.txt"
+    echo "Audit details in target/system-paths.md and target/knowledge-audit.txt"
 }
 
 case "${1:-}" in
@@ -19,11 +19,16 @@ case "${1:-}" in
         ./check parameters
         cargo test --release --locked --lib packed_matches_export -- --ignored
         shasum -a 256 circuits/recovery.bin circuits/recovery.iwk circuits/joinsplit-parameters-8.bin
-        (cd verification && lake --wfail build Review.Load)
-        review_knowledge
+        ./check security
+        ;;
+    security)
+        (cd verification && lake --wfail build Review.System)
+        review_security
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
             python3 tools/knowledge_html.py
-            echo "Open target/knowledge.html for inline Lean signatures"
+            echo "Read target/review/index.html. This file includes the full verifier review."
+        else
+            echo "Install markdown-it-py and Pygments for the standalone reader. Markdown is in target/system.md and target/system-verifier.md."
         fi
         ;;
     docs)
@@ -74,6 +79,11 @@ case "${1:-}" in
     rust)
         bash verification/CheckRust.sh
         ;;
+    fit)
+        cd verification
+        lake --wfail build Boundary.Fit Circuit.Recovery
+        lake env bash -c 'cd .. && lean -DwarningAsError=true --run verification/CheckFit.lean'
+        ;;
     placement)
         mkdir -p target
         tmp=$(mktemp -d "$PWD/target/placement.XXXXXXXX")
@@ -111,7 +121,7 @@ case "${1:-}" in
             lake env lean -DwarningAsError=true "$name.lean"
         done
         cd ..
-        review_knowledge
+        review_security
         ;;
     integration)
         cargo fmt --all --check
@@ -125,7 +135,7 @@ case "${1:-}" in
         lake env lean -DwarningAsError=true --run review/Parameters.lean circuits/joinsplit-parameters-8.bin
         ;;
     *)
-        echo "Usage: ./check {docs|prepare|review|circuit|inner|outer|reference|compression|rust|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
+        echo "Usage: ./check {docs|prepare|security|review|circuit|inner|outer|reference|compression|rust|fit|placement|privacy|privacy-sample|proofs|integration|pricing|parameters}" >&2
         exit 2
         ;;
 esac

@@ -1,3 +1,5 @@
+import Proofs.Hash.Sinsemilla.Sequential.Soundness
+import Proofs.Recovery.Certificate
 import Proofs.Compiler.Wiring.PackedPorts
 import Proofs.Transaction.Root.HashDomains
 import Proofs.Curve.VariableBase.Loop.Placement
@@ -98,12 +100,62 @@ private def checkedVariableSteps (l : CircuitLayout) (ports : RecoveryBlake2.Por
   let some glv := VariableBase.GLV.load? g ops | throw (IO.userError "incorrect GLV digit placements or copies")
   return (proofs,glv)
 
+open Ironwood.Recovery
+
+private def buildOpening {C : ChipCircuit} (m : TransferInputs.Members C)
+    (root : TransferProof.RootFacts C m.groups) (hash note : PoseidonProof.GroupMember C)
+    (treeDef nd kd : ChipDef) (cm : Nat) (prf : TransferPrf.Groups C) (ix : RecoveryLayout.CopyIndex)
+    (place : Tuned.Placement C) (children : ChildPlan m note cm ix.find) (batch : PositionalPorts.CachedDouble.Batch C)
+    (wiring : ∀ q, batch.Checked m.groups.keys note.group q) :
+    IO (PLift (Nonempty (OpeningConstruction C m.groups root.copies batch))) := do
+  let g := m.groups
+  let ports := ix.find
+  let some paths := Path.certifyPaths m.toMembers hash treeDef ports ix.constants
+    | throw (IO.userError "cannot construct the paths and signed balance")
+  let some joint := TransferPrf.certify m.toMembers paths prf
+    | throw (IO.userError "cannot place the key and note expansions with both paths")
+  let some notes := NoteParent.certify m.toMembers paths prf joint.down note nd cm ports
+    | throw (IO.userError "cannot place the four note frames")
+  let some keys := KeyParent.certify m.toMembers paths prf note ⟨g.keys,m.keyMember⟩ nd kd cm
+    (keyLayout g) ports notes.down
+    | throw (IO.userError "cannot place the key frame with the notes and expansions")
+  if ok : TransferInputs.rootABI g kd ∧ TransferInputs.copyChecks C g note.group nd ports ∧
+      Tuned.extra C g kd root.copies 1024 then
+    let some parents := TransferInputs.certifyParents m paths prf note nd kd cm (keyLayout g) ports
+      keys.down ok.1 root.copies root.flows root.published
+      | throw (IO.userError "cannot construct the root and four note callers")
+    let some move := TransferInputs.openingMotion? m paths prf note nd kd cm (keyLayout g) ports
+      ok.1 root.copies root.flows root.published ports ok.2.1
+      | throw (IO.userError "cannot preserve the opening across child placements")
+    let some apart := (if ok : children.Apart batch (TransferInputs.openingGroups paths prf note.group)
+        then some (PLift.up ok) else none)
+      | throw (IO.userError "overlapping transaction, hash, curve or permutation invocations")
+    let plan : OpeningPlan C g := ⟨hash.group,ports,ix.constants,paths,prf,note,nd,kd,cm,m,rfl,children⟩
+    let some covered := (if h : PoseidonProof.Invocation.covers C (plan.schedule batch)
+        then some (PLift.up h) else none)
+      | throw (IO.userError s!"incomplete invocation coverage with {(plan.schedule batch).length} writes")
+    IO.println s!"Checked coverage of the entire circuit with {(plan.schedule batch).length} scheduled invocations."
+    let some returns := (if h : ∀ i, (plan.fixedCaller i).Checked (children.fixed.scalars.use i)
+        then some (PLift.up h) else none)
+      | throw (IO.userError "incorrect fixed-base caller, scalar or result connections")
+    IO.println "Checked the 510 return bits of each of the nine fixed-base products."
+    let some blind := (if h : children.blind.Checked g note.group cm then some (PLift.up h) else none)
+      | throw (IO.userError "incorrect final blinding addition operands or result connections")
+    IO.println "Checked eight final additions, their seven cached squares and their caller connections."
+    let some copies := (if h : Marks.complete C (plan.sweepCopies root.copies batch).marks
+        then some (PLift.up h) else none)
+      | throw (IO.userError "uncovered physical copy equation in opening construction")
+    IO.println s!"Checked every nonempty lane of all {C.ports.size} stored copy ports."
+    return ⟨⟨⟨plan,covered.down,copies.down,wiring,returns.down,blind.down,ok.2.2,fun valid => TransferInputs.withNoteCalls parents.down ports ok.2.1 valid,
+      children.install batch (note:=note) move.down place.words apart.down⟩⟩⟩
+  else throw (IO.userError "incorrect key, note or public copy addresses for witness construction")
+
 set_option maxHeartbeats 3000000 in
 set_option maxRecDepth 8192 in
 def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     (paramCert : ParameterCheck.check params 8 true) (ix : RecoveryLayout.CopyIndex)
-    (hashes : Array (NoteInput.Hash l.circuit)) :
-    IO (Tuned.Checked l.circuit) := do
+    (batch : PositionalPorts.CachedDouble.Batch l.circuit) :
+    IO {r : Tuned.Checked l.circuit // Nonempty (OpeningConstruction l.circuit r.groups r.root.copies batch)} := do
   let C := l.circuit
   let width := 8
   let tuned := true
@@ -192,6 +244,11 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let some privateUses := PoseidonProof.arithmeticCalls l (["jsInput","jsOutput"].contains ·)
     | throw (IO.userError "could not locate private point arithmetic")
   let some noteMember := PoseidonProof.groupByName C "jsNote" | throw (IO.userError "missing note commitment frame")
+  unless g.keys.invocations == 1 && noteMember.group.invocations == 4 do
+    throw (IO.userError "unexpected Sinsemilla caller count")
+  let some wiring := batch.checkWiring? g.keys noteMember.group
+    | throw (IO.userError "incorrect Sinsemilla digit, accumulator, product or result wires")
+  IO.println "Checked all five Sinsemilla chains for extraction and witness construction."
   let some noteUses := PoseidonProof.collectCalls l (["jsInput","jsOutput"].contains ·) (["jsNote","jsVariable"].contains ·)
     | throw (IO.userError "could not locate note operands and the input diversified-key multiplier")
   let mut inputSources : Array (NoteInput.InputSource C) := #[]
@@ -231,9 +288,9 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "could not construct the 128 disjoint Poseidon round invocations")
   let some honestPermutations := PoseidonProof.PermutationBatch.load? honestRounds perm tuned
     | throw (IO.userError "could not build the two nullifier permutation parents")
-  let some _ := PoseidonProof.RoundConnections.load? honestPermutations ports
+  let some links := PoseidonProof.RoundConnections.load? honestPermutations ports
     | throw (IO.userError "inconsistent round arguments or returns on the constructed permutation parents")
-  let some (_ : PLift (PoseidonProof.boundaryChecks honestPermutations g ports=true)) :=
+  let some (boundary : PLift (PoseidonProof.boundaryChecks honestPermutations g ports=true)) :=
       (if ok : PoseidonProof.boundaryChecks honestPermutations g ports then some ⟨ok⟩ else none)
     | throw (IO.userError "inconsistent nullifier key, rho or Poseidon result on the constructed inputs")
   IO.println "Certified complete packed witnesses for the 128 Poseidon rounds at their compiled invocation addresses."
@@ -266,7 +323,10 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let writers : PoseidonProof.ArithmeticFamilies C := ⟨PoseidonProof.PortProduct.writer mw,PoseidonProof.PortProduct.writer sw,some fields.matrixWriter⟩
   let some poseidonArithmetic := PoseidonProof.ArithmeticBatch.load? honestPermutations writers arithmetic ports
     | throw (IO.userError "could not bind and jointly construct every external Poseidon arithmetic child")
-  unless poseidonArithmetic.covers arithmetic do throw (IO.userError "incomplete Poseidon arithmetic child coverage")
+  let nullifiers : Nullifiers C g ports ← if covered : poseidonArithmetic.covers arithmetic then
+      pure ⟨permutation,model.down,honestRounds,honestPermutations,links,boundary.down,
+        poseidonArithmetic,arithmetic,covered⟩
+    else throw (IO.userError "incomplete Poseidon arithmetic child coverage")
   let groups : PointFrame.AdditionGroups C := ⟨additionWriter,mw,sw⟩
   let some addresses := PointFrame.additionInvocations groups.parent.member.group.invocations calls
     | throw (IO.userError "missing validated-addition field invocation")
@@ -351,17 +411,18 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | true => sw
     | false => mw
   let fieldIndices : Bool → RecoveryBlake2.PortIndex := fun _ => ports
-  let some _ := FixedLookup.fieldPlacement? fixedWindows windowFields fieldIndices tuned (calls++chordCalls)
+  let some products := FixedLookup.fieldPlacement? fixedWindows windowFields fieldIndices tuned (calls++chordCalls)
     | throw (IO.userError "incorrect fixed-window field operand or physical return")
   let network : PointFrame.AdditionNetwork C := ⟨groups,addresses,_,placement.down⟩
-  let some _ := FixedLookup.PrivateChildren.load? topMembers windowFields ports privateUses place.down
+  let some points := FixedLookup.PrivateChildren.load? topMembers windowFields ports privateUses place.down
     | throw (IO.userError "missing private curve-check products or square ports")
   let some sums := VariableBase.GLV.sums? glv network
     | throw (IO.userError "incorrect placement or returns for the GLV additions")
-  unless sums.checkArgs do throw (IO.userError "incorrect GLV addition operands")
-  let some _ := VariableBase.GLV.loops? glv mw place.down
+  let some args := (if h : sums.checkArgs then some (PLift.up h) else none)
+    | throw (IO.userError "incorrect GLV addition operands")
+  let some loops := VariableBase.GLV.loops? glv mw place.down
     | throw (IO.userError "incorrect double-add schedules, embedded squares or physical GLV loop wiring")
-  let some _ := VariableBase.GLV.Products.load? glv windowFields place.down
+  let some factors := VariableBase.GLV.Products.load? glv windowFields place.down
     | throw (IO.userError "incorrect field invocations in the GLV table or correction")
   IO.println "Certified all four fixed-base parent frame programs for every 255-bit scalar."
   IO.println s!"Certified {fixedCount} fixed-base scalar multiplications across all four Orchard bases ({4*FixedLookup.count width} windows)."
@@ -380,13 +441,16 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "incorrect root copy lanes")
   unless checkBalancePadding g.balance.body && 320≤64*g.balance.body.usedWords do
     throw (IO.userError "invalid packed balance-frame private span or padding gates")
-  unless checkPublished C rootLinks g do throw (IO.userError "root publication certificate failed")
-  unless checkBalanceBody g.balance.body && checkFramePlacement C.numPackets 0 C.groups.toList do
-    throw (IO.userError "root wiring certificate failed")
+  let some hash := PoseidonProof.groupByName C Blake3.compressName
+    | throw (IO.userError "missing Recovery tree compression group")
+  let constants := ix.constants
+  let some root := TransferProof.verifyRoot members hash rootLinks flows.down constants
+      ports
+    | throw (IO.userError "incorrect root publication, balance or 32-level membership path")
   unless g.balance.invocations == 1 && g.input.invocations == 2 && g.output.invocations == 2 &&
       g.keys.invocations == 1 && g.path.invocations == 2 && g.root.invocations == 1 &&
       C.publicWords == 26 do throw (IO.userError "unexpected Recovery frame counts or public prefix")
-  IO.println "Verified all root connections, four published coordinates and signed balance."
+  IO.println "Certified the root publication, integer balance, and both 32-level paths."
 
   -- Check the personalized PRF and both field reductions before deriving keys.
   let some blake2 := getGroup (Blake2.compressName 64) | throw (IO.userError "missing BLAKE2b group")
@@ -415,8 +479,7 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
     | throw (IO.userError "missing certified note scalar reducer")
   let some auth := spendProduct | throw (IO.userError "missing authorization point product")
   let kg : PoseidonProof.GroupMember C := ⟨g.keys,topMembers.keyMember⟩
-  let some keyHash := hashes.find? (fun h => h.group.body.name == "jsKeys")
-    | throw (IO.userError "missing viewing-key hash")
+  let keyHash := batch.asHash (wiring.down .key)
   let keyBlind := fun pin => blindings.find? (fun b => b.group.body.name == "jsKeys" && b.cm == pin)
   let some ext := keyBlind g.pins.externalIvk | throw (IO.userError "missing external viewing-key blinding")
   let some intKey := keyBlind g.pins.internalIvk | throw (IO.userError "missing internal viewing-key blinding")
@@ -429,8 +492,9 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let mut inputProofs : Array (TransferProof.AtSide (NoteInput.RootInputResult C g)) := #[]
   let some noteDef := l.defs.find? (fun d => d.body.name == "jsNote") | throw (IO.userError "missing note definition")
   for i in [:4] do
-    let some hash := hashes.find? (fun h => h.group.body.name == "jsNote" && h.inv == i)
-      | throw (IO.userError "missing note hash proof")
+    let some q := PositionalPorts.TransferHash.all.find? (fun q => q != .key && q.index == i)
+      | throw (IO.userError "missing note hash invocation")
+    let hash := batch.asHash (wiring.down q)
     let some blind := blindings.find? (fun b => b.group.body.name == "jsNote" && b.inv == i)
       | throw (IO.userError "missing note blinding proof")
     let some short := sites[4+2*i]? | throw (IO.userError "missing note psi derivation")
@@ -463,13 +527,25 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   IO.println "Certified both openInput results from the private note openings and derived keys."
   IO.println "Certified all 765 return bits of each of the four note invocations against the Orchard openNote specification."
   IO.println "Certified both decoded output notes against the published commitments, with the corresponding public nullifiers as rho."
-  let some hash := PoseidonProof.groupByName C Blake3.compressName
-    | throw (IO.userError "missing Recovery tree compression group")
-  let constants := ix.constants
-  let some root := TransferProof.verifyRoot members hash rootLinks flows.down constants
-      ports
-    | throw (IO.userError "incorrect root publication, balance or 32-level membership path")
-  IO.println "Certified the root publication, integer balance, and both 32-level paths."
   let some old := TransferProof.both inputProofs | throw (IO.userError "missing input certificate")
   let some fresh := TransferProof.both outputProofs | throw (IO.userError "missing output certificate")
-  return ⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩
+  let some treeDef := l.defs.find? (fun d => d.body.name == Blake3.compressName)
+    | throw (IO.userError "missing tree compression definition")
+  let some keyDef := l.defs.find? (fun d => d.body.name == "jsKeys")
+    | throw (IO.userError "missing key definition")
+  let some cm := resultStart l.defs "jsNote" 0 510
+    | throw (IO.userError "missing note commitment coordinates")
+  let prf : TransferPrf.Groups C :=
+    ⟨comp.group,baseRed.group,scalarRed.group,comp.defn,baseRed.defn,scalarRed.defn⟩
+  let fixed : FixedBases C ports := ⟨params,paramCert,fixedBatch,windowChildren,fixedWindows,windowFields,products⟩
+  let some recipient := (if h : glv.checkRecipient g ports then some (PLift.up h) else none)
+    | throw (IO.userError "incorrect GLV input or diversified public key return")
+  let some finalAdds := Blinding.load? sums.net g noteMember.group cm blindingUses
+    | throw (IO.userError "missing or overlapping final blinding additions")
+  let some cached := Blinding.squares? topMembers noteMember cm (windowFields true) ports blindingUses
+    | throw (IO.userError "missing or overlapping cached squares for final additions")
+  let children : ChildPlan topMembers noteMember cm ports :=
+    ⟨fixed,points,cached,glv,⟨sums,loops,factors⟩,finalAdds,args.down,recipient.down,nullifiers⟩
+  let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children batch wiring.down
+  IO.println "Certified the transaction, key, note, balance, path, expansion, curve, Sinsemilla and Poseidon batches on one packed witness."
+  return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩

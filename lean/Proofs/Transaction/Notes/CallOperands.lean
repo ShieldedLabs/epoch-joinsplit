@@ -50,6 +50,15 @@ def invocation (side : Fin 2) (old : Bool) : Fin 4 := ⟨2*side.val+(if old then
 
 attribute [local irreducible] keys Orchard.parameters NoteInput.recipient
 
+theorem inputOperands (s : Statement) (t : Transfer) (j : Fin 2) :
+    noteOperands s t (invocation j true) = ((t.inputs j).toOpening,
+      recipient (keys Orchard.parameters t.spendingKey) (t.inputs j).toInputNote,(t.inputs j).rho) := by
+  fin_cases j <;> rfl
+
+theorem outputOperands (s : Statement) (t : Transfer) (j : Fin 2) :
+    noteOperands s t (invocation j false) = ((t.outputs j).toOpening,(t.outputs j).pk,s.nullifier j) := by
+  fin_cases j <;> rfl
+
 theorem inputArgs {g : RootGroups} {s t j w} (a : InputValues g.pins t j w) (op : transferRules Orchard.parameters s t) :
     let v := noteOperands s t (invocation j true)
     CallOperands NoteInput.input w v.1 v.2.1 v.2.2 := by
@@ -59,10 +68,7 @@ theorem inputArgs {g : RootGroups} {s t j w} (a : InputValues g.pins t j w) (op 
     have h := a 7 k.val k.isLt
     change w (4928+k.val)=coordBit _ (Fin.ofNat 510 k.val) at h
     simpa only [Fin.ofNat_val_eq_self] using h
-  have v : noteOperands s t (invocation j true)=((t.inputs j).toOpening,
-      recipient (keys Orchard.parameters t.spendingKey) (t.inputs j).toInputNote,(t.inputs j).rho) := by
-    fin_cases j <;> rfl
-  rw [v]
+  rw [inputOperands]
   exact ⟨⟨gd.x,gd.y⟩,pk.reads,fun k => a 4 k.val k.isLt,fun k => a 5 k.val (by change k.val<256;omega),fun k => a 3 k.val k.isLt⟩
 
 theorem outputArgs {g : RootGroups} {s t j w} (a : OutputValues g.pins s t j w) (op : transferRules Orchard.parameters s t) :
@@ -70,9 +76,7 @@ theorem outputArgs {g : RootGroups} {s t j w} (a : OutputValues g.pins s t j w) 
     CallOperands NoteInput.output w v.1 v.2.1 v.2.2 := by
   have gd := outputGd (g:=g) a (op.2.2 j).2.1
   have pk := outputPk (g:=g) a (op.2.2 j).2.2.1
-  have v : noteOperands s t (invocation j false)=((t.outputs j).toOpening,(t.outputs j).pk,s.nullifier j) := by
-    fin_cases j <;> rfl
-  rw [v]
+  rw [outputOperands]
   exact ⟨⟨gd.x,gd.y⟩,⟨pk.x,pk.y⟩,fun k => a 4 k.val k.isLt,fun k => a 0 k.val k.isLt,fun k => a 3 k.val k.isLt⟩
 
 end Ironwood.R1CS.Circuit.JoinSplit.TransferInputs

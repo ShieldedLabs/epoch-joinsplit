@@ -1,4 +1,4 @@
-import Privacy.PositionRank
+import Privacy.Positions
 import Privacy.Running
 
 /-! Recovery in the ideal challenge experiment. The field tape feeds the
@@ -15,11 +15,13 @@ variable {s : Ironwood.Outer.Schedule}
 
 abbrev Sample (s : Ironwood.Outer.Schedule) := Fin s.queries ↪ s.Position
 
+abbrev Positions := Sample S₁ × Sample S₂ × Sample S₃
+
 /-- Fix the query positions, folds and mixing scalars. The independent
 draws left to average over are the OOD points, mask weights and multiplier. -/
 structure Sender where
   parent : Trees.Parent
-  samples : Sample S₁ × Sample S₂ × Sample S₃
+  samples : Positions
   first : Rounds S₁
   second : Rounds S₂
   third : Rounds S₃
@@ -38,8 +40,8 @@ open Ironwood.Outer (Link)
 variable (c : Claim)
 
 def base (x : Crossing.Input OOD.count) : Plan :=
-  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.form
-  let middle := Running.transfer o.first c.form a (Link.splitColumn F 4 12)
+  let a := stage x 0 Ironwood.Outer.RS.primary o.samples.1 o.first c.lhs
+  let middle := Running.transfer o.first c.lhs a (Link.splitColumn F 4 12)
   let b := stage x 4 Ironwood.Outer.RS.secondary o.samples.2.1 o.second middle
   let last := Running.transfer o.second middle b (Link.splitColumn F 5 7)
   let d := stage x 8 Ironwood.Outer.RS.exitCode o.samples.2.2 o.third last
@@ -55,13 +57,12 @@ def projects (old : Coins s) (r : F) (fits : s.shape.m ≤ s.logN) (pos : 0 < s.
        let x := poly.eval (old.code.points (old.sample j))
        (1+x) * r ≠ x
 
-def sample (i : Fin 13) : Sample (Fold.stage i) := by
+def atFold (xs : Positions) (i : Fin 13) : Sample (Fold.stage i) := by
   unfold Fold.stage
-  split
-  · exact o.samples.1
-  split
-  · exact o.samples.2.1
-  · exact o.samples.2.2
+  split_ifs
+  · exact xs.1
+  · exact xs.2.1
+  · exact xs.2.2
 
 /-- Embed the odd prefix in the even slots. In the additive RS basis
 this reads the suffix with the low bit removed. -/
@@ -78,18 +79,39 @@ def suffix (i : Fin 13) (code : Outer.RS.Code s F) (xs : Sample s) :
     Fold.Grid i →ₗ[F] (Fin s.queries → F) :=
   LinearMap.pi fun j => (LinearMap.proj (xs j)).comp (code.encode.comp (embed i s))
 
-def old : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F)
-  | ⟨4,_⟩ => suffix 4 Outer.RS.primary o.samples.1
-  | ⟨8,_⟩ => suffix 8 Outer.RS.secondary o.samples.2.1
+def inheritedAt (xs : Positions) : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F)
+  | ⟨4,_⟩ => suffix 4 Outer.RS.primary xs.1
+  | ⟨8,_⟩ => suffix 8 Outer.RS.secondary xs.2.1
   | _ => 0
 
-/-- Only the two boundary folds have inherited readings. The public
-check asks for a nonzero maximal minor of each position matrix. -/
-def FullRank := ∀ i, Fold.FullRank ⟨(Fold.profile i).val,o.sample i⟩ (o.old i)
-  (Fold.profile i).property
+/-- Can the masks realize every inherited reading without changing
+the new openings? Only the two boundary folds have inherited readings. -/
+def Eligible (xs : Positions) : Prop :=
+  Fold.PositionTest (i := 4) ⟨Outer.RS.secondary,xs.2.1⟩ (suffix 4 Outer.RS.primary xs.1) ∧
+  Fold.PositionTest (i := 8) ⟨Outer.RS.exitCode,xs.2.2⟩ (suffix 8 Outer.RS.secondary xs.2.1)
+
+theorem eligible_iff (xs : Positions) :
+    Eligible xs ↔ ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i) := by
+  refine ⟨?_,fun h => ⟨h 4,h 8⟩⟩
+  intro ok i
+  by_cases hit : i = 4
+  · subst i; exact ok.1
+  by_cases last : i = 8
+  · subst i; exact ok.2
+  have empty : Fold.inherited i = 0 := by
+    rw [Fold.inherited,ite_eq_right (show i.val ≠ 4 from fun e => hit (Fin.ext e)),
+      ite_eq_right (show i.val ≠ 8 from fun e => last (Fin.ext e))]
+  let : IsEmpty (Fin (Fold.inherited i)) := by rw [empty]; infer_instance
+  intro y
+  refine ⟨0,fun _ _ _ => rfl,?_,funext fun j => isEmptyElim j⟩
+  exact add_left_cancel (by rw [← Fold.openings_add _ 0 0,add_zero,add_zero])
+
+abbrev sample := atFold o.samples
+abbrev old := inheritedAt o.samples
+abbrev FullRank := Eligible o.samples
 
 structure Pass (z : Draws OOD.count) : Prop where
-  positions : o.FullRank
+  positions : Eligible o.samples
   middle : projects (o.plan c z).first ((o.plan c z).second.r ⟨3,by decide⟩) (by decide) (by decide)
   last : projects (o.plan c z).second ((o.plan c z).third.r ⟨4,by decide⟩) (by decide) (by decide)
   alpha : Draws.alpha z ≠ 0
@@ -99,7 +121,7 @@ structure Pass (z : Draws OOD.count) : Prop where
 def release (z : Draws OOD.count) := decide (o.Pass c z)
 
 def fold (ok : o.FullRank) (i : Fin 13) : Block OOD.count i :=
-  OOD.block i ⟨o.sample i,o.old i,Fold.FullRank.test _ _ _ (ok i)⟩
+  OOD.block i ⟨o.sample i,o.old i,(eligible_iff _).mp ok i⟩
 
 theorem sources (ok : o.FullRank) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
     (o.fold ok i).Sources (o.plan c z) z := by
@@ -111,7 +133,7 @@ theorem ordered (z : Draws OOD.count) : Bases (o.plan c z) :=
   ⟨additive_ordered _ _,additive_ordered _ _,additive_ordered _ _⟩
 
 /-- The flat weight propagation is exactly the folded public mask word. -/
-private theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
+theorem installed {p : Plan} {d : ℕ} {coins : Coins s} {t : Input s}
     (a : AtStage p d coins t) (α : F) (w : Masks) (last : ℕ) (i : Fin s.shape.depth)
     (order : last-i.val = Fold.depth (s := s) d i) :
     (Fold.attach p α w last coins).coeff i =
@@ -129,15 +151,15 @@ theorem equations {z : Draws OOD.count} (pass : o.Pass c z) : Equations (o.plan 
   let b := o.base c x
   let w := Draws.weights z
   let α := Draws.alpha z
-  let middle := Running.transfer o.first c.form p.first (Link.splitColumn F 4 12)
+  let middle := Running.transfer o.first c.lhs p.first (Link.splitColumn F 4 12)
   let last := Running.transfer o.second middle p.second (Link.splitColumn F 5 7)
-  suffices start : Running.score c.form α (scatter w) v = 0 by
+  suffices start : Running.score c.lhs α (scatter w) v = 0 by
     rw [Running.score,valid,zero_add] at start
     exact (mul_eq_zero.mp start).resolve_left pass.alpha
-  apply Running.reverse (p := p) (w := w) o.first c.form .first rfl
+  apply Running.reverse (p := p) (w := w) o.first c.lhs .first rfl
     (fun i => installed (p := b) .first α w 3 i (by fin_cases i <;> rfl))
     (fun i => (pass.regular.first i).1) first
-  apply Running.boundary (p := p) (w := w) o.first c.form .first rfl first
+  apply Running.boundary (p := p) (w := w) o.first c.lhs .first rfl first
     (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
   apply Running.reverse (p := p) (w := w) o.second middle .second rfl
     (fun i => installed (p := b) .second α w 7 i (by fin_cases i <;> rfl))

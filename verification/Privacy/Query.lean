@@ -19,7 +19,7 @@ set_option maxRecDepth 4096
 variable {s : Ironwood.Outer.Schedule}
 
 theorem Sender.solve (o : Sender) (c : Claim)
-    (free : ∀ r, c.form (scatter r) = 0) (z) (pass : o.Pass c z)
+    (free : ∀ r, c.lhs (scatter r) = 0) (z) (pass : o.Pass c z)
     (good : ∀ i, ¬(o.fold pass.positions i).bad ((o.fold pass.positions i).inputs (o.plan c) z)) :
     Function.Surjective (output (o.plan c z)) := by
   apply (o.localZero c pass).solve (o.sources c pass.positions pass) free
@@ -104,7 +104,7 @@ private theorem moves {view : Word →ₗ[F] View} {stage : Stage view s.logN s.
 to hide the witness. Then vary the tails with zero observed fields to
 hide the unopened leaves. -/
 theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
-    (free : ∀ r, c.form (scatter r) = 0) (eqs : Equations p c)
+    (free : ∀ r, c.lhs (scatter r) = 0) (eqs : Equations p c)
     (solve : Function.Surjective (output p)) : p.Private c := by
   constructor
   · intro delta valid
@@ -127,7 +127,7 @@ theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
         (fun j => ⟨j,rfl⟩) v fixed (fun a => shape.third (u a)) (fun a => congrArg (fun y => y.2.2.2) (spec a))
 
 theorem Sender.exception (o : Sender) (c : Claim)
-    (free : ∀ r, c.form (scatter r) = 0) :
+    (free : ∀ r, c.lhs (scatter r) = 0) :
     (Draw.uniform (Draws OOD.count)).prob (fun z => o.release c z = true ∧ ¬(o.plan c z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
   let d := Draw.uniform (Draws OOD.count)
@@ -165,13 +165,13 @@ def Sender.advantage (o : Sender) (c : Claim) (abort : ℝ) (x : Word)
 /-- Compare publication and refusal in the two experiments. The observer
 sees the entire field tape. The simulator takes just the public claim. -/
 theorem privacy (o : Sender) (c : Claim) (abort : ℝ)
-    (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
+    (x : Word) (valid : ∀ m, c.lhs (x + scatter m) = c.rhs)
     (l : Log (Trees.Oracle F)) (D : Draws OOD.count → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
     o.advantage c abort x l D ≤ error a b := by
   unfold Sender.advantage
-  have clear : c.form x = c.target := by simpa using valid 0
-  have free (r) : c.form (scatter r) = 0 := by
+  have clear : c.lhs x = c.rhs := by simpa using valid 0
+  have free (r) : c.lhs (scatter r) = 0 := by
     have h := valid r
     rw [map_add,clear] at h
     exact add_left_cancel (h.trans (add_zero _).symm)
@@ -180,13 +180,14 @@ theorem privacy (o : Sender) (c : Claim) (abort : ℝ)
 
 /-- The concrete target for one attempt at any query pattern. -/
 theorem outerPrivacy (o : Sender) (c : Claim) (abort : ℝ)
-    (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
+    (x : Word) (valid : ∀ m, c.claim.holds (x + scatter m))
     (l : Log (Trees.Oracle F)) (D : Draws OOD.count → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y))
     (queries : a + b ≤ 2^128) :
     o.advantage c abort x l D < 1 / (2:ℝ)^233 := by
   have bound : o.advantage c abort x l D ≤ error a b :=
-    privacy (a := a) (b := b) o c abort x valid l D prior cap
+    privacy (a := a) (b := b) o c abort x
+      (fun m => (Outer.Equation.claim_iff c _).mp (valid m)) l D prior cap
   generalize o.advantage c abort x l D = gain at bound ⊢
   exact bound.trans_lt (budget queries)
 

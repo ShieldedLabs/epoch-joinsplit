@@ -47,22 +47,10 @@ private theorem digitBit (chunk : List Bool) (i : Nat) :
       rw [Nat.testBit_succ,show (b.toNat+2*n)/2 = n by cases b <;> simp; omega]
       exact ih i
 
-/-- A lookup wired to a chunk with zero padding reads the little-endian
-digit used by the statement, including for the note's final six bits. -/
-theorem lookupDigit (w : Nat → Bool) (chunk : List Bool)
-    (bits : ∀ j : Fin 10, w (1+j.val) = (chunk[j.val]?).getD false) :
-    PositionalLookup.readDigit w = chunkDigit chunk := by
-  apply Fin.ext
-  apply Nat.eq_of_testBit_eq
-  intro i
-  by_cases hi : i < 10
-  · have a := PositionalLookup.readInputs w ⟨i,hi⟩
-    rw [← a,bits ⟨i,hi⟩]
-    change _ = ((chunk.foldr (fun (b : Bool) n => b.toNat+2*n) 0) % 2^10).testBit i
-    rw [Nat.testBit_mod_two_pow,decide_eq_true hi,Bool.true_and,digitBit]
-  · have le : 1024 ≤ 2^i := Nat.pow_le_pow_right (by decide : 0 < 2) (show 10 ≤ i by omega)
-    rw [Nat.testBit_lt_two_pow ((PositionalLookup.readDigit w).isLt.trans_le le),
-        Nat.testBit_lt_two_pow ((chunkDigit chunk).isLt.trans_le le)]
+theorem chunkDigitBit (chunk : List Bool) (i : Fin 10) :
+    (chunkDigit chunk).val.testBit i.val = (chunk[i.val]?).getD false := by
+  change ((chunk.foldr (fun (b : Bool) n => b.toNat+2*n) 0) % 2^10).testBit i.val = _
+  rw [Nat.testBit_mod_two_pow,decide_eq_true i.isLt,Bool.true_and,digitBit]
 
 private theorem onCurveOfFinite {p : Point} (h : Orchard.finiteCurvePoint p) : p.onCurve := by
   cases p with

@@ -34,13 +34,13 @@ variable (p : Plan) (c : Claim)
 kernel of the public claim, even the *whole padded word* has the same
 distribution starting from a public solution. The observer can compute
 all hashes from it. Recovery masks a sparse subset of positions. -/
-theorem dense (x : Word) (valid : c.form x = c.target) (observe : Word → ℝ) :
-    (Draw.uniform (LinearMap.ker c.form)).mean (fun r => observe (x + r.val)) =
-    (Draw.uniform (LinearMap.ker c.form)).mean (fun r => observe (c.dummy + r.val)) := by
-  let shift : LinearMap.ker c.form :=
+theorem dense (x : Word) (valid : c.lhs x = c.rhs) (observe : Word → ℝ) :
+    (Draw.uniform (LinearMap.ker c.lhs)).mean (fun r => observe (x + r.val)) =
+    (Draw.uniform (LinearMap.ker c.lhs)).mean (fun r => observe (c.dummy + r.val)) := by
+  let shift : LinearMap.ker c.lhs :=
     ⟨c.dummy - x, by rw [LinearMap.mem_ker,map_sub,c.solves x valid,valid,sub_self]⟩
   rw [Tape.permutation (Equiv.addRight shift) (fun r => observe (x + r.val))]
-  apply congrArg (Draw.uniform (LinearMap.ker c.form)).mean
+  apply congrArg (Draw.uniform (LinearMap.ker c.lhs)).mean
   funext r
   change observe (x + (r.val + (c.dummy - x))) = _
   congr 1
@@ -48,13 +48,13 @@ theorem dense (x : Word) (valid : c.form x = c.target) (observe : Word → ℝ) 
 
 /-- The image of the claim kernel lies in the image of the masks. -/
 def Covers : Prop :=
-  ∀ δ : Word, c.form δ = 0 → ∃ m, p.view (scatter m) = p.view δ
+  ∀ δ : Word, c.lhs δ = 0 → ∃ m, p.view (scatter m) = p.view δ
 
 /-- Every linear combination of observations that cancels the masks
 must also cancel every change preserving the public claim. -/
 theorem covers_iff : p.Covers c ↔
     ∀ f : View →ₗ[F] F, (∀ m, f (p.view (scatter m)) = 0) →
-      ∀ δ, c.form δ = 0 → f (p.view δ) = 0 := by
+      ∀ δ, c.lhs δ = 0 → f (p.view δ) = 0 := by
   constructor
   · intro cover f kills δ valid
     obtain ⟨m,hm⟩ := cover δ valid
@@ -73,12 +73,12 @@ theorem covers_iff : p.Covers c ↔
 one uniform claim-preserving difference admits an exact match with
 probability at most 2⁻¹²⁸. This gives no bound on unsampled tapes. -/
 theorem falsePass (bad : ¬p.Covers c) :
-    (Draw.uniform (LinearMap.ker c.form)).prob
+    (Draw.uniform (LinearMap.ker c.lhs)).prob
       (fun x => ∃ m, p.view (scatter m) = p.view x.val) ≤ 1 / 2^128 := by
   rw [covers_iff] at bad
   push Not at bad
   obtain ⟨f,kills,v,hv,nz⟩ := bad
-  let K := LinearMap.ker c.form
+  let K := LinearMap.ker c.lhs
   let w : K := ⟨v,hv⟩
   let g : K →ₗ[F] F := (f.comp p.view).comp K.subtype
   have ne : g w ≠ 0 := nz
@@ -113,7 +113,7 @@ structure Private : Prop where
 
 /-- On a tape meeting these two conditions only leaf guesses cost anything. -/
 theorem Private.privacy {p : Plan} {c : Claim} (h : p.Private c)
-    (x : Word) (valid : c.form x = c.target)
+    (x : Word) (valid : c.lhs x = c.rhs)
     (l : Log (Trees.Oracle F)) (D : View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y, Trees.Limited b (D y)) :
     |p.tape.real l D x - p.tape.simulateFrom l D c.dummy| ≤ ((a:ℝ) + b) / 2^384 := by
@@ -122,41 +122,49 @@ theorem Private.privacy {p : Plan} {c : Claim} (h : p.Private c)
   rw [map_sub] at hm
   exact ⟨m,hm⟩
 
-/-- For any distribution of challenges, account separately for leaf
-guesses and released tapes that fail one of the two conditions. -/
-theorem advantage {Ω : Type} (draws : Draw Ω) (plan : Ω → Plan)
-    (release : Ω → Bool) (abort : ℝ)
-    {c : Claim} (x : Word) (valid : c.form x = c.target)
-    (l : Log (Trees.Oracle F)) (D : Ω → View → Trees.Observer F)
-    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
-    |draws.mean (fun z => if release z then (plan z).tape.real l (D z) x else abort) -
-     draws.mean (fun z => if release z then (plan z).tape.simulateFrom l (D z) c.dummy else abort)| ≤
-      ((a:ℝ) + b) / 2^384 + draws.prob (fun z => release z = true ∧ ¬(plan z).Private c) := by
-  let eps := ((a:ℝ) + b) / 2^384
+/-- The accounting for a public release test does not depend on
+which oracle the observer uses. A failed test publishes the same result
+on both sides. Charge one only for a released exceptional tape. -/
+theorem compareRelease {Ω : Type} (draws : Draw Ω) (release : Ω → Bool)
+    (abort : ℝ) (good : Ω → Prop) (actual ideal : Ω → ℝ) {eps : ℝ}
+    (pos : 0 ≤ eps) (cap : ∀ z, |actual z - ideal z| ≤ 1)
+    (step : ∀ z, good z → |actual z - ideal z| ≤ eps) :
+    |draws.mean (fun z => if release z then actual z else abort) -
+     draws.mean (fun z => if release z then ideal z else abort)| ≤
+      eps + draws.prob (fun z => release z = true ∧ ¬good z) := by
   rw [← Draw.mean_sub]
   refine le_trans (draws.abs_mean_le _) ?_
-  change _ ≤ eps + draws.prob _
   rw [← draws.mean_const eps, Draw.prob, ← Draw.mean_add]
   apply Draw.mean_mono
   intro z _
   by_cases pass : release z = true
   · simp only [pass,ite_true,true_and]
     split
-    · have bound : |(plan z).tape.real l (D z) x -
-          (plan z).tape.simulateFrom l (D z) c.dummy| ≤ 1 := by
-        unfold Tape.real Tape.simulateFrom
-        apply Tape.average
-        intro r
-        unfold Tape.realAt Tape.idealAt
-        exact abs_sub_le_iff.mpr
-          ⟨(sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _),
-           (sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _)⟩
-      exact bound.trans (le_add_of_nonneg_left (by unfold eps; positivity))
+    · exact (cap z).trans (le_add_of_nonneg_left pos)
     · rename_i ok
       rw [add_zero]
-      exact (not_not.mp ok).privacy x valid l (D z) prior (cap z)
-  · rw [ite_eq_right pass,ite_eq_right pass,sub_self,abs_zero]
-    unfold eps
-    split <;> positivity
+      exact step z (not_not.mp ok)
+  · simp [pass,pos]
+
+/-- For any distribution of challenges, account separately for leaf
+guesses and released tapes that fail one of the two conditions. -/
+theorem advantage {Ω : Type} (draws : Draw Ω) (plan : Ω → Plan)
+    (release : Ω → Bool) (abort : ℝ)
+    {c : Claim} (x : Word) (valid : c.lhs x = c.rhs)
+    (l : Log (Trees.Oracle F)) (D : Ω → View → Trees.Observer F)
+    {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
+    |draws.mean (fun z => if release z then (plan z).tape.real l (D z) x else abort) -
+     draws.mean (fun z => if release z then (plan z).tape.simulateFrom l (D z) c.dummy else abort)| ≤
+      ((a:ℝ) + b) / 2^384 + draws.prob (fun z => release z = true ∧ ¬(plan z).Private c) := by
+  refine compareRelease draws release abort (fun z => (plan z).Private c) _ _ (by positivity)
+    ?_ (fun z ok => ok.privacy x valid l (D z) prior (cap z))
+  intro z
+  unfold Tape.real Tape.simulateFrom
+  apply Tape.average
+  intro r
+  unfold Tape.realAt Tape.idealAt
+  exact abs_sub_le_iff.mpr
+    ⟨(sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _),
+     (sub_le_self _ (evalProb_nonneg _ _ _)).trans (evalProb_le_one _ _ _)⟩
 
 end Ironwood.Privacy.RS.Concrete.Plan

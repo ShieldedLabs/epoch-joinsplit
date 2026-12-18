@@ -27,22 +27,71 @@ def Copies (a : Nat → Bool) (pin : Nat) (b : Nat → Bool) (dest : Nat) :=
 private theorem linked {a i b j p} (h : PointAt a i p) (g : PointAt b j p) : Copies a i b j :=
   fun k => (h k).trans (g k).symm
 
-/-- One joint assignment of local pin functions along a hash, with explicit
-copies between successive invocations. Physical placement is separate. -/
-inductive Built {C : ChipCircuit} (f : Family C) (m : Message) (w : Nat → Bool) :
-    Nat → (Nat → Bool) → Nat → Prop
-  | start {v} (h : (f.tables.starts m.domain).Filled (m.digit w 0) v) :
-      Built f m w 1 v (f.tables.starts m.domain).pin
-  | step {i a pin u d z den diff} (previous : Built f m w i a pin)
-      (j : Fin 109) (hj : j.val = m.count-1-i) (lt : j.val+1 < 109)
-      (lo : (f.tables.positions j).Filled (m.digit w i) u)
-      (hi : (f.tables.positions ⟨j.val+1,lt⟩).Filled (m.digit w i) d)
-      (x : Copies a pin z 1) (y : Copies u (f.tables.positions j).pin z 511)
-      (dbl : Copies d (f.tables.positions ⟨j.val+1,lt⟩).pin z 1021)
-      (unit : z 0=true) (holds : f.member.group.body.LocalHolds z)
-      (mul : ChordFrame.ProductConnection f.multiplier.chip false z 3315 3060 3826 den)
-      (sub : ChordFrame.ProductConnection f.multiplier.chip false z 3315 30014 30269 diff) :
-      Built f m w (i+1) z 31035
+/-- Each digit after the start uses two lookups, one addition and two products. -/
+inductive Part where
+  | low | high | add | denominator | difference
+  deriving DecidableEq
+
+abbrev Offset (m : Message) := Fin (m.count-1)
+abbrev Job (m : Message) := Option (Offset m × Part)
+abbrev HashValues (m : Message) := Job m → Nat → Bool
+
+def position {m : Message} (i : Offset m) : Fin 108 :=
+  ⟨m.count-2-i.val,by cases m <;> simp [Message.count] <;> omega⟩
+
+structure Segment {C} (f : Family C) (m : Message) (w : Nat → Bool)
+    (i : Offset m) (v : Part → Nat → Bool) : Prop where
+  low : (f.tables.positions (position i).castSucc).Filled (m.digit w (i.val+1)) (v .low)
+  high : (f.tables.positions (position i).succ).Filled (m.digit w (i.val+1)) (v .high)
+  first : PointAt (v .add) 1 (forget (Domain.before m w (i.val+1)))
+  second : Copies (v .low) (f.tables.positions (position i).castSucc).pin (v .add) 511
+  double : Copies (v .high) (f.tables.positions (position i).succ).pin (v .add) 1021
+  unit : v .add 0=true
+  holds : f.member.group.body.LocalHolds (v .add)
+  mul : ChordFrame.ProductConnection f.multiplier.chip false (v .add) 3315 3060 3826 (v .denominator)
+  sub : ChordFrame.ProductConnection f.multiplier.chip false (v .add) 3315 30014 30269 (v .difference)
+  result : PointAt (v .add) 31035 (forget (Domain.before m w (i.val+2)))
+
+structure Built {C} (f : Family C) (m : Message) (w : Nat → Bool) (v : HashValues m) : Prop where
+  start : (f.tables.starts m.domain).Filled (m.digit w 0) (v none)
+  step : ∀ i, Segment f m w i (fun part => v (some (i,part)))
+
+/-- Hash invocations read only the declared message, even when the
+enclosing transaction has since acquired additional witness values. -/
+theorem Built.congr {C f m w v w'} (h : Built (C:=C) f m w v)
+    (same : m.bits w = m.bits w') : Built f m w' v := by
+  have digits : m.digit w = m.digit w' := by simp [Message.digit,same,funext_iff]
+  have sums (n) : Domain.prefixSum m w n = Domain.prefixSum m w' n := by
+    induction n with
+    | zero => rfl
+    | succ n ih => simp only [Domain.prefixSum,ih,Domain.term,digits]
+  refine ⟨digits ▸ h.start,fun i => ?_⟩
+  obtain ⟨lo,hi,a,b,d,one,sat,mul,sub,out⟩ := h.step i
+  simp only [digits,Domain.before,sums] at lo hi a out
+  exact ⟨lo,hi,a,b,d,one,sat,mul,sub,out⟩
+
+/-- The preceding invocation is either the start table or the previous addition. -/
+def source (m : Message) (i : Fin m.count) : Job m :=
+  if h : i.val = 0 then none else some (⟨i.val-1,by omega⟩,.add)
+
+def sourcePin {C} (f : Family C) (m : Message) (i : Fin m.count) : Nat :=
+  if i.val = 0 then (f.tables.starts m.domain).pin else 31035
+
+theorem Built.point {C f m w v} (h : Built (C:=C) f m w v) (i : Fin m.count) :
+    PointAt (v (source m i)) (sourcePin f m i) (forget (Domain.before m w (i.val+1))) := by
+  obtain ⟨_|n,lt⟩ := i
+  · rw [Domain.start]
+    obtain ⟨one,inp,sat⟩ := h.start
+    have atStart := (f.tables.starts m.domain).read sat one inp
+    cases m <;> exact atStart
+  exact (h.step ⟨n,by omega⟩).result
+
+theorem Built.link {C f m w v} (h : Built (C:=C) f m w v) (i : Offset m) :
+    let j : Fin m.count := ⟨i.val,by omega⟩
+    Copies (v (source m j)) (sourcePin f m j) (v (some (i,.add))) 1 :=
+  linked (h.point _) (h.step i).first
+
+def last (m : Message) : Fin m.count := ⟨m.count-1,by cases m <;> simp [Message.count]⟩
 
 private theorem triple (p t r : Point) :
     ∃ v : Nat → Bool, v 0=true ∧ PointAt v 1 p ∧ PointAt v 511 t ∧ PointAt v 1021 r := by
@@ -54,48 +103,55 @@ private theorem triple (p t r : Point) :
   · simpa [c,b,install,show 511+k.val<1021 by omega] using pointWordBit t k
   · simpa [c,install] using pointWordBit r k
 
-private theorem buildThrough {C} (f : Family C) (m : Message) (w : Nat → Bool)
-    (ok : Valid m w m.count) (n : Nat) (lt : n < m.count) :
-    ∃ v pin, Built f m w (n+1) v pin ∧ PointAt v pin (forget (Domain.before m w (n+1))) := by
-  induction n with
-  | zero =>
-    obtain ⟨v,h,atStart⟩ := (f.tables.starts m.domain).build (m.digit w 0)
-    refine ⟨_,_,.start h,?_⟩
-    rw [Domain.start]
-    cases m <;> exact atStart
-  | succ n ih =>
-    obtain ⟨a,pin,previous,first⟩ := ih (by omega)
-    let p := Domain.before m w (n+1)
-    let t := Domain.term m w (n+1)
-    let j := m.count-1-(n+1)
-    have hj : j+1 < 109 := by dsimp [j]; cases m <;> simp [Message.count] <;> omega
-    obtain ⟨u,low,second⟩ := (f.tables.positions ⟨j,by omega⟩).build (m.digit w (n+1))
-    obtain ⟨d,high,third⟩ := (f.tables.positions ⟨j+1,hj⟩).build (m.digit w (n+1))
-    have eq : forget t = entryPoint j (m.digit w (n+1)) := Domain.termPoint ..
-    have twice : forget (t+t)=entryPoint (j+1) (m.digit w (n+1)) := by
-      rw [forget_add,eq,entryPoint,entryPoint,Function.iterate_succ_apply'];rfl
-    have nz : t ≠ 0 := fun e => Domain.termFinite m w (n+1) (congrArg forget e)
-    obtain ⟨v,one,x,y,both⟩ := triple (forget p) (forget t) (forget (t+t))
-    obtain ⟨z,den,diff,keep,sat,prod,prod',out⟩ :=
-      frameComplete f.frame f.squareWriter f.multiplier.write one nz x y both (ok _ lt)
-    refine ⟨_,_,.step previous ⟨j,by omega⟩ rfl hj low high ?_ ?_ ?_
-      ((keep 0 (by decide)).symm.trans one) sat prod prod',?_⟩
-    · exact linked first (fun k => (keep _ (by omega)).symm.trans (x k))
-    · rw [eq] at y
-      exact linked second (fun k => (keep _ (by omega)).symm.trans (y k))
-    · rw [twice] at both
-      exact linked third (fun k => (keep _ (by omega)).symm.trans (both k))
-    · rw [Domain.step m w (n+1)]
-      exact out
+private theorem buildStep {C} (f : Family C) (m : Message) (w : Nat → Bool)
+    (ok : Valid m w m.count) (i : Offset m) : ∃ v, Segment f m w i v := by
+  let n := i.val
+  have lt : n+1 < m.count := by omega
+  let p := Domain.before m w (n+1)
+  let t := Domain.term m w (n+1)
+  let j := (position i).val
+  have hj : j+1 < 109 := by have := (position i).isLt; omega
+  obtain ⟨u,low,second⟩ := (f.tables.positions ⟨j,by omega⟩).build (m.digit w (n+1))
+  obtain ⟨d,high,third⟩ := (f.tables.positions ⟨j+1,hj⟩).build (m.digit w (n+1))
+  have eq : forget t = entryPoint j (m.digit w (n+1)) := by
+    rw [Domain.termPoint,show m.count-1-(n+1)=j by simp [j,position,n];omega]
+  have twice : forget (t+t)=entryPoint (j+1) (m.digit w (n+1)) := by
+    rw [forget_add,eq,entryPoint,entryPoint,Function.iterate_succ_apply'];rfl
+  have nz : t ≠ 0 := fun e => Domain.termFinite m w (n+1) (congrArg forget e)
+  obtain ⟨v,one,x,y,both⟩ := triple (forget p) (forget t) (forget (t+t))
+  obtain ⟨z,den,diff,keep,sat,prod,prod',out⟩ :=
+    frameComplete f.frame f.squareWriter f.multiplier.write one nz x y both (ok _ lt)
+  let values : Part → Nat → Bool
+    | .low => u
+    | .high => d
+    | .add => z
+    | .denominator => den
+    | .difference => diff
+  refine ⟨values,low,high,?_,?_,?_,(keep 0 (by decide)).symm.trans one,sat,prod,prod',?_⟩
+  · exact fun k => (keep _ (by omega)).symm.trans (x k)
+  · rw [eq] at y
+    exact linked second (fun k => (keep _ (by omega)).symm.trans (y k))
+  · rw [twice] at both
+    exact linked third (fun k => (keep _ (by omega)).symm.trans (both k))
+  · rw [Domain.step m w (n+1)]
+    exact out
 
 /-- No additional exception is needed to fill all local gates and internal
 operand and result copies for a defined key or note hash. -/
 theorem hashComplete {C} (f : Family C) (m : Message) (w : Nat → Bool) {out : Point}
     (defined : RecoveryJoinSplit.Sequential.hash RecoveryJoinSplit.Orchard.parameters m.initial (m.bits w)
-      = some out) : ∃ v pin, Built f m w m.count v pin ∧ PointAt v pin out := by
+      = some out) : ∃ v : HashValues m, Built f m w v ∧
+        PointAt (v (source m (last m))) (sourcePin f m (last m)) out := by
   obtain ⟨ok,eq⟩ := (valid_iff m w out).mp defined
+  obtain ⟨start,h,_⟩ := (f.tables.starts m.domain).build (m.digit w 0)
+  choose rest filled using buildStep f m w ok
+  let v : HashValues m
+    | none => start
+    | some (i,part) => rest i part
+  have built : Built f m w v := ⟨h,filled⟩
+  refine ⟨v,built,?_⟩
+  have result := built.point (last m)
   have small : 0 < m.count := by cases m <;> simp [Message.count]
-  have built := buildThrough f m w ok (m.count-1) (by omega)
-  rwa [show m.count-1+1=m.count by omega,eq] at built
+  rwa [show (last m).val+1=m.count by simp [last];omega,eq] at result
 
 end Ironwood.R1CS.Circuit.JoinSplit.PositionalPorts.CachedDouble

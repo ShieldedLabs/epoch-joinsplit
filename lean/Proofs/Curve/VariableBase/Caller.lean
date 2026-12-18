@@ -12,7 +12,7 @@ def viewingKey (w : Nat → Bool) := if w 766 then natAt w 511 else natAt w 256
 
 def inputGd : PrivatePoint.Site := ⟨769,0,false⟩
 
-private def sourcePin (i : Nat) :=
+def sourcePin (i : Nat) :=
   if i<255 then 769+i else if i<510 then 1025+(i-255) else 4673+(i-510)
 
 def wires (C : ChipCircuit) (ix : PortIndex) (a : ChildUse) :=

@@ -59,29 +59,4 @@ theorem PermutationBatch.installExact {C s} {r : RoundBatch C s} (b : Permutatio
     have active : b.member.group.body.LocalHolds (w j) := b.body ▸ (made j).choose_spec.gates
     exact (congrArg₂ Bool.and (eqn .a e) (eqn .b e)).trans ((active e).trans (eqn .c e).symm)
 
-theorem PermutationBatch.install {C s} {r : RoundBatch C s} (b : PermutationBatch r) (xy : Fin 2 → F×F)
-    {pub : Witness C.publicWords} (old : Witness C.numWords) (pu : C.toInstance.PublicHolds pub old)
-    (prior : r.Installed xy old) (words : checkWords C.numWords C.publicWords C.groups.toList) :
-    ∃ W, C.toInstance.PublicHolds pub W ∧ r.Installed xy W ∧ b.Installed xy W ∧
-      ∀ h∈C.groups.toList, h.wordBase≠b.member.group.wordBase → Preserved old W h := by
-  obtain ⟨W,publicOK,rs,ps,keep⟩ := b.installExact xy old pu prior words
-  exact ⟨W,publicOK,rs,ps,fun h hm apart i hi => keep h hm i hi (fun _ eqn => apart (congrArg Prod.fst eqn).symm)⟩
-
-def PermutationBatch.ontoOpening? {C s} {r : RoundBatch C s} (b : PermutationBatch r)
-    (m : Members C) {hash ports constants} {path : Path.CertifiedPaths C m.groups hash ports constants}
-    {prf} {note : GroupMember C} {nd kd cm l ix slots idx}
-    (move : OpeningMotion path prf note.group nd kd cm l ix slots idx) :
-    Option (PLift (∀ {st t old}, transferRules Orchard.parameters st t →
-      OpeningWitness path prf note.group nd kd cm l ix slots idx st t old → r.Installed (nullifierInputs t) old →
-      ∃ W, OpeningWitness path prf note.group nd kd cm l ix slots idx st t W ∧
-        r.Installed (nullifierInputs t) W ∧ b.Installed (nullifierInputs t) W)) := do
-  if ck : checkWords C.numWords C.publicWords C.groups.toList ∧
-      (openingGroups path prf note.group).all (fun g => g.wordBase != b.member.group.wordBase)=true then
-    return ⟨by
-      intro st t old valid opening rounds
-      obtain ⟨W,pu,rs,parents,keep⟩ := b.install _ old opening.1.rest.publicBytes rounds ck.1
-      exact ⟨W,move valid opening pu (fun h hm => keep h (openingMember m path prf note hm)
-        (bne_iff_ne.mp (List.all_eq_true.mp ck.2 h hm))),rs,parents⟩⟩
-  else none
-
 end Ironwood.R1CS.Circuit.JoinSplit.PoseidonProof

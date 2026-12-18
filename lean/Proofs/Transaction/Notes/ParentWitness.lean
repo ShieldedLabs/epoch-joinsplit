@@ -7,7 +7,7 @@ open RecoveryJoinSplit HashBased TransferPrf PackedAdder
 
 /-- The independently derived fields and both PRF intermediates at their
 actual parent addresses, including the returned blinder and cached square. -/
-def region (cm : Nat) (i : Fin 10) : BusWriter.Region :=
+def region (cm : Nat) (i : Fin 11) : BusWriter.Region :=
   match i.val with
   | 0 => ⟨1,576⟩
   | 1 => ⟨577,255⟩
@@ -18,9 +18,10 @@ def region (cm : Nat) (i : Fin 10) : BusWriter.Region :=
   | 6 => ⟨2369,255⟩
   | 7 => ⟨cm,510⟩
   | 8 => ⟨cm-765,510⟩
-  | _ => ⟨cm-255,255⟩
+  | 9 => ⟨cm-255,255⟩
+  | _ => ⟨2624,510⟩
 
-def data (s : Statement) (t : Transfer) (j : Fin 4) (i : Fin 10) (k : Nat) : Bool :=
+def data (s : Statement) (t : Transfer) (j : Fin 4) (i : Fin 11) (k : Nat) : Bool :=
   let ⟨o,pk,rho⟩ := noteOperands s t j
   match i.val with
   | 0 => Path.byteBitAt (NoteInput.fields o.gd pk o.value) k
@@ -32,7 +33,8 @@ def data (s : Statement) (t : Transfer) (j : Fin 4) (i : Fin 10) (k : Nat) : Boo
   | 6 => (reduced (material s t (.randomness j)) (.randomness j)).testBit k
   | 7 => PointFrame.coordBit (PointAddition.coordinates (openNote Orchard.parameters o pk rho).1) (Fin.ofNat 510 k)
   | 8 => TransferInputs.TransferAddition.pointBit (TransferInputs.TransferAddition.notePair s t j).2 k
-  | _ => TransferInputs.TransferAddition.squareBit (TransferInputs.TransferAddition.notePair s t j).1 k
+  | 9 => TransferInputs.TransferAddition.squareBit (TransferInputs.TransferAddition.notePair s t j).1 k
+  | _ => TransferInputs.TransferAddition.pointBit (TransferInputs.TransferAddition.notePair s t j).1 k
 
 def returnBus (cm : Nat) := Array.ofFn fun k : Fin 765 =>
   if k.val<510 then #[cm+k.val] else #[1601+(k.val-510)]
@@ -48,7 +50,7 @@ def check? (d : ChipDef) (cm : Nat) : Option (PLift (Checked d cm)) :=
   then some ⟨⟨h.1,h.2.1,h.2.2⟩⟩ else none
 
 def Values (cm : Nat) (s : Statement) (t : Transfer) (j : Fin 4) (w : Nat → Bool) : Prop :=
-  ∀ (i : Fin 10) (k : Nat), k<(region cm i).width → w ((region cm i).start+k)=data s t j i k
+  ∀ (i : Fin 11) (k : Nat), k<(region cm i).width → w ((region cm i).start+k)=data s t j i k
 
 theorem complete {d cm} (ck : Checked d cm) (s : Statement) (t : Transfer) (j : Fin 4) (other : Nat → Bool)
     (one : other 0=true) : ∃ z, z 0=true ∧ d.body.LocalHolds z ∧ Values cm s t j z := by

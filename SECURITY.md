@@ -3,7 +3,7 @@
 This is research software. Do not use it to protect funds or private
 transaction data.
 
-## Circuit soundness
+## Circuit soundness and completeness
 
 The [transaction relation](lean/Spec/RecoveryJoinSplit.lean) describes the
 public statement and what counts as a valid opening. Given a certificate and
@@ -16,10 +16,13 @@ before decoding the precompiled image and checks the source identity inside it.
 The packer and its correspondence to the certified export are trusted.
 `./check review` reproduces the image and compares the two decoded circuits.
 
-The five local Sinsemilla computations have [completeness proofs](lean/Proofs/Recovery/Completeness.lean).
-Constructing a single satisfying packed witness for every valid opening
-remains open. The loader, serializer, allocator and witness generator are
-outside the circuit theorem.
+For every valid opening, Lean [constructs one packed assignment](lean/Proofs/Recovery/Completeness.lean)
+with the correct public input that decodes to the original transfer.
+It satisfies **every gate and copy equation**. The checker covers all
+4,528 active frame invocations and all nonempty lanes of the 70,578
+stored copy ports. The [proof](docs/verification/circuit.md) also covers
+padding. The loader, serializer, allocator and Rust witness generator
+are outside the circuit theorem.
 
 ## Proof system
 
@@ -49,6 +52,62 @@ units under the [circuit model](verification/Review/Cost.lean), including
 decoder arithmetic. Verification and the one-time scan to index the
 compression log are separate. Each retained entry takes 256 trie edges.
 
+The [honest Recovery prover](verification/Review/RecoveryComplete.lean)
+uses this same typed verifier. Start with a satisfying circuit witness,
+a covering placement and any fixed private pads, helpers and mask.
+For a uniform session identifier and n prior calls, refusal or rejection
+costs at most 289 / 2¹²⁸ + n / 2²⁵⁶. The [proof](review/Recovery.md)
+includes the inner and bridge searches and all outer stages. This sender
+has no rank guard.
+
+The [adaptive comparison](verification/Review/RecoveryObserver.lean)
+allows prior responses to determine the statement, witness and placement.
+The observer can query again after seeing the session identifier and
+either the proof or refusal. Replacing structured sender draws with
+independent samples costs at most the prior call bound divided by 2²⁵⁶.
+Both experiments retain cached compression and use the witness.
+[Simulating both searches](verification/Review/RecoveryHybrid.lean)
+while keeping the real outer word costs at most twice that bound in total.
+
+The [checked system](review/System.md) gives all three guarantees for one
+sender and verifier. Existence of a valid opening is equivalent to
+satisfiability of the binary equations on the returned key. The honest
+input condition checks those equations after clearing omitted pairs.
+The loader checks one public placement for the whole circuit.
+`System.Secure.honest` gives every valid opening a witness on that
+placement with failure probability at most 9.216% on a fresh attempt.
+[Lean also proves](verification/Review/System.lean) that the
+returned verifier equals the high-level algorithm on the returned key.
+The [simulator](verification/Review/Sampler.lean) draws a finite outcome
+before the observer resumes. Its running time is unbounded by the theorem.
+
+The [guarded Recovery algorithms](verification/Review/RankSession.lean)
+cover the full attempt on the shared typed oracle. The sender samples all
+inner and bridge challenges and withholds proofs that fail the public rank
+check. With a covering placement and satisfying witness, a fresh attempt
+fails to release an accepting proof with probability at most 9.216%.
+For simulation the observer can use prior answers to choose the statement,
+placement and witness. Every possible first-phase state must select a
+covering placement and satisfying witness. The observer keeps that state
+and receives the identifier and either a proof or a refusal. The prior
+call bound plus a uniform bound on later calls may total up to 2⁶³.
+The [witness-free simulator](verification/Review/RankSimulation.lean)
+preserves the prior history even on refusal. The difference in positive
+response probabilities is at most 3561 / 2¹²⁸, or 3560 / 2¹²⁸ for fixed
+sender inputs. Neither side conditions on release.
+
+The [unguarded Recovery comparison](verification/Review/RecoveryPrivacy.lean)
+starts with an empty history. The simulator takes no witness and samples
+the inner and bridge searches. It reconstructs the full proof and oracle
+history from the field disclosure and three commitment trees. The real
+observer may query after release or refusal, with up to 2⁶³ calls on
+release. The simulated score counts only releases. The difference is
+bounded by 9.216%, including all real refusals and the conservative rank
+estimate. This does not establish negligible distinguishing advantage.
+With the stamp, entry evaluations and mask fixed before sampling private
+seeds, the [searches alone](verification/Review/PrefixObserver.lean)
+admit exact simulation on any prior oracle cache.
+
 The [single-oracle theorem](verification/Boundary/Compression.lean) takes
 arbitrary proof bytes. The adversary, transcript and Merkle checks share one
 ideal random compression function. Fix the certified circuit, layout and
@@ -58,14 +117,46 @@ the same joint failure event has probability at most
 `N`. Extraction sees the ordered first-answer history. The theorem gives no
 time bound for that computation.
 
-The [Rust theorem](verification/Rust/Knowledge.lean) proves this bound
-**conditional on suffix correspondence**. The production frame reader,
-public absorption, first entry binding, inner transcript, algebraic replay,
-bridge and final length check are connected. Successful execution from the outer stages
-through the terminal equation must match the Lean continuation and its
-history. The [review guide](docs/verification/compression.md)
-lists the unproved call sites and representation assumptions. This does
-not prove security for the concrete BLAKE3 function or compiled machine code.
+The [Rust theorem](verification/Rust/Prepared.lean) covers successful calls
+to the translated verifier, including the outer stages and final equation.
+It assumes circuit preparation, dimensions and the [circuit pairing](verification/Rust/Application.lean).
+The [review guide](docs/verification/compression.md) lists the precise hypotheses
+and representation assumptions. Concrete BLAKE3 and compiled machine code
+remain outside this result.
+
+For the [standalone outer prover](verification/Review/Prove.lean), Lean
+proves acceptance on release for a true linear claim. One uniformly
+sampled 256-bit public state names the attempt. Each stage uses its own
+typed context and commitment root. [Challenge replacement](verification/Review/Games.lean)
+changes the expectation of any observation in [0,1] by at most the
+prior query count divided by 2²⁵⁶. Both games use the witness and retain
+the compression oracle.
+
+For a checked covering placement and satisfying witness,
+[honest outer acceptance](verification/Review/JointComplete.lean) allows
+the inner and bridge challenges to depend on the first stamp and entry
+evaluations. From a prior history of length n, refusal or rejection costs
+at most 255 / 2¹²⁸ + n / 2²⁵⁶. This covers the outer verifier only.
+
+The [joint simulation](verification/Review/JointPrivacy.lean) starts with
+an empty history. The observer sees the inner ciphertext and responses
+and may query the typed oracle adaptively after the attempt. For at most
+2⁶³ calls on release, the comparison costs at most 9.216%. This loose
+bound charges [rank failure](verification/Review/PositionLoss.lean) for
+uniform distinct positions to privacy. The real observation includes refusals and
+the simulated score counts only releases.
+
+The [guarded variant](verification/Review/GuardedJoint.lean) withholds
+the proof on rank failure. Both sides include refusals and allow up to
+2⁶³ adaptive calls in total before commitment and after either outcome.
+The observer may retain its state across the attempt. Sender inputs are
+fixed before the first call. The advantage is at most
+7560 / 2¹²⁸. With uniform mask weights and multiplier, the honest
+failure bound is 9.216% + n / 2²⁵⁶ for a prior history of length n.
+This [upper bound](review/Guarded.md) includes rank failure.
+Both outer-only simulations fix the inner tape and three bridge scalars
+with a nonzero response challenge. The full guarded experiment above
+samples these challenges on the shared oracle.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
@@ -84,8 +175,8 @@ still needs to relate Rust to this sender, including the optimized
 position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
 remain outside this privacy result.
 
-For the knowledge claim, run `./check review` after preparation and follow
-the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
+For both high-level guarantees, run `./check security` and follow
+the [outer](review/Outer.md) or [Recovery](review/Knowledge.md) guide. The [reference audit](verification/AuditTyped.lean)
 expands the internal construction for maintainers. See the
 [compression](verification/AuditCompression.lean) and [Rust](verification/AuditRust.lean)
 audits for the exact single-oracle statements. The raw-compression privacy

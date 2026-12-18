@@ -46,7 +46,7 @@ def simulate := if e.u = 0 then abort else
     e.publish L I abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
 
 private theorem branch (y : Seeds) (x : Word)
-    (valid : ∀ m, (e.claim L I y).form (x + scatter m) = (e.claim L I y).target)
+    (valid : ∀ m, (e.claim L I y).lhs (x + scatter m) = (e.claim L I y).rhs)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z v, Trees.Limited b (D y z v)) :
     |e.publish L I abort y (fun z v => v.tape.real l (D y z) x) -
      e.publish L I abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
@@ -59,7 +59,7 @@ private theorem branch (y : Seeds) (x : Word)
 
 theorem joint (solves : e.u ≠ 0 → ∀ p,
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    ∀ m, (e.claim L I y).form (t p + scatter m) = (e.claim L I y).target)
+    ∀ m, (e.claim L I y).lhs (t p + scatter m) = (e.claim L I y).rhs)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z v, Trees.Limited b (D y z v)) :
     |e.real L I l D abort w t - e.simulate L I l D abort| ≤
       Query.error a b := by

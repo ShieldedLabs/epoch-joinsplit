@@ -29,6 +29,19 @@ theorem Invocation.Untouched.trans {C : ChipCircuit} {occupied} {old mid next : 
     (x : Invocation.Untouched (C:=C) occupied old mid) (y : Invocation.Untouched (C:=C) occupied mid next) :
     Invocation.Untouched (C:=C) occupied old next := fun a member apart => (x a member apart).trans (y a member apart)
 
+theorem Invocation.Untouched.batch {C : ChipCircuit} {old next : Witness C.numWords} {ι : Type}
+    (jobs : List ι) (all : ∀ i, i ∈ jobs) (loc : ι → Invocation)
+    (keep : ∀ g∈C.groups.toList, ∀ i<g.invocations, (∀ j, (loc j).address ≠ (g.wordBase,i)) →
+      ∀ k≤64*g.body.usedWords, g.pinVal next i k = g.pinVal old i k) :
+    Invocation.Untouched (C:=C) (jobs.map loc) old next :=
+  fun a ha miss => keep a.group ha.1 a.index ha.2 fun j => miss _ (List.mem_map.mpr ⟨j,all j,rfl⟩)
+
+theorem Invocation.Untouched.append {C : ChipCircuit} {xs ys} {old mid next : Witness C.numWords}
+    (x : Invocation.Untouched (C:=C) xs old mid) (y : Invocation.Untouched (C:=C) ys mid next) :
+    Invocation.Untouched (C:=C) (xs ++ ys) old next := fun a ha miss =>
+  (x a ha (fun b hb => miss b (List.mem_append_left _ hb))).trans
+    (y a ha (fun b hb => miss b (List.mem_append_right _ hb)))
+
 /-- Fast disjointness test for compiled frame invocation addresses. -/
 def Invocation.separate (occupied others : List Invocation) : Bool :=
   let addresses := Std.HashSet.ofList (occupied.map address)

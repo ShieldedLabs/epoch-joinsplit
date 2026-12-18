@@ -62,7 +62,7 @@ abbrev family : Context → Σ Q : Type, Q → Type
   | .terminal .. => ⟨_, Join (Terminal.Coins GF128) Routes.Closed⟩
 
 abbrev Input (c : Context) := (family c).1
-abbrev Reply (c : Context) : Input c → Type := (family c).2
+abbrev Reply (c : Context) := (family c).2
 
 -- Fix the same equality procedure as Terminal.sound once, before
 -- transporting terminal lookups through the online family.

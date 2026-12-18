@@ -68,14 +68,16 @@ that exact in-memory layout, then compares the encoding with the on-disk kernel.
 
 The [verification report](../docs/verification/circuit.md) gives the full reproduction
 commands, digest and axiom audit. SigHash binding belongs to the transcript.
-Full packed completeness and formal correspondence with Rust remain open.
+[Completeness](Proofs/Recovery/Completeness.lean) gives the converse. Every
+valid opening yields a satisfying assignment that decodes to the same transfer.
+Formal correspondence with Rust remains outside these results.
 
 ## Where to change or investigate something
 
 | Directory | Responsibility |
 |---|---|
 | [Circuit](Circuit) | Build the [JoinSplit frames](Circuit/JoinSplit.lean), [compile](Circuit/Compile.lean) their invocations and [encode](Circuit/Export.lean) the layout. |
-| [Proofs/Recovery](Proofs/Recovery) | Public theorems, certificate and executable checker. [Completeness](Proofs/Recovery/Completeness.lean) covers the five local hash chains. |
+| [Proofs/Recovery](Proofs/Recovery) | Public theorems, certificate and executable checker. [Completeness](Proofs/Recovery/Completeness.lean) constructs a satisfying witness for each valid opening. |
 | [Proofs/Transaction](Proofs/Transaction) | Extract keys, notes, membership paths and amounts. Connect both inputs and outputs to the public fields at the root. |
 | [Proofs/Compiler](Proofs/Compiler) | Relate local gates, placement, packed copy ports and witness assembly to the R1CS model. |
 | [Proofs/Hash](Proofs/Hash) | BLAKE2b, BLAKE3, Poseidon and Sinsemilla. |

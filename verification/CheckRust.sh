@@ -17,7 +17,7 @@ mkdir -p verification/.lake
 build=$(mktemp -d "$PWD/verification/.lake/extract.XXXXXXXX")
 trap 'rm -rf "$build"' EXIT
 roots=(
-    --start-from 'crate::composition::recovery::_::new_checked'
+    --start-from 'crate::composition::recovery::_::new'
     --start-from 'crate::composition::layout::_::extras'
     --start-from 'crate::composition::recovery::_::verify_with_oracle'
     --opaque crate::field

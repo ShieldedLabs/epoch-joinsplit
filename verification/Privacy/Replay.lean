@@ -168,14 +168,14 @@ structure Regular (p : Plan) : Prop where
 /-- The mask announcement is determined by the bridge, disclosures
 and terminal word. The sender proves this by reversing the folds. -/
 structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
-  announcement : ∀ v, c.form v = 0 →
+  announcement : ∀ v, c.lhs v = 0 →
     disclose p.first Plan.start v = 0 → disclose p.second p.middle v = 0 →
     disclose p.third p.last v = 0 → p.terminal v = 0 → Equation.dot (scatter p.weights) v = 0
 
 /-- Recover the terminal head and last opening from the wire. The first
 two stages transmit their folded readings directly. -/
 theorem Equations.replay {p : Plan} {c : Claim} (e : Equations p c)
-    (v : Word) (eq : c.form v = 0) (h : p.wire v = 0) : p.view v = 0 := by
+    (v : Word) (eq : c.lhs v = 0) (h : p.wire v = 0) : p.view v = 0 := by
   have last (j) : p.wire v (.inr (.inr j)) = 0 := congrFun h _
   have fields (i : StageIndex S₃ 31) :
       readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))

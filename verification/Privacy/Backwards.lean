@@ -56,7 +56,7 @@ variable {c : Claim}
 
 private theorem LocalZero.detect (s : LocalZero blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
-    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c)
+    (free : ∀ r, c.lhs (scatter r) = 0) (eq : Equations p c)
     (m : Masks) (h : output p m = 0) :
     terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).measure p z v = 0 := by
@@ -139,7 +139,7 @@ Earlier changes vanish there and later changes cancel, leaving just
 one fixed-exit difference. -/
 theorem LocalZero.solve (s : LocalZero blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
-    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c)
+    (free : ∀ r, c.lhs (scatter r) = 0) (eq : Equations p c)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
     Function.Surjective (output p) := by
   choose lift hit using fun i => (blocks i).ontoBoth (good i)

@@ -169,26 +169,4 @@ theorem FieldPlacement.install {C params width ix b ch ports a f indices embed}
   exact (p.site v).place (produce v).choose_spec.1 (produce v).choose_spec.2
     (fun k hk => (curve v.val.1 k hk).trans ((windows v.val.1).2.2.2.choose_spec.2 k hk)) (read v)
 
-def FieldPlacement.onOpening? {C params width ix b ch ports a f indices embed}
-    (p : @FieldPlacement C params width ix b ch ports a f indices embed)
-    (m : TransferInputs.Members C) {hash roots constants} {path : Path.CertifiedPaths C m.groups hash roots constants}
-    {prf} {note : GroupMember C} {nd kd cm l idx slots copies}
-    (motion : TransferInputs.OpeningMotion path prf note.group nd kd cm l idx slots copies)
-    (prior : ∀ {s t}, RecoveryJoinSplit.transferRules RecoveryJoinSplit.Orchard.parameters s t →
-      ∃ old, TransferInputs.OpeningWitness path prf note.group nd kd cm l idx slots copies s t old ∧
-        (∀ i, (b.use i).Placed old) ∧ a.Holds old) :
-    Option (PLift (∀ {s t}, RecoveryJoinSplit.transferRules RecoveryJoinSplit.Orchard.parameters s t →
-      ∃ W, TransferInputs.OpeningWitness path prf note.group nd kd cm l idx slots copies s t W ∧
-        (∀ i, (b.use i).Placed W) ∧ a.Holds W ∧ ∀ v, (p.site v).Placed W)) := do
-  if ok : checkWords C.numWords C.publicWords C.groups.toList ∧
-      (∀ sq, ∀ g∈TransferInputs.openingGroups path prf note.group, (f sq).member.group.wordBase≠g.wordBase) then
-    return ⟨by
-      intro s t valid
-      obtain ⟨old,opening,parents,curve⟩ := prior valid
-      obtain ⟨W,pub,fixed,steps,fields,keep⟩ := p.install old opening.1.rest.publicBytes ok.1 parents curve
-      have now := motion valid opening pub (fun g hg i hi => keep g (TransferInputs.openingMember m path prf note hg)
-        i hi (fun v e => ok.2 (isSquare v.val.2) g hg (congrArg Prod.fst e)))
-      exact ⟨W,now,fixed,steps,fields⟩⟩
-  else none
-
 end Ironwood.R1CS.Circuit.JoinSplit.FixedLookup

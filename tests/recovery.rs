@@ -1,6 +1,6 @@
 //! Audit the generated application away from the timed prover.
 use epoch_joinsplit::{
-    composition::{RecoveryCircuit, RecoveryKey, generate_setup},
+    composition::{RecoveryCircuit, RecoveryKey},
     r1cs::{KernelCircuit, WitnessGenerator},
     recovery::parse_public_words,
 };
@@ -46,9 +46,8 @@ fn recovery_fixture() -> Result<(), String> {
     }
     let mut changed_sighash = public.clone();
     *changed_sighash.last_mut().unwrap() ^= 1;
-    let setup_bytes = generate_setup()?;
     let kernel = RecoveryCircuit::compile(kernel)?;
-    let key = RecoveryKey::new(&kernel, &setup_bytes)?;
+    let key = RecoveryKey::new(&kernel);
     let prover = key.prover(4)?;
     let proof = prover.prove(&public, private)?;
     key.verify(&public, &proof)?;
