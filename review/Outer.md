@@ -115,12 +115,14 @@ At the last fold there are no closing weights. The next link supplies them.
 and allows the bridge equation to depend on its public evaluations.
 [Fields.nextDraws and terminalDraws](../verification/Review/LinkDraw.lean)
 separate the link and terminal searches from their field draws and
-retain the sender’s release checks. Applying the link identity requires
-the prior column and carried equation to match each new challenge plan.
-[Fields.stable](../verification/Review/Stability.lean) proves that changing
-the later draws preserves the prior result and log whenever the entry
-table, equation, pins and local draws agree. In that case `carried_eq`
-identifies the sender’s link equation with the equation in the new plan.
+retain the sender’s release checks. The weights can be sampled on a
+fixed set of indices even though the sender indexes them by its exit state.
+[Fields.leftLink and rightLink](../verification/Review/Visit.lean) identify
+the actual carried equation and next table at both links. These identities
+hold for every work tape, before checking which searches succeeded.
+[Fields.stable](../verification/Review/Stability.lean) preserves the
+earlier result and log when two plans agree on the input equation, table,
+pins and local draws.
 
 **Honest completeness.** Run the sender and public verifier on the same
 typed oracle. The equation may depend on the stamp and entry evaluations.

@@ -1,4 +1,4 @@
-import Review.LinkDraw
+import Review.FirstDraw
 
 /-! Future positions and mixing weights may change the privacy plan.
 They cannot change an earlier stage's messages, log or returned column.
@@ -107,36 +107,5 @@ theorem weightsAtExit (input : Binary.Sum F s.shape.m s.shape.depth)
   · change a.r.links j = _
     rw [control]
     rfl
-
-
-/-- Even when the previous result was obtained with a different choice
-of future draws, its actual link equation is the one in the new plan. -/
-theorem carried_eq {t : Schedule} (layout : Sender.Split s t.shape)
-    (depth : s.shape.depth = 4)
-    (code : ∀ y i, Boundary.encode y i.val = b.c.code.encode y i)
-    (input : Binary.Sum F s.shape.m s.shape.depth)
-    (left : Ready a input) (right : Ready b input)
-    (pins : a.c.anchors = b.c.anchors) (rolls : a.roll = b.roll) (same : a.t w = b.t w)
-    (x : StageDraw s) (v : LinkWeights s) (control : b.r = rounds (closing x) v) :
-    let old := render O a input (disclose a.c a.t w) u
-    let d := disclose b.c b.t w
-    let new := render O b input d u
-    ∃ cnt : old.exit.count = s.shape.fresh 0,
-      carried (t := t) layout (old.result a w) b.c.sample (reindex s old.exit cnt v) =
-        link O b d new (b := t.shape) layout := by
-  intro old d new
-  obtain ⟨cnt,weights⟩ := weightsAtExit O b u input d (by omega) x v control
-  have result : old.result a w = new.result b w :=
-    (stable O w a b u input left right pins rolls same).2
-  have positions : values b d = Sender.values s (new.result b w) b.c.sample :=
-    values_eq b w depth code
-  change ∃ h : (old.result a w).exit.count = s.shape.fresh 0,
-    carried (t := t) layout (old.result a w) b.c.sample
-      (reindex s (old.result a w).exit h v) = _
-  rw [result]
-  refine ⟨cnt,?_⟩
-  unfold link carried
-  rw [positions,weights]
-  rfl
 
 end Review.Fields
