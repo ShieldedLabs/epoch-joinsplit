@@ -51,14 +51,14 @@ fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
 }
 
 impl KernelCircuit {
-    /// Offline only. The reference loader checked the serialized ports
-    /// against the wiring generated from this invocation tree.
+    /// Offline only. The reference loader checked that resolving the
+    /// frame-relative programs reproduces every exported copy port.
     pub fn pack_recovery(self) -> Result<Vec<u8>, String> {
         let c = self.layout;
         if blake3::Hash::from_bytes(self.digest).to_hex().as_str() != SOURCE.trim()
             || c.ports.walk.is_none()
         {
-            return Err("expected canonical Recovery circuit and copy wiring".into());
+            return Err("expected pinned Recovery circuit and relocatable copy wiring".into());
         }
         let blocks = c
             .defs

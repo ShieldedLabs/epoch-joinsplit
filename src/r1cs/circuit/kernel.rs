@@ -5,7 +5,7 @@ mod packed;
 
 use super::{
     AddChunk, AddWord, ArgRun, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout,
-    FlatPorts, Form, FrameProgram, Invocations, MuxBits, PortTable, Step, index_copy_shapes,
+    Form, FrameProgram, Invocations, MuxBits, PatternIds, PortTable, Step, index_copy_shapes,
 };
 use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
 use std::fs;
@@ -205,6 +205,35 @@ impl<'a> Reader<'a> {
         let mut pins = smallvec::SmallVec::with_capacity(n);
         self.extend_u32s(n, &mut pins)?;
         Ok(pins)
+    }
+
+    /// The export already specifies the order and packing of all copy
+    /// equations. Only the word addresses need relocation.
+    fn ports(&mut self) -> Result<PortTable, String> {
+        let mut ports = PortTable::default();
+        let mut patterns = PatternIds::default();
+        let mut shape = Vec::new();
+        let program = &mut ports.literal;
+        for _ in 0..self.u32()? {
+            let mask = self.u64()?;
+            let start = program.addresses.len();
+            let n = self.vector_len()?;
+            self.extend_u32s(n, &mut program.addresses)?;
+            shape.clear();
+            for _ in 0..self.u32()? {
+                program.addresses.push(self.u32()?);
+                let [src, dst, len, _] = self.array()?;
+                if u16::from(src.max(dst)) + u16::from(len) > 64 {
+                    return Err("copy run exceeds word or packet".into());
+                }
+                shape.push([src, dst, len]);
+            }
+            program
+                .push(start, mask, patterns.intern(&shape))
+                .ok_or("too many copy addresses")?;
+        }
+        ports.patterns = patterns.finish();
+        Ok(ports)
     }
 
     fn mux(&mut self, steps: &mut Vec<Step>) -> Result<(), String> {
@@ -757,68 +786,26 @@ impl CircuitLayout {
             ports: PortTable::default(),
             extra_copy_shapes: Vec::new(),
         };
-        let num_ports = r.u32()? as usize;
-        let mut generated = crate::r1cs::copy_walk::compile(&layout, num_ports);
-        let mut flat = FlatPorts::default();
-        let mut words = Vec::new();
-        let mut runs = Vec::new();
-        let mut batch = 0;
-        for i in 0..num_ports {
-            words.clear();
-            runs.clear();
-            let mask = r.u64()?;
-            let n = r.u32()?;
-            for _ in 0..n {
-                words.push(r.u32()?);
-            }
-            let n = r.u32()?;
-            for _ in 0..n {
-                let word = r.u32()?;
-                let [src_bit, dst_lane, len, _] = r.array()?;
-                if u16::from(src_bit) + u16::from(len) > 64
-                    || u16::from(dst_lane) + u16::from(len) > 64
-                {
-                    return Err("copy run exceeds word or packet".into());
-                }
-                runs.push(BitRun {
-                    word,
-                    src_bit,
-                    dst_lane,
-                    len,
-                    shared_shape: None,
-                });
-            }
-            if let Some(expected) = &generated {
-                let port = expected
-                    .walk
-                    .as_ref()
-                    .unwrap()
-                    .port(i, &mut batch, &expected.patterns);
-                let tuple = |r: BitRun| (r.word, r.src_bit, r.dst_lane, r.len);
-                if port.const_mask == mask
-                    && port.words().eq(words.iter().copied())
-                    && port
-                        .runs
-                        .iter()
-                        .map(tuple)
-                        .eq(runs.iter().copied().map(tuple))
-                {
-                    continue;
-                }
-                // All previous entries matched the wire exactly. Reconstruct that
-                // prefix only for kernels that supply their own copy equations.
-                for prior in expected.range(0..i) {
-                    flat.push(prior.const_mask, prior.words, prior.runs.iter())?;
-                }
-                generated = None;
-            }
-            flat.push(mask, &words, runs.iter().copied())?;
-        }
+        let mut ports = r.ports()?;
         if !r.at_end()? {
             return Err("trailing circuit bytes".into());
         }
 
-        Ok(layout.with_ports(generated.unwrap_or_else(|| flat.finish())))
+        if let Some(walk) = crate::r1cs::copy_walk::compile(&layout, &ports.literal) {
+            let tuple = |r: BitRun| (r.word, r.src_bit, r.dst_lane, r.len);
+            let mut batch = 0;
+            for (i, raw) in ports.iter().enumerate() {
+                let port = walk.port(i, &mut batch, &ports.patterns);
+                if port.const_mask != raw.const_mask
+                    || port.words != raw.words
+                    || !port.runs.iter().map(tuple).eq(raw.runs.iter().map(tuple))
+                {
+                    return Err("copy program disagrees with exported port".into());
+                }
+            }
+            ports = PortTable::generated(walk, ports.patterns);
+        }
+        Ok(layout.with_ports(ports))
     }
 
     fn with_ports(mut self, mut ports: PortTable) -> Self {
@@ -1021,18 +1008,30 @@ mod tests {
 
     #[test]
     fn literal_ports_can_mix_runs_words_and_constants() {
-        let mut ports = FlatPorts::default();
-        ports.push(9, &[], std::iter::empty()).unwrap();
-        let run = BitRun {
-            word: 3,
-            src_bit: 1,
-            dst_lane: 8,
-            len: 3,
-            shared_shape: None,
-        };
-        ports.push(4, &[1, 2], std::iter::once(run)).unwrap();
-        ports.push(0, &[2], std::iter::empty()).unwrap();
-        let ports = ports.finish();
+        let bytes = [
+            3u32, // port count
+            9,
+            0,
+            0,
+            0, // constant
+            4,
+            0,
+            2,
+            1,
+            2,
+            1,
+            3,
+            u32::from_le_bytes([1, 8, 3, 0]), // mixed port
+            0,
+            0,
+            1,
+            2,
+            0, // whole word
+        ]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+        let ports = Reader::new(&bytes).ports().unwrap();
         let values = ports
             .range(1..3)
             .map(|p| crate::r1cs::circuit::eval_port(&[1, 2, 7, 10], p))

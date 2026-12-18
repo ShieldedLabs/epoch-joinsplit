@@ -583,35 +583,6 @@ impl PatternIds {
     }
 }
 
-#[derive(Default)]
-struct FlatPorts {
-    table: PortTable,
-    patterns: PatternIds,
-}
-impl FlatPorts {
-    fn push(
-        &mut self,
-        mask: u64,
-        words: &[u32],
-        runs: impl Iterator<Item = BitRun>,
-    ) -> Result<(), String> {
-        let (shape, addresses): (Vec<_>, Vec<_>) = runs
-            .map(|r| ([r.src_bit, r.dst_lane, r.len], r.word))
-            .unzip();
-        self.table
-            .literal
-            .push(
-                mask,
-                self.patterns.intern(&shape),
-                words.iter().copied().chain(addresses),
-            )
-            .ok_or_else(|| "too many copy addresses".into())
-    }
-    fn finish(mut self) -> PortTable {
-        self.table.patterns = self.patterns.finish();
-        self.table
-    }
-}
 impl PortTable {
     pub(super) fn generated(
         walk: super::copy_walk::CopyWalk,
@@ -657,9 +628,9 @@ impl PortTable {
         let mut batch = self.walk.as_ref().map_or(0, |w| w.cursor(indices.start));
         indices.map(move |i| {
             if let Some(w) = &self.walk {
-                return w.port(i, &mut batch, &self.patterns).as_port();
+                return w.port(i, &mut batch, &self.patterns);
             }
-            self.literal.port(i, &self.patterns)
+            self.literal.port(i, &self.patterns, None)
         })
     }
 }
@@ -668,8 +639,7 @@ impl PortTable {
 /// different words. Identify them once during packing, independently of challenges.
 fn index_copy_shapes(ports: &mut PortTable) -> Vec<[u8; 3]> {
     let mut counts = std::collections::BTreeMap::new();
-    let start = ports.walk.as_ref().map_or(0, |walk| walk.whole_ports());
-    for port in ports.range(start..ports.len()) {
+    for port in ports.iter() {
         for run in port.runs.iter() {
             let key = [
                 run.src_bit + (64 * (run.word % 2)) as u8,

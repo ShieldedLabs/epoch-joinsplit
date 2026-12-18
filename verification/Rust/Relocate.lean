@@ -1,4 +1,4 @@
-import Rust.Indexed
+import Rust.Leaf.Funs
 
 /-! A copy address has a 16-bit frame index and a 16-bit offset.
 The packed pair index is obtained after relocating the word. -/
@@ -43,42 +43,31 @@ theorem address (addr : U32) (bases : Slice U32) (fit : Fits bases.val addr.val)
   rw [hw,offset,relocate,List.getElem?_eq_getElem fit.1,Option.map_some,Option.getD_some]
   simp only [hb,index]
 
-def port (slot : ColumnSlot) (whole : ℕ) (b : Batch) :=
-  if slot.op.val < whole then b.whole_start.val + slot.op.val
-  else b.run_start.val + (slot.op.val - whole)
+def port (slot : ColumnSlot) (b : Batch) := b.start.val + slot.op.val
 
 def word (slot : ColumnSlot) (unit : Bool) (b : Batch) :=
   if unit then 0 else relocate b.bases.val slot.address.val / 2
 
-def Valid (slot : ColumnSlot) (whole : ℕ) (unit : Bool) (b : Batch) :=
-  port slot whole b ≤ Usize.max ∧ (unit = false → Fits b.bases.val slot.address.val)
+def Valid (slot : ColumnSlot) (unit : Bool) (b : Batch) :=
+  port slot b ≤ Usize.max ∧ (unit = false → Fits b.bases.val slot.address.val)
 
-theorem location (slot : ColumnSlot) (whole : Usize) (unit : Bool) (b : Batch)
-    (good : Valid slot whole.val unit b) :
-    ColumnSlot.location slot whole b unit
-      ⦃ x => x.1.val = port slot whole.val b ∧ x.2.val = word slot unit b ⦄ := by
+theorem location (slot : ColumnSlot) (unit : Bool) (b : Batch)
+    (good : Valid slot unit b) :
+    ColumnSlot.location slot b unit
+      ⦃ x => x.1.val = port slot b ∧ x.2.val = word slot unit b ⦄ := by
   unfold ColumnSlot.location
   simp only [lift,bind_ok]
-  apply spec_bind (Pₘ := fun p => p.val = port slot whole.val b)
-  · have room := good.1
-    unfold port at room ⊢
-    split
-    · rw [ite_eq_left (by rw [← extend slot.op]; scalar_tac)] at room ⊢
-      have eq := extend slot.op
-      step as ⟨i,hi⟩
-      rw [hi,eq]
-    · rw [ite_eq_right (by rw [← extend slot.op]; scalar_tac)] at room ⊢
-      have eq := extend slot.op
-      step as ⟨j,hj⟩
-      step as ⟨i,hi⟩
-      rw [hi,hj,eq]
-  intro p hp
+  have room := good.1
+  unfold port at room
+  have eq := extend slot.op
+  step as ⟨p,hp⟩
+  have loc : p.val = port slot b := by rw [hp,eq]; rfl
   cases unit
   · simp only [Bool.false_eq_true,ite_false]
     apply spec_bind (address _ _ (good.2 rfl))
     intro w hw
     step as ⟨m,hm⟩
-    exact ⟨hp,by rw [hm,extend,hw]; rfl⟩
-  · exact (spec_ok _).mpr ⟨hp,rfl⟩
+    exact ⟨loc,by rw [hm,extend,hw]; rfl⟩
+  · exact (spec_ok _).mpr ⟨loc,rfl⟩
 
 end Ironwood.Verifier.Rust.Native.Copy

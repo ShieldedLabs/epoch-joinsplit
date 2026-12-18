@@ -45,7 +45,7 @@ not prove that the IO program always succeeds. The [BLAKE3 pin](../../fixtures/r
 | Quantity | Checked or measured value |
 |---|---:|
 | Certified IWK1 export | 388,153,110 bytes |
-| Rust deployment image | 20,614,680 bytes |
+| Rust deployment image | 20,632,534 bytes |
 | Groups | 139 |
 | Active frame invocations | 4,528 |
 | Batched copy ports | 70,578 |
@@ -154,12 +154,22 @@ The separate addition of commitment randomness uses complete addition.
 
 ## Deployment image
 
-The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the pinned
-IWK1 export once. It compares the copy wiring derived from the call graph
-with every exported port. The deployment image stores frame-relative copy programs
-and their frame bases. The loader indexes the programs directly, without
-replaying the packer or materializing all 70,578 ports. The index and resolved
-word addresses are never serialized.
+The [Rust packer](../../src/r1cs/circuit/kernel/packed.rs) reads the copy
+ports directly from the pinned IWK1 export. For each referenced word it
+finds the owning frame and the word's offset in that frame. A new batch
+starts when the first word of a port belongs to a frame the current batch
+has not yet used. Numbering the frames in order of first use lets batches
+share a program even when their frame addresses differ.
+
+The 70,578 ports use 3,931 batches and 567 distinct programs containing
+16,105 instructions. Before discarding the original ports, the packer
+resolves every instruction and compares its constant mask, ordered words
+and bit ranges with the export. The Lean checker establishes the export's
+link to the call graph. Rust checks the encoding of that export.
+
+The deployment image stores the programs and each batch's frame bases.
+The loader builds the column index directly from them. Both the index and
+the cache of resolved whole words stay out of the image.
 
 LZ4 blocks allow parallel decoding of the wiring and chip data.
 A chip template contains the frame metadata, A and C programs and witness
