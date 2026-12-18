@@ -59,9 +59,8 @@ def projects (old : Coins s) (r : F) (fits : s.shape.m ≤ s.logN) (pos : 0 < s.
 
 def atFold (xs : Positions) (i : Fin 13) : Sample (Fold.stage i) := by
   unfold Fold.stage
-  split
+  split_ifs
   · exact xs.1
-  split
   · exact xs.2.1
   · exact xs.2.2
 
@@ -95,7 +94,7 @@ abbrev old := inheritedAt o.samples
 abbrev FullRank := Eligible o.samples
 
 structure Pass (z : Draws OOD.count) : Prop where
-  positions : o.FullRank
+  positions : Eligible o.samples
   middle : projects (o.plan c z).first ((o.plan c z).second.r ⟨3,by decide⟩) (by decide) (by decide)
   last : projects (o.plan c z).second ((o.plan c z).third.r ⟨4,by decide⟩) (by decide) (by decide)
   alpha : Draws.alpha z ≠ 0

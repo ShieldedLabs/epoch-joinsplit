@@ -49,7 +49,7 @@ theorem solves (r : Seeds) (m : Masks) :
       (p.rsMasked (p.rsPlaced kernel x w covers sat inner) (fun _ => m)) r
   simpa only [Outer.Equation.holds,publicClaim,reply,PublicTape.claim,e,y] using h
 
-private theorem permute {A : Type} [Fintype A] [Nonempty A] (e : A ≃ A)
+theorem permute {A : Type} [Fintype A] [Nonempty A] (e : A ≃ A)
     (f g : A → ℝ) {ε : ℝ} (step : ∀ i, |f i - g (e i)| ≤ ε) :
     |(𝔼 i, f i) - 𝔼 i, g i| ≤ ε := by
   rw [← Fintype.expect_equiv e (fun i => g (e i)) g (fun _ => rfl)]

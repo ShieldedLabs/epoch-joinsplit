@@ -14,7 +14,7 @@ set_option maxRecDepth 6500
 set_option maxHeartbeats 1500000
 open Composition Privacy.Bridge
 
-private theorem mixedValid (c : Concrete.Claim) (w : Word) (m : Masks) (α : F)
+theorem mixedValid (c : Concrete.Claim) (w : Word) (m : Masks) (α : F)
     (ok : c.claim.holds w) : (mixed m α w c).holds w := by
   have eq : c.lhs w = c.rhs := (Equation.claim_iff _ _).mp ok
   have h := Query.Running.dot_add (Query.Running.vector c.lhs) (scatter m) w α
