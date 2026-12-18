@@ -13,7 +13,7 @@ def Wired {C : ChipCircuit} (path hash : ChipGroup) (ports : PathPortIndex)
     (constants : ConstantPorts) (W : Witness C.numWords) : Prop :=
     (∀ (side : Fin 2) (sig : BusBit), ZeroLane W (ports (sig.refs ⟨path,hash⟩ side.val))) ∧
     (∀ (side : Fin 2) (j : Fin 33) (ctl : Fin 12) (k : Fin 32), ZeroLane W (constants
-      (hash.pinRef (hashInvocation side.val j) ((fixedControl (treeContext j) ctl).address+k.val))))
+      (hash.pinRef (hashInvocation side.val j) (controlAddress ctl+k.val))))
 
 /-- A native receipt specializing the joint constructive result to the groups
 and actual copy-lane indices in one compiled Recovery JoinSplit export. -/
