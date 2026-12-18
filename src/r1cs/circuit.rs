@@ -181,6 +181,26 @@ impl MuxBits {
     }
 }
 
+/// Integer division hint. The simple forms may omit the remainder (pin zero).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Division {
+    pub quot_pin: u32,
+    pub rem_pin: u32,
+    pub width: u32,
+    pub modulus: num_bigint::BigUint,
+    pub numerator: Numerator,
+}
+
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Numerator {
+    Value(Bus),
+    Product(Bus, Bus),
+    Linear {
+        terms: Vec<(num_bigint::BigUint, Bus)>,
+        product: Option<(Bus, Bus)>,
+    },
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Step {
     Priv {
@@ -235,37 +255,12 @@ pub enum Step {
         y: Bus,
         mask: Bus,
     },
-    DivRemConst {
-        quot_pin: u32,
-        rem_pin: u32,
-        width: u32,
-        modulus: num_bigint::BigUint,
-        x: Bus,
-    },
-    ProductDivRem {
-        quot_pin: u32,
-        rem_pin: u32,
-        width: u32,
-        modulus: num_bigint::BigUint,
-        x: Bus,
-        y: Bus,
-    },
+    DivRem(Box<Division>),
     /// The steps from here to the next `LateEnd` read only pins written before them or by
     /// themselves, and no step outside reads a pin they write. The witness writer may run
     /// them after the frame's other steps.
     LateBegin,
     LateEnd,
-    /// Quotient (`width` bits) and remainder of `Σ coeffs[i]·xs[i]` by `modulus`, with the
-    /// product of two values added to the sum if `product` is given.
-    LinearDivRem {
-        quot_pin: u32,
-        rem_pin: u32,
-        width: u32,
-        modulus: num_bigint::BigUint,
-        coeffs: Vec<num_bigint::BigUint>,
-        xs: Vec<Bus>,
-        product: Option<(Bus, Bus)>,
-    },
     MersenneFold {
         out_pin: u32,
         in_pin: u32,

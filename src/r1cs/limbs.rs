@@ -1,11 +1,101 @@
-//! Fixed-width integers for the hints the witness writer computes: products, quotients and
-//! remainders by a constant, and field quotients.
+//! Integer hints for scalar and bit-sliced witness generation.
 //!
-//! An integer is little-endian 64-bit limbs in an array, so a hint costs no allocation. The
-//! field frames call for these a few thousand times per Recovery JoinSplit witness. Operands
-//! wider than the arrays here keep the arbitrary-precision path.
+//! Field products and ordinary divisions use stack-sized limb arrays. Wider
+//! operands and linear combinations use arbitrary-precision arithmetic.
 
+use super::circuit::{Bus, Division, Numerator};
 use num_bigint::BigUint;
+use smallvec::SmallVec;
+
+/// One integer per invocation, usually no wider than a field product.
+pub(super) type Digits = SmallVec<[u64; 8]>;
+type Quotients = SmallVec<[(Digits, Digits); 1]>;
+
+fn big(x: &[u64]) -> BigUint {
+    BigUint::new(
+        x.iter()
+            .flat_map(|&w| [w as u32, (w >> 32) as u32])
+            .collect(),
+    )
+}
+
+fn padded<const N: usize>(x: &[u64]) -> Option<[u64; N]> {
+    let mut out = [0; N];
+    out.get_mut(..x.len())?.copy_from_slice(x);
+    Some(out)
+}
+
+impl Division {
+    pub(super) fn remainder_bits(&self) -> u32 {
+        match self.numerator {
+            Numerator::Linear { .. } => self.modulus.bits() as u32,
+            _ => self.width,
+        }
+    }
+
+    /// Read each operand once for the entire batch. Scalar evaluation supplies a
+    /// single invocation. In a bit-sliced batch, each operand is transposed once.
+    pub(super) fn evaluate<T: AsRef<[Digits]>>(
+        &self,
+        lanes: usize,
+        read: impl Fn(&Bus) -> T,
+    ) -> Result<Quotients, String> {
+        let mut results = Quotients::with_capacity(lanes);
+        let modulus = &self.modulus;
+        let divide = |n: BigUint| -> Result<_, String> {
+            let q = &n / modulus;
+            if matches!(self.numerator, Numerator::Linear { .. })
+                && q.bits() > u64::from(self.width)
+            {
+                return Err("linear quotient out of range".into());
+            }
+            let r = n - &q * modulus;
+            Ok((q.iter_u64_digits().collect(), r.iter_u64_digits().collect()))
+        };
+        let (xs, ys) = match &self.numerator {
+            Numerator::Value(x) => (read(x), None),
+            Numerator::Product(x, y) => (read(x), Some(read(y))),
+            Numerator::Linear { terms, product } => {
+                let inputs: Vec<_> = terms.iter().map(|(c, x)| (c, read(x))).collect();
+                let factors = product.as_ref().map(|(x, y)| (read(x), read(y)));
+                for i in 0..lanes {
+                    let mut n: BigUint = inputs.iter().map(|(c, x)| *c * big(&x.as_ref()[i])).sum();
+                    if let Some((a, b)) = &factors {
+                        n += big(&a.as_ref()[i]) * big(&b.as_ref()[i]);
+                    }
+                    results.push(divide(n)?);
+                }
+                return Ok(results);
+            }
+        };
+        let d = limbs::<4>(modulus);
+        for (i, x) in xs.as_ref().iter().enumerate() {
+            let y = ys.as_ref().map(|ys| &ys.as_ref()[i]);
+            let wide = match y {
+                None => padded(x),
+                Some(y) => padded(x).zip(padded(y)).map(|(x, y)| mul(&x, &y)),
+            };
+            if let Some((n, d)) = wide.zip(d) {
+                let (q, r) = div_rem(&n, &d);
+                results.push((Digits::from_buf(q), Digits::from_slice(&r)));
+            } else {
+                let n = y.map_or_else(|| big(x), |y| big(x) * big(y));
+                results.push(divide(n)?);
+            }
+        }
+        Ok(results)
+    }
+}
+
+pub(super) fn mersenne(w: &[u64], base: usize, pin: u32, bits: u32, k: u32) -> u64 {
+    let mask = (1u64 << k) - 1;
+    let mut sum = 0;
+    for i in (0..bits).step_by(k as usize) {
+        sum += super::bus::read_chunk(w, base, pin + i, k.min(bits - i));
+        sum = (sum & mask) + (sum >> k);
+    }
+    sum & mask
+}
 
 /// An operand of up to 256 bits.
 pub(super) type Narrow = [u64; 4];

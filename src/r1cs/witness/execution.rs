@@ -149,83 +149,17 @@ impl FrameWriter<'_> {
                 } => {
                     write_sum(witness, unit, w_base, *out_pin, x, y, mask, true);
                 }
-                Step::DivRemConst {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    x,
-                } => {
-                    if let Some(n) = read_limbs::<8>(unit, witness, w_base, x)
-                        && let Some(d) = limbs::limbs::<4>(modulus)
-                    {
-                        let (q, r) = limbs::div_rem(&n, &d);
-                        write_limbs(witness, w_base, *quot_pin, *width, &q);
-                        if *rem_pin != 0 {
-                            write_limbs(witness, w_base, *rem_pin, *width, &r);
-                        }
-                    } else {
-                        let n = read_integer(unit, witness, w_base, x);
-                        let q = &n / modulus;
-                        write_integer(witness, w_base, *quot_pin, *width, &q);
-                        if *rem_pin != 0 {
-                            let r = n - &q * modulus;
-                            write_integer(witness, w_base, *rem_pin, *width, &r);
-                        }
+                Step::DivRem(d) => {
+                    let result = d.evaluate(1, |x| {
+                        [(0..x.len().div_ceil(64))
+                            .map(|i| x.word(i, witness, w_base, unit))
+                            .collect()]
+                    })?;
+                    let (q, r) = &result[0];
+                    write_limbs(witness, w_base, d.quot_pin, d.width, q);
+                    if d.rem_pin != 0 {
+                        write_limbs(witness, w_base, d.rem_pin, d.remainder_bits(), r);
                     }
-                }
-                Step::ProductDivRem {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    x,
-                    y,
-                } => {
-                    if let Some(a) = read_limbs::<4>(unit, witness, w_base, x)
-                        && let Some(b) = read_limbs::<4>(unit, witness, w_base, y)
-                        && let Some(d) = limbs::limbs::<4>(modulus)
-                    {
-                        let (q, r) = limbs::div_rem(&limbs::mul(&a, &b), &d);
-                        write_limbs(witness, w_base, *quot_pin, *width, &q);
-                        write_limbs(witness, w_base, *rem_pin, *width, &r);
-                    } else {
-                        let product = read_integer(unit, witness, w_base, x)
-                            * read_integer(unit, witness, w_base, y);
-                        let q = &product / modulus;
-                        let r = product - &q * modulus;
-                        write_integer(witness, w_base, *quot_pin, *width, &q);
-                        write_integer(witness, w_base, *rem_pin, *width, &r);
-                    }
-                }
-                Step::LinearDivRem {
-                    quot_pin,
-                    rem_pin,
-                    width,
-                    modulus,
-                    coeffs,
-                    xs,
-                    product,
-                } => {
-                    let mut sum: num_bigint::BigUint = coeffs
-                        .iter()
-                        .zip(xs)
-                        .map(|(c, x)| c * read_integer(unit, witness, w_base, x))
-                        .sum();
-                    if let Some((a, b)) = product {
-                        sum += read_integer(unit, witness, w_base, a)
-                            * read_integer(unit, witness, w_base, b);
-                    }
-                    let q = &sum / modulus;
-                    let r = sum - &q * modulus;
-                    if q.bits() > u64::from(*width) {
-                        return Err(format!(
-                            "linear quotient out of range in chip {}",
-                            chip.name
-                        ));
-                    }
-                    write_integer(witness, w_base, *quot_pin, *width, &q);
-                    write_integer(witness, w_base, *rem_pin, modulus.bits() as u32, &r);
                 }
                 Step::MersenneFold {
                     out_pin,
@@ -233,12 +167,7 @@ impl FrameWriter<'_> {
                     in_bits,
                     k,
                 } => {
-                    let mask = (1u64 << k) - 1;
-                    let mut sum = 0;
-                    for i in (0..*in_bits).step_by(*k as usize) {
-                        sum += read_chunk(witness, w_base, in_pin + i, (*k).min(in_bits - i));
-                        sum = (sum & mask) + (sum >> k);
-                    }
+                    let sum = limbs::mersenne(witness, w_base, *in_pin, *in_bits, *k);
                     write_chunk(witness, w_base, *out_pin, *k, sum);
                 }
                 Step::FieldQuotient {

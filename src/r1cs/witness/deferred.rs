@@ -4,7 +4,7 @@
 use super::write_limbs;
 use crate::r1cs::{
     bus::read_chunk,
-    circuit::{ArgSpan, ChipDef, CircuitLayout, Step},
+    circuit::{ArgSpan, ChipDef, CircuitLayout, Numerator, Step},
     limbs,
 };
 
@@ -85,7 +85,7 @@ impl Deferral {
                     let bases: Vec<_> = frames.iter().map(|f| f.base).collect();
                     fill(chip, witness, &bases, unit, late)
                 })
-                .collect();
+                .collect::<Result<_, _>>()?;
             for (&(chip, late, frames), filled) in round.iter().zip(filled) {
                 let words = chip.used_words;
                 for (lane, frame) in frames.iter().enumerate() {
@@ -145,19 +145,13 @@ fn field_frame(chip: &ChipDef) -> Option<FieldFrame> {
         || (name == "pallasSquare" && chip.program.input_bits == bits);
     let output = chip.program.output_start_pin.filter(|_| product)?;
     chip.program.steps.iter().find_map(|step| match step {
-        Step::ProductDivRem {
-            rem_pin,
-            width,
-            modulus,
-            ..
-        }
-        | Step::DivRemConst {
-            rem_pin,
-            width,
-            modulus,
-            ..
-        } if *rem_pin == output && *width as usize >= bits && modulus.bits() as usize <= bits => {
-            Some(FieldFrame::Product(modulus.clone()))
+        Step::DivRem(d)
+            if !matches!(d.numerator, Numerator::Linear { .. })
+                && d.rem_pin == output
+                && d.width as usize >= bits
+                && d.modulus.bits() as usize <= bits =>
+        {
+            Some(FieldFrame::Product(d.modulus.clone()))
         }
         _ => None,
     })
@@ -170,28 +164,26 @@ fn linear_frame(chip: &ChipDef) -> Option<FieldFrame> {
     let mut modulus: Option<&num_bigint::BigUint> = None;
     let mut combinations = Vec::new();
     for step in chip.program.steps.iter() {
-        let Step::LinearDivRem {
-            rem_pin,
-            modulus: m,
-            coeffs,
-            xs,
+        let Step::DivRem(d) = step else { continue };
+        let Numerator::Linear {
+            terms: inputs,
             product,
-            ..
-        } = step
+        } = &d.numerator
         else {
             continue;
         };
         if product.is_some() {
             return None;
         }
+        let m = &d.modulus;
         let bits = m.bits() as usize;
         if *modulus.get_or_insert(m) != m
-            || *rem_pin as usize != output as usize + bits * combinations.len()
+            || d.rem_pin as usize != output as usize + bits * combinations.len()
         {
             return None;
         }
         let mut terms = Vec::new();
-        for (c, x) in coeffs.iter().zip(xs) {
+        for (c, x) in inputs {
             // Each operand must be `bits` consecutive input pins.
             let first = x.contiguous()? as usize;
             if x.len() != bits || first - 1 + bits > chip.program.input_bits {

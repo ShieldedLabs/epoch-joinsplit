@@ -4,8 +4,8 @@
 mod packed;
 
 use super::{
-    AddChunk, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout, Form,
-    FrameProgram, Invocations, MuxBits, PatternIds, PortTable, Step, index_copy_shapes,
+    AddChunk, ArgSpan, BitRun, Bus, CallSite, ChipDef, ChipGroup, CircuitLayout, Division, Form,
+    FrameProgram, Invocations, MuxBits, Numerator, PatternIds, PortTable, Step, index_copy_shapes,
 };
 use crate::r1cs::stored_matrix::{Matrix, SideJobs, StoredCsr};
 use std::fs;
@@ -395,49 +395,38 @@ impl<'a> Reader<'a> {
                 guard: self.u32_vec()?,
                 vals: self.bus()?,
             }),
-            10 => Ok(Step::DivRemConst {
-                quot_pin: self.u32()?,
-                rem_pin: self.u32()?,
-                width: self.u32()?,
-                modulus: self.nonzero_modulus()?,
-                x: self.bus()?,
-            }),
-            12 => Ok(Step::ProductDivRem {
-                quot_pin: self.u32()?,
-                rem_pin: self.u32()?,
-                width: self.u32()?,
-                modulus: self.nonzero_modulus()?,
-                x: self.bus()?,
-                y: self.bus()?,
-            }),
             18 => Ok(Step::LateBegin),
             19 => Ok(Step::LateEnd),
-            tag @ (17 | 20) => {
+            tag @ (10 | 12 | 17 | 20) => {
                 let (quot_pin, rem_pin, width) = (self.u32()?, self.u32()?, self.u32()?);
                 let modulus = self.nonzero_modulus()?;
-                let product = if tag == 20 {
-                    Some((self.bus()?, self.bus()?))
-                } else {
-                    None
+                let numerator = match tag {
+                    10 => Numerator::Value(self.bus()?),
+                    12 => Numerator::Product(self.bus()?, self.bus()?),
+                    _ => {
+                        let product = if tag == 20 {
+                            Some((self.bus()?, self.bus()?))
+                        } else {
+                            None
+                        };
+                        let mut terms = Vec::new();
+                        for _ in 0..self.u32()? {
+                            terms.push((num_bigint::BigUint::new(self.u32_vec()?), self.bus()?));
+                        }
+                        if quot_pin == 0 || rem_pin == 0 || (terms.is_empty() && product.is_none())
+                        {
+                            return Err("invalid linear quotient hint".into());
+                        }
+                        Numerator::Linear { terms, product }
+                    }
                 };
-                let terms = self.u32()? as usize;
-                let (mut coeffs, mut xs) = (Vec::new(), Vec::new());
-                for _ in 0..terms {
-                    coeffs.push(num_bigint::BigUint::new(self.u32_vec()?));
-                    xs.push(self.bus()?);
-                }
-                if quot_pin == 0 || rem_pin == 0 || (terms == 0 && product.is_none()) {
-                    return Err("invalid linear quotient hint".into());
-                }
-                Ok(Step::LinearDivRem {
+                Ok(Step::DivRem(Box::new(Division {
                     quot_pin,
                     rem_pin,
                     width,
                     modulus,
-                    coeffs,
-                    xs,
-                    product,
-                })
+                    numerator,
+                })))
             }
             13 => {
                 let (out_pin, in_pin, in_bits, k) =

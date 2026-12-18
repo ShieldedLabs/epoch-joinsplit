@@ -10,9 +10,8 @@
 //! bit-sliced evaluator. The scalar walk supplies inputs and consumes outputs.
 
 use super::circuit::{Bus, ChipDef, Step};
-use super::limbs::{div_rem, limbs};
+use super::limbs::{self, Digits};
 use crate::phase_buffer::PhaseBuffer;
-use num_bigint::BigUint;
 
 /// Invocations run together.
 pub const BATCH: usize = 64;
@@ -45,9 +44,7 @@ fn runs(step: &Step) -> bool {
             | Step::Products { .. }
             | Step::PackedAdd { .. }
             | Step::AddMasked { .. }
-            | Step::DivRemConst { .. }
-            | Step::ProductDivRem { .. }
-            | Step::LinearDivRem { .. }
+            | Step::DivRem(_)
             | Step::MersenneFold { .. }
             | Step::LateBegin
             | Step::LateEnd
@@ -67,17 +64,15 @@ fn form(vals: &[u64], form: &[u32]) -> u64 {
     form.iter().fold(0, |acc, &pin| acc ^ vals[pin as usize])
 }
 
-/// The integer each invocation holds on `rows`, one row per bit, as 64-bit limbs.
-fn integers(rows: &[u64]) -> Vec<Vec<u64>> {
-    let limbs = rows.len().div_ceil(64);
-    let mut out = vec![vec![0u64; limbs]; BATCH];
-    for limb in 0..limbs {
-        let mut block = [0u64; 64];
-        let slice = &rows[64 * limb..rows.len().min(64 * limb + 64)];
-        block[..slice.len()].copy_from_slice(slice);
+/// Transpose consecutive pins into one little-endian integer per invocation.
+fn integers(pins: &[u64], lanes: usize) -> Vec<Digits> {
+    let mut out = vec![smallvec::smallvec![0u64; pins.len().div_ceil(64)]; lanes];
+    for (limb, chunk) in pins.chunks(64).enumerate() {
+        let mut block = [0; 64];
+        block[..chunk.len()].copy_from_slice(chunk);
         transpose(&mut block);
-        for (lane, value) in out.iter_mut().enumerate() {
-            value[limb] = block[lane];
+        for (value, word) in out.iter_mut().zip(block) {
+            value[limb] = word;
         }
     }
     out
@@ -97,24 +92,7 @@ fn pack_pins(pins: &mut [u64], lanes: usize, word: impl Fn(usize, usize) -> u64)
     }
 }
 
-/// Writes each invocation's integer, `width` bits of it, from pin `pin`.
-fn write_integers(vals: &mut [u64], pin: u32, width: u32, values: &[Vec<u64>]) {
-    let dst = &mut vals[pin as usize..][..width as usize];
-    pack_pins(dst, values.len(), |lane, i| {
-        values[lane].get(i).copied().unwrap_or(0)
-    });
-}
-
-fn big(limbs: &[u64]) -> BigUint {
-    BigUint::from_bytes_le(
-        &limbs
-            .iter()
-            .flat_map(|limb| limb.to_le_bytes())
-            .collect::<Vec<_>>(),
-    )
-}
-
-fn bus_rows(vals: &[u64], bus: &Bus) -> Vec<u64> {
+fn bus_pins(vals: &[u64], bus: &Bus) -> Vec<u64> {
     bus.iter().map(|f| form(vals, &f)).collect()
 }
 
@@ -123,7 +101,7 @@ pub struct Filled {
     /// Each frame's `used_words` words, one frame after another.
     pub words: PhaseBuffer<u64>,
     /// Each frame's output, as 64-bit limbs.
-    pub outputs: Vec<Vec<u64>>,
+    pub outputs: Vec<Digits>,
 }
 
 /// Pin zero holds the unit. The following pins hold the requested prefix of each frame.
@@ -184,7 +162,7 @@ pub fn fill(
     bases: &[usize],
     unit: bool,
     late: &[(usize, usize)],
-) -> Filled {
+) -> Result<Filled, String> {
     // Never read a predicted output when recomputing it.
     let pins = if late.is_empty() {
         chip.program.input_bits
@@ -194,22 +172,21 @@ pub fn fill(
     let mut vals = load(chip, witness, bases, unit, pins);
     let mut outputs = Vec::new();
     if late.is_empty() {
-        run(&chip.program.steps, &mut vals, bases.len());
-        outputs = integers(&bus_rows(&vals, &chip.program.output));
-        outputs.truncate(bases.len());
+        run(&chip.program.steps, &mut vals, bases.len())?;
+        outputs = integers(&bus_pins(&vals, &chip.program.output), bases.len());
     } else {
         for &(first, end) in late {
-            run(&chip.program.steps[first..end], &mut vals, bases.len());
+            run(&chip.program.steps[first..end], &mut vals, bases.len())?;
         }
     }
-    Filled {
+    Ok(Filled {
         words: store(chip, &vals, bases.len()),
         outputs,
-    }
+    })
 }
 
 /// Runs `steps`, all of which [`runs`] accepts, on `lanes` slots at once.
-fn run(steps: &[Step], vals: &mut [u64], lanes: usize) {
+fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
     for step in steps {
         match step {
             Step::Product { out_pin, a, b } => {
@@ -291,86 +268,18 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) {
                     carry = (xi & yi) | ((xi ^ yi) & carry);
                 }
             }
-            Step::DivRemConst {
-                quot_pin,
-                rem_pin,
-                width,
-                modulus,
-                x,
-            } => {
-                let numerators = integers(&bus_rows(vals, x));
-                let (mut quotients, mut remainders) = (Vec::new(), Vec::new());
-                // Numerators of up to 512 bits by a modulus of up to 256, as a field
-                // product's are, divide in limbs.
-                let narrow = limbs::<4>(modulus).filter(|_| x.len() <= 512);
-                for n in &numerators[..lanes] {
-                    if let Some(d) = &narrow {
-                        let mut wide = [0u64; 8];
-                        wide[..n.len()].copy_from_slice(n);
-                        let (q, r) = div_rem(&wide, d);
-                        quotients.push(q.to_vec());
-                        remainders.push(r.to_vec());
-                        continue;
-                    }
-                    let n = big(n);
-                    let q = &n / modulus;
-                    remainders.push((n - &q * modulus).to_u64_digits());
-                    quotients.push(q.to_u64_digits());
+            Step::DivRem(d) => {
+                let result = d.evaluate(lanes, |x| integers(&bus_pins(vals, x), lanes))?;
+                let quot = &mut vals[d.quot_pin as usize..][..d.width as usize];
+                pack_pins(quot, lanes, |lane, i| {
+                    result[lane].0.get(i).copied().unwrap_or(0)
+                });
+                if d.rem_pin != 0 {
+                    let rem = &mut vals[d.rem_pin as usize..][..d.remainder_bits() as usize];
+                    pack_pins(rem, lanes, |lane, i| {
+                        result[lane].1.get(i).copied().unwrap_or(0)
+                    });
                 }
-                write_integers(vals, *quot_pin, *width, &quotients);
-                if *rem_pin != 0 {
-                    write_integers(vals, *rem_pin, *width, &remainders);
-                }
-            }
-            Step::ProductDivRem {
-                quot_pin,
-                rem_pin,
-                width,
-                modulus,
-                x,
-                y,
-            } => {
-                let xs = integers(&bus_rows(vals, x));
-                let ys = integers(&bus_rows(vals, y));
-                let (mut quotients, mut remainders) = (Vec::new(), Vec::new());
-                for (x, y) in xs.iter().zip(&ys).take(lanes) {
-                    let product = big(x) * big(y);
-                    let q = &product / modulus;
-                    remainders.push((product - &q * modulus).to_u64_digits());
-                    quotients.push(q.to_u64_digits());
-                }
-                write_integers(vals, *quot_pin, *width, &quotients);
-                write_integers(vals, *rem_pin, *width, &remainders);
-            }
-            Step::LinearDivRem {
-                quot_pin,
-                rem_pin,
-                width,
-                modulus,
-                coeffs,
-                xs,
-                product,
-            } => {
-                let operands: Vec<_> = xs.iter().map(|x| integers(&bus_rows(vals, x))).collect();
-                let factors = product
-                    .as_ref()
-                    .map(|(a, b)| (integers(&bus_rows(vals, a)), integers(&bus_rows(vals, b))));
-                let (mut quotients, mut remainders) = (Vec::new(), Vec::new());
-                for lane in 0..lanes {
-                    let mut sum: BigUint = coeffs
-                        .iter()
-                        .zip(&operands)
-                        .map(|(c, x)| c * big(&x[lane]))
-                        .sum();
-                    if let Some((a, b)) = &factors {
-                        sum += big(&a[lane]) * big(&b[lane]);
-                    }
-                    let q = &sum / modulus;
-                    remainders.push((sum - &q * modulus).to_u64_digits());
-                    quotients.push(q.to_u64_digits());
-                }
-                write_integers(vals, *quot_pin, *width, &quotients);
-                write_integers(vals, *rem_pin, modulus.bits() as u32, &remainders);
             }
             Step::MersenneFold {
                 out_pin,
@@ -378,34 +287,17 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) {
                 in_bits,
                 k,
             } => {
-                let (start, bits, k) = (*in_pin as usize, *in_bits as usize, *k as usize);
-                let inputs = integers(&vals[start..start + bits]);
-                let mask = (1u64 << k) - 1;
-                let folded: Vec<Vec<u64>> = inputs[..lanes]
-                    .iter()
-                    .map(|limbs| {
-                        let mut sum = 0u64;
-                        let mut at = 0;
-                        while at < bits {
-                            let len = k.min(bits - at);
-                            let (word, offset) = (at / 64, at % 64);
-                            let mut chunk = limbs[word] >> offset;
-                            if offset + len > 64 {
-                                chunk |= limbs[word + 1] << (64 - offset);
-                            }
-                            sum += chunk & (u64::MAX >> (64 - len));
-                            sum = (sum & mask) + (sum >> k);
-                            at += k;
-                        }
-                        vec![sum & mask]
-                    })
-                    .collect();
-                write_integers(vals, *out_pin, k as u32, &folded);
+                let inputs = integers(&vals[*in_pin as usize..][..*in_bits as usize], lanes);
+                let dst = &mut vals[*out_pin as usize..][..*k as usize];
+                pack_pins(dst, lanes, |lane, _| {
+                    limbs::mersenne(&inputs[lane], 0, 1, *in_bits, *k)
+                });
             }
             Step::LateBegin | Step::LateEnd => {}
             _ => unreachable!("checked by `runs`"),
         }
     }
+    Ok(())
 }
 
 /// Each pin carries one bit per invocation. Evaluate the original XOR forms
@@ -447,6 +339,68 @@ pub(super) fn eval_side(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quotient_width_is_checked_even_in_a_partial_batch() {
+        use crate::r1cs::circuit::{Division, Numerator};
+        let d = Division {
+            quot_pin: 5,
+            rem_pin: 7,
+            width: 2,
+            modulus: 3u32.into(),
+            numerator: Numerator::Linear {
+                terms: vec![(1u32.into(), Bus::Span { first: 1, len: 4 })],
+                product: None,
+            },
+        };
+        let step = [Step::DivRem(Box::new(d))];
+        let mut pins = [0; 10];
+        // 11 / 3 fits, 12 / 3 does not. Only active lanes count.
+        pack_pins(&mut pins[1..5], 3, |i, _| [11, 7, 12][i]);
+        run(&step, &mut pins, 2).unwrap();
+        assert_eq!(&pins[5..9], &[1, 3, 2, 1]);
+        assert!(
+            run(&step, &mut pins, 3)
+                .unwrap_err()
+                .contains("out of range")
+        );
+    }
+
+    #[test]
+    fn division_matches_arbitrary_precision_across_limb_boundaries() {
+        use crate::r1cs::circuit::{Division, Numerator};
+        use num_bigint::BigUint;
+        let bus = |len| Bus::Span { first: 1, len };
+        for bits in [1, 64, 255, 256, 257, 512, 513, 601] {
+            for modulus_bits in [2, 255, 256, 257] {
+                let modulus = (BigUint::from(1u32) << modulus_bits as usize) - 1u32;
+                let x = (BigUint::from(1u32) << bits as usize) - 1u32;
+                for (numerator, n) in [
+                    (Numerator::Value(bus(bits)), x.clone()),
+                    (Numerator::Product(bus(bits), bus(bits)), &x * &x),
+                    (
+                        Numerator::Linear {
+                            terms: vec![(2u32.into(), bus(bits))],
+                            product: Some((bus(bits), bus(bits))),
+                        },
+                        &x * &x + (&x << 1usize),
+                    ),
+                ] {
+                    let d = Division {
+                        quot_pin: 1,
+                        rem_pin: 0,
+                        width: 1300,
+                        modulus: modulus.clone(),
+                        numerator,
+                    };
+                    let result = d.evaluate(1, |_| [x.iter_u64_digits().collect()]).unwrap();
+                    let (q, r) = &result[0];
+                    assert_eq!(limbs::significant(q), (&n / &modulus).to_u64_digits());
+                    assert_eq!(limbs::significant(r), (&n % &modulus).to_u64_digits());
+                }
+            }
+        }
+    }
 
     #[test]
     fn packing_stops_at_the_last_input_pin() {
