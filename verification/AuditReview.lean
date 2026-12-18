@@ -15,7 +15,7 @@ noncomputable example : IO {i : Review.Instance //
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
   ``Review.Fields.recoveryDrawBound, ``Review.Fields.publicEquation,
-  ``Review.Fields.publicLaw, ``Review.Fields.recoveryFieldBound, ``Review.Fields.Post.budget,
+  ``Review.Fields.publicLaw, ``Review.Fields.recoveryFieldBound, ``Review.Fields.Post.budget, ``Review.Fields.beforeClaim,
   ``Review.Fields.Post.law, ``Review.Fields.viewLaw, ``Review.Fields.cacheLaw,
   ``Review.Fields.recoveryTapeBound, ``Review.Fields.tapeLaw, ``Review.Fields.recover,
   ``Review.Fields.proverLaw, ``Review.Fields.afterLaw, ``Review.Fields.lastAgree,

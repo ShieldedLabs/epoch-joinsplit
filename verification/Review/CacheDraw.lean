@@ -97,19 +97,52 @@ def fromTrees :=
               ⟨b,e,⟨(pin w x.1.1).values,r.message,msg.message,msg'.message,endMsg.1,
                 msg.old,msg'.old,endMsg.2⟩⟩)
 
-theorem cacheLaw (score : History → Online.Log → Outcome → ℝ)
+/-- The first cache and entry points precede the choice of equation.
+Their projections ignore every coefficient of that equation. -/
+theorem beforeClaim (o : Query.Sender) (z : Query.Draws Query.OOD.count) :
+    let pre := o.plan ⟨0,0⟩ z
+    let p := o.plan c z
+    Forest.realTree pre.tape.first w LaneCodec.first = Forest.realTree p.tape.first w LaneCodec.first ∧
+    pre.first.anchors = p.first.anchors := by
+  intro pre p
+  have same : Forest.contents pre.tape.first w = Forest.contents p.tape.first w := by
+    funext i
+    unfold Forest.contents
+    split
+    · rename_i small
+      let j : S₁.Position := ⟨i,small⟩
+      exact (encodedAt (s := S₁) (by decide) (by decide) pre.first Plan.start w rfl j).symm.trans
+        (encodedAt (s := S₁) (by decide) (by decide) p.first Plan.start w rfl j)
+    · rfl
+  refine ⟨?_,rfl⟩
+  unfold Forest.realTree
+  rw [same]
+
+abbrev Bridge := Online.Stamp → Online.EntryPin → Concrete.Claim
+
+theorem cacheLaw (bridge : Bridge) (score : History → Online.Log → Outcome → ℝ)
     (agree : ∀ h l r y, SplitLog h l r → pay h y = score r l y) :
-    let t := ((k.sender (winners x)).plan c (points m α x)).tape
-    fixedDraw k m α w x ids (fun _ _ => c) publicInput id l pay =
-      ((Forest.realTree t.first w LaneCodec.first).expect (Online.raw l) fun r₁ a =>
+    let o := k.sender (winners x)
+    let z := points m α x
+    let pre := o.plan ⟨0,0⟩ z
+    fixedDraw k m α w x ids bridge publicInput id l pay =
+      ((Forest.realTree pre.tape.first w LaneCodec.first).expect (Online.raw l) fun r₁ a =>
+       let c := bridge (Reference.stamp publicInput ⟨id,a.digest⟩) (pin w pre.first.anchors)
+       let t := (o.plan c z).tape
        (Forest.realTree t.middle w LaneCodec.second).expect r₁ fun r₂ b =>
        (Forest.realTree t.last w LaneCodec.third).expect r₂ fun r₃ e =>
          fromTrees k m α w x ids c publicInput id l a b e (score r₃)) := by
-  intro t
-  obtain ⟨one,two,three⟩ := Forest.commitments (k.sender (winners x)) c w (points m α x)
-  unfold fixedDraw fromTrees
+  intro o z pre
+  have one := (Forest.commitments o ⟨0,0⟩ w z).1
+  unfold fixedDraw
   apply hashCall one (.start l)
   intro a h₁ r₁ ha
+  have pins : pre.first.anchors = x.1.1 := (schedule k ⟨0,0⟩ m α x).1.1
+  let c := bridge (Reference.stamp publicInput ⟨id,a.digest⟩) (pin w x.1.1)
+  obtain ⟨two,three⟩ := (Forest.commitments o c w z).2
+  dsimp only
+  rw [pins]
+  unfold fromTrees
   dsimp only
   conv_rhs =>
     enter [3,r,b]
