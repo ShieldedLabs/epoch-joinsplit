@@ -26,7 +26,7 @@ private theorem affine (x : F) : Bound (fun r : F => (1+x)*r ≠ x) 1 := by
     exact one_ne_zero nz
   exact ok ((eq_div_iff nz).mpr (by rw [mul_comm,eq]))
 
-private theorem closes (s : Schedule) :
+theorem closes (s : Schedule) :
     Bound (fun y : Closing s => ∀ i, (y i).1 ≠ 0 ∧ (y i).1 ≠ 1) (s.shape.depth * 2) := by
   have h := Bound.all (fun i => fun y : Closing s => (y i).1 ≠ 0 ∧ (y i).1 ≠ 1)
     (fun i => Bound.atIndex (D := fun i : Fin s.shape.depth => Payload s i.val) i
@@ -64,7 +64,7 @@ private theorem folds :
   all_goals simp only [p,Query.Sender.plan,prepare,Fold.install,Fold.attach,
     Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage,Controls.sender,rounds]
 
-private theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty B]
+theorem conditional {A B : Type} [Fintype A] [Fintype B] [Nonempty A] [Nonempty B]
     {P : A → Prop} {Q : A → B → Prop} {n m : ℕ}
     (p : Bound P n) (q : ∀ a, Bound (Q a) m) :
     Bound (fun v : A × B => P v.1 ∧ Q v.1 v.2) (n+m) := by

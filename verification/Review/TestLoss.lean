@@ -22,7 +22,7 @@ theorem projects {s : Schedule} {a b : Concrete.Coins s} {r t : F}
   rw [← code,← xs,← same]
   exact h
 
-private theorem head {a b : Concrete.Coins S₃} (h : Offline.Head a)
+theorem head {a b : Concrete.Coins S₃} (h : Offline.Head a)
     (pins : a.anchors = b.anchors) (fresh : a.fresh = b.fresh) : Offline.Head b := by
   unfold Offline.Head at *
   rw [← pins,← fresh]

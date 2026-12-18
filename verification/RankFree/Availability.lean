@@ -1,0 +1,62 @@
+import RankFree.Privacy
+import Review.RoundLoss
+
+/-! For every choice of positions, basis scalar and mixing weights,
+bound the refusal probability on the independent field tape. This
+excludes nonce search and implements no per-proof rank test. -/
+noncomputable section
+namespace Review.LinkShear
+open Ironwood Privacy.RS Privacy.RS.Concrete Fields Fields.Tests Query
+open scoped Classical BigOperators
+set_option synthInstance.maxSize 5000
+set_option maxRecDepth 6000
+set_option maxHeartbeats 500000
+
+open DriftLab.Folding
+attribute [local irreducible] Finset.expect
+local instance {n k : ℕ} : Nonempty (Weights F n k) := by
+  cases n <;> simp only [Weights] <;> infer_instance
+
+variable (k : Fields.Controls) (a : F) (c : Claim)
+
+private theorem scalarChecks :
+    Bound (fun y : Winners =>
+      (∀ i, (k.sender y).first.r i ≠ 0 ∧ (k.sender y).first.r i ≠ 1) ∧
+      (∀ i, (k.sender y).second.r i ≠ 0 ∧ (k.sender y).second.r i ≠ 1) ∧
+      (∀ i, (k.sender y).third.r i ≠ 0 ∧ (k.sender y).third.r i ≠ 1)) 26 := by
+  have h := Bound.both (Bound.left (B := Closing S₂ × Closing S₃) (closes S₁))
+    ((Bound.both (Bound.left (closes S₂)) (Bound.right (closes S₃))).right)
+  refine h.weaken ?_
+  exact fun _ ok => ok
+
+private theorem unchangedRound (o : Query.Sender) (z : TapeDraw) (i : Fin 13) :
+    (Fold.round i (plan o a c z)).1 = (Fold.round i (o.plan c z)).1 := by
+  unfold Fold.round
+  split_ifs <;> simp only [Fold.layer,plan,Query.Sender.plan,prepare,Fold.install,
+    Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]
+
+/-- Every disallowed field tape counts, including a singular terminal
+reconstruction. No conditioning on publication or on rank. -/
+theorem refusal :
+    (𝔼 y : Winners, 𝔼 z : TapeDraw,
+      if release (k.sender y) a c z then (0:ℝ) else 1) ≤ 1540 / 2^128 := by
+  have h : Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2) 1540 := by
+    refine (conditional (scalarChecks k) (fun y => Tests.points (k.sender y) c)).weaken ?_
+    rintro ⟨y,z⟩ ⟨⟨one,two,three⟩,alpha,⟨coords,carry⟩,head⟩
+    refine ⟨alpha,⟨coords,?_⟩,⟨Fields.head head ?_ ?_,Fields.nontrivial one ?_,
+      Fields.nontrivial two ?_,Fields.nontrivial three ?_⟩⟩
+    all_goals try (simp only [plan,Query.Sender.plan,prepare,Fold.install,
+      Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
+    intro i j fromPrev
+    rw [unchangedRound]
+    exact carry i j fromPrev
+  unfold Bound at h
+  rw [← Finset.univ_product_univ,Finset.expect_product,Nat.cast_ofNat] at h
+  refine le_trans ?_ h
+  apply Finset.expect_le_expect
+  intro y _
+  apply Finset.expect_le_expect
+  intro z _
+  by_cases ok : Pass (k.sender y) a c z <;> simp [release,miss,ok]
+
+end Review.LinkShear
