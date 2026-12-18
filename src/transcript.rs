@@ -186,24 +186,24 @@ pub fn scan_pow_range(
     if pow_bits == 0 {
         return Some(start_nonce);
     }
+    // Limit the inclusive last offset even for a range crossing u64::MAX.
+    let count = 1 + (count - 1).min(u64::MAX - start_nonce);
     #[cfg(target_arch = "aarch64")]
-    unsafe {
-        return arm::scan_pow_neon(cv, base_words, start_nonce, count, pow_bits);
-    }
-    #[cfg(not(target_arch = "aarch64"))]
-    {
-        let mut m = *base_words;
-        for off in 0..count {
-            let n = start_nonce + off;
-            m[14] = n as u32;
-            m[15] = (n >> 32) as u32;
-            let out = compress_xof(cv, &m, 0, 64, FLAGS_FS_SQUEEZE);
-            if check_pow_words(out[14], out[15], pow_bits) {
-                return Some(n);
-            }
+    let scanned = {
+        if let Some(hit) = arm::scan_pow_neon(cv, base_words, start_nonce, count, pow_bits) {
+            return Some(hit);
         }
-        None
-    }
+        count / 8 * 8
+    };
+    #[cfg(not(target_arch = "aarch64"))]
+    let scanned = 0;
+    (scanned..count)
+        .map(|offset| start_nonce + offset)
+        .find(|&n| {
+            let block = channel::with_nonce(*base_words, n);
+            let out = compress_xof(cv, &block, 0, 64, FLAGS_FS_SQUEEZE);
+            check_pow_words(out[14], out[15], pow_bits)
+        })
 }
 
 pub use cursor::XofCursor;
@@ -269,8 +269,6 @@ impl ChainedChannel {
     }
 
     /// Deterministic lowest-nonce PoW search on `[start_nonce, max_nonce)`.
-    /// Uses single-thread 8-way NEON for small `pow_bits < 14`, and deterministic `fetch_min`
-    /// Rayon chunks for `pow_bits >= 14` so `1T`, `4T`, and `8T` produce bit-identical proofs!
     pub fn grind_from_nonce<T: Send>(
         &mut self,
         pow_bits: u32,
@@ -282,90 +280,57 @@ impl ChainedChannel {
         if start_nonce >= max_nonce {
             return None;
         }
-        let (cv_w, base_w) = self.prepare(pow_bits, &mut Blake3Compression);
-
         if pow_bits == 0 {
-            if start_nonce != 0 {
-                return None;
-            }
-            let mut cur = XofCursor::start(cv_w, base_w, 0, &mut Blake3Compression)?;
-            let val = decode_and_check(&mut cur)?;
-            self.commit_squeeze(cur.next_cv);
-            return Some((0, val));
+            let mut xof = self
+                .checked_cursor(start_nonce, 0, max_nonce, &mut Blake3Compression)
+                .ok()?;
+            let value = decode_and_check(&mut xof)?;
+            self.commit_squeeze(xof.next_cv);
+            return Some((0, value));
         }
 
-        let threads = rayon::current_num_threads().max(1);
-        let mut cursor = start_nonce;
-
-        if pow_bits < 14 || threads == 1 || max_nonce.saturating_sub(cursor) <= 8_192 {
-            const STEP: u64 = 256;
-            while cursor < max_nonce {
-                let rem = max_nonce - cursor;
-                let batch = STEP.min(rem);
-                if let Some(hit) = scan_pow_range(&cv_w, &base_w, cursor, batch, pow_bits) {
-                    let blk = channel::with_nonce(base_w, hit);
-                    let mut xof =
-                        XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
-                    if let Some(val) = decode_and_check(&mut xof) {
-                        self.commit_squeeze(xof.next_cv);
-                        return Some((hit, val));
-                    }
-                    cursor = hit.checked_add(1)?;
-                } else {
-                    cursor = cursor.saturating_add(batch);
+        let (cv, block) = self.prepare(pow_bits, &mut Blake3Compression);
+        let scan = |mut start, end| {
+            while let Some(n) = scan_pow_range(&cv, &block, start, end - start, pow_bits) {
+                let input = channel::with_nonce(block, n);
+                let mut xof = XofCursor::start(cv, input, pow_bits, &mut Blake3Compression)?;
+                if let Some(value) = decode_and_check(&mut xof) {
+                    return Some((n, value, xof.next_cv));
                 }
+                start = n + 1;
             }
-            return None;
-        }
+            None
+        };
 
-        // Parallel deterministic minimum-nonce search:
-        const PAR_STRIDE: u64 = 4_096;
-        if cursor < max_nonce {
-            let best_nonce = AtomicU64::new(u64::MAX);
-            let next_base = AtomicU64::new(cursor);
-            (0..threads).into_par_iter().for_each(|_| {
-                loop {
-                    let cur_best = best_nonce.load(Ordering::Relaxed);
-                    let base = next_base.fetch_add(PAR_STRIDE, Ordering::Relaxed);
-                    if base >= max_nonce || base >= cur_best {
-                        break;
-                    }
-                    let limit = max_nonce.min(cur_best);
-                    let count = PAR_STRIDE.min(limit - base);
-                    let mut sub_off = 0u64;
-                    while sub_off < count {
-                        let Some(hit) = scan_pow_range(
-                            &cv_w,
-                            &base_w,
-                            base + sub_off,
-                            count - sub_off,
-                            pow_bits,
-                        ) else {
-                            break;
-                        };
-                        let blk = channel::with_nonce(base_w, hit);
-                        let mut xof =
-                            XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
-                        if decode_and_check(&mut xof).is_some() {
-                            best_nonce.fetch_min(hit, Ordering::Relaxed);
-                            break;
+        const STRIDE: u64 = 4096;
+        let chunks = (max_nonce - start_nonce).div_ceil(STRIDE);
+        let workers = rayon::current_num_threads();
+        let (nonce, value, next_cv) = if pow_bits < 14 || workers == 1 || chunks <= 2 {
+            scan(start_nonce, max_nonce)
+        } else {
+            // Claim chunks in order. At the first hit all earlier chunks are
+            // already assigned. Finish those searches and take the lowest hit.
+            let next = AtomicU64::new(0);
+            (0..workers)
+                .into_par_iter()
+                .filter_map(|_| {
+                    loop {
+                        let i = next.fetch_add(1, Ordering::Relaxed);
+                        if i >= chunks {
+                            return None;
                         }
-                        sub_off = (hit - base) + 1;
+                        let start = start_nonce + i * STRIDE;
+                        if let Some(hit) = scan(start, max_nonce.min(start.saturating_add(STRIDE)))
+                        {
+                            next.store(chunks, Ordering::Relaxed);
+                            return Some(hit);
+                        }
                     }
-                }
-            });
-
-            let win = best_nonce.load(Ordering::Relaxed);
-            if win < max_nonce {
-                let blk = channel::with_nonce(base_w, win);
-                let mut xof =
-                    XofCursor::start(cv_w, blk, pow_bits, &mut Blake3Compression).unwrap();
-                let val = decode_and_check(&mut xof).expect("verified winner");
-                self.commit_squeeze(xof.next_cv);
-                return Some((win, val));
-            }
-        }
-        None
+                })
+                .min_by_key(|hit| hit.0)
+        }?;
+        self.commit_squeeze(next_cv);
+        Some((nonce, value))
     }
 }
 
@@ -382,15 +347,6 @@ impl ProverChannel for ChainedChannel {
         count: usize,
         accept: impl Fn(&[F128]) -> bool + Sync,
     ) -> Option<(u64, Vec<F128>)> {
-        if pow_bits == 0 {
-            if max_nonce == 0 {
-                return None;
-            }
-            return self
-                .verify_and_sample_filtered_vec(0, 0, max_nonce, count, accept)
-                .ok()
-                .map(|values| (0, values));
-        }
         self.grind_from_nonce(pow_bits, 0, max_nonce, |xof| {
             let chals = xof.read_f128_vec(count);
             if accept(&chals) { Some(chals) } else { None }

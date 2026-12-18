@@ -3,13 +3,9 @@
 use super::{Digest, F128, PARENT, chunk_flags};
 use crate::compression::{
     IV,
-    arm::{rounds4, rounds8},
+    arm::{Block, Cv, Lane, counters, rounds4, rounds8, state},
 };
 use std::arch::aarch64::*;
-
-type Lane = uint32x4_t;
-type Cv = [Lane; 8];
-type Block = [Lane; 16];
 
 #[inline(always)]
 unsafe fn transpose([a, b, c, d]: [Lane; 4]) -> [Lane; 4] {
@@ -52,19 +48,6 @@ unsafe fn store(cv: Cv, out: &mut [Digest]) {
 }
 
 #[inline(always)]
-unsafe fn state(cv: Cv, counter: [Lane; 2], flags: u32) -> Block {
-    unsafe {
-        let mut s = [vdupq_n_u32(0); 16];
-        s[..8].copy_from_slice(&cv);
-        s[8..12].copy_from_slice(&iv()[..4]);
-        s[12..14].copy_from_slice(&counter);
-        s[14] = vdupq_n_u32(64);
-        s[15] = vdupq_n_u32(flags);
-        s
-    }
-}
-
-#[inline(always)]
 unsafe fn iv() -> Cv {
     unsafe { IV.map(|x| vdupq_n_u32(x)) }
 }
@@ -85,17 +68,6 @@ unsafe fn compress8(cv: &mut [Cv; 2], m: &[Block; 2], counters: [[Lane; 2]; 2], 
     }
 }
 
-#[inline(always)]
-unsafe fn counters(stage: u16, first: u64) -> [Lane; 2] {
-    let c: [u64; 4] = std::array::from_fn(|i| ((stage as u64) << 48) | (first + i as u64));
-    unsafe {
-        [
-            vld1q_u32(c.map(|x| x as u32).as_ptr()),
-            vld1q_u32(c.map(|x| (x >> 32) as u32).as_ptr()),
-        ]
-    }
-}
-
 pub(super) fn leaves(stage: u16, first: u64, width: usize, values: &[F128], out: &mut [Digest]) {
     assert_eq!(values.len(), out.len() * width);
     assert!((4..=64).contains(&width) && width % 4 == 0);
@@ -108,7 +80,8 @@ pub(super) fn leaves(stage: u16, first: u64, width: usize, values: &[F128], out:
             .enumerate()
         {
             let pos = first + (8 * g) as u64;
-            let ctr = [counters(stage, pos), counters(stage, pos + 4)];
+            let prefix = (stage as u64) << 48;
+            let ctr = [counters(pos, prefix), counters(pos + 4, prefix)];
             let mut cv = [iv(); 2];
             for b in 0..width / 4 {
                 let m = std::array::from_fn(|i| {

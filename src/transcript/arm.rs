@@ -1,13 +1,10 @@
-//! Eight nonces at a time. Only the high tag words have to leave the vector state.
-
-use super::{FLAGS_FS_SQUEEZE, check_pow_words, compress_xof};
-use crate::compression::{IV, arm::rounds8};
+//! Eight consecutive nonces per batch. The caller handles a partial batch.
+use super::{FLAGS_FS_SQUEEZE, check_pow_words};
+use crate::compression::arm::{counters, rounds8, state};
 use std::arch::aarch64::*;
 
-/// Scan `[start_nonce, start_nonce + count)` in 8-way interleaved NEON batches, returning
-/// the smallest `nonce` passing `check_pow_words`.
 #[inline(never)]
-pub unsafe fn scan_pow_neon(
+pub(super) fn scan_pow_neon(
     cv: &[u32; 8],
     base_words: &[u32; 16],
     start_nonce: u64,
@@ -15,105 +12,36 @@ pub unsafe fn scan_pow_neon(
     pow_bits: u32,
 ) -> Option<u64> {
     unsafe {
-        let cv_v: [uint32x4_t; 8] = std::array::from_fn(|i| vdupq_n_u32(cv[i]));
-        let iv0 = vdupq_n_u32(IV[0]);
-        let iv1 = vdupq_n_u32(IV[1]);
-        let iv2 = vdupq_n_u32(IV[2]);
-        let iv3 = vdupq_n_u32(IV[3]);
-        let z0 = vdupq_n_u32(0);
-        let bl = vdupq_n_u32(64);
-        let fl = vdupq_n_u32(FLAGS_FS_SQUEEZE);
-
-        let mut ma: [uint32x4_t; 16] = std::array::from_fn(|i| vdupq_n_u32(base_words[i]));
+        let zero = vdupq_n_u32(0);
+        let cv = cv.map(|x| vdupq_n_u32(x));
+        let initial = state(cv, [zero; 2], FLAGS_FS_SQUEEZE);
+        let mut ma = base_words.map(|x| vdupq_n_u32(x));
         let mut mb = ma;
+        let mask = vdupq_n_u32(u32::MAX << 32u32.saturating_sub(pow_bits));
+        let hit = |word| vceqq_u32(vandq_u32(word, mask), zero);
 
-        let fast_hi_mask: u32 = if pow_bits <= 32 {
-            !0u32 << (32 - pow_bits)
-        } else {
-            !0u32
-        };
-        let mask_v = vdupq_n_u32(fast_hi_mask);
+        for batch in 0..count / 8 {
+            let base = start_nonce + batch * 8;
+            [ma[14], ma[15]] = counters(base, 0);
+            [mb[14], mb[15]] = counters(base + 4, 0);
+            let (mut a, mut b) = (initial, initial);
+            rounds8(&mut a, &mut b, |i| ma[i], |i| mb[i]);
 
-        let mut off = 0u64;
-        while off + 8 <= count {
-            let base = start_nonce + off;
-            let na_lo = [
-                base as u32,
-                (base + 1) as u32,
-                (base + 2) as u32,
-                (base + 3) as u32,
-            ];
-            let na_hi = [
-                (base >> 32) as u32,
-                ((base + 1) >> 32) as u32,
-                ((base + 2) >> 32) as u32,
-                ((base + 3) >> 32) as u32,
-            ];
-            let nb_lo = [
-                (base + 4) as u32,
-                (base + 5) as u32,
-                (base + 6) as u32,
-                (base + 7) as u32,
-            ];
-            let nb_hi = [
-                ((base + 4) >> 32) as u32,
-                ((base + 5) >> 32) as u32,
-                ((base + 6) >> 32) as u32,
-                ((base + 7) >> 32) as u32,
-            ];
-            ma[14] = vld1q_u32(na_lo.as_ptr());
-            ma[15] = vld1q_u32(na_hi.as_ptr());
-            mb[14] = vld1q_u32(nb_lo.as_ptr());
-            mb[15] = vld1q_u32(nb_hi.as_ptr());
-
-            let mut sa = [
-                cv_v[0], cv_v[1], cv_v[2], cv_v[3], cv_v[4], cv_v[5], cv_v[6], cv_v[7], iv0, iv1,
-                iv2, iv3, z0, z0, bl, fl,
-            ];
-            let mut sb = sa;
-
-            rounds8(&mut sa, &mut sb, |i| ma[i], |i| mb[i]);
-
-            let w15a = veorq_u32(sa[15], cv_v[7]);
-            let w15b = veorq_u32(sb[15], cv_v[7]);
-            let hita = vceqq_u32(vandq_u32(w15a, mask_v), z0);
-            let hitb = vceqq_u32(vandq_u32(w15b, mask_v), z0);
-
-            if vmaxvq_u32(vorrq_u32(hita, hitb)) != 0 {
-                let w14a = veorq_u32(sa[14], cv_v[6]);
-                let w14b = veorq_u32(sb[14], cv_v[6]);
-                let mut arr14a = [0u32; 4];
-                let mut arr15a = [0u32; 4];
-                let mut arr14b = [0u32; 4];
-                let mut arr15b = [0u32; 4];
-                vst1q_u32(arr14a.as_mut_ptr(), w14a);
-                vst1q_u32(arr15a.as_mut_ptr(), w15a);
-                vst1q_u32(arr14b.as_mut_ptr(), w14b);
-                vst1q_u32(arr15b.as_mut_ptr(), w15b);
-                for lane in 0..4 {
-                    if check_pow_words(arr14a[lane], arr15a[lane], pow_bits) {
-                        return Some(base + lane as u64);
-                    }
-                }
-                for lane in 0..4 {
-                    if check_pow_words(arr14b[lane], arr15b[lane], pow_bits) {
-                        return Some(base + 4 + lane as u64);
+            let hi_a = veorq_u32(a[15], cv[7]);
+            let hi_b = veorq_u32(b[15], cv[7]);
+            if vmaxvq_u32(vorrq_u32(hit(hi_a), hit(hi_b))) != 0 {
+                for (first, lo, hi) in [(base, a[14], hi_a), (base + 4, b[14], hi_b)] {
+                    let mut lower = [0; 4];
+                    let mut upper = [0; 4];
+                    vst1q_u32(lower.as_mut_ptr(), veorq_u32(lo, cv[6]));
+                    vst1q_u32(upper.as_mut_ptr(), hi);
+                    for i in 0..4 {
+                        if check_pow_words(lower[i], upper[i], pow_bits) {
+                            return Some(first + i as u64);
+                        }
                     }
                 }
             }
-            off += 8;
-        }
-
-        let mut m = *base_words;
-        while off < count {
-            let n = start_nonce + off;
-            m[14] = n as u32;
-            m[15] = (n >> 32) as u32;
-            let out = compress_xof(cv, &m, 0, 64, FLAGS_FS_SQUEEZE);
-            if check_pow_words(out[14], out[15], pow_bits) {
-                return Some(n);
-            }
-            off += 1;
         }
         None
     }

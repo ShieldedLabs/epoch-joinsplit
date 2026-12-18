@@ -307,3 +307,62 @@ fn rejected_draws_check_bounds_before_compression_and_never_commit_a_squeeze() {
     );
     assert_eq!(ch.channel, pending);
 }
+
+#[test]
+fn nonce_batches_match_scalar_across_word_boundaries() {
+    let cv = [0x3a2c7685; 8];
+    let block = [0x812a899a; 16];
+    for start in [u32::MAX as u64 - 3, u64::MAX - 20] {
+        for bits in [1, 3, 7, 32, 33, 64] {
+            for count in 0..32 {
+                let expected = (start..=u64::MAX).take(count).find(|&n| {
+                    let words =
+                        compress_xof(&cv, &channel::with_nonce(block, n), 0, 64, FLAGS_FS_SQUEEZE);
+                    check_pow_words(words[14], words[15], bits)
+                });
+                assert_eq!(
+                    scan_pow_range(&cv, &block, start, count as u64, bits),
+                    expected
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn parallel_grind_respects_filter_and_exclusive_upper_bound() {
+    let channel = ChainedChannel::new([75; 32]);
+    let start = u64::MAX - 262_145;
+    // Find two valid tags independently, then reject the first challenge.
+    let mut valid = (start..u64::MAX).filter_map(|nonce| {
+        let mut verifier = channel;
+        let value = verifier.verify_and_sample(nonce, 14).ok()?;
+        Some((nonce, value, verifier))
+    });
+    let (_, rejected, _) = valid.next().unwrap();
+    let (winner, value, expected) = valid.next().unwrap();
+    for threads in [1, 4] {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap()
+            .install(|| {
+                let mut prover = channel;
+                let filter = |xof: &mut XofCursor| {
+                    let v = xof.read_f128_vec(1)[0];
+                    (v != rejected).then_some(v)
+                };
+                assert_eq!(prover.grind_from_nonce(14, start, winner, filter), None);
+                assert_eq!(prover, channel);
+                assert_eq!(
+                    prover.grind_from_nonce(14, start, u64::MAX, filter),
+                    Some((winner, value))
+                );
+                assert_eq!(prover, expected);
+                assert_eq!(
+                    prover.grind_from_nonce(14, u64::MAX - 8193, u64::MAX, |_| None::<()>),
+                    None
+                );
+            });
+    }
+}

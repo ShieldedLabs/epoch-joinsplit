@@ -2,8 +2,36 @@
 //! Each load function supplies a transposed message word. Grinding broadcasts
 //! fixed input words and varies the nonce, while Merkle hashes stream blocks.
 
-use super::MSG_SCHEDULE;
+use super::{IV, MSG_SCHEDULE};
 use std::arch::aarch64::*;
+
+pub(crate) type Lane = uint32x4_t;
+pub(crate) type Cv = [Lane; 8];
+pub(crate) type Block = [Lane; 16];
+
+#[inline(always)]
+pub(crate) unsafe fn state(cv: Cv, counter: [Lane; 2], flags: u32) -> Block {
+    unsafe {
+        let mut s = [vdupq_n_u32(0); 16];
+        s[..8].copy_from_slice(&cv);
+        s[8..12].copy_from_slice(&IV.map(|x| vdupq_n_u32(x))[..4]);
+        s[12..14].copy_from_slice(&counter);
+        s[14] = vdupq_n_u32(64);
+        s[15] = vdupq_n_u32(flags);
+        s
+    }
+}
+
+#[inline(always)]
+pub(crate) unsafe fn counters(first: u64, prefix: u64) -> [Lane; 2] {
+    let c: [u64; 4] = std::array::from_fn(|i| prefix | (first + i as u64));
+    unsafe {
+        [
+            vld1q_u32(c.map(|x| x as u32).as_ptr()),
+            vld1q_u32(c.map(|x| (x >> 32) as u32).as_ptr()),
+        ]
+    }
+}
 
 const ROT8_BYTES: [u8; 16] = [1, 2, 3, 0, 5, 6, 7, 4, 9, 10, 11, 8, 13, 14, 15, 12];
 
