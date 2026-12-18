@@ -39,7 +39,7 @@ private theorem terminalHead (c : Concrete.Coins S₃)
     | inr j => exact fresh j
   rw [← reconstruct,start,zero]
 
-private theorem headBound (o : Query.Sender) (c : Concrete.Claim) :
+theorem headBound (o : Query.Sender) (c : Concrete.Claim) :
     Bound (fun z => Offline.Head (o.plan c z).third) 224 := by
   let data := fun (z : Draws OOD.count) => (PointDraw.unpack (Draws.ordinary z)).2.2
   suffices h : Bound (fun z => Review.Sender.regularAt (data z).1 ((data z).2 ⟨0,by decide⟩)) 224 from

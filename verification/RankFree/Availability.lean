@@ -2,7 +2,7 @@ import RankFree.Privacy
 import Review.RoundLoss
 
 /-! For every choice of positions, basis scalar and mixing weights,
-bound the refusal probability on the independent field tape. This
+bound field refusal or singular terminal reconstruction on the independent field tape. This
 excludes nonce search and implements no per-proof rank test. -/
 noncomputable section
 namespace Review.LinkShear
@@ -37,14 +37,15 @@ private theorem unchangedRound (o : Query.Sender) (z : TapeDraw) (i : Fin 13) :
 
 /-- Every disallowed field tape counts, including a singular terminal
 reconstruction. No conditioning on publication or on rank. -/
-theorem refusal :
+theorem fieldLoss :
     (𝔼 y : Winners, 𝔼 z : TapeDraw,
-      if release (k.sender y) a c z then (0:ℝ) else 1) ≤ 1540 / 2^128 := by
-  have h : Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2) 1540 := by
+      if release (k.sender y) a c z = true ∧
+        Offline.Head (plan (k.sender y) a c z).third then (0:ℝ) else 1) ≤ 1540 / 2^128 := by
+  have h : Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2 ∧
+      Offline.Head (plan (k.sender v.1) a c v.2).third) 1540 := by
     refine (conditional (scalarChecks k) (fun y => Tests.points (k.sender y) c)).weaken ?_
     rintro ⟨y,z⟩ ⟨⟨one,two,three⟩,alpha,⟨coords,carry⟩,head⟩
-    refine ⟨alpha,⟨coords,?_⟩,⟨Fields.head head ?_ ?_,Fields.nontrivial one ?_,
-      Fields.nontrivial two ?_,Fields.nontrivial three ?_⟩⟩
+    refine ⟨⟨alpha,⟨coords,?_⟩,one,two,three⟩,Fields.head head ?_ ?_⟩
     all_goals try (simp only [plan,Query.Sender.plan,prepare,Fold.install,
       Fold.attach,Query.Sender.base,Query.Sender.withCodes,Query.Sender.stage]; done)
     intro i j fromPrev
@@ -57,6 +58,7 @@ theorem refusal :
   intro y _
   apply Finset.expect_le_expect
   intro z _
-  by_cases ok : Pass (k.sender y) a c z <;> simp [release,miss,ok]
+  simp only [release,decide_eq_true_eq,miss]
+  split_ifs <;> simp
 
 end Review.LinkShear

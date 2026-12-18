@@ -1,5 +1,5 @@
 name = "joinsplit-verification"
-defaultTargets = ["Ironwood", "Boundary", "Privacy", "Checks", "Review"]
+defaultTargets = ["Ironwood", "Boundary", "Privacy", "Checks", "Review", "RankFree"]
 
 # The proof project consumes the independent application and security specs.
 [[require]]

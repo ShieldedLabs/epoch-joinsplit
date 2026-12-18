@@ -377,7 +377,9 @@ impl Key<'_> {
                 claim.link(code, z, &positions, &values, leaves);
                 entry = next_entry;
             } else {
-                terminal::exchange(io, &exit.pending, &exit.folded)?;
+                // The prover knows the entire word. A singular reconstruction
+                // counts against both privacy and acceptance in the analysis.
+                io.fields(&exit.folded[exit.pending.len()..]);
                 #[cfg(test)]
                 if let Some(trace) = &mut io.audit {
                     trace.terminal(&exit.folded);

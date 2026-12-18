@@ -2,13 +2,13 @@ import Review.PositionColumn
 import Privacy.Sender
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
 
-/-! Candidate for the two Recovery links. The live encoder is unchanged.
-Fix the fold challenges and both sets of distinct positions. A proposed
+/-! Basis change for the two RSM4 Recovery links.
+Fix the fold challenges and both sets of distinct positions. The
 change to the old encoder adds z times selected odd coefficients to its
 lowest coefficients. On differences at fixed exit the old readings become
 A + z • B. A can be any fixed linear map, including one with duplicate
 readings. B evaluates the selected coefficients at the old positions.
-This bounds the proposed map only. The installed sender and verifier use the original basis. -/
+The RSM3 end-to-end theorems still use the original basis. -/
 noncomputable section
 namespace Review.LinkShear
 open Ironwood Privacy.RS Privacy.RS.Offline Privacy.RS.Concrete Query.Fold
