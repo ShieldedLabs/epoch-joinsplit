@@ -14,7 +14,7 @@ variable {i : Fin 13} (c : Sites (stage i)) (order : Ordered c.code)
 abbrev spare (i : Fin 13) := (recovery i).low - (stage i).queries
 abbrev Pivot (i : Fin 13) := {l : Lanes i // l.val < (recovery i).lanes} × Fin (spare i)
 
-private theorem fits (i : Fin 13) : (stage i).queries + spare i ≤ Height i := by
+theorem fits (i : Fin 13) : (stage i).queries + spare i ≤ Height i := by
   rw [Nat.add_sub_of_le (dimensions i).2.1]
   fin_cases i <;> decide +kernel
 
