@@ -232,7 +232,7 @@ def render(reader, roots, paths):
 if __name__ == "__main__":
     render("circuit", ["circuit"], {
         "Binary R1CS with copies": ["R1CS.Satisfies"],
-        "Specification": ["Spec.Satisfies", "Opens", "opens", "transferRules", "Sequential.defined"],
+        "Specification": ["IronwoodJoinSplit.Satisfies", "Opens", "opens", "transferRules", "Sequential.defined"],
         "Witness bridge": ["publicInput", "CheckedCircuit"],
     })
     render("guarantees", RECOVERY, RECOVERY_ROUTES)

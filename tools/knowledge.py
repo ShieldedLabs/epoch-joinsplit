@@ -165,7 +165,7 @@ def review_sections(reader):
             raise ValueError("The opening predicate depends on a non-specification module")
         interface = {name for mod, name, _ in declarations(TARGET / "opening-deps.txt")
                      if mod == "Review.Circuit"}
-        if interface != {"Review.Spec.Witness", "Review.Spec.Satisfies"}:
+        if interface != {"Review.IronwoodJoinSplit.AuxiliaryInput", "Review.IronwoodJoinSplit.Satisfies"}:
             raise ValueError(f"Unexpected specification interface: {interface}")
         if not arrays or not arrays <= spec:
             raise ValueError("Missing Orchard parameters in the opening predicate")
@@ -228,7 +228,8 @@ separate byte comparison and parameter checks."""
 For each multiplication constraint, the AND of the first two results must equal
 the third. Each linear copy constraint must XOR to zero. The two families can
 have different sizes.""",
-            "JoinSplit specification": """**Which transfers open the public bytes?** Start at `Spec.Satisfies` and follow `Opens`.
+            "JoinSplit specification": """**Which transfers satisfy the IronwoodJoinSplit statement?**
+Start at `IronwoodJoinSplit.Satisfies` and follow `Opens`.
 Check the encoding of the statement, the two inputs and outputs, and the signed
 balance. The predicate `opens` requires both `transferRules` and `Sequential.defined`.
 The latter checks that all five sequential hashes are defined. The remaining

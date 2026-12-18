@@ -21,7 +21,7 @@ example (w : Fin 2 → Bool) :
     k.Satisfies Fin.elim0 w ↔ w 0 = w 1 := by
   simp [Review.R1CS.Satisfies, List.foldr]
 
-run_cmd auditAxioms [``Review.opens_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
+run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
 
@@ -86,7 +86,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
     let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
     for d in deps do pending := pending.push d
-    if [``Review.Spec.Satisfies, ``Review.loadCircuit, ``Review.Protocol.Recovery.loadSession].contains root then
+    if [``Review.IronwoodJoinSplit.Satisfies, ``Review.loadCircuit, ``Review.Protocol.Recovery.loadSession].contains root then
       graph := graph.push (owner n, deps.toList.toArray.map owner)
     if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
@@ -119,7 +119,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
       unless seen.contains n do throwError "{root} lost {n}"
   if root == ``Review.loadCircuit then
     for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Review.publicInput,
-        ``Review.Spec.Witness, ``Review.Spec.Satisfies, ``Ironwood.Security.Opens,
+        ``Review.IronwoodJoinSplit.AuxiliaryInput, ``Review.IronwoodJoinSplit.Satisfies, ``Ironwood.Security.Opens,
         ``RecoveryJoinSplit.transferRules, ``RecoveryJoinSplit.Sequential.defined] do
       unless seen.contains n do throwError "{root} lost {n}"
   -- Check each guarantee separately. A dependency in another conjunct
@@ -136,7 +136,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     | ``Review.Protocol.Recovery.Session.WitnessKnowledge =>
       [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.recovered,
        ``Review.Protocol.Recovery.verify, ``Review.FailureBound, ``Ironwood.Security.Opens,
-       ``Review.Spec.Satisfies, ``Review.CheckedCircuit.decode]
+       ``Review.IronwoodJoinSplit.Satisfies, ``Review.CheckedCircuit.decode]
     | ``Review.Protocol.Recovery.load =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.verify, ``Review.check,
        ``Review.Cost, ``Review.FailureBound, ``Ironwood.Security.Opens]
@@ -166,7 +166,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "r1cs" ``Review.R1CS.Satisfies
-  traceReview "opening" ``Review.Spec.Satisfies
+  traceReview "opening" ``Review.IronwoodJoinSplit.Satisfies
   traceReview "circuit" ``Review.loadCircuit
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession

@@ -10,9 +10,9 @@ import Boundary.Compression.Implementation
 Review/Circuit.lean states the contract and selects the Recovery file.
 Check that the loader returns exactly the matrices from the certified layout. -/
 #print Review.R1CS.Satisfies
-#print Review.Spec.Witness
-#print Review.Spec.Satisfies
-#check Review.opens_iff
+#print Review.IronwoodJoinSplit.AuxiliaryInput
+#print Review.IronwoodJoinSplit.Satisfies
+#check Review.IronwoodJoinSplit.satisfies_iff
 #print Review.CheckedCircuit
 #print Review.loadRecovery
 #print Review.Key.r1cs
@@ -35,10 +35,10 @@ open Review Ironwood.Boundary
 variable {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C)
 
 example : ∀ x w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w →
-    Spec.Satisfies x (decode cert w) :=
+    IronwoodJoinSplit.Satisfies x (decode cert w) :=
   (checkedCircuit cert).sound
 
-example : ∀ x t, Spec.Satisfies x t →
+example : ∀ x t, IronwoodJoinSplit.Satisfies x t →
     ∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w ∧ decode cert w = t :=
   (checkedCircuit cert).complete
 
@@ -80,7 +80,7 @@ This result covers knowledge extraction. AuditRust.lean checks the
 translated verifier separately with its circuit pairing assumptions. -/
 #check Ironwood.Boundary.Compression.knowledge
 
-run_cmd auditAxioms [``Review.opens_iff, ``Review.Key.r1cs_iff, ``Review.circuit_sound, ``Review.circuit_complete,
+run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.Key.r1cs_iff, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.loadCircuit, ``Ironwood.Boundary.RecoveryInner.sound,
   ``Review.Protocol.Recovery.Session.honestAcceptance, ``Review.Protocol.Recovery.Session.witnessKnowledge,
   ``Ironwood.Outer.RS.knowledge, ``Review.Protocol.Recovery.loadSession,

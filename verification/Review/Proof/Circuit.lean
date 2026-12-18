@@ -85,18 +85,19 @@ theorem satisfies_iff (width : C.publicWords = 26) :
 
 variable (cert : Certified C)
 
-def decode (w : Flat) : Spec.Witness :=
+def decode (w : Flat) : IronwoodJoinSplit.AuxiliaryInput :=
   Recovery.transferOfWitness cert.certificate (Boundary.words cert.dimensions w)
 
 theorem circuit_sound (sat : (key cert.dimensions).r1cs.Satisfies (publicInput x) w) :
-    Spec.Satisfies x (decode cert w) := by
+    IronwoodJoinSplit.Satisfies x (decode cert w) := by
   have hw := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp sat
   obtain ⟨s, _, _, enc, _⟩ := Recovery.sound cert.certificate x _ hw
   refine ⟨s, enc, Recovery.transferOfWitness_opens cert.certificate s _ ?_⟩
   rwa [enc]
 
 open Ironwood.R1CS.Circuit.JoinSplit RecoveryJoinSplit in
-theorem circuit_complete (t : Transfer) (valid : Spec.Satisfies x t) :
+theorem circuit_complete (t : IronwoodJoinSplit.AuxiliaryInput)
+    (valid : IronwoodJoinSplit.Satisfies x t) :
     ∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w ∧ decode cert w = t := by
   obtain ⟨s, rfl, rules⟩ := valid
   obtain ⟨v, sat, decoded⟩ := Recovery.openingComplete cert.certificate rules
@@ -107,7 +108,8 @@ theorem circuit_complete (t : Transfer) (valid : Spec.Satisfies x t) :
   exact (Prod.mk.inj (Option.some.inj decoded)).2
 
 theorem circuit_iff :
-    (∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w) ↔ ∃ t, Spec.Satisfies x t := by
+    (∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w) ↔
+      ∃ t, IronwoodJoinSplit.Satisfies x t := by
   constructor
   · rintro ⟨v, sat⟩
     exact ⟨decode cert v, circuit_sound x v cert sat⟩

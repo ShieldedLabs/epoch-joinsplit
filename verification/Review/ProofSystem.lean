@@ -63,7 +63,7 @@ def WitnessKnowledge : Prop :=
   FailureBound (fun x p => (s.verify x p).run) fun (x, first) z h =>
     let v : View := ⟨x, Honest.basis (Reference.stamp x first), z, raw h⟩
     let w := s.extract v
-    s.r1cs.Satisfies (publicInput x) w ∧ Spec.Satisfies x (s.bridge.decode w)
+    s.r1cs.Satisfies (publicInput x) w ∧ IronwoodJoinSplit.Satisfies x (s.bridge.decode w)
 
 theorem honestAcceptance (h : Complete s.dims s.width) : s.HonestAcceptance := by
   intro x w sat pads masks log
@@ -74,7 +74,7 @@ theorem witnessKnowledge : s.WitnessKnowledge := by
   apply extracts s.dims s.placement.layout
     (fun v => let w := s.extract v
               s.r1cs.Satisfies (publicInput v.statement) w ∧
-                Spec.Satisfies v.statement (s.bridge.decode w))
+                IronwoodJoinSplit.Satisfies v.statement (s.bridge.decode w))
   intro v sol
   have sat := (satisfies_iff s.dims v.statement (s.extract v) s.width).mpr
     (Boundary.satisfies s.dims s.width v.statement _ sol)

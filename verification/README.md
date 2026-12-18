@@ -10,8 +10,8 @@ from the repository root to check this file and the individual audits.
 
 [Circuit.lean](Review/Circuit.lean) defines two witness relations.
 `R1CS.Satisfies` checks the public prefix, multiplication equations and linear
-copy equations. `Spec.Satisfies` checks a transfer against the same public bytes
-using the shared [opening predicate](../lean/Security/Opening.lean).
+copy equations. `IronwoodJoinSplit.Satisfies` checks a transfer against the same
+public bytes using the shared [opening predicate](../lean/Security/Opening.lean).
 `CheckedCircuit.sound` proves that decoding any satisfying assignment yields a
 valid transfer. `CheckedCircuit.complete` proves that every valid transfer has
 a satisfying assignment that decodes back to it. Follow
