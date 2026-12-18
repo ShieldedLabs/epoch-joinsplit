@@ -14,7 +14,7 @@ checks both and the component theorems.
 | --- | --- |
 | Which transfers open the 200 public bytes? | [Statement, transfer and rules](Spec/RecoveryJoinSplit.lean), [opening predicate](Security/Opening.lean) |
 | Do the R1CS and the specification agree for each witness? | [Definitions and bridge](../verification/Review/Circuit.lean), [proof and loader](../verification/Review/Proof/Circuit.lean) |
-| Which circuit does the bridge certify? | [Section 4](../verification/Review/Circuit.lean), [matrix construction](../verification/Review/Key.lean), [artifact check](Proofs/Recovery/Check.lean) |
+| Which circuit does the bridge certify? | [Section 4 and circuit path](../verification/Review/Circuit.lean), [artifact check](Proofs/Recovery/Check.lean) |
 | What does the inner argument reduce to? | [Inner verifier](../verification/Review/Inner.lean), [inner theorem](../verification/Boundary/InnerSoundness.lean) |
 | How does the inner equation become the outer claim? | [Bridge](../verification/Boundary/Reference.lean), [combined equation and verifier](../verification/Review/Verifier.lean) |
 | How are the three outer stages checked? | [Folding and terminal check](../verification/Boundary/VerifyOuter.lean), [Reed–Solomon knowledge](../verification/Ironwood/Outer/ReedSolomon.lean) |
@@ -29,11 +29,11 @@ the assumptions of each result.
 <details>
 <summary>How the compiled circuit is checked</summary>
 
-[loadCircuit](../verification/Review/Proof/Circuit.lean) returns the checked
-matrices, decoder and both proofs on success. Lean proves that these generic
-equations accept exactly the assignments accepted by the [compiled circuit](Model.lean).
-For each linear copy constraint, the first two forms are empty and the third
-is the copy parity. The [transfer reader](Proofs/Transaction/Transfer.lean)
+[`recovery_faithful`](../verification/Review/Proof/Circuit.lean) gives a verified
+decoder for the matrices returned by `readCircuit`. Their equations accept
+exactly the assignments accepted by the [compiled circuit](Model.lean).
+The copy matrix has its own index range. Each copy constraint requires the
+selected witness bits to XOR to zero. The [transfer reader](Proofs/Transaction/Transfer.lean)
 uses the certified witness locations. [Soundness](Proofs/Recovery/Soundness.lean)
 and [completeness](Proofs/Recovery/Completeness.lean) establish the two directions.
 [Tests/Circuit.lean](Tests/Circuit.lean) audits the underlying proofs independently

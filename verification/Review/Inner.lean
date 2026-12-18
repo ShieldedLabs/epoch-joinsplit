@@ -1,4 +1,4 @@
-import Review.Key
+import Boundary.Circuit
 import Review.Cost
 import Boundary.VerifyInner
 
@@ -9,6 +9,20 @@ is needed for the coefficients sent to the bridge. -/
 noncomputable section
 namespace Review
 open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck Drift
+
+/-- The inner verifier addresses an equation by its lane and the bits of
+its packet or copy port. Only the public prefix depends on the statement. -/
+abbrev Matrix (addressBits : Nat) := Fin 64 → Binary.Bits addressBits → List (Fin (N * 128))
+
+structure Key where
+  (a b c : Matrix 21)
+  copy : Matrix 17
+
+def key {C : Ironwood.R1CS.ChipCircuit} (d : Dimensions C) : Key where
+  a lane packet := flatten (C.toInstance.a (packets d packet) lane)
+  b lane packet := flatten (C.toInstance.b (packets d packet) lane)
+  c lane packet := flatten (C.toInstance.c (packets d packet) lane)
+  copy lane port := flatten (C.toInstance.copy (ports d port) lane)
 
 /-- Evaluate one matrix column. Interpolate its 64 lanes at the skip
 challenge, then fold at the sumcheck challenges. The copy matrix uses

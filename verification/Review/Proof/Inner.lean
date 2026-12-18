@@ -6,6 +6,9 @@ open Ironwood Ironwood.Inner Ironwood.Composition Boundary InnerCheck Drift
 set_option maxHeartbeats 1200000
 set_option maxRecDepth 6000
 
+/-- Project the four matrices of an arbitrary inner-verifier instance. -/
+def matrices (I : Circuit) : Key := ⟨I.a, I.b, I.c, I.copy⟩
+
 variable {A B C : Type}
 private theorem next {p : Check Draw A} {k f : A → Check Draw B}
     (h : ∀ a, k a = f a) : (p >>= k) = (p >>= f) := by rw [funext h]

@@ -139,6 +139,24 @@ def orchard_arrays():
             re.fullmatch(r"s\d+|rounds|matrix", name.split(".")[-1]) for i in lines}
 
 
+def check_circuit_counts(lines, arrays):
+    """Check the four-section review table against Lean's source ranges."""
+    definitions = lines - arrays
+    local = {(m, i) for m, i in definitions if m == "Review.Circuit"}
+    spec = spans("opening") - local - arrays
+    if definitions != local | spec:
+        raise ValueError("Unexpected dependency outside the circuit claim and specification")
+    expected = [
+        f"| This file | {count(local):,} | 0 |",
+        f"| Specification | {count(spec):,} | {count(arrays):,} |",
+        f"| Total | {count(definitions):,} | {count(arrays):,} |",
+    ]
+    text = source("Review.Circuit").read_text()
+    for figure in expected:
+        if figure not in text:
+            raise ValueError(f"Update the review counts in Review/Circuit.lean. Expected {figure}")
+
+
 RECOVERY = ("session", "recovery")
 RECOVERY_COMPONENTS = {
     "knowledge": "Outer word extraction",
@@ -155,19 +173,25 @@ RECOVERY_COMPONENTS = {
 def review_sections(reader):
     if reader == "circuit":
         r1cs, spec, arrays = spans("r1cs"), spans("opening"), orchard_arrays()
-        bridge = spans("circuit") - r1cs - spec
+        bridge = spans("bridge") - r1cs - spec
         # Keep implementation details out of the contract. Never omit an
         # unexpected dependency from the reader to make the audit pass.
         if set(modules(r1cs | bridge)) != {"Review.Circuit"} or not r1cs or not bridge:
             raise ValueError("Unexpected dependencies in the R1CS definition or witness bridge")
-        if any(m != "Security.Opening" and not m.startswith("Spec.") for m in modules(spec)):
+        if any(m not in {"Security.Opening", "Review.Circuit"} and not m.startswith("Spec.")
+               for m in modules(spec)):
             raise ValueError("The opening predicate depends on a non-specification module")
+        interface = {name for mod, name, _ in declarations(TARGET / "opening-deps.txt")
+                     if mod == "Review.Circuit"}
+        if interface != {"Review.IronwoodJoinSplit.AuxiliaryInput", "Review.IronwoodJoinSplit.Satisfies"}:
+            raise ValueError(f"Unexpected specification interface: {interface}")
         if not arrays or not arrays <= spec:
             raise ValueError("Missing Orchard parameters in the opening predicate")
         return {
-            "Binary R1CS": r1cs,
+            "Binary R1CS with copies": r1cs,
             "JoinSplit specification": spec - arrays,
             "Witness bridge": bridge,
+            "Recovery circuit": spans("circuit") - r1cs - spec - bridge,
             "Orchard parameters": arrays,
         }
     if reader == "components":
@@ -208,39 +232,46 @@ def review_reader(reader, roots):
     if reader == "circuit":
         if seen != spans("circuit"):
             raise ValueError("Unexpected circuit dependencies")
+        check_circuit_counts(seen, orchard_arrays())
         intro = f"""# From a circuit witness to a transfer
 
 For the same 200 public bytes, which private transfers can the circuit represent?
-Read the two definitions and the bridge in order. Together they contain
-**{count(seen - orchard_arrays())} lines of Lean**. The appendix holds {count(orchard_arrays()):,} lines of parameter data.
-Lean checks the proofs behind the bridge. The count covers sections 1–3.
-Section 4 of `verification/Review/Circuit.lean` selects the concrete
-artifact and specializes the bridge to its matrices. Run `./check review` for the
-separate byte comparison and parameter checks."""
+All four sections together cover **{count(seen - orchard_arrays()):,} lines of Lean definitions**.
+The appendix holds {count(orchard_arrays()):,} lines of Orchard parameters. Each definition appears
+once, in the first section that uses it. The Recovery section covers the claim
+about successful reads. Reader and decoder implementations, the proof system,
+and the Rust codec are outside this count.
+Run `./check review` for the artifact, deployment image and parameter checks."""
         notes = {
-            "Binary R1CS": """**Which assignments satisfy the equations?** The first `p` bits of
+            "Binary R1CS with copies": """**Which assignments satisfy the equations?** The first `p` bits of
 `w` must match the public bits `x`. Each list of indices selects bits to XOR.
-For every constraint, the AND of the first two results must equal the third.
-This definition works for any number of public bits, private bits and constraints.""",
-            "JoinSplit specification": """**Which transfers open the public bytes?** Start at `Opens`.
+For each multiplication constraint, the AND of the first two results must equal
+the third. Each linear copy constraint must XOR to zero. The two families can
+have different sizes.""",
+            "JoinSplit specification": """**Which transfers satisfy the IronwoodJoinSplit statement?**
+Start at `IronwoodJoinSplit.Satisfies` and follow `Opens`.
 Check the encoding of the statement, the two inputs and outputs, and the signed
 balance. The predicate `opens` requires both `transferRules` and `Sequential.defined`.
 The latter checks that all five sequential hashes are defined. The remaining
 definitions specify the primitives and the fixed Orchard parameters.""",
             "Witness bridge": """**Do the two relations agree for each witness?** The public
-prefix holds a 64-bit one followed by the 200 bytes, low bit first. The loader
-returns the matrices and one decoder together with two proofs.
+prefix holds a 64-bit one followed by the 200 bytes, low bit first. A single
+decoder must satisfy both directions.
 
 - **Soundness.** Every satisfying assignment decodes to a transfer that opens
   those exact bytes. The decoder receives only the assignment.
 - **Completeness.** Every valid transfer has a satisfying assignment that
-  decodes back to that same transfer.
+  decodes back to that same transfer.""",
+            "Recovery circuit": """**Which equations does the bridge cover?** Every
+successful read of `circuits/recovery.iwk` returns matrices with a verified decoder.
+`loadSession_reads_circuit` proves that the proof system uses those exact matrices.
+`solves_iff_satisfies` proves agreement on the meaning of every witness.
 
 """ + statement("circuit"),
             "Orchard parameters": """These tables belong to the specification.
 Run `./check parameters` to compare them with the pinned parameter file.
 Run `./check review` for the separate check that identifies the circuit artifact.
-The bridge assumes successful loading and makes no claim about a wire proof or compiled verifier.""",
+The Rust implementation has a separate correspondence check.""",
         }
     elif reader == "guarantees":
         if seen != spans("session"):
@@ -306,7 +337,7 @@ The experiments reach {count(seen):,} definition lines, including {drift_lines(s
     else:
         guide = ["| Chapter | Lines in isolation | New lines |", "|---|---:|---:|"]
     parts = []
-    first = {"JoinSplit specification": "Security.Opening",
+    first = {"JoinSplit specification": "Review.Circuit", "Recovery circuit": "Review.Circuit",
              "Knowledge soundness": "Review.Protocol.Extract",
              "Honest acceptance": "Review.Protocol.Complete",
              "Zero knowledge": "Review.Protocol.ZeroKnowledge"}
@@ -321,7 +352,7 @@ The experiments reach {count(seen):,} definition lines, including {drift_lines(s
         grouped = modules(added)
         def order(m):
             if reader == "circuit":
-                return (m != first.get(title), m != "Spec.RecoveryJoinSplit", m)
+                return (m != first.get(title), m != "Security.Opening", m != "Spec.RecoveryJoinSplit", m)
             return (m != first.get(title), not m.startswith("Review.Protocol."), m)
 
         for mod in sorted(grouped, key=order):

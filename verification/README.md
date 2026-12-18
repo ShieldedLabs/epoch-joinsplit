@@ -8,17 +8,21 @@ from the repository root to check this file and the individual audits.
 
 ## Circuit
 
-[Circuit.lean](Review/Circuit.lean) defines generic binary R1CS, expands
-the shared [opening predicate](../lean/Security/Opening.lean) by definitional
-equality, and states the two witness guarantees. Follow
+[Circuit.lean](Review/Circuit.lean) defines two witness relations.
+`R1CS.Satisfies` checks the public prefix, multiplication equations and linear
+copy equations. `IronwoodJoinSplit.Satisfies` checks a transfer against the same
+public bytes using the shared [opening predicate](../lean/Security/Opening.lean).
+`CheckedCircuit.sound` proves that decoding any satisfying assignment yields a
+valid transfer. `CheckedCircuit.complete` proves that every valid transfer has
+a satisfying assignment that decodes back to it. Follow
 [transferRules and Sequential.defined](../lean/Spec/RecoveryJoinSplit.lean)
 for the full transaction relation.
 
-Section 4 selects `circuits/recovery.iwk`. The [checker](../lean/Proofs/Recovery/Check.lean)
-compiles and certifies the Recovery layout and checks its encoding against the file.
-[Key.lean](Review/Key.lean) takes the matrices from that layout. [The proof](Review/Proof/Circuit.lean)
-constructs the bridge for those matrices. Run `./check review` to reproduce the
-artifact and parameter checks.
+Section 4 names `circuits/recovery.iwk`. [`recovery_faithful`](Review/Proof/Circuit.lean)
+proves both directions for the matrices returned by `readCircuit`.
+The [checker](../lean/Proofs/Recovery/Check.lean) compares the certified
+layout's encoding to the file byte for byte. Run `./check review` to
+reproduce the artifact and parameter checks.
 
 ## Proof system
 
@@ -27,9 +31,14 @@ Read `HonestAcceptance` to follow a satisfying assignment through the sender
 and the [composed verifier](Review/Verifier.lean). Read `WitnessKnowledge`
 to follow an accepted proof and the oracle history back to an assignment
 and a transfer for the same public bytes. [FailureBound](Review/Knowledge.lean)
-defines the event whose probability Lean bounds. The final declaration,
-`loadSession`, returns these guarantees together with the cost bound for
-transfer extraction, honest completeness and statistical zero knowledge.
+defines the event whose probability Lean bounds. `loadSession` returns these
+guarantees together with the cost bound for transfer extraction, honest
+completeness and statistical zero knowledge.
+
+`loadSession_reads_circuit` proves that the session uses exactly the matrices
+returned by `readCircuit`. [`solves_iff_satisfies`](Review/Proof/Circuit.lean)
+proves that the packed witness relation agrees with `R1CS.Satisfies` for
+the same public input and the same witness bits.
 
 ## Optional offline readers
 

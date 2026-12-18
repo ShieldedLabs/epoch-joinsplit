@@ -231,9 +231,10 @@ def render(reader, roots, paths):
 
 if __name__ == "__main__":
     render("circuit", ["circuit"], {
-        "Binary R1CS": ["R1CS.Satisfies"],
-        "Specification": ["Opens", "opens", "transferRules", "Sequential.defined"],
+        "Binary R1CS with copies": ["R1CS.Satisfies"],
+        "Specification": ["IronwoodJoinSplit.Satisfies", "Opens", "opens", "transferRules", "Sequential.defined"],
         "Witness bridge": ["publicInput", "CheckedCircuit"],
+        "Recovery circuit": ["RecoveryBridge", "recoveryFile"],
     })
     render("guarantees", RECOVERY, RECOVERY_ROUTES)
     render("components", RECOVERY_COMPONENTS, RECOVERY_COMPONENT_ROUTES)

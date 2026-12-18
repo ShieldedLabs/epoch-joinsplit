@@ -54,12 +54,14 @@ Rust and concrete hashing.
 
 ## Review the proofs in Lean
 
-Start with two Lean files. Both use the same binary R1CS and public bytes.
+Start with two Lean files. Both use the same binary R1CS with linear copy
+constraints and the same 200 public bytes.
 
 1. [Circuit.lean](verification/Review/Circuit.lean) defines satisfaction, expands
    the JoinSplit specification and states both directions of the witness
-   bridge. Section 4 selects `circuits/recovery.iwk`. [The proof](verification/Review/Proof/Circuit.lean)
-   supplies the bridge for the matrices of the certified layout.
+   bridge. Section 4 names `circuits/recovery.iwk`. [The proof](verification/Review/Proof/Circuit.lean)
+   covers every successful read and proves that the proof system interprets
+   the equations the same way for every witness.
 2. [ProofSystem.lean](verification/Review/ProofSystem.lean) takes a satisfying
    witness through the prover and verifier. In the reverse direction, it
    bounds the chance of accepting without recovering a satisfying witness

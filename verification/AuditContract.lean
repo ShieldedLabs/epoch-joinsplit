@@ -7,34 +7,38 @@ import Boundary.Compression.Implementation
 /-! # Lean review of Recovery JoinSplit
 
 ## 1. Circuit correctness
-Review/Circuit.lean states the contract and selects the Recovery file.
-Check that the loader returns exactly the matrices from the certified layout. -/
+The circuit theorem covers every successful read. The session must agree
+both on the data returned and on the meaning of a satisfying assignment. -/
 #print Review.R1CS.Satisfies
-#check Review.opens_iff
+#print Review.IronwoodJoinSplit.AuxiliaryInput
+#print Review.IronwoodJoinSplit.Satisfies
+#check Review.IronwoodJoinSplit.satisfies_iff
 #print Review.CheckedCircuit
-#print Review.loadRecovery
-#print Review.Key.r1cs
+#print Review.recoveryFile
 #print Review.RecoveryBridge
-#print Review.loadCircuit
+#check Review.recovery_faithful
+#check Review.Protocol.Recovery.loadSession_reads_circuit
+#check Review.solves_iff_satisfies
 
--- The exporter and the standalone checker use the same file.
-example : Review.loadRecovery =
-    checkedDimensions Ironwood.R1CS.Circuit.JoinSplit.recoveryPath := rfl
+example : Review.recoveryFile = Ironwood.R1CS.Circuit.JoinSplit.recoveryPath := rfl
 
--- The key and its proof must come from that very certificate.
-example : Review.loadCircuit = (do
-    let ⟨_, cert⟩ ← Review.loadRecovery
-    let bridge : Review.RecoveryBridge cert := Review.checkedCircuit cert
-    return ⟨(Review.key cert.dimensions).r1cs, bridge⟩) := rfl
+example : ∀ before after k, Review.readCircuit Review.recoveryFile before = .ok k after →
+    Nonempty (Review.CheckedCircuit k) := Review.recovery_faithful
 
-example {k} (c : Review.CheckedCircuit k) :
-    ∀ x w, k.Satisfies (Review.publicInput x) w → Ironwood.Security.Opens x (c.decode w) :=
-  c.sound
+-- Specialize the bridge to the actual key and decoder. No bridge is assumed.
+section
+open Review Ironwood.Boundary
+variable {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C)
 
-example {k} (c : Review.CheckedCircuit k) :
-    ∀ x t, Ironwood.Security.Opens x t →
-      ∃ w, k.Satisfies (Review.publicInput x) w ∧ c.decode w = t :=
-  c.complete
+example : ∀ x w, (toR1CS C cert.dimensions).Satisfies (publicInput x) w →
+    IronwoodJoinSplit.Satisfies x (decode cert w) :=
+  (checkedCircuit cert).sound
+
+example : ∀ x t, IronwoodJoinSplit.Satisfies x t →
+    ∃ w, (toR1CS C cert.dimensions).Satisfies (publicInput x) w ∧ decode cert w = t :=
+  (checkedCircuit cert).complete
+
+end
 
 /-! ## 2. Inner reduction
 The inner experiment fixes the assignment before the adversary runs. -/
@@ -72,8 +76,9 @@ This result covers knowledge extraction. AuditRust.lean checks the
 translated verifier separately with its circuit pairing assumptions. -/
 #check Ironwood.Boundary.Compression.knowledge
 
-run_cmd auditAxioms [``Review.opens_iff, ``Review.Key.r1cs_iff, ``Review.circuit_sound, ``Review.circuit_complete,
-  ``Review.circuit_iff, ``Review.loadCircuit, ``Ironwood.Boundary.RecoveryInner.sound,
+run_cmd auditAxioms [``Review.IronwoodJoinSplit.satisfies_iff, ``Review.toR1CS_iff, ``Review.circuit_sound, ``Review.circuit_complete,
+  ``Review.circuit_iff, ``Review.recovery_faithful, ``Review.solves_iff_satisfies,
+  ``Review.Protocol.Recovery.loadSession_reads_circuit, ``Ironwood.Boundary.RecoveryInner.sound,
   ``Review.Protocol.Recovery.Session.honestAcceptance, ``Review.Protocol.Recovery.Session.witnessKnowledge,
   ``Ironwood.Outer.RS.knowledge, ``Review.Protocol.Recovery.loadSession,
   ``Ironwood.Boundary.Compression.knowledge]

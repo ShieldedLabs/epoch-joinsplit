@@ -20,13 +20,18 @@ inputs. The [example](examples/transfer.rs) generates fresh proving randomness.
 
 ## Circuit soundness and completeness
 
-[Circuit.lean](verification/Review/Circuit.lean) gives the binary R1CS
-definition, the [transaction relation](lean/Security/Opening.lean) and
-the witness bridge. The same decoder works for every
+[Circuit.lean](verification/Review/Circuit.lean) defines the circuit and
+[transaction](lean/Security/Opening.lean) witness relations and the bridge
+between them. The circuit checks both `(Aw) ⊙ (Bw) = Cw` and `Dw = 0`
+over the binary field, where D is the copy matrix. The same decoder works for every
 public input. Every satisfying assignment decodes to a valid transfer for
 the supplied 200 bytes. Every valid transfer has a satisfying assignment
 that decodes to it. [Lean checks both directions](verification/Review/Proof/Circuit.lean)
-for the [matrices](verification/Review/Key.lean) of the certified layout.
+for every successful read of [the circuit](verification/Review/Circuit.lean).
+[`loadSession_reads_circuit`](verification/Review/ProofSystem.lean) proves that
+the session uses those matrices. [`solves_iff_satisfies`](verification/Review/Proof/Circuit.lean)
+proves that its packed witness satisfies the proof system's relation exactly
+when the same bits satisfy the circuit for the same public bytes.
 
 Section 4 selects `circuits/recovery.iwk`. The [checker](lean/Proofs/Recovery/Check.lean)
 certifies the compiled layout and compares its encoding byte for byte with that
