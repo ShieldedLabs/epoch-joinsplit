@@ -1,4 +1,5 @@
 import Checks
+import Privacy.PositionRank
 import Privacy.RSEndToEnd
 
 /-!
@@ -68,6 +69,7 @@ or sumcheck messages.
 #print Query.Sender.Pass
 #print Query.Sender.projects
 #print Query.Sender.FullRank
+#print Query.Fold.PositionTest
 #print Query.Fold.FullRank
 #print Query.Fold.positionMatrix
 #check Query.Fold.column

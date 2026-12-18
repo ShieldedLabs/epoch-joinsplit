@@ -6,6 +6,15 @@ certified circuit. The outer verifier is unchanged. The honest sender
 withholds the proof if the three multiproofs reveal positions that fail
 the rank check. The check uses no witness or additional oracle calls.
 
+**What the check means.** At each boundary, can we change the low
+coefficients in the unreserved lanes to obtain any prescribed readings
+at the old positions while keeping the new openings fixed?
+[The sender](../verification/Privacy/Sender.lean) asks exactly this
+[question](../verification/Privacy/Positions.lean). Lean proves it is
+[equivalent](../verification/Review/RankCriterion.lean) to finding a
+nonsingular maximal minor. The matrices are needed only to prove the
+bound and to implement the check.
+
 <!-- outer-guarded -->
 
 **What the observer sees.** Fix the statement, witness, inner tape and

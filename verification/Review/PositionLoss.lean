@@ -1,3 +1,4 @@
+import Review.RankCriterion
 import Review.RankBound
 import Review.RoundLoss
 
@@ -13,10 +14,20 @@ set_option maxRecDepth 4000
 attribute [local irreducible] Finset.expect
 open Query Offline Columns
 
+theorem eligible_iff (xs : Query.Positions) :
+    Query.Sender.Eligible xs ↔ ∀ i, Fold.FullRank ⟨(Fold.profile i).val,Query.Sender.atFold xs i⟩
+      (Query.Sender.inheritedAt xs i) (Fold.profile i).property := by
+  unfold Query.Sender.Eligible
+  apply forall_congr'
+  intro i
+  exact (rank_iff (i := i) ⟨(Fold.profile i).val,Query.Sender.atFold xs i⟩
+    (Fold.profile i).property (Query.Sender.inheritedAt xs i)).symm
+
 private theorem eligible (x : Sample S₁) (y : Sample S₂) (z : Sample S₃)
     (a : Columns.Rank (i := 4) ⟨(Fold.profile 4).val,y⟩ (Fold.profile 4).property Outer.RS.primary x)
     (b : Columns.Rank (i := 8) ⟨(Fold.profile 8).val,z⟩ (Fold.profile 8).property Outer.RS.secondary y) :
     Query.Sender.Eligible (x,y,z) := by
+  apply (eligible_iff _).mpr
   intro i
   by_cases hit : i = 4
   · subst i; exact a

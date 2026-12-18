@@ -1,4 +1,4 @@
-import Privacy.PositionRank
+import Privacy.Positions
 import Privacy.Running
 
 /-! Recovery in the ideal challenge experiment. The field tape feeds the
@@ -84,10 +84,10 @@ def inheritedAt (xs : Positions) : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (
   | ⟨8,_⟩ => suffix 8 Outer.RS.secondary xs.2.1
   | _ => 0
 
-/-- Only the two boundary folds have inherited readings. The public
-check asks for a nonzero maximal minor of each position matrix. -/
-def Eligible (xs : Positions) : Prop := ∀ i, Fold.FullRank ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i)
-  (Fold.profile i).property
+/-- Can the masks realize every inherited reading without changing
+the new openings? Only the two boundary folds have inherited readings. -/
+def Eligible (xs : Positions) : Prop :=
+  ∀ i, Fold.PositionTest ⟨(Fold.profile i).val,atFold xs i⟩ (inheritedAt xs i)
 
 abbrev sample := atFold o.samples
 abbrev old := inheritedAt o.samples
@@ -104,7 +104,7 @@ structure Pass (z : Draws OOD.count) : Prop where
 def release (z : Draws OOD.count) := decide (o.Pass c z)
 
 def fold (ok : o.FullRank) (i : Fin 13) : Block OOD.count i :=
-  OOD.block i ⟨o.sample i,o.old i,Fold.FullRank.test _ _ _ (ok i)⟩
+  OOD.block i ⟨o.sample i,o.old i,ok i⟩
 
 theorem sources (ok : o.FullRank) {z : Draws OOD.count} (pass : o.Pass c z) (i : Fin 13) :
     (o.fold ok i).Sources (o.plan c z) z := by

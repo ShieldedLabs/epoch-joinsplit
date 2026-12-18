@@ -65,6 +65,16 @@ def positionMatrix (order : Ordered c.code) : Matrix (Fin u) (Pivot i) F :=
 def FullRank (order : Ordered c.code) : Prop :=
   ∃ cols, ((positionMatrix c old order).submatrix id cols).det ≠ 0
 
+def readingAt (l : Lanes i) (q : Fin (stage i).queries) : Grid i →ₗ[F] F where
+  toFun x := openings c x l q
+  map_add' x y := congrFun (congrFun (openings_add c x y) l) q
+  map_smul' r x := by
+    have e : padded (s := stage i) (r • x l) = r • padded (x l) := by
+      funext j
+      simp only [padded,Pi.smul_apply]
+      split <;> simp
+    simp [openings,readings,e]
+
 /-- A nonsingular minor supplies the correction for any old readings. -/
 theorem FullRank.test (ok : FullRank c old order) : PositionTest c old := by
   obtain ⟨cols,h⟩ := ok
@@ -78,16 +88,7 @@ theorem FullRank.test (ok : FullRank c old order) : PositionTest c old := by
     simp only [Finset.sum_apply,Pi.smul_apply,show ∀ j, (d j) l k = 0 from
       fun j => (ok j).1 l k hk,smul_zero,Finset.sum_const_zero]
   · funext l q
-    let f : Grid i →ₗ[F] F := {
-      toFun := fun x => openings c x l q
-      map_add' := fun x y => congrFun (congrFun (openings_add c x y) l) q
-      map_smul' := by
-        intro r x
-        have e : padded (s := stage i) (r • x l) = r • padded (x l) := by
-          funext j
-          simp only [padded,Pi.smul_apply]
-          split <;> simp
-        simp [openings,readings,e] }
+    let f := readingAt c l q
     have z (j) : f (d j) = 0 := congrFun (congrFun (ok j).2 l) q
     change f _ = 0
     simp [map_sum,z]

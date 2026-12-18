@@ -118,8 +118,10 @@ multiplier then determines the announcement.
 [PositionRank](../../verification/Privacy/PositionRank.lean) forms the
 56 × 60 and 38 × 39 position matrices. Each column varies one unreserved
 lane by a multiple of the polynomial vanishing at the new positions.
-A nonsingular maximal minor lets the prover's masks absorb all old readings
-without affecting any new openings. Rust tests independence by elimination.
+A nonsingular maximal minor is [equivalent](../../verification/Review/RankCriterion.lean)
+to being able to prescribe all old readings by low corrections in the
+unreserved lanes without affecting any new openings. This is the condition
+in the Lean sender. Rust tests independence by elimination.
 Agreement of that optimization with the matrix specification is tested
 against dense elimination and remains outside the Lean theorem.
 
@@ -145,8 +147,12 @@ pair is the product of `(N-2i)/(N-i)` for i from 0 to k-1. This predicts
 about 0.15% and 0.27% extra nonce search work respectively. These are
 estimates for the two searches alone. A dependent position matrix,
 including a reading already determined by a full band of new openings,
-causes a public refusal. The privacy bound includes such refusals and
-does not bound their frequency.
+causes a public refusal. The ideal privacy bound includes such refusals.
+
+The separate [typed outer experiment](../../review/Guarded.md) samples
+uniform distinct positions without skipping pairs. Lean bounds honest
+refusal or rejection there by 9.216% with an empty prior log. The bound
+does not estimate the Rust sender’s refusal rate.
 
 The sender never constructs the OOD or sumcheck rank systems. There is no
 verifier-side privacy check. Earlier mask layouts use a different
