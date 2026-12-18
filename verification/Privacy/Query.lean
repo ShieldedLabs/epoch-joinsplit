@@ -1,11 +1,9 @@
 import Privacy.Coverage
-import Privacy.Backwards
-import Privacy.Sender
+import Privacy.Inherited
 
 /-!
-# Conditional outer privacy
+# Outer privacy under ideal challenges and indexed leaf hashing
 
-Certificate lists the facts still needed for the Recovery sender.
 Lean derives the rank bound from the public query pattern, the
 running claim and the readings of each fold. The prover never
 constructs the OOD and sumcheck rank matrices.
@@ -20,16 +18,11 @@ set_option maxRecDepth 4096
 
 variable {s : Ironwood.Outer.Schedule}
 
-structure Certificate (o : Sender) (c : Claim) where
-  localZero : ∀ z (pass : o.Pass c z), LocalZero (o.fold pass.positions) (o.plan c z)
-
-variable {o : Sender} {c : Claim}
-
-theorem Certificate.solve (cert : Certificate o c)
+theorem Sender.solve (o : Sender) (c : Claim)
     (free : ∀ r, c.form (scatter r) = 0) (z) (pass : o.Pass c z)
     (good : ∀ i, ¬(o.fold pass.positions i).bad ((o.fold pass.positions i).inputs (o.plan c) z)) :
     Function.Surjective (output (o.plan c z)) := by
-  apply (cert.localZero z pass).solve (o.sources c pass.positions pass) free
+  apply (o.localZero c pass).solve (o.sources c pass.positions pass) free
     (o.equations c pass)
   intro i
   rw [Block.actual_eq _ _ pass.alpha (o.equations c pass)]
@@ -133,7 +126,7 @@ theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
     · exact moves (s := S₃) (view := p.view) (stage := p.tape.last) p.third p.last largeLane (k := 6) (by decide) rfl
         (fun j => ⟨j,rfl⟩) v fixed (fun a => shape.third (u a)) (fun a => congrArg (fun y => y.2.2.2) (spec a))
 
-theorem Certificate.exception (cert : Certificate o c)
+theorem Sender.exception (o : Sender) (c : Claim)
     (free : ∀ r, c.form (scatter r) = 0) :
     (Draw.uniform (Draws OOD.count)).prob (fun z => o.release c z = true ∧ ¬(o.plan c z).Private c) ≤
       13 * ((2:ℝ)^19 / 2^256) := by
@@ -150,7 +143,7 @@ theorem Certificate.exception (cert : Certificate o c)
   have pass : o.Pass c z := of_decide_eq_true pass
   by_contra! no
   exact h (sufficient (o.ordered c z) free (o.equations c pass)
-    (cert.solve free z pass no))
+    (o.solve c free z pass no))
 
 def error (a b : ℕ) : ℝ := ((a:ℝ) + b) / 2^384 + 13 * ((2:ℝ)^19 / 2^256)
 
@@ -171,7 +164,7 @@ def Sender.advantage (o : Sender) (c : Claim) (abort : ℝ) (x : Word)
 
 /-- Compare publication and refusal in the two experiments. The observer
 sees the entire field tape. The simulator takes just the public claim. -/
-theorem privacy (cert : Certificate o c) (abort : ℝ)
+theorem privacy (o : Sender) (c : Claim) (abort : ℝ)
     (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
     (l : Log (Trees.Oracle F)) (D : Draws OOD.count → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y)) :
@@ -183,17 +176,17 @@ theorem privacy (cert : Certificate o c) (abort : ℝ)
     rw [map_add,clear] at h
     exact add_left_cancel (h.trans (add_zero _).symm)
   exact (Plan.advantage _ (o.plan c) (o.release c) abort x clear l D prior cap).trans
-    (add_le_add (le_refl _) (cert.exception free))
+    (add_le_add (le_refl _) (o.exception c free))
 
-/-- The concrete target for one attempt at a certified query pattern. -/
-theorem outerPrivacy (cert : Certificate o c) (abort : ℝ)
+/-- The concrete target for one attempt at any query pattern. -/
+theorem outerPrivacy (o : Sender) (c : Claim) (abort : ℝ)
     (x : Word) (valid : ∀ m, c.form (x + scatter m) = c.target)
     (l : Log (Trees.Oracle F)) (D : Draws OOD.count → View → Trees.Observer F)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z y, Trees.Limited b (D z y))
     (queries : a + b ≤ 2^128) :
     o.advantage c abort x l D < 1 / (2:ℝ)^233 := by
   have bound : o.advantage c abort x l D ≤ error a b :=
-    privacy (a := a) (b := b) cert abort x valid l D prior cap
+    privacy (a := a) (b := b) o c abort x valid l D prior cap
   generalize o.advantage c abort x l D = gain at bound ⊢
   exact bound.trans_lt (budget queries)
 

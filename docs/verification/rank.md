@@ -3,13 +3,14 @@
 Start with [the Lean audit](../../verification/AuditPrivacy.lean).
 [Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
 alone. [Ironwood.Boundary.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
-the inner response and bridge. Both theorems still require a sender certificate.
+the inner response and checked bridge. Lean derives the sender identities
+and rank bounds for the concrete mathematical sender.
 [Checked placement](../../verification/Boundary/PrivacyPlacement.lean) proves
 that every mask preserves the bridge equation.
 
 ## Guarantee
 
-For any satisfying witness and each certified query pattern, the
+For any satisfying witness and every fixed query pattern, the
 distinguishing advantage per attempt in the ideal experiment is at most
 
     (prior + subsequent leaf queries) / 2^384 + 13 · 2^19 / 2^256.
@@ -122,9 +123,13 @@ without affecting any new openings. Rust tests independence by elimination.
 Agreement of that optimization with the matrix specification is tested
 against dense elimination and remains outside the Lean theorem.
 
-**Remaining assumption.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still requires the implication from invisible fixed-exit changes to zero direct readings.
-The [offline calculation](../../benchmarks/offline-privacy/README.md)
+[Readings](../../verification/Privacy/Readings.lean) shows that zero
+openings stay zero after folding and identifies the reserved lanes.
+[Inherited](../../verification/Privacy/Inherited.lean) combines an old
+reading `U + sV` with the fixed exit `(1-r)U + rV`. The determinant
+`(1+s)r - s` is nonzero by the public projection check. This proves
+the final implication from matching field views to matching local
+readings. The [offline calculation](../../benchmarks/offline-privacy/README.md)
 checks the dimensions independently.
 
 The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
@@ -183,5 +188,4 @@ multiply this bound. A new tape tests a different claim about the map.
 
 The Rust experiment uses pseudorandom streams and bypasses Fiat–Shamir
 absorption and grinding. The lemma gives no frequency estimate for bad
-tapes, implementation errors or refusals. Samples do not construct
-`Query.Certificate` or establish the distribution of production coins.
+tapes, implementation errors or refusals. The proof does not use these samples.

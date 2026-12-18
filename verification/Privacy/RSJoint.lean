@@ -12,7 +12,8 @@ set_option synthInstance.maxSize 4096
 set_option maxRecDepth 4096
 
 /-- The outer query pattern can depend on the public inner message.
-None means the position check failed. No proof is published on that branch. -/
+None permits a public refusal before sampling field draws. The sender
+checks the two position matrices on every remaining branch. -/
 structure PublicTape where
   inner : InnerTape
   u : F
@@ -29,10 +30,6 @@ def claim (y : Seeds) : Claim :=
   let form := L.mixed I (response (e.inner.plan I) e.u y) e.a e.d
   ⟨Outer.Equation.dot form.coeff,form.offset⟩
 
-/-- One certificate per public branch that passes the query check. -/
-def Audited : Prop :=
-  ∀ y o, e.outer y = some o → Nonempty (Query.Certificate o (e.claim L I y))
-
 def publish (y : Seeds) (observe : Query.Draws Query.OOD.count → Plan → ℝ) :=
   match e.outer y with
   | none => abort
@@ -48,20 +45,19 @@ def simulate := if e.u = 0 then abort else
   (Draw.uniform Seeds).mean fun y =>
     e.publish L I abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
 
-private theorem branch (audit : e.Audited L I) (y : Seeds) (x : Word)
+private theorem branch (y : Seeds) (x : Word)
     (valid : ∀ m, (e.claim L I y).form (x + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z v, Trees.Limited b (D y z v)) :
     |e.publish L I abort y (fun z v => v.tape.real l (D y z) x) -
      e.publish L I abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
       Query.error a b := by
   unfold publish
-  cases h : e.outer y with
+  cases e.outer y with
   | none => simp only [sub_self,abs_zero]; unfold Query.error; positivity
   | some o =>
-    obtain ⟨cert⟩ := audit y o h
-    exact Query.privacy cert abort x valid l (D y) prior cap
+    exact Query.privacy o (e.claim L I y) abort x valid l (D y) prior cap
 
-theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
+theorem joint (solves : e.u ≠ 0 → ∀ p,
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
     ∀ m, (e.claim L I y).form (t p + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z v, Trees.Limited b (D y z v)) :
@@ -78,7 +74,7 @@ theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
       v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)]
     apply Tape.average
     intro p
-    exact e.branch L I l D abort audit (send (e.inner.clear I w) (e.inner.plan I) e.u p)
+    exact e.branch L I l D abort (send (e.inner.clear I w) (e.inner.plan I) e.u p)
       (t p) (solves nz p) prior (cap _)
 
 end PublicTape

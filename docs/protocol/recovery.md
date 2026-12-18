@@ -90,8 +90,8 @@ changes the parameter digest even with the same wire tag.
 
 The [privacy theorem](../../verification/Privacy/RSEndToEnd.lean)
 uses ideal challenges and an ideal indexed leaf oracle. Parent hashing
-can be any public deterministic function for privacy. The [rank
-argument](../verification/rank.md) is part of the review boundary.
+can be any public deterministic function for privacy. Lean proves the [rank
+argument](../verification/rank.md) for the mathematical sender.
 
 ## Packing
 

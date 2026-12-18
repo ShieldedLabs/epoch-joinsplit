@@ -4,17 +4,17 @@ import Privacy.RSEndToEnd
 /-!
 # Recovery privacy
 
-**Conditional theorem.** Boundary.privacy takes an audit argument.
-It requires a Query.Certificate for every public branch that passes
-the position check. That construction for Recovery is still missing.
-The axiom check below checks the proof with this hypothesis in scope.
+Start with Boundary.privacy for the complete mathematical sender.
+Query.outerPrivacy isolates the outer proof. Follow the names below
+to inspect the experiments. The proof lemmas after them are optional.
 
 ## 1. The experiment
 
 Fix the public transaction, checked placement and certified circuit.
-For every satisfying witness, compare one attempt with a simulation
-from public inputs. Both disclose refusal. The observer can see the
-inner response, field draws and disclosures, roots and requested paths.
+For every satisfying witness, compare a real attempt with a simulation
+from public inputs. On release the observer gets the inner response,
+field draws, full field view, roots and requested paths. On refusal
+both experiments return the same fixed outcome.
 
 With a prior and b subsequent adaptive leaf queries the bound is
 
@@ -24,7 +24,7 @@ It is below 2⁻²³³ for a + b ≤ 2^128. The first term pays for hidden
 leaf guesses. Fix the positions, fold challenges and mixing scalars.
 The second term averages over independent uniform OOD coordinates,
 mask weights and the mask multiplier. A bad draw may go undetected.
-The bound includes refusals.
+The bound includes refusals. It does not condition on successful release.
 
 Challenges and indexed leaf hashing are ideal. The deterministic parent
 hash is arbitrary. Rust correspondence, seed expansion, Fiat–Shamir and
@@ -48,38 +48,39 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 #print Trees.Limited
 
 /-!
-## 2. What remains to prove for the sender?
+## 2. How is an attempt generated?
 
-Read Sender.base for the three RS encoders and the public samples.
-Sender.Pass specifies the scalar exclusions and terminal reconstruction.
-The first fold of stages two and three absorbs all 56 and 38 inherited
-readings respectively. The sender checks the two position matrices.
-Lean derives the correction property from their maximal minors.
+The simulator samples the inner response uniformly. It solves the
+public bridge equation using one nonzero coefficient, or the zero
+word if the form vanishes. It runs the same sender with fresh masks,
+hashes the opened leaves and samples digests for the hidden leaves.
 
-The remaining obligation is localZero. A mask change invisible in
-the view and reserved tails must have zero direct readings wherever
-it fixes the fold exit.
-
-The position checker decides which query patterns reach the sender.
-Sender.Pass performs no rank test on OOD or sumcheck messages.
+Sender.base fixes the three RS encoders. Sender.Pass checks the public
+scalars, terminal reconstruction and position matrices. These matrices
+depend only on positions. There is no runtime rank check on the OOD
+or sumcheck messages.
 -/
-#print PublicTape.Audited
-#print Query.Certificate
+#print PublicTape
 #print Query.Sender
 #print Query.Sender.base
 #print Query.Sender.Pass
-#print Query.Fold.inherited
-#print Query.Sender.old
+#print Query.Sender.projects
 #print Query.Sender.FullRank
 #print Query.Fold.FullRank
 #print Query.Fold.positionMatrix
-#print Query.Fold.column
-#check Query.Fold.FullRank.test
-#print Query.LocalZero
-#print Query.Block.read
+#check Query.Fold.column
+#print Offline.Head
+#print Query.OOD.Regular
 
 /-!
-## 3. What follows in Lean?
+## 3. What does Lean prove?
+
+The first fold of each new stage absorbs every previous query.
+The two position matrices have sizes 56 × 60 and 38 × 39.
+A full rank check supplies the low coefficients needed to change old
+readings while preserving new ones. Sender.localZero proves that a
+change invisible in the view and reserved tails has zero direct
+readings at a fixed fold exit.
 
 Checked placement preserves the bridge equation for every mask and
 the inner permutation makes the response uniform. The sender folds
@@ -110,9 +111,11 @@ three scalars protect all three trees.
 #check Query.Sender.equations
 #check Query.Fold.rankLoss
 #check Query.Block.failure
+#check Query.Fold.FullRank.test
+#check Query.Sender.localZero
 #check Query.LocalZero.solve
 #check Offline.Equations.replay
-#check Query.Certificate.solve
+#check Query.Sender.solve
 #check Query.sufficient
 #print Plan.Private
 #check Plan.advantage
@@ -121,7 +124,7 @@ three scalars protect all three trees.
 fails, a uniform claim-preserving difference is reproducible with probability
 at most 2⁻¹²⁸. The Rust sample uses pseudorandom differences and checks exact
 matches. This lemma concerns only the fixed tape and the linear model.
-Neither the test nor this lemma supplies the fold certificates above. -/
+The privacy theorem is independent of these samples. -/
 #check Plan.falsePass
 
 run_cmd do
@@ -141,7 +144,9 @@ run_cmd auditAxioms [
   ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
-  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.count, ``Query.LocalZero.solve, ``Query.Certificate.solve,
-  ``Query.sufficient, ``Query.Certificate.exception,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.count,
+  ``Query.Fold.new_zero, ``Query.Fold.old_zero, ``Query.Fold.tail_zero, ``Query.Sender.localZero,
+  ``Query.LocalZero.solve, ``Query.Sender.solve,
+  ``Query.sufficient, ``Query.Sender.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

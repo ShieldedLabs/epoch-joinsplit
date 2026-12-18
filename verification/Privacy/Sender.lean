@@ -74,18 +74,14 @@ def embed (i : Fin 13) (s : Ironwood.Outer.Schedule) :
       (LinearMap.proj address.1 : (Fin (Fold.Height i) → F) →ₗ[F] F).comp (LinearMap.proj address.2)
     else 0
 
-def old (i : Fin 13) : Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F) := by
-  unfold Fold.inherited
-  by_cases a : i.val = 4
-  · rw [ite_eq_left a]
-    exact LinearMap.pi fun j =>
-      (LinearMap.proj (o.samples.1 j)).comp (Ironwood.Outer.RS.primary.encode.comp (embed i S₁))
-  rw [ite_eq_right a]
-  by_cases b : i.val = 8
-  · rw [ite_eq_left b]
-    exact LinearMap.pi fun j =>
-      (LinearMap.proj (o.samples.2.1 j)).comp (Ironwood.Outer.RS.secondary.encode.comp (embed i S₂))
-  · rw [ite_eq_right b]; exact 0
+def suffix (i : Fin 13) (code : Outer.RS.Code s F) (xs : Sample s) :
+    Fold.Grid i →ₗ[F] (Fin s.queries → F) :=
+  LinearMap.pi fun j => (LinearMap.proj (xs j)).comp (code.encode.comp (embed i s))
+
+def old : (i : Fin 13) → Fold.Grid i →ₗ[F] (Fin (Fold.inherited i) → F)
+  | ⟨4,_⟩ => suffix 4 Outer.RS.primary o.samples.1
+  | ⟨8,_⟩ => suffix 8 Outer.RS.secondary o.samples.2.1
+  | _ => 0
 
 /-- Only the two boundary folds have inherited readings. The public
 check asks for a nonzero maximal minor of each position matrix. -/

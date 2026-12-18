@@ -66,20 +66,19 @@ not prove security for the concrete BLAKE3 function or compiled machine code.
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws
 and an ideal oracle for indexed leaves. The parent hash may be any public
-deterministic function. Lean proves the [local rank bounds](verification/Privacy/Folds.lean).
-It still assumes a [certificate](verification/Privacy/Query.lean) relating
-the sender to those matrices for each accepted public branch. This includes
-the draw labels, the correspondence between normalized readings and
-translated inputs, interpolation, the effect of mask changes and replay.
-Under these hypotheses, distinguishing advantage including
+deterministic function. Lean derives the [rank bounds](verification/Privacy/Query.lean)
+from the mathematical sender, its two public position checks and the
+independent field draws. For every fixed choice of positions, fold
+challenges and mixing scalars, distinguishing advantage including
 rejection is at most `(a + b) / 2^384 + 13 * 2^19 / 2^256`. Here `a`
 bounds prior leaf queries and `b` bounds subsequent ones. With at most
 `2^128` total leaf queries this is below `2^-233` per attempt. The field term
-averages over fresh draws and does not cover adversarially chosen tapes.
-The sender can detect a dependent query sample. It does not compute
-the local ranks on the realized field draws. Check the
-[rank argument](docs/verification/rank.md) and implementation mapping
-before relying on this bound. The theorem does not bound honest rejection.
+averages over uniform OOD coordinates, mask weights and the mask multiplier.
+An exceptional field draw can go undetected. The theorem gives no
+honest rejection bound. The [implementation review](docs/verification/rank.md)
+still needs to relate Rust to this sender, including the optimized
+position checks. Seed expansion, Fiat–Shamir and concrete BLAKE3 security
+remain outside this privacy result.
 
 For the knowledge claim, run `./check review` after preparation and follow
 the [reader guide](review/Knowledge.md). The [reference audit](verification/AuditTyped.lean)
