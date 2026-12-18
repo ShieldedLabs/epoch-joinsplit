@@ -222,43 +222,7 @@ mod tests {
         let packed = KernelCircuit::load_recovery("circuits/recovery.bin")?;
         assert_eq!(packed.digest(), raw.digest());
         let (a, b) = (raw.layout(), packed.layout());
-        assert_eq!(a.defs.len(), b.defs.len());
-        assert_eq!(
-            codec().serialize(&a.nodes).unwrap(),
-            codec().serialize(&b.nodes).unwrap()
-        );
-        assert_eq!(
-            codec().serialize(&a.groups).unwrap(),
-            codec().serialize(&b.groups).unwrap()
-        );
-        assert_eq!(a.group_of_chip, b.group_of_chip);
-        assert_eq!(a.extra_copy_shapes, b.extra_copy_shapes);
-        for (x, y) in a.defs.iter().zip(&b.defs) {
-            assert_eq!(x.name, y.name);
-            for (left, right) in [
-                (&x.local_a, &y.local_a),
-                (&x.local_b, &y.local_b),
-                (&x.local_c, &y.local_c),
-            ] {
-                assert!(
-                    left.decode() == right.decode(),
-                    "matrix mismatch in {}",
-                    x.name
-                );
-            }
-            assert!(
-                codec().serialize(&*x.program).unwrap() == codec().serialize(&*y.program).unwrap(),
-                "witness program mismatch in {}",
-                x.name
-            );
-        }
-        let run = |r: BitRun| (r.shared_shape, r.word, r.src_bit, r.dst_lane, r.len);
-        assert_eq!(a.ports.iter().len(), b.ports.iter().len());
-        for (x, y) in a.ports.iter().zip(b.ports.iter()) {
-            assert_eq!(x.const_mask, y.const_mask);
-            assert_eq!(x.words, y.words);
-            assert!(x.runs.iter().map(run).eq(y.runs.iter().map(run)));
-        }
+        super::super::tests::assert_same_layout(a, b);
         let public = crate::recovery::parse_public_words(include_bytes!(
             "../../../../fixtures/recovery/public.bin"
         ))?;
