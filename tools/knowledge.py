@@ -458,40 +458,55 @@ def write_reader(reader, roots, summary):
     return size
 
 
-def rsm4_reader():
-    """Show the exact joint closure, keeping the two experiments separate."""
-    roots = {
-        "rsm4-knowledge": "Outer word extraction",
-        "rsm4-complete": "Honest acceptance in the typed oracle",
-        "rsm4-publish": "Publication in the typed oracle",
-        "rsm4-privacy": "Simulation for one independent attempt",
-        "rsm4-shared": "Released transcript on a shared compression table",
-        "rsm4-refusal": "Public scalar refusal",
-        "rsm4-field": "Refusal or singular reconstruction",
-        "rsm4-recovery": "Recovery opening extraction",
-        "rsm4-session": "Full Recovery acceptance and extraction",
-    }
-    types = context("rsm4", roots)
+RSM4 = {
+    "rsm4-knowledge": "Outer word extraction",
+    "rsm4-complete": "Honest acceptance in the typed oracle",
+    "rsm4-publish": "Publication in the typed oracle",
+    "rsm4-privacy": "Simulation for one independent attempt",
+    "rsm4-shared": "Released transcript on a shared compression table",
+    "rsm4-refusal": "Public scalar refusal",
+    "rsm4-field": "Refusal or singular reconstruction",
+    "rsm4-recovery": "Recovery opening extraction",
+    "rsm4-session": "Full Recovery acceptance and extraction",
+    "rsm4-observer": "Adaptive observation of the Recovery sender",
+}
+
+
+def rsm4_chapters():
+    """Assign each source line to the first statement that needs it."""
+    result = {}
     seen = set()
+    for root, title in RSM4.items():
+        reached = spans(root)
+        result[title] = reached - seen
+        seen.update(reached)
+    return result
+
+
+def rsm4_reader():
+    """Group outer and full Recovery experiments by the definitions they reach."""
+    chapters = rsm4_chapters()
+    types = context("rsm4", RSM4)
     parts = []
     guide = ["| Statement | All lines | New lines |", "|---|---:|---:|"]
-    for root, title in roots.items():
+    for root, title in RSM4.items():
         statement = (TARGET / f"{root}-statement.txt").read_text()
         reached = spans(root)
-        added = reached - seen
-        seen.update(reached)
+        added = chapters[title]
         anchor = title.lower().replace(" ", "-")
         guide.append(f"| [{title}](#{anchor}) | {count(reached):,} | {count(added):,} |")
         parts.extend([f"## {title}", f"```lean\n{statement}```"])
         grouped = modules(added)
         for mod in sorted(grouped, key=lambda m: (not m.startswith("RankFree."), m)):
             parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
-    outer = set().union(*(spans(root) for root in roots if root not in {"rsm4-recovery", "rsm4-session"}))
-    intro = f"""# RSM4 outer proof
+    recovery = {"rsm4-recovery", "rsm4-session", "rsm4-observer"}
+    outer = set().union(*(chapters[RSM4[root]] for root in RSM4.keys() - recovery))
+    seen = set().union(*chapters.values())
+    intro = f"""# RSM4 verification
 
 The outer statements reach **{count(outer):,} definition lines**, including
 {drift_lines(outer):,} from Drift. Stop before Recovery opening extraction for an
-outer-only review. The two Recovery sections add {count(seen - outer):,} lines for a total
+outer-only review. The Recovery sections add {count(seen - outer):,} lines for a total
 of {count(seen):,}, including {drift_lines(seen):,} from Drift.
 
 Each section shows only the definitions it adds. Lean follows
@@ -505,9 +520,13 @@ The outer acceptance and publication results use a supplied linear claim.
 Full Recovery runs the inner and bridge programs on the same log.
 Both include nonce searches. The privacy comparisons use independent
 field draws. One uses ideal indexed leaves. The other shares a compression
-table with a typed observer and scores released transcripts only. Identifying
-the latter game with the full Recovery sender remains open. The two field
-bounds include the mask multiplier."""
+table with a typed observer and scores released transcripts only. The two field
+bounds include the mask multiplier.
+
+The final section bounds the change from the actual typed Recovery
+sender to independent structured draws, charging for refusal. Both games
+still use the witness. Connecting the released Recovery game to a simulator
+without the witness remains open."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 
 

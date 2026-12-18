@@ -1,8 +1,8 @@
 # Verification boundary
 
-> **Experimental RSM4 branch.** The Rust sender and verifier use the
-> [new RS bases](docs/verification/rank-free.md) with no prover rank test. The end-to-end
-> security results below describe RSM3. They do not certify RSM4.
+> **The Rust implementation uses RSM4.** Its typed-oracle proofs cover
+> extraction and honest acceptance. Full zero knowledge remains open.
+> The guarded system and translated Rust results describe RSM3.
 
 This is research software. Do not use it to protect funds or private
 transaction data.
@@ -15,7 +15,8 @@ security for the compiled Rust system.
 | Review question | Scope |
 | --- | --- |
 | Does the circuit enforce the transaction rules? | [Circuit soundness and completeness](#circuit-soundness-and-completeness) |
-| What does the checked sender and verifier pair guarantee? | [Recovery on a typed oracle](#recovery-on-a-typed-oracle) |
+| Which results cover the current protocol? | [RSM4](#rsm4) |
+| What does the guarded RSM3 system guarantee? | [Recovery on a typed oracle](#recovery-on-a-typed-oracle) |
 | How far does extraction extend to serialized proof bytes? | [Compression and Rust](#compression-and-rust) |
 | Which assumptions change in the component proofs? | [Separate experiments](#separate-experiments) |
 
@@ -43,7 +44,24 @@ stored copy ports. The [proof](docs/verification/circuit.md) also covers
 padding. The loader, serializer, allocator and Rust witness generator
 are outside the circuit theorem.
 
+## RSM4
+
+The [RSM4 reader](docs/verification/rank-free.md) distinguishes the typed
+sender from the independent field experiments. On successful loading,
+[`loadSession`](verification/RankFree/Load.lean) gives extraction and
+honest acceptance for the same circuit and key. For a satisfying witness
+and a covering placement, refusal or rejection costs at most
+`690 / 2^128 + h / 2^256` per attempt with h prior typed queries.
+
+[Adaptive observation](verification/RankFree/Observation.lean) charges
+for refusal and replaces structured queries by independent replies.
+Both experiments still use the witness. The [outer simulation](verification/RankFree/Adaptive.lean)
+uses a supplied public equation. Proving that the full Recovery sender
+admits a simulator without the witness remains open.
+
 ## Recovery on a typed oracle
+
+This section and the component results below concern RSM3.
 
 ### Extraction
 

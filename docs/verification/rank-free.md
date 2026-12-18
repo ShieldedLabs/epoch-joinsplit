@@ -1,4 +1,4 @@
-# RSM4 outer proof prototype
+# RSM4 verification
 
 **Scope.** Lean checks typed extraction through the original Recovery
 opening predicate, publication and acceptance. All three use the same
@@ -13,9 +13,9 @@ experiment. That bound does not apply to this version.
 Run `./check security` and open `target/rsm4.md` for the theorem
 statements and the definitions Lean reaches from them. Read in order.
 Stop before Recovery opening extraction for an outer-only review.
-The final section adds the full Recovery acceptance experiment.
-Each section adds only new definitions. The original 878-line Recovery
-contract in `target/system.md` describes a different scope and version.
+The remaining sections cover Recovery extraction, acceptance and
+adaptive observation. Each section adds only new definitions.
+The guarded RSM3 contract remains in `target/system.md`.
 
 ## What changes
 
@@ -30,6 +30,14 @@ The sources are disjoint from the destinations. In characteristic two
 the same operation undoes the change. Sumcheck still uses the original
 word. The verifier applies the corresponding change to the weights
 in the two links. See the [basis and dual](../../src/outer/shear.rs).
+
+The [basis change](../../verification/Ironwood/Outer/Shear.lean) is a linear
+equivalence. Its inverse subtracts the same correction. The [schedule](../../verification/RankFree/Basis.lean)
+enumerates unreserved lanes by increasing degree in the next stage.
+[`primary_matches` and `secondary_matches`](../../verification/RankFree/LinkShear.lean)
+check that all 94 source indices agree with the interpolation proof.
+Only the proof needs the interpolation machinery. The verifier and
+extractor use the schedule directly.
 
 The [prover](../../src/outer/protocol.rs) accepts low-bit pairs. Its
 privacy checks compare field elements, as specified by
@@ -200,6 +208,21 @@ is bounded by `q/2^128 + 4q(q+1)/2^256`. This argument permits a malicious
 choice of basis. It relies on successful loading and the existing trusted
 native artifact checks.
 
+## Observation of the full Recovery sender
+
+[`Recovery.observerBound`](../../verification/RankFree/Observation.lean)
+starts with the actual typed sender. An observer makes up to n prior
+queries and chooses the placement, statement and witness. It can continue
+querying after it sees the public trial identifier and either a message
+or a refusal.
+
+The comparison uses independent structured challenges, keeps the shared
+compression table and scores a refusal as zero. The change in the
+probability of a positive observation is at most
+`466 / 2^128 + n / 2^256`. The first term pays for refusal. The second
+charges for reuse of the public trial identifier. Both sides still run
+the sender with the witness.
+
 ## Released transcripts with shared compression
 
 [Transcript.adaptive](../../verification/RankFree/Adaptive.lean) lets a
@@ -227,8 +250,12 @@ holds even for singular exits.
 ## Remaining high-level proof
 
 The released-transcript comparison starts from a fixed public equation.
-The remaining proof must identify that game with the typed sender, compose
-with the inner proof and bridge, and account for the observer on refusal.
+The [fold traces](../../verification/RankFree/Alignment.lean) use the
+same two encoders for the transmitted values and the next equation.
+What remains is to identify the independent released Recovery experiment
+with the simulation after composing the inner proof, bridge, searches
+and compression history. The two bounds above apply to distinct
+comparisons until this connection is proved.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements

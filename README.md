@@ -51,11 +51,11 @@ for one sender and verifier sharing a **typed random oracle**.
 | Honest acceptance | For each valid opening there is a witness with success probability at least 90.784% on a fresh attempt. Refusal and rejection both count as failure. |
 | Zero knowledge | With at most 2⁶³ adaptive calls, distinguishing advantage is at most 3561 / 2¹²⁸. The theorem gives no simulator runtime bound. |
 
-The [translated Rust verifier](docs/verification/compression.md) has a separate,
+The [translated RSM3 verifier](docs/verification/compression.md) has a separate,
 conditional extraction result. End-to-end security and zero knowledge for
 the compiled Rust implementation remain open.
 
-Run `./check security` to collect the exact definitions used by the theorem.
-Read `target/system.md` and `target/system-verifier.md`, or follow the
-[verification guide](verification/README.md) to build one offline HTML file.
-No circuit preparation is required.
+Run `./check security` without preparing the circuit. Open **`target/rsm4.md`**
+for the current experiments or `target/system.md` for the guarded RSM3
+system. The [verification guide](verification/README.md) maps each
+statement to its source.

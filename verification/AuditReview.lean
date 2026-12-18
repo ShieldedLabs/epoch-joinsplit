@@ -227,6 +227,7 @@ run_cmd do
   traceReview "outer-attempt" ``Review.Fields.attemptPrivacy
   traceReview "outer-guarded" ``Review.loadGuarded
   traceReview "outer-joint" ``Review.loadWithOuter
+  traceReview "rsm4-observer" ``Review.LinkShear.Recovery.observerBound
   traceReview "rsm4-session" ``Review.LinkShear.Recovery.loadSession
   traceReview "rsm4-recovery" ``Review.LinkShear.Recovery.load
   traceReview "rsm4-knowledge" ``Review.LinkShear.knowledge

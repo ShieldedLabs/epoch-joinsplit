@@ -10,7 +10,7 @@ review_security() {
     }
     python3 tools/knowledge.py
     echo "Audit details in target/system-paths.md and target/knowledge-audit.txt"
-    echo "Read the RSM4 outer theorems and their definitions in target/rsm4.md."
+    echo "Read the RSM4 outer and Recovery theorems in target/rsm4.md."
 }
 
 case "${1:-}" in

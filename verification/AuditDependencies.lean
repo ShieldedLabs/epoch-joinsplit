@@ -42,3 +42,4 @@ run_cmd do
   inventory ``Review.LinkShear.Recovery.loadSession false
   inventory ``Review.LinkShear.privacy true
   inventory ``Review.LinkShear.Transcript.adaptive false
+  inventory ``Review.LinkShear.Recovery.observerBound false
