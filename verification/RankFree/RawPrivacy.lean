@@ -18,7 +18,7 @@ variable (h : History) (c : Claim) (x : Composition.Word) {q : ℕ}
 
 attribute [local irreducible] Finset.expect
 
-private theorem fixedPlan (p : Plan) (f : RandomObserver Concrete.View)
+theorem fixedPlan (p : Plan) (f : RandomObserver Concrete.View)
     (ok : ∀ d a b e, Mixed q (f d a b e)) {cost : ℝ}
     (bound : ∀ D, Forest.Limited q D →
       |Forest.masked h p.tape D x - Forest.fromPublic h p.tape D c.dummy| ≤ cost) :
