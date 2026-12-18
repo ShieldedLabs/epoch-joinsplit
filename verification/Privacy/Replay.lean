@@ -196,7 +196,6 @@ private theorem traceBack {v : Word} {wire : Word →ₗ[F] Wire} (hw : wire v =
 The first pairing adds the mask equation. The final pairing evaluates
 the terminal word. Intermediate mixes may use arbitrary public weights. -/
 structure Equations (p : Plan) (c : Claim) : Prop where
-  masks : ∀ r, c.form (scatter r) = 0
   head : Head p.third
   first : ∀ i, p.first.r i ≠ 0 ∧ p.first.r i ≠ 1
   second : ∀ i, p.second.r i ≠ 0 ∧ p.second.r i ≠ 1
@@ -238,9 +237,7 @@ def kept (p : Plan) (keep : Finset Index) : Word →ₗ[F] (↥keep → F) :=
 in the middle stage, which in turn determines those in the first stage. -/
 theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
     (e : Equations p c) (links : Links p keep)
-    (x : Word) (hx : c.form x = 0) (r : Masks) (h : kept p keep (x - scatter r) = 0) :
-    p.view (x - scatter r) = 0 := by
-  let v := x - scatter r
+    (v : Word) (eq : c.form v = 0) (h : kept p keep v = 0) : p.view v = 0 := by
   have known (i : Index) (hi : i ∈ keep) : p.wire v i = 0 := congrFun h ⟨i,hi⟩
   have last (j) : p.wire v (.inr (.inr j)) = 0 := known _ (links.last j)
   have fields (i : StageIndex S₃ 31) :
@@ -283,7 +280,6 @@ theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
       · exact backwards (fun i => (e.second i).1) (congrArg Prod.snd b) w h
     · exact backwards (fun i => (e.first i).1) (congrArg Prod.snd a) w h)
     (by rw [LinearMap.comp_apply,t,map_zero])
-  have eq : c.form v = 0 := by unfold v; rw [map_sub,hx,e.masks,sub_zero]
   rw [LinearMap.add_apply,eq,zero_add,LinearMap.smul_apply,smul_eq_mul] at firstZero
   exact Prod.ext ((mul_eq_zero.mp firstZero).resolve_left nz)
     (Prod.ext a (Prod.ext b (Prod.ext d t)))

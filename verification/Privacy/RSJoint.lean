@@ -1,7 +1,7 @@
 import Privacy.Query
 
 /-! Joint privacy for any layout and any seed-indexed word.
-On branches that can reach the outer test, the unmasked word must
+On branches that can reach the outer test, every masked word must
 solve the public bridge equation. No circuit certificate, witness
 satisfaction or allocation check appears in this theorem. -/
 noncomputable section
@@ -55,7 +55,7 @@ def simulate := if e.u = 0 then abort else
     e.publish abort y fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy
 
 private theorem branch (audit : e.Audited L I) (y : Seeds) (x : Word)
-    (valid : (e.claim L I y).form x = (e.claim L I y).target)
+    (valid : ∀ m, (e.claim L I y).form (x + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ z v, Trees.Limited b (D y z v)) :
     |e.publish abort y (fun z v => v.tape.real l (D y z) x) -
      e.publish abort y (fun z v => v.tape.simulateFrom l (D y z) (e.claim L I y).dummy)| ≤
@@ -69,7 +69,7 @@ private theorem branch (audit : e.Audited L I) (y : Seeds) (x : Word)
 
 theorem joint (audit : e.Audited L I) (solves : e.u ≠ 0 → ∀ p,
     let y := send (e.inner.clear I w) (e.inner.plan I) e.u p
-    (e.claim L I y).form (t p) = (e.claim L I y).target)
+    ∀ m, (e.claim L I y).form (t p + scatter m) = (e.claim L I y).target)
     {a b : ℕ} (prior : l.length ≤ a) (cap : ∀ y z v, Trees.Limited b (D y z v)) :
     |e.real I l D abort w t - e.simulate L I l D abort| ≤
       Query.error a b := by

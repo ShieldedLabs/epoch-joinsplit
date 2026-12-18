@@ -2,7 +2,7 @@ import Privacy.RSJoint
 import Boundary.PrivacyPlacement
 
 /-! Recovery instance of joint privacy. The checked allocation and
-satisfying assignment establish the bridge equation for every seed. -/
+satisfying assignment establish the bridge equation for every seed and mask. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Concrete.PublicTape
 open Ironwood.Composition Bridge
@@ -43,7 +43,8 @@ theorem privacy (p : Placement.Checked) {C : R1CS.ChipCircuit} (kernel : Certifi
         Query.error a b :=
   Tape.average _ _ _ fun z =>
     (run z).joint p.layout _ l (after z) abort _ _ (audit z)
-      (fun _ seed => (run z).correct p.layout _ _ _ (p.rsStatement kernel x w coverage sat)
-        (p.rsPlaced kernel x w coverage sat _) seed) prior (cap z)
+      (fun _ seed m => (run z).correct p.layout _ _ (fun a => p.rsWord w a + scatter m)
+        (p.rsStatement kernel x w coverage sat)
+        (p.rsMasked (p.rsPlaced kernel x w coverage sat _) (fun _ => m)) seed) prior (cap z)
 
 end Ironwood.Boundary

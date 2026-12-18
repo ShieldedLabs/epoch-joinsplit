@@ -3,7 +3,9 @@
 Start with [the Lean audit](../../verification/AuditPrivacy.lean).
 [Query.outerPrivacy](../../verification/Privacy/Query.lean) is the outer proof
 alone. [Ironwood.Boundary.privacy](../../verification/Privacy/RSEndToEnd.lean) includes
-the inner response and bridge.
+the inner response and bridge. Both theorems still require a sender certificate.
+[Checked placement](../../verification/Boundary/PrivacyPlacement.lean) proves
+that every mask preserves the bridge equation.
 
 ## Guarantee
 

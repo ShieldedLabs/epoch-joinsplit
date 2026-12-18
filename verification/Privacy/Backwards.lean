@@ -56,12 +56,11 @@ variable {c : Claim}
 
 private theorem LocalZero.detect (s : LocalZero keep blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
-    (eq : Equations p c) (links : Links p keep) (m : Masks) (h : output p keep m = 0) :
+    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c) (links : Links p keep)
+    (m : Masks) (h : output p keep m = 0) :
     terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).measure p z v = 0 := by
-  have view := eq.replay links (scatter m) (eq.masks m) 0 (by
-    rw [map_zero,sub_zero]; exact congrArg Prod.fst h)
-  rw [map_zero,sub_zero] at view
+  have view := eq.replay links (scatter m) (free m) (congrArg Prod.fst h)
   have wire : p.wire (scatter m) = 0 := by rw [Plan.wire,LinearMap.comp_apply,view,map_zero]
   constructor
   · funext a
@@ -133,7 +132,7 @@ one fixed-exit difference. -/
 theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
     (closed : a.Closed) (shape : ∀ i, (blocks i).positions.carried = a.carried i)
-    (eq : Equations p c) (links : Links p a.keep)
+    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c) (links : Links p a.keep)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
     Function.Surjective (output p a.keep) := by
   choose lift hit using fun i => (blocks i).ontoBoth (good i)
@@ -149,7 +148,7 @@ theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
       simp [output,lane]
       exact ⟨rfl,rfl,rfl⟩
     rw [h,sub_self] at diff
-    obtain ⟨ht,detect⟩ := s.detect sources eq links _ diff
+    obtain ⟨ht,detect⟩ := s.detect sources free eq links _ diff
     have top (a) : terminalMap p (make a) = a.1 := by
       simp [make,part,terminal_finish eq,terminal_change _ _ eq]
     rw [map_sub,top,top,sub_eq_zero] at ht
