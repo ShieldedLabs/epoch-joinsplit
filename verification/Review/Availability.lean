@@ -74,8 +74,7 @@ theorem watch_le (o : Query.Sender) (c : Concrete.Claim) (z : Draws OOD.count)
     (ok : ∀ p : Outcome, (Allowed p.2.stages ↔ o.FullRank) → ∀ l coin,
       ((Post.run (observe p) coin l).expect r fun _ yes => if yes then 1 else 0) ≤ b) :
     watch o c z full x id h observe d a mid e r ≤ b := by
-  unfold watch publicWork
-  dsimp only
+  simp only [watch_split,publicWork]
   apply work_le nn; intro u
   apply link_le nn; intro aux i f v
   apply link_le nn; intro aux' j g r

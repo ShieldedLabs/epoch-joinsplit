@@ -197,7 +197,7 @@ def sections(reader, roots):
             "Searches": """Review.PrefixObserver Review.InnerPublic Review.BridgeLaw Review.Logged
                 Review.PathDraw Review.PathMean Review.PrefixTape Review.BridgeTape Review.SearchDraw""",
             "Disclosure": """Review.PrefixField Review.PrefixScore Review.RandomObserver Review.FieldGame
-                Review.PublicWork Review.FieldTrace Review.Post Review.CacheDraw Review.FirstDraw""",
+                Review.PublicWork Review.FieldTrace Review.CacheDraw Review.FirstDraw""",
             "Simulation": order_by_chapter.pop("Simulation"),
             "Planning": """Review.AllDraws Review.JointPrivacy Review.RecoveryDraw Review.ChallengePlan
                 Review.FieldPlan Review.Fields Review.Carry Review.FoldDraw Review.LinkDraw
@@ -265,7 +265,7 @@ def appendices(shared):
     rows = []
     for root, title, limit in [
         ("outer-agreement", "Reconstructing a successful attempt", 169),
-        ("outer-law", "Replaying the attempt from one field tape", 108),
+        ("outer-law", "Replaying the attempt from one field tape", 88),
         ("outer-draw", "Using the compiled Recovery equation", 228),
         ("outer-attempt", "Simulating one outer attempt", 20),
     ]:
@@ -336,21 +336,21 @@ def render():
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     session = write_reader("recovery", ["recovery-session"], "")
     shared_session = spans("recovery-session")
-    if session > 2932:
+    if session > 2912:
         raise ValueError("Guarded Recovery review budget exceeded. See target/recovery.md.")
     extra_attempt = appendix("recovery-attempt", "Unguarded sender and fixed-entry simulation", 51,
                              shared_session, ["[Recovery reader](recovery.md)"])
     attempt = count(spans("recovery-attempt")) - sizes["Parameters"]
     simulation = count(spans("recovery-attempt") - spans("recovery-complete"))
     complete = count(spans("recovery-complete")) - sizes["Parameters"]
-    if attempt != complete + simulation or simulation > 660:
+    if attempt != complete + simulation or simulation > 640:
         raise ValueError("Recovery simulation review budget exceeded. See target/recovery.md.")
     increment = count(spans("recovery-complete") - spans("security") - spans("outer-guarded"))
     if complete > 2237 or increment > 154:
         raise ValueError("Recovery acceptance review budget exceeded. See target/recovery.md.")
     adaptive = appendix("recovery-observer", "Adaptive Recovery challenge replacement", 13,
                         shared_session, ["[Recovery reader](recovery.md)"])
-    joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
+    joint = appendix("outer-joint", "Additional guarantees for the original sender", 259,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
                      first=("Review.JointComplete", "Review.JointPrivacy", "Review.AttemptPrivacy",

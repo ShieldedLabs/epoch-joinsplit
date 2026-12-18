@@ -51,7 +51,10 @@ and two responses, replays the searches including unsuccessful trials,
 and forms the outer equation. It masks a public solution, simulates the
 three commitment trees and reconstructs the full proof. It binds the
 search histories to the first commitment and its entry evaluations.
-Subsequent queries on a released proof see the populated cache.
+On release, [`resumeLog`](../verification/Review/FieldGame.lean)
+keeps the structured answers and installs the compression history,
+which already includes the observer's earlier compression calls.
+The observer continues on this single typed oracle.
 
 `published` counts joint release and a positive observation. With the
 always-true observer it gives `mass`, the probability of publication.

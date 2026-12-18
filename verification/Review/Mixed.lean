@@ -107,8 +107,7 @@ theorem watchMixed (o : Query.Sender) (c : Concrete.Claim) (z : Query.Draws Quer
     (observe : Outcome → Algo Online.Oracle Bool) {q : ℕ} (cap : ∀ y, maxCalls (observe y) ≤ q)
     (d : Concrete.View) (a : Tree 20) (b : Tree 18) (e : Tree 17) :
     Mixed q (watch o c z ids publicInput id l observe d a b e) := by
-  unfold watch publicWork
-  dsimp only
+  simp only [watch_split,publicWork]
   apply Mixed.stage
   intro u
   apply Mixed.link

@@ -118,7 +118,7 @@ RECOVERY_ROUTES = {
     "Release": ["Guard.Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings"],
     "Refusal": ["Rank.simulate", "Rank.mass", "Rank.published", "Rank.only", "Prefix.yes"],
     "Simulation": ["Prefix.sample", "InnerSender.simulate", "Prefix.pathSim", "Prefix.simulated",
-                   "Prefix.watchPath", "Fields.watch", "Fields.publicWork", "Post.run"],
+                   "Prefix.watchPath", "Fields.watch", "Fields.publicWork", "Fields.resumeLog"],
     "Verifier": ["verify", "Review.check", "inner", "bridge", "equation", "affine", "verifyStages"],
     "Outer": ROUTES["Outer"],
 }

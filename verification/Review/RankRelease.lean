@@ -16,26 +16,6 @@ attribute [local irreducible] Review.prove Attempt.prove InnerSender.send indepe
 variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 
-theorem onSuccess (stop : ∀ id, after id none = .done false) :
-    observation x p after dims w = releases x p after dims w := by
-  have eq := RecoveryObserver.replace dims (.done ()) (fun _ => p) (fun _ => x)
-    (fun _ => w) (fun _ => after)
-  simp only [Reference.maxCalls,Nat.cast_zero,zero_div,abs_nonpos_iff,sub_eq_zero] at eq
-  unfold observation releases
-  rw [eq,RecoveryObserver.view,Algo.expect,reorderThree]
-  apply expect_congr rfl
-  intro id _
-  apply expect_congr rfl
-  intro m _
-  apply expect_congr rfl
-  intro r _
-  unfold seen
-  apply congrArg
-  funext h out
-  cases out
-  · simp [stop,Algo.expect]
-  · rfl
-
 variable (kernel : Certified C) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
 
@@ -67,6 +47,12 @@ theorem replaceAt (h : Online.Log) (stop : ∀ id, after id none = .done false) 
   exact Attempt.challenges p.layout I (p.rsWord w r + scatter m)
     (InnerSender.send I (p.rsBits w) r.1) (InnerSender.order I (p.rsBits w) r.1).unique
     x h f (fun _ _ _ => (boundedDraws _ _ _ (by intro _ b; cases b <;> simp)).1)
+
+theorem onSuccess (stop : ∀ id, after id none = .done false) :
+    observation x p after dims w = releases x p after dims w := by
+  have le := replaceAt x p after dims w [] stop
+  simp only [List.length_nil,Nat.cast_zero,zero_div,abs_nonpos_iff,sub_eq_zero] at le
+  exact le
 
 include covers sat in
 theorem joint (parent : Privacy.Trees.Parent) (h : Online.Log) (d : Digest)

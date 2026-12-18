@@ -51,8 +51,7 @@ theorem recorded (k : Controls) (v : Masks) (α : F) (r : Three) :
       (Post.run (observe out) u l).expect r fun _ yes => if yes then (1:ℝ) else 0
   erw [cacheLaw k v α w r full x id h _ _ _ f
     (fun _ _ _ y ok => Post.law (observe y) ok (fun yes => if yes then 1 else 0))]
-  unfold trees watchPath watch
-  dsimp only
+  simp only [trees,watchPath,watch_split]
   rw [(beforeClaim w c (k.sender (winners r)) (points v α r)).1]
   conv_lhs =>
     enter [3,r₁,a,3,r₂,b,3,r₃,e]

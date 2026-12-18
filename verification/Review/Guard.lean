@@ -87,10 +87,8 @@ theorem refused (bad : ¬o.FullRank) (w : Composition.Word) (x : Security.Public
   apply congrArg; funext aux' j g r
   apply congrArg; funext aux'' k
   have same (h : Online.Log) (p : Option Outcome) (eq : p = none) :
-      (𝔼 u : (Post.coins (after p)).carrier,
-        (Post.run (after p) u h).expect r₃ fun _ yes => if yes then 1 else 0) =
-      (𝔼 u : (Post.coins (after none)).carrier,
-        (Post.run (after none) u h).expect r₃ fun _ yes => if yes then 1 else 0) := by rw [eq]
+      (after p).expect h (fun _ yes => if yes then 1 else 0) =
+      (after none).expect h (fun _ yes => if yes then 1 else 0) := by rw [eq]
   apply same
   exact filtered _ _ _ _ _ _ _ _ _ _ _ bad
 

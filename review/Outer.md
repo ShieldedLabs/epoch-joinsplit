@@ -176,10 +176,11 @@ to read those two projections drops out by
 [Fields.publicWork](../verification/Review/PublicWork.lean) takes the
 resulting view and caches. It draws the work and auxiliary tapes,
 checks the actual release conditions, and reconstructs the proof and
-structured calls. The [observer](../verification/Review/Post.lean)
-reuses earlier answers, draws fresh structured answers locally, and
-directs compression queries to the shared oracle. This preserves its
-output distribution and never increases its query bound.
+structured calls. [Fields.resumeLog](../verification/Review/FieldGame.lean)
+combines those answers with the compression history from the three trees.
+The observer continues on that typed oracle. The proof uses a
+[split execution](../verification/Review/Post.lean) to bound compression
+calls. Lean proves both executions have the same output distribution.
 
 [Fields.recoveryFieldBound](../verification/Review/PublicLaw.lean)
 applies this equality to the verifier’s compiled equation. The adaptive

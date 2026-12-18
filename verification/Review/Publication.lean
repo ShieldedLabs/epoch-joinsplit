@@ -71,40 +71,20 @@ private theorem links {s t : Schedule} [Nonempty (Query.Sample s)] (ids : List L
     exact jobs _ _ _ _ (ok a i j)
   exact zero
 
-private def response (g : Algo Online.Oracle Bool) (l : Online.Log) (r : History) :=
-  𝔼 u : (Post.coins g).carrier, (Post.run g u l).expect r fun _ y => if y then 1 else 0
-
 private theorem observe (after : Follow) (d : Digest) (α : F) (p : Reference.Proof)
-    (l : Online.Log) (r : History) :
-    Part (response (publish (only after) α d (some p)) l r)
-      (response (publish (only (fun _ _ => .done true)) α d (some p)) l r) := by
-  have stop : response (.done false) l r = 0 := by simp [response,Post.run,Algo.expect]
+    (l : Online.Log) :
+    Part (yes l (publish (only after) α d (some p)))
+      (yes l (publish (only (fun _ _ => .done true)) α d (some p))) := by
   unfold publish
   split
-  swap; · simpa only [stop] using zero
+  swap; · exact zero
   unfold only
   cases release (some p) with
-  | none => simpa only [Option.elim_none,stop] using zero
+  | none => exact zero
   | some a =>
-    simp only [Option.elim_some]
-    rw [show response (.done true) l r = 1 from by simp [response,Post.run,Algo.expect]]
-    unfold response
-    rw [← Fintype.expect_const (ι := (Post.coins (after d (some a))).carrier) (1:ℝ)]
-    apply mean
-    intro u
-    have one (q : Algo Answer Bool) (h : History) :
-        Part (q.expect h fun _ b => if b then 1 else 0) 1 := by
-      induction q generalizing h with
-      | done b => cases b <;> simp [Part,Algo.expect]
-      | query i next ih =>
-        rw [Algo.expect]
-        split
-        · apply ih
-        rw [← Fintype.expect_const (ι := Answer i) (1:ℝ)]
-        apply mean
-        intro a
-        simpa only [Fintype.expect_const] using ih a _
-    simpa only [Fintype.expect_const] using one (Post.run (after d (some a)) u l) r
+    have ok : yes l (after d (some a)) ∈ Set.Icc (0:ℝ) 1 :=
+      (boundedDraws _ _ _ (by intro _ b; cases b <;> simp)).1
+    exact ⟨ok.1,ok.2,le_rfl⟩
 
 private theorem pathPart (x : Security.Public) (d : Digest) (h : Online.Log)
     (I : Composition.Circuit) (L : Composition.Layout) (s : Path) (t : Batching.Tape)
@@ -126,7 +106,7 @@ private theorem pathPart (x : Security.Public) (d : Digest) (h : Online.Log)
   swap; · exact zero
   apply mean; intro aux''
   apply search; intro k
-  exact observe _ _ _ _ _ _
+  exact observe _ _ _ _ _
 
 private theorem samplePart (I : Composition.Circuit) (f g : Path → Batching.Tape → ℝ)
     (ok : ∀ s t, Part (f s t) (g s t)) : Part (sample I f) (sample I g) := by
