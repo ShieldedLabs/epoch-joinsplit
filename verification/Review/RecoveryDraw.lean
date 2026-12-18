@@ -57,8 +57,8 @@ theorem recoveryDrawBound (k : Controls) (b : StageDraw S₂) (d : StageDraw S�
     |realView start publicInput word claim observe -
       (start.expect [] fun h a => 𝔼 r, 𝔼 id,
         proverDraws k (m a r) (α a r) (word a r) b d full
-          (equation L I (msg a r)) (publicInput a) id h fun l z =>
-            (observe a id (some z)).expect l fun _ yes => if yes then 1 else 0)| ≤
+          (equation L I (msg a r)) (publicInput a) id h (fun l z =>
+            (observe a id (some z)).expect l fun _ yes => if yes then 1 else 0) .empty)| ≤
       255 / 2^128 + (Reference.maxCalls start : ℝ) / 2^256 := by
   intro claim
   refine le_trans (le_of_eq ?_) (observerBound start publicInput word claim observe)
@@ -86,8 +86,8 @@ theorem recoveryTapeBound (parent : Privacy.Trees.Parent) :
     |realView start publicInput word' claim observe -
       (start.expect [] fun h a => 𝔼 r, 𝔼 id, 𝔼 s, 𝔼 y, 𝔼 z : Query.Draws Query.OOD.count,
         fixedDraw (controls parent s) (Query.Draws.weights z) (Query.Draws.alpha z)
-          (word a r) (stages y z) full (equation L I (msg a r)) (publicInput a) id h fun l p =>
-            (observe a id (some p)).expect l fun _ yes => if yes then 1 else 0)| ≤
+          (word a r) (stages y z) full (equation L I (msg a r)) (publicInput a) id h (fun l p =>
+            (observe a id (some p)).expect l fun _ yes => if yes then 1 else 0) .empty)| ≤
       255 / 2^128 + (Reference.maxCalls start : ℝ) / 2^256 := by
   intro word' claim
   refine le_trans (le_of_eq ?_) (observerBound start publicInput word' claim observe)

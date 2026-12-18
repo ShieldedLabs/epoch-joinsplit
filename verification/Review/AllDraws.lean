@@ -44,16 +44,16 @@ variable (parent : Privacy.Trees.Parent) (m : Masks) (α : F) (w : Composition.W
   (publicInput : Security.Public) (id : Digest) (h : Online.Log)
   (pay : Online.Log → Statement × OuterProof.Proof → ℝ)
 
-theorem fixedLaw (claim : Online.Stamp → Online.EntryPin → Boundary.Claim)
+theorem fixedLaw (logs : EntryLogs) (claim : Online.Stamp → Online.EntryPin → Boundary.Claim)
     (eq : ∀ a p, claim a (pin w p) = mixed m α w (bridge a (pin w p))) :
-    seen (prove ids w claim publicInput id) h pay =
-      𝔼 s, 𝔼 x, fixedDraw (controls parent s) m α w x ids bridge publicInput id h pay := by
+    outerScore w ids publicInput id h pay logs claim =
+      𝔼 s, 𝔼 x, fixedDraw (controls parent s) m α w x ids bridge publicInput id h pay logs := by
   let k := controls parent (Classical.arbitrary Choices)
   let b := Classical.arbitrary (StageDraw S₂)
   let d := Classical.arbitrary (StageDraw S₃)
-  rw [proverLaw k m α w b d ids bridge publicInput id h pay claim eq,
-      moveDraws k m α w ids bridge publicInput id h pay b d]
-  exact regroupLinks (fun s x => fixedDraw (controls parent s) m α w x ids bridge publicInput id h pay)
+  rw [scoreLaw k m α w b d ids bridge publicInput id h pay logs claim eq,
+      moveDraws k m α w ids bridge publicInput id h pay logs b d]
+  exact regroupLinks (fun s x => fixedDraw (controls parent s) m α w x ids bridge publicInput id h pay logs)
 
 open Query
 
@@ -69,13 +69,15 @@ theorem recover (r : Winners) (z : Draws OOD.count) :
   simp only [stages,PointDraw.weights,PointDraw.alpha,PointDraw.blocks]
   exact ⟨rfl,rfl⟩
 
-theorem tapeLaw (claim : Masks → F → Online.Stamp → Online.EntryPin → Boundary.Claim)
+theorem tapeScore (logs : Masks → F → EntryLogs)
+    (score : Masks → F → Online.Log → Statement × OuterProof.Proof → ℝ)
+    (claim : Masks → F → Online.Stamp → Online.EntryPin → Boundary.Claim)
     (eq : ∀ m α a p, claim m α a (pin w p) = mixed m α w (bridge a (pin w p))) :
-    (𝔼 m, 𝔼 α, seen (prove ids w (claim m α) publicInput id) h pay) =
+    (𝔼 m, 𝔼 α, outerScore w ids publicInput id h (score m α) (logs m α) (claim m α)) =
     𝔼 s, 𝔼 r, 𝔼 z : Draws OOD.count,
       fixedDraw (controls parent s) (Draws.weights z) (Draws.alpha z) w (stages r z)
-        ids bridge publicInput id h pay := by
-  simp only [fun m α => fixedLaw parent m α w ids bridge publicInput id h pay (claim m α) (eq m α)]
+        ids bridge publicInput id h (score (Draws.weights z) (Draws.alpha z)) (logs (Draws.weights z) (Draws.alpha z)) := by
+  simp only [fun m α => fixedLaw parent m α w ids bridge publicInput id h (score m α) (logs m α) (claim m α) (eq m α)]
   conv_lhs =>
     arg 2; ext m
     rw [expect_comm]
@@ -85,5 +87,14 @@ theorem tapeLaw (claim : Masks → F → Online.Stamp → Online.EntryPin → Bo
   rw [← regroup_average]
   simp only [points,stages,PointDraw.weights,PointDraw.alpha,PointDraw.blocks]
   rfl
+
+theorem tapeLaw (claim : Masks → F → Online.Stamp → Online.EntryPin → Boundary.Claim)
+    (eq : ∀ m α a p, claim m α a (pin w p) = mixed m α w (bridge a (pin w p))) :
+    (𝔼 m, 𝔼 α, seen (prove ids w (claim m α) publicInput id) h pay) =
+    𝔼 s, 𝔼 r, 𝔼 z : Draws OOD.count,
+      fixedDraw (controls parent s) (Draws.weights z) (Draws.alpha z) w (stages r z)
+        ids bridge publicInput id h pay .empty := by
+  simp only [standaloneScore]
+  exact tapeScore parent w ids bridge publicInput id h (fun _ _ => .empty) (fun _ _ => pay) claim eq
 
 end Review.Fields

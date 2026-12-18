@@ -20,13 +20,13 @@ variable (k : Controls) (m : Masks) (α : F) (w : Composition.Word)
   (publicInput : Security.Public) (id : Digest) (h : Online.Log)
   (pay : Online.Log → Statement × OuterProof.Proof → ℝ)
 
-def fixedDraw :=
+def fixedDraw (logs : EntryLogs) :=
   (firstTree w).expect h fun l tree =>
     let a := Reference.stamp publicInput ⟨id,tree.digest⟩
     let c := bridge a (pin w x.1.1)
     let p := entry k c m α w x
     work (s := S₁) ids.first S₁.shape.depth fun u =>
-    let h' := l ++ liftLog (.first a) (⟨.entry,x.1.1⟩ :: (p.out Routes.Closed w u).log)
+    let h' := l ++ logs.record a (pin w x.1.1) (p.out Routes.Closed w u).log
     let r := p.result Routes.Closed w u
     let t := Link.splitColumn F 4 12 r.column
     (commit (n := 4) 1 rfl (encoded S₂ t)).expect h' fun l' mid =>
@@ -53,11 +53,11 @@ private theorem sameCall {A : Type} {p q : Algo Online.Oracle A} {l l' : Online.
   rw [same,prior,show f = g from funext fun l => funext (next l)]
 
 
-theorem moveDraws (b : StageDraw S₂) (d : StageDraw S₃) :
-    proverDraws k m α w b d ids bridge publicInput id h pay =
+theorem moveDraws (logs : EntryLogs) (b : StageDraw S₂) (d : StageDraw S₃) :
+    proverDraws k m α w b d ids bridge publicInput id h pay logs =
       𝔼 a, 𝔼 i, 𝔼 f, 𝔼 y, 𝔼 j, 𝔼 g, 𝔼 z, 𝔼 pos,
         fixedDraw (((k.pickLeft i f).pickRight j g).pickEnd pos) m α w (a,y,z)
-          ids bridge publicInput id h pay := by
+          ids bridge publicInput id h pay logs := by
   -- Move terminal positions past the right link, then move all four
   -- remaining draws past the last commitment and left link.
   dsimp only [proverDraws,afterDraws]

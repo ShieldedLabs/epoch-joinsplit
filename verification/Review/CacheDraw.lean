@@ -120,18 +120,39 @@ theorem beforeClaim (o : Query.Sender) (z : Query.Draws Query.OOD.count) :
 
 abbrev Bridge := Online.Stamp → Online.EntryPin → Concrete.Claim
 
-theorem cacheLaw (bridge : Bridge) (score : History → Online.Log → Outcome → ℝ)
+/-- The entry query and the two search histories use disjoint contexts.
+Each slice keeps its original order, including any earlier calls. -/
+theorem SplitLog.record {h l : Online.Log} {r : History} (ok : SplitLog h l r)
+    (logs : EntryLogs) (a : Online.Stamp) (e : Online.EntryPin)
+    (folds : Log (Online.Reply (.first a))) :
+    SplitLog (h ++ logs.record a e folds)
+      ((l ++ logs.calls a e) ++ liftLog (.first a) (⟨.entry,e.points⟩ :: folds)) r := by
+  have step := (((ok.structured (.first a) (by simp) [⟨.entry,e.points⟩]).structured
+    (.inner a e) (by simp) logs.inner).structured (.bridge a e) (by simp) logs.bridge).structured
+    (.first a) (by simp) folds
+  simp only [EntryLogs.record,EntryLogs.calls,List.append_assoc,liftLog,List.map_singleton,List.singleton_append] at step ⊢
+  refine ⟨step.raw,?_⟩
+  intro c ne
+  refine (step.other c ne).trans ?_
+  by_cases eq : c = .first a
+  · subst c
+    simp [Family.slice,Family.select,List.filterMap_map,Function.comp_def]
+  · simp [Family.slice,Family.select,Ne.symm eq]
+
+theorem cacheLaw (bridge : Bridge) (logs : EntryLogs) (score : History → Online.Log → Outcome → ℝ)
     (agree : ∀ h l r y, SplitLog h l r → pay h y = score r l y) :
     let o := k.sender (winners x)
     let z := points m α x
     let pre := o.plan ⟨0,0⟩ z
-    fixedDraw k m α w x ids bridge publicInput id l pay =
+    fixedDraw k m α w x ids bridge publicInput id l pay logs =
       ((Forest.realTree pre.tape.first w LaneCodec.first).expect (Online.raw l) fun r₁ a =>
        let c := bridge (Reference.stamp publicInput ⟨id,a.digest⟩) (pin w pre.first.anchors)
        let t := (o.plan c z).tape
        (Forest.realTree t.middle w LaneCodec.second).expect r₁ fun r₂ b =>
        (Forest.realTree t.last w LaneCodec.third).expect r₂ fun r₃ e =>
-         fromTrees k m α w x ids c publicInput id l a b e (score r₃)) := by
+         fromTrees k m α w x ids c publicInput id
+           (l ++ logs.calls (Reference.stamp publicInput ⟨id,a.digest⟩) (pin w pre.first.anchors))
+           a b e (score r₃)) := by
   intro o z pre
   have one := (Forest.commitments o ⟨0,0⟩ w z).1
   unfold fixedDraw
@@ -150,7 +171,7 @@ theorem cacheLaw (bridge : Bridge) (score : History → Online.Log → Outcome �
   erw [work_commit]
   apply work_congr
   intro u _
-  apply hashCall two (ha.structured (.first _) (by simp) _)
+  apply hashCall two (ha.record logs _ (pin w x.1.1) _)
   intro b h₂ r₂ hb
   erw [link_commit]
   apply fixedLink_congr

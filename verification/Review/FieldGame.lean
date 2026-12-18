@@ -36,13 +36,14 @@ def fieldGame :=
 
 theorem fieldLaw (k : Controls) (m : Masks) (α : F) (x : Three) :
     fixedDraw k m α w x ids bridge publicInput id l
-      (fun h y => (observe y).expect h fun _ yes => if yes then 1 else 0) =
+      (fun h y => (observe y).expect h fun _ yes => if yes then 1 else 0) .empty =
     fieldGame (k.sender (winners x)) (points m α x) w ids publicInput id l observe bridge := by
   let score := fun (r : History) h y =>
     𝔼 u : (Post.coins (observe y)).carrier,
       (Post.run (observe y) u h).expect r fun _ yes => if yes then (1:ℝ) else 0
-  rw [cacheLaw k m α w x ids publicInput id l _ bridge score
+  rw [cacheLaw k m α w x ids publicInput id l _ bridge .empty score
     (fun _ _ _ y ok => Post.law (observe y) ok (fun yes => if yes then 1 else 0))]
+  simp only [EntryLogs.calls,EntryLogs.empty,liftLog,List.map_nil,List.append_nil]
   unfold fieldGame watch
   dsimp only
   conv_lhs =>
