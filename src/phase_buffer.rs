@@ -1,8 +1,6 @@
 //! Owned proving buffers. A large buffer owns anonymous pages so its footprint
 //! is returned to the OS on drop, even when a later proof uses different sizes.
 use memmap2::MmapMut;
-use std::fmt;
-use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
 
 use super::field::F128;
@@ -11,11 +9,7 @@ pub(crate) struct PhaseBuffer<T: Copy>(Storage<T>);
 
 enum Storage<T> {
     Heap(Vec<T>),
-    Pages {
-        mapping: MmapMut,
-        len: usize,
-        element: PhantomData<T>,
-    },
+    Pages { mapping: MmapMut, len: usize },
 }
 
 impl<T: Copy> PhaseBuffer<T> {
@@ -33,11 +27,7 @@ impl<T: Copy> PhaseBuffer<T> {
     // The caller initialized the first len elements of the aligned mapping
     // returned by pages(). T is Copy and never requires a destructor.
     unsafe fn from_initialized(mapping: MmapMut, len: usize) -> Self {
-        Self(Storage::Pages {
-            mapping,
-            len,
-            element: PhantomData,
-        })
+        Self(Storage::Pages { mapping, len })
     }
 
     pub(crate) fn filled(len: usize, value: T) -> Self {
@@ -95,7 +85,7 @@ impl<T: Copy> Deref for PhaseBuffer<T> {
         match &self.0 {
             Storage::Heap(v) => v,
             // from_initialized establishes alignment, length and validity.
-            Storage::Pages { mapping, len, .. } => unsafe {
+            Storage::Pages { mapping, len } => unsafe {
                 std::slice::from_raw_parts(mapping.as_ptr().cast::<T>(), *len)
             },
         }
@@ -106,31 +96,9 @@ impl<T: Copy> DerefMut for PhaseBuffer<T> {
         match &mut self.0 {
             Storage::Heap(v) => v,
             // The exclusive borrow also excludes all aliases to the mapping.
-            Storage::Pages { mapping, len, .. } => unsafe {
+            Storage::Pages { mapping, len } => unsafe {
                 std::slice::from_raw_parts_mut(mapping.as_mut_ptr().cast::<T>(), *len)
             },
         }
-    }
-}
-impl<T: Copy> Clone for PhaseBuffer<T> {
-    fn clone(&self) -> Self {
-        let Some(&first) = self.first() else {
-            return Self::default();
-        };
-        let mut copy = Self::filled(self.len(), first);
-        copy.copy_from_slice(self);
-        copy
-    }
-}
-impl<T: Copy + fmt::Debug> fmt::Debug for PhaseBuffer<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.deref().fmt(f)
-    }
-}
-
-#[cfg(test)]
-impl<T: Copy + PartialEq> PartialEq for PhaseBuffer<T> {
-    fn eq(&self, other: &Self) -> bool {
-        **self == **other
     }
 }
