@@ -16,7 +16,7 @@ variable {A B : Type}
 
 def refused (_ : Online.Log) (y : Option A) : ℝ := y.elim 1 fun _ => 0
 
-private def loss (p : Check Online.Oracle A) (h : Online.Log) :=
+def loss (p : Check Online.Oracle A) (h : Online.Log) :=
   independent p.run h refused
 
 private theorem cap (p : Check Online.Oracle A) (h : Online.Log) : loss p h ≤ 1 := by
@@ -31,7 +31,7 @@ private theorem cap (p : Check Online.Oracle A) (h : Online.Log) : loss p h ≤ 
       | none => exact expect_le univ_nonempty fun y _ => ih y _
     · exact expect_le univ_nonempty fun y _ => ih y _
 
-private theorem mapLoss (p : Check Online.Oracle A) (f : A → B) (h : Online.Log) :
+theorem mapLoss (p : Check Online.Oracle A) (f : A → B) (h : Online.Log) :
     loss (p >>= fun a => pure (f a)) h = loss p h := by
   unfold loss
   change independent (p.run.bind _) _ _ = _
@@ -40,7 +40,7 @@ private theorem mapLoss (p : Check Online.Oracle A) (f : A → B) (h : Online.Lo
   | query k g ih =>
     simp only [Algo.bind,independent,ih]
 
-private theorem rawLoss (p : Algo (Online.Reply .raw) A) (f : A → Check Online.Oracle B)
+theorem rawLoss (p : Algo (Online.Reply .raw) A) (f : A → Check Online.Oracle B)
     (h : Online.Log) {b : ℝ} (rest : ∀ x l, loss (f x) l ≤ b) :
     loss (useAlgo (scope .raw p) >>= f) h ≤ b := by
   induction p generalizing h with
@@ -61,7 +61,7 @@ private theorem scopedLoss (c : Context) (structured : branch c ≠ none)
     rw [scope,Algo.bind,independent,ite_eq_right structured,mean]
     exact expect_le_expect (fun y _ => ih y _)
 
-private theorem stageLoss (c : Context) (p : Check (Online.Reply c) A)
+theorem stageLoss (c : Context) (p : Check (Online.Reply c) A)
     (f : A → Check Online.Oracle B) (h : Online.Log) {bound d : ℝ}
     (structured : branch c ≠ none) (good : A → Prop)
     (localBound : ∀ pay : A → ℝ, (∀ z, pay z ≤ 1) → (∀ z, good z → pay z ≤ d) →
@@ -79,13 +79,13 @@ private theorem stageLoss (c : Context) (p : Check (Online.Reply c) A)
     · exact le_min (cap _ _) (rest z (by assumption) _)
     · exact cap _ _
 
-private def Enough (ids : Trials) :=
+def Enough (ids : Trials) :=
   2^First.shape.workBits * 128 ≤ ids.first.length ∧
   2^Second.shape.workBits * 128 ≤ ids.second.length ∧
   2^Third.shape.workBits * 128 ≤ ids.third.length ∧
   2^queryBits * 128 ≤ ids.link.length
 
-private theorem fullEnough : Enough full := by
+theorem fullEnough : Enough full := by
   simp only [Enough,full,List.length_finRange,Link.trials,List.length_map]
   decide
 
@@ -98,7 +98,7 @@ include enough
 -- Work in units of 2⁻¹²⁸. The terminal search costs one. The third
 -- stage adds two link searches, ten fold losses and 224 for the solve.
 -- The second adds two searches and eight fold losses. The first adds eight.
-private theorem laterLoss (tree : FirstTree) (a : Stamp) (r : FirstResult) (h : Online.Log)
+theorem laterLoss (tree : FirstTree) (a : Stamp) (r : FirstResult) (h : Online.Log)
     (nz : (plain First.shape).ready r.2.exit) :
     loss (afterFirst ids w tree a r) h ≤ 247 * unitLoss := by
   dsimp only [afterFirst,commit]

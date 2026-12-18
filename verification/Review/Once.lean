@@ -12,13 +12,13 @@ set_option maxHeartbeats 160000
 
 variable {A B : Type}
 
-private def once (free : Request → Prop) : Algo Online.Oracle A → Prop
+def once (free : Request → Prop) : Algo Online.Oracle A → Prop
   | .done _ => True
   | .query k f =>
     if branch k.1 = none then ∀ y, once free (f y)
     else free k ∧ ∀ y, once (fun i => free i ∧ i ≠ k) (f y)
 
-private theorem replaceOnce (p : Algo Online.Oracle A) (h : Online.Log)
+theorem replaceOnce (p : Algo Online.Oracle A) (h : Online.Log)
     (free : Request → Prop) (ok : once free p) (fresh : ∀ k, free k → branch k.1 ≠ none → h.lookup k = none)
     (pay : Online.Log → A → ℝ) : p.expect h pay = independent p h pay := by
   induction p generalizing h free with
@@ -61,7 +61,7 @@ private theorem more (p : Algo Online.Oracle A) {P Q : Request → Prop}
     · rw [ite_eq_right eq] at ok
       exact ⟨le _ ok.1,fun y => ih _ (ok.2 y) (fun i h => ⟨le i h.1,h.2⟩)⟩
 
-private theorem scopedBind (c : Context) (p : Algo (Online.Reply c) A)
+theorem scopedBind (c : Context) (p : Algo (Online.Reply c) A)
     (f : A → Algo Online.Oracle B) (free : Request → Prop)
     (structured : branch c ≠ none) (ok : unique (fun k => free ⟨c,k⟩) p)
     (rest : ∀ x, once (fun k => free k ∧ k.1 ≠ c) (f x)) :
@@ -76,7 +76,7 @@ private theorem scopedBind (c : Context) (p : Algo (Online.Reply c) A)
     · exact fun x => more _ (rest x) (fun i h =>
         ⟨⟨h.1,fun eq => h.2 (congrArg Sigma.fst eq)⟩,h.2⟩)
 
-private theorem stageBind (c : Context) (p : Check (Online.Reply c) A)
+theorem stageBind (c : Context) (p : Check (Online.Reply c) A)
     (f : A → Check Online.Oracle B) (free : Request → Prop)
     (structured : branch c ≠ none) (ready : ∀ i, free ⟨c,i⟩)
     (ok : unique (fun _ => True) p.run)
@@ -95,7 +95,7 @@ private theorem rawBind (p : Algo (Online.Reply .raw) A) (f : A → Check Online
   | done x => exact rest x
   | query k g ih => exact fun y => ih y
 
-private theorem returnMap (p : Check Online.Oracle A) (f : A → B)
+theorem returnMap (p : Check Online.Oracle A) (f : A → B)
     (free : Request → Prop) (ok : once free p.run) :
     once free (p >>= fun a => pure (f a)).run := by
   change once free (p.run.bind _)
@@ -128,26 +128,30 @@ private theorem pureOnce (free : Request → Prop) (x : A) :
 
 attribute [local irreducible] once Tree.build
 include ok
-private theorem laterOnce (tree : FirstTree) (a : Stamp) (r : FirstResult) :
-    once (fun k => branch k.1 = some a ∧ k.1 ≠ .first a) (afterFirst ids w tree a r).run := by
+theorem laterOnce (tree : FirstTree) (a : Stamp) (r : FirstResult)
+    {free : Request → Prop}
+    (next : ∀ b i, free ⟨.second a b,i⟩)
+    (third : ∀ b c i, free ⟨.third a b c,i⟩)
+    (endKey : ∀ b c i, free ⟨.terminal a b c,i⟩) :
+    once free (afterFirst ids w tree a r).run := by
   dsimp only [afterFirst,commit]
   refine rawBind _ _ _ ?_
   intro middle
   refine stageBind _ _ _ _ ?_ ?_ ?_ ?_
   · exact nofun
-  · exact fun _ => ⟨rfl,nofun⟩
+  · exact next _
   · exact uniqueNext _ ok.2.2.2 _ _ _ _ _ ok.2.1
   intro y
   refine rawBind _ _ _ ?_
   intro last
   refine stageBind _ _ _ _ ?_ ?_ ?_ ?_
   · exact nofun
-  · exact fun _ => ⟨⟨rfl,nofun⟩,nofun⟩
+  · exact fun i => ⟨third _ _ i,nofun⟩
   · exact uniqueNext _ ok.2.2.2 _ _ _ _ _ ok.2.2.1
   intro z
   refine stageBind _ _ _ _ ?_ ?_ ?_ ?_
   · exact nofun
-  · exact fun _ => ⟨⟨⟨rfl,nofun⟩,nofun⟩,nofun⟩
+  · exact fun i => ⟨⟨endKey _ _ i,nofun⟩,nofun⟩
   · exact uniqueTerminal _ ok.2.2.2 _ _ _
   intro _
   exact pureOnce _ _
@@ -166,7 +170,8 @@ private theorem allOnce (tree : FirstTree) (a : Stamp) :
     rintro rfl
     cases eq
   · intro r
-    exact returnMap _ _ _ (laterOnce ids ok w tree a r)
+    apply returnMap
+    apply laterOnce ids ok w tree a r <;> intros <;> exact ⟨rfl,nofun⟩
 
 theorem senderDraws (tree : FirstTree) (a : Stamp) (h : Online.Log) (fresh : Fresh h a)
     (pay : Online.Log → Option (Statement × Proof) → ℝ) :
