@@ -53,6 +53,20 @@ mod tests {
     use crate::{eq::eq_table_boolean, field::dot, outer::TERMINAL};
 
     #[test]
+    fn taps_match_both_recovery_links() {
+        // Independent, closed forms for the two instances proved in Lean.
+        // An incorrect permutation can still pass the transpose identity.
+        let first = Encoder::new(0, STAGES[0]);
+        let second = Encoder::new(1, STAGES[1]);
+        let last = Encoder::new(2, STAGES[2]);
+        let left = (0..56).map(|j| (j, 2 * (8 * (38 + j / 5) + j % 5) + 1));
+        let right = (0..38).map(|j| (j, 2 * (16 * (11 + j / 13) + j % 13) + 1));
+        assert!(first.taps().eq(left));
+        assert!(second.taps().eq(right));
+        assert!(last.taps().next().is_none());
+    }
+
+    #[test]
     fn old_openings_equal_both_transposes() {
         for id in 0..2 {
             let enc = Encoder::new(id, STAGES[id as usize]);
