@@ -21,8 +21,8 @@ for the full Recovery pipeline remain open.
 **Typed outer prover**  Start with [the guarded contract](../review/Guarded.md)
 and the generated `target/guarded.md`. `Review.loadGuarded` combines full
 extraction with honest outer acceptance and witness-free outer simulation.
-It fixes the inner tape and bridge challenges and starts simulation with
-no prior calls. A public rank check moves the unestimated position loss
+The observer may query before and after commitment. The sender inputs,
+inner tape and bridge challenges are fixed before the observer starts. A public rank check moves the unestimated position loss
 to honest availability. `Review.loadWithOuter` also gives the original
 sender's comparison, which charges that loss to privacy. See the
 [outer reader](Outer.md) and `target/outer-joint.md` for the additional

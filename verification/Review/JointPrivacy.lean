@@ -22,11 +22,12 @@ variable (parent : Privacy.Trees.Parent) {C : R1CS.ChipCircuit}
 
 def reply (I : Circuit) (y : Seeds) := (response (inner.plan I) u y,a,d)
 
-def realJoint (w : R1CS.Witness C.numWords) :=
+def realJoint {A : Type} (start : Algo Online.Oracle A)
+    (observe : Seeds → A → Digest → Option Outcome → Algo Online.Oracle Bool) (w : R1CS.Witness C.numWords) :=
   let I := binary dims x
   𝔼 r : Seeds,
     let y := Privacy.Bridge.send (inner.clear I (p.rsBits w)) (inner.plan I) u r
-    attempt (p.rsWord w r) x (after y) p.layout I (reply inner u a d I y)
+    session (p.rsWord w r) x p.layout I (reply inner u a d I y) start (observe y)
 
 def simJoint :=
   let I := binary dims x
@@ -62,7 +63,7 @@ def Joint (width : C.publicWords = 26) :=
     ∀ (inner : InnerTape) (u a d : F), u ≠ 0 →
     ∀ (after : Seeds → Digest → Option Outcome → Algo Online.Oracle Bool),
       (∀ y id z, Reference.maxCalls (after y id (some z)) ≤ 2^63) →
-      |realJoint dims p x inner u a d after w - simJoint parent dims p x inner u a d after| ≤
+      |realJoint dims p x inner u a d (.done ()) (fun y _ => after y) w - simJoint parent dims p x inner u a d after| ≤
         1890 / 2^128 + Tests.positionLoss
 
 theorem jointPrivacy : Joint parent kernel.dimensions kernel.certificate.publicSize := by

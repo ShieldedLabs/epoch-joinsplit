@@ -1,5 +1,5 @@
 import Review.Availability
-import Review.Centered
+import Review.PriorPrivacy
 import Review.JointComplete
 
 /-! Both sides use the same outer prover and public release rule.
@@ -19,13 +19,14 @@ attribute [local irreducible] Finset.expect
 
 variable {C : R1CS.ChipCircuit} (dims : Dimensions C) (p : Placement.Checked)
   (x : Security.Public) (inner : InnerTape) (u a d : F)
-  (after : Seeds → Digest → Option Outcome → Algo Online.Oracle Bool)
+  {A : Type} (start : Algo Online.Oracle A)
+  (after : Seeds → A → Digest → Option Outcome → Algo Online.Oracle Bool)
 
 def simulateJoint :=
   let I := binary dims x
   𝔼 y : Seeds,
     let msg := reply inner u a d I y
-    attempt (publicClaim p.layout I msg).dummy x (guarded (after y)) p.layout I msg
+    session (publicClaim p.layout I msg).dummy x p.layout I msg start (fun t => guarded (after y t))
 
 def Joint (width : C.publicWords = 26) :=
   ∀ (p : Placement.Checked) (x : Security.Public) (w : R1CS.Witness C.numWords),
@@ -39,10 +40,11 @@ def Joint (width : C.publicWords = 26) :=
           (fun _ out => if out.isSome then 0 else 1)) ≤
           255 / 2^128 + (h.length : ℝ) / 2^256 + Tests.positionLoss) ∧
     ∀ (inner : InnerTape) (u a d : F), u ≠ 0 →
-    ∀ (after : Seeds → Digest → Option Outcome → Algo Online.Oracle Bool),
-      (∀ y id out, Reference.maxCalls (after y id out) ≤ 2^63) →
-      |realJoint dims p x inner u a d (fun y => guarded (after y)) w -
-        simulateJoint dims p x inner u a d after| ≤ 7560 / 2^128
+    ∀ {A : Type} (start : Algo Online.Oracle A)
+      (after : Seeds → A → Digest → Option Outcome → Algo Online.Oracle Bool),
+      (∀ y id out, Reference.maxCalls (start.bind fun t => after y t id out) ≤ 2^63) →
+      |realJoint dims p x inner u a d start (fun y t => guarded (after y t)) w -
+        simulateJoint dims p x inner u a d start after| ≤ 7560 / 2^128
 
 private theorem replay (w : Word) (claim : Online.Stamp → Online.EntryPin → Boundary.Claim)
     (id : Digest) (h : Online.Log)
@@ -94,13 +96,13 @@ theorem joint (kernel : Certified C) : Joint kernel.dimensions kernel.certificat
     apply replay
     intro s points
     exact ⟨mixedValid _ _ _ _ (solves p x _ _ _ _ kernel w covers sat r m),rfl⟩
-  intro inner u a d nz after cap
+  intro inner u a d nz A start after cap
   let perm := exchange (inner.clear I (p.rsBits w)) (inner.plan I) nz
   unfold realJoint simulateJoint
   dsimp only
   apply permute perm
   intro r
-  exact privacy (p.rsWord w r) x (after (perm r)) (cap (perm r)) p.layout I
-    (reply inner u a d I (perm r)) (solves p x inner u a d kernel w covers sat r)
+  exact adaptive (p.rsWord w r) x p.layout I (reply inner u a d I (perm r))
+    start (after (perm r)) (cap (perm r)) (solves p x inner u a d kernel w covers sat r)
 
 end Review.Fields.Guard

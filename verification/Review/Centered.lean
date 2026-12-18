@@ -87,7 +87,7 @@ private theorem approximation :
 private theorem baseline :
     attempt w x (withheld after) L I reply =
     𝔼 id, (after id none).expect [] (fun _ yes => if yes then 1 else 0) := by
-  simp only [attempt,realView,withheld,Algo.expect,hiddenQueries,Fintype.expect_const]
+  simp only [attempt,session,realView,withheld,Algo.expect,hiddenQueries,Fintype.expect_const]
 
 private def reference :=
   𝔼 id, 𝔼 s, 𝔼 y, center c x after id ((controls parent s).sender y)

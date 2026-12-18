@@ -89,12 +89,14 @@ the simulated score counts only releases.
 
 The [guarded variant](verification/Review/GuardedJoint.lean) withholds
 the proof on rank failure. Both sides include refusals and allow up to
-2⁶³ adaptive calls after either outcome. The advantage is at most
+2⁶³ adaptive calls in total before commitment and after either outcome.
+The observer may retain its state across the attempt. Sender inputs are
+fixed before the first call. The advantage is at most
 7560 / 2¹²⁸. With uniform mask weights and multiplier, the honest
 failure bound adds the rank failure probability, whose size remains open.
 Both simulations fix the inner tape and three bridge scalars with a nonzero
-response challenge. Sampling them on the shared typed oracle, handling
-prior queries and covering the bridge search remain open.
+response challenge. Sampling them on the shared typed oracle, allowing prior answers to determine the sender inputs
+and covering the bridge search remain open.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

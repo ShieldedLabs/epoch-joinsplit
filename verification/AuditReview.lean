@@ -17,6 +17,7 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
 
 run_cmd auditAxioms [``Review.loadGuarded, ``Review.loadWithOuter, ``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.OuterProof.exchangeQueries, ``Review.Fields.Guard.adaptive,
   ``Review.Fields.Guard.joint, ``Review.Fields.Guard.privacy, ``Review.Fields.Guard.availability,
   ``Review.Fields.Guard.allowed_iff, ``Review.OuterProof.hiddenQueries,
   ``Review.Fields.Tests.testLoss_le, ``Review.Fields.Tests.regular, ``Review.Fields.Tests.points,

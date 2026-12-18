@@ -8,17 +8,22 @@ the rank check. The check uses no witness or additional oracle calls.
 
 <!-- outer-guarded -->
 
-**What the observer sees.** Fix the inner tape and bridge scalars with
-a nonzero response challenge. The observer gets the inner ciphertext,
-the responses, the public trial identifier and either the statement
-and proof or a refusal. It may make up to 2⁶³ adaptive calls after either
-outcome. Prover and observer share one initially empty typed oracle,
+**What the observer sees.** Fix the statement, witness, inner tape and
+bridge scalars with a nonzero response challenge. The observer can query
+the shared typed oracle before commitment and keep its state. It then
+gets the inner ciphertext, responses, public trial identifier and either
+the statement and proof or a refusal. It can query again after either
+outcome. The two phases together may make up to 2⁶³ adaptive calls,
 including compression.
 
 **What the simulator does.** Draw the inner message uniformly, solve the
 public linear equation and run the same masked sender with the same release
 check. The difference in positive observation probabilities is at most
 7560 / 2¹²⁸, below 2⁻¹¹⁵. Neither side conditions on success.
+The [order of queries](../verification/Review/HiddenQueries.lean) matters
+only through the answers the algorithms use. With the sender inputs fixed,
+Lean [moves the observer's first phase](../verification/Review/PriorPrivacy.lean)
+past the sender and proves equality for the entire continuation.
 
 **Honest acceptance.** With a covering placement and satisfying witness,
 failure costs at most 255 / 2¹²⁸ + n / 2²⁵⁶ + `positionLoss` for a prior
@@ -35,8 +40,8 @@ the first commitment at more than the cutoff number of positions.
 <!-- outer-knowledge -->
 
 **Scope.** The simulation supplies the inner tape and bridge challenges
-externally. It does not yet cover calls before the commitment, the bridge
-nonce search or full Recovery verification. The native certificate checker
+externally. It does not yet cover choosing sender inputs from prior
+answers, the bridge nonce search or full Recovery verification. The native certificate checker
 and its file reads remain trusted. Run `./check security` for the exact
 statements and their transitive definitions. The [Recovery reader](../review/Knowledge.md)
 explains counting and the separate parameter check.

@@ -56,10 +56,13 @@ theorem simulateBound (valid : ∀ m, c.claim.holds (w + scatter m))
 
 variable (L : Layout) (I : Circuit) (reply : Response × F × F)
 
-def attempt :=
-  let word := fun (_ : Unit) (r : Masks × Masks × F) => w + scatter r.1
-  realView (.done ()) (fun _ => x) word
-    (fun a r => compiled L I (word a r) r.2.1 r.2.2 (fun _ _ => reply)) (fun _ => after)
+def session {A : Type} (start : Algo Online.Oracle A)
+    (observe : A → Digest → Option Outcome → Algo Online.Oracle Bool) :=
+  let word := fun (_ : A) (r : Masks × Masks × F) => w + scatter r.1
+  realView start (fun _ => x) word
+    (fun a r => compiled L I (word a r) r.2.1 r.2.2 (fun _ _ => reply)) observe
+
+def attempt := session w x L I reply (.done ()) (fun _ => after)
 
 theorem attemptPrivacy
     (valid : ∀ m, (publicClaim L I reply).claim.holds (w + scatter m))

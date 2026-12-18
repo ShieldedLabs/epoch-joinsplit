@@ -249,7 +249,7 @@ def appendices(shared):
         ("outer-agreement", "Reconstructing a successful attempt", 169),
         ("outer-law", "Replaying the attempt from one field tape", 108),
         ("outer-draw", "Using the compiled Recovery equation", 228),
-        ("outer-attempt", "Simulating one outer attempt", 18),
+        ("outer-attempt", "Simulating one outer attempt", 20),
     ]:
         size = appendix(root, title, limit, shared, previous)
         shared = shared | spans(root)
@@ -312,7 +312,7 @@ def render():
     write_reader("outer", OUTER, counts + extra)
     guarded = write_reader("guarded", GUARDED, "")
     added = count(spans("outer-guarded") - spans("security"))
-    if guarded > 2450 or added > 263:
+    if guarded > 2453 or added > 266:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),

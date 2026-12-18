@@ -227,8 +227,9 @@ equation. This costs at most 1890 / 2¹²⁸ + `positionLoss`.
 
 **Public rank check.** The [guarded sender](../verification/Review/GuardedJoint.lean)
 refuses when the indices in its three openings fail the rank test.
-Its simulator runs the same sender on a public solution. Both experiments
-let the observer make up to 2⁶³ calls after release or refusal. Subtract
+Its simulator runs the same sender on a public solution. With sender
+inputs fixed, both experiments allow [adaptive queries](../verification/Review/PriorPrivacy.lean)
+before commitment and after release or refusal, up to 2⁶³ calls in total. Subtract
 the observer's score when it always receives a refusal. The [difference](../verification/Review/Centered.lean)
 vanishes on bad positions. The [hidden query lemma](../verification/Review/HiddenQueries.lean)
 shows that this baseline is identical for both senders. Applying the
@@ -236,8 +237,8 @@ comparison for each sender and each observation costs 4 × 1890 / 2¹²⁸.
 The acceptance bound adds `positionLoss` with uniform weights and multiplier.
 See [the focused contract](../review/Guarded.md).
 
-**Still open.** Bound `positionLoss`, include adaptive queries before the
-commitment in the simulation and run the inner and bridge procedures
+**Still open.** Bound `positionLoss`, handle sender inputs chosen using
+prior answers and run the inner and bridge procedures
 on the same typed oracle. The joint result supplies the inner tape,
 bridge challenges and uniform mask draws externally. It does not cover
 the full verifier's bridge nonce search or its rejection checks.

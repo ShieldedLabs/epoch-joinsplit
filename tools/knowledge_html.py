@@ -101,7 +101,7 @@ OUTER_ROUTES = {
 
 GUARDED_ROUTES = {
     "Contract": ["Guard.Joint", "Secure", "KnowledgeSound", "exitInputs", "OuterProof.valid"],
-    "Simulation": ["realJoint", "simulateJoint", "dummy", "attempt", "realView"],
+    "Simulation": ["realJoint", "simulateJoint", "dummy", "session", "realView"],
     "Release": ["guarded", "Guard.release", "Allowed", "Shows", "Eligible", "positionLoss"],
     "Prover": OUTER_ROUTES["Prover"],
     "Verifier": ["verify", "OuterProof.verifier", "verifyStages", "foldVerifier", "carry", "close"],
