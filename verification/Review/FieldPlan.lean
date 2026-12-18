@@ -55,7 +55,7 @@ def Sent (out : Transcript O s s.shape.depth) :=
 
 theorem stageTrace (ready : Ready a input) (valid : ∀ i, (u i).Valid ids) :
     let out := render O a input (disclose a.c a.t w) u
-    Sent O a input ids w out ∧ Aligned a (Nat.zero_le _) out.exit out.mix := by
+    Sent O a input ids w out := by
   have h := reconstruct O a u ids valid w _ le_rfl _ _
     (beginStage a input ready.1 ready.2 (disclose a.c a.t w).2.1)
   rw [a.top] at h
@@ -97,6 +97,11 @@ theorem opening_eq (tree : OuterProof.Tree s.logN)
   funext j i
   rw [OuterProof.disclosed fits small a.c a.t w code j]
 
+theorem renderAligned (ready : Ready a input) :
+    let out := render O a input d u
+    Aligned a (Nat.zero_le _) out.exit out.mix :=
+  exitAligned O a d u _ le_rfl _ _ (beginStage a input ready.1 ready.2 d.2.1)
+
 end
 
 abbrev Outside (s t : Schedule) :=
@@ -115,6 +120,22 @@ theorem firstReady (mu : F) : Ready (first o c z) (initial o c z mu) := by
   exact (a.installed ⟨3,by decide⟩).trans
     (congrArg₂ (· + ·) (congrArg Running.vector top)
       (congrArg (fun t => a.α • t (scatter a.mask)) a.top))
+
+theorem secondReady (q : Boundary.Claim) (ready : Ready (first o c z) q)
+    (d : Disclosure S₁) (u : Attempts S₁) :
+    Ready (second o c z) (link Routes.Closed (first o c z) d
+      (render Routes.Closed (first o c z) q d u) (b := Second.shape) (Link.splitColumn F 4 12)) :=
+  ⟨rfl,(renderAligned Routes.Closed _ _ d u ready).carry (b := Second.shape)
+    (Link.splitColumn F 4 12) (Running.split_dot (n := 4) (m := 12))
+    (Boundary.encode_eq (s := S₁) (by decide) (by decide)) (values (first o c z) d)⟩
+
+theorem thirdReady (q : Binary.Sum F S₂.shape.m S₂.shape.depth)
+    (ready : Ready (second o c z) q) (d : Disclosure S₂) (v : Attempts S₂) :
+    Ready (third o c z) (link (Outside S₁ S₂) (second o c z) d
+      (render (Outside S₁ S₂) (second o c z) q d v) (b := Third.shape) (Link.splitColumn F 5 7)) :=
+  ⟨rfl,(renderAligned (Outside S₁ S₂) _ _ d v ready).carry (b := Third.shape)
+    (Link.splitColumn F 5 7) (Running.split_dot (n := 5) (m := 7))
+    (Boundary.encode_eq (s := S₂) (by decide) (by decide)) (values (second o c z) d)⟩
 
 variable (u : Attempts S₁) (v : Attempts S₂) (r : Attempts S₃)
 
@@ -142,18 +163,11 @@ theorem folds (ids : OuterProof.Trials) (w : Composition.Word)
     Link.splitColumn F 5 7 (Running.out (o.plan c z).second (o.plan c z).middle w) = (o.plan c z).last w ∧
     Running.out (o.plan c z).third (o.plan c z).last w = d.2.2.2.2 := by
   intro d out q f
-  obtain ⟨ha,a⟩ := stageTrace Routes.Closed (first o c z) (initial o c z d.1) u ids.first w
-    (firstReady o c z d.1) one
-  have ready : Ready (second o c z) q :=
-    ⟨rfl,a.carry (b := Second.shape) (Link.splitColumn F 4 12)
-      (Running.split_dot (n := 4) (m := 12))
-      (Boundary.encode_eq (s := S₁) (by decide) (by decide)) (values (first o c z) d.2.1)⟩
-  obtain ⟨hb,b⟩ := stageTrace (Outside S₁ S₂) (second o c z) q v ids.second w ready two
-  have final : Ready (third o c z) f :=
-    ⟨rfl,b.carry (b := Third.shape) (Link.splitColumn F 5 7)
-      (Running.split_dot (n := 5) (m := 7))
-      (Boundary.encode_eq (s := S₂) (by decide) (by decide)) (values (second o c z) d.2.2.1)⟩
-  exact ⟨ha,hb,(stageTrace (Outside S₂ S₃) (third o c z) f r ids.third w final three).1,
-    rfl,rfl,rfl⟩
+  have start := firstReady o c z d.1
+  have ready : Ready (second o c z) q := secondReady o c z _ start _ u
+  have final : Ready (third o c z) f := thirdReady o c z q ready _ v
+  exact ⟨stageTrace Routes.Closed _ _ u ids.first w start one,
+    stageTrace (Outside S₁ S₂) _ q v ids.second w ready two,
+    stageTrace (Outside S₂ S₃) _ f r ids.third w final three,rfl,rfl,rfl⟩
 
 end Review.Fields

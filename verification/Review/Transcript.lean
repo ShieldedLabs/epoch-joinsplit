@@ -106,15 +106,25 @@ def play : (n : ℕ) → n ≤ s.shape.depth → (x : State F s.shape n) →
     ⟨(⟨⟨g,e,(u i).winner⟩,default⟩,rest.message),rest.exit,rest.mix,
       ⟨.probes x g.packet default,p⟩ :: (l ++ rest.log)⟩
 
+/-- The exit equation is determined before checking the search tapes. -/
+theorem exitAligned (n : ℕ) (h : n ≤ s.shape.depth) (x : State F s.shape n)
+    (v : Fin x.count → F) (ok : Aligned a h x v) :
+    let out := play O a d u n h x v
+    Aligned a (Nat.zero_le _) out.exit out.mix := by
+  induction n with
+  | zero => exact ok
+  | succ n ih =>
+    rw [play]
+    exact ih _ _ _ (ok.advance _ _)
+
 theorem reconstruct (ids : List (Nonce s.shape)) (valid : ∀ i, (u i).Valid ids)
     (w : Composition.Word) (n : ℕ) (h : n ≤ s.shape.depth) (x : State F s.shape n)
     (v : Fin x.count → F) (ok : Aligned a h x v) :
     let out := play O a (disclose a.c a.t w) u n h x v
     Trace (Sender.rounds O ids n x (atDepth a.t a.c.r n h w)).run out.log
-      (some ⟨out.message,out.exit,Running.out a.c a.t w⟩) ∧
-    Aligned a (Nat.zero_le _) out.exit out.mix := by
+      (some ⟨out.message,out.exit,Running.out a.c a.t w⟩) := by
   induction n with
-  | zero => exact ⟨.done _,ok⟩
+  | zero => exact .done _
   | succ n ih =>
     let i : Fin s.shape.depth := ⟨n,h⟩
     let d := disclose a.c a.t w
@@ -123,8 +133,7 @@ theorem reconstruct (ids : List (Nonce s.shape)) (valid : ∀ i, (u i).Valid ids
     let e := (d.2.2 i).2.2
     let z := (a.c.r i,pack (a.r.fresh i) n)
     let y := advance x g.packet p e (0,z)
-    obtain ⟨next,aligned⟩ := ih i.isLt.le y (a.r.fresh i) (ok.advance g.packet e)
-    refine ⟨?_,aligned⟩
+    have next := ih i.isLt.le y (a.r.fresh i) (ok.advance g.packet e)
     rw [Sender.rounds,ok.header]
     refine Trace.ask (O := Outer.Answer F s.shape O) (Outer.Key.probes (D := D) x g.packet default) _ p ?_
     have work : Trace (Sender.work O ids x g.packet p e).run _ (some ((u i).winner,z)) :=
