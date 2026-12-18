@@ -49,7 +49,7 @@ private theorem rawBound {A : Type} (p : Algo FiatShamir.Blake3.Answer A)
 open Ironwood.Privacy.RS.Concrete
 
 def firstTree (w : Composition.Word) :=
-  commit (s := First.schedule) (n := 4) 0 rfl (symbols RS.primary Plan.start w)
+  commit (s := First.schedule) (n := 4) 0 rfl (encoded First.schedule w)
 
 def entry (w : Composition.Word) (a : Stamp) : Algo Online.Oracle EntryPin :=
   .query ⟨.first a,.entry⟩ fun points =>

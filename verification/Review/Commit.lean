@@ -122,49 +122,44 @@ theorem authentic (h : Online.Log) (built : (commit id width v).replay h = some 
     from Tree.rehash idx _ _ _ _ _ built]
   exact congrArg some (eq_true ⟨rfl,ok,all⟩)
 
-/-- Exactly the leaves used in the privacy experiment, read by position. -/
-def symbols (code : RS.Code s GF128) (input : Input s) (w : Composition.Word)
-    (i : s.Position) : Cube s.shape.depth GF128 :=
-  leaves code input w ((addr s.logN).symm i)
+/-- Use the public encoder for each lane of a committed table. -/
+def encoded (s : Schedule) (t : Table GF128 s.shape.m s.shape.depth)
+    (i : s.Position) : Cube s.shape.depth GF128 := fun j => encode (t j) i.val
 
-/-- The values used by the public verifier for each requested opening
-are projections of the corresponding field disclosure in the privacy game. -/
+variable (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
+include fits small
+
+/-- The field disclosure in the privacy game opens exactly these leaves. -/
 theorem disclosed (c : Coins s) (input : Input s) (w : Composition.Word)
-    (j : Fin s.queries) : symbols c.code input w (c.sample j) = (disclose c input w).1 j :=
-  rfl
+    (code : c.code = RS.Additive.code (s := s) (RS.domain s small) fits)
+    (j : Fin s.queries) : encoded s (input w) (c.sample j) = (disclose c input w).1 j := by
+  funext k
+  change encode (input w k) (c.sample j).val =
+    c.code.encode (input w k) (addr s.logN ((addr s.logN).symm (c.sample j)))
+  rw [encode_eq fits small,code]
+  exact congrArg (fun i : s.Position =>
+    (RS.Additive.code (s := s) (RS.domain s small) fits).encode (input w k) i)
+    ((addr s.logN).apply_symm_apply (c.sample j)).symm
 
-/-- Folding acts on each leaf by exactly the same linear map as on the
-table. The verifier can therefore encode just the final column. -/
-theorem projected (code : RS.Code s GF128) (input : Input s) (w : Composition.Word)
+/-- Folding the leaf gives the encoding of the projected column. -/
+theorem projected (u : Table GF128 s.shape.m s.shape.depth)
     (path : Path GF128 s.shape.depth 0) (i : s.Position) :
-    path.apply (symbols code input w i) Fin.elim0 =
-      code.encode (path.apply (input w) Fin.elim0) i := by
-  let view := s.view code.encode (fun i => some (symbols code input w i))
-  have initial : i ∈ view.support .start (input w) := by
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _,?_⟩
-    change some (fun j => code.encode (input w j) (addr s.logN ((addr s.logN).symm i))) =
-      some (fun j => code.encode (input w j) i)
-    exact congrArg (fun k : s.Position => some (fun j => code.encode (input w j) k))
-      ((addr s.logN).apply_symm_apply i)
-  have hit := (Finset.mem_filter.mp (view.support_path path (input w) initial)).2
+    path.apply (encoded s u i) Fin.elim0 = encode (path.apply u Fin.elim0) i.val := by
+  let code := RS.Additive.code (s := s) (RS.domain s small) fits
+  let view := s.view code.encode (fun i => some (encoded s u i))
+  have initial : i ∈ view.support .start u := Finset.mem_filter.mpr
+    ⟨Finset.mem_univ _,congrArg some (funext fun j => encode_eq fits small (u j) i)⟩
+  have hit := (Finset.mem_filter.mp (view.support_path path u initial)).2
+  rw [encode_eq fits small _ i]
   exact congrFun (Option.some.inj hit) Fin.elim0
 
-theorem columnAuthentic (fits : s.shape.m ≤ s.logN) (small : s.logN ≤ 64)
-    (input : Input s) (w : Composition.Word) (h : Online.Log)
-    (path : Path GF128 s.shape.depth 0) (column : Table GF128 s.shape.m 0)
-    (folded : path.apply (input w) = column) :
-    let code := RS.Additive.code (s := s) (RS.domain s small) fits
-    let word := symbols code input w
-    (commit id width word).replay h = some t →
-      ((scope .raw (authenticate id width (reveal word t pos) t.digest path pos
-        (fun j => encode (column Fin.elim0) (pos j).val))).replay h = some True ↔
-        coefficient path ≠ 0) := by
-  intro code word built
-  have eq : (fun j => encode (column Fin.elim0) (pos j).val) =
-      fun j => path.apply (word (pos j)) Fin.elim0 := by
-    funext j
-    rw [encode_eq fits small _ (pos j),projected,folded]
-  rw [eq]
-  exact authentic id width word t pos h built path
+theorem columnAuthentic (u : Table GF128 s.shape.m s.shape.depth)
+    (h : Online.Log) (path : Path GF128 s.shape.depth 0) (column : Table GF128 s.shape.m 0)
+    (folded : path.apply u = column) (built : (commit id width (encoded s u)).replay h = some t) :
+    (scope .raw (authenticate id width (reveal (encoded s u) t pos) t.digest path pos
+      (fun j => encode (column Fin.elim0) (pos j).val))).replay h = some True ↔
+      coefficient path ≠ 0 := by
+  subst column
+  simpa only [projected fits small] using authentic id width (encoded s u) t pos h built path
 
 end Review.OuterProof
