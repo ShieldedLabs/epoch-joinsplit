@@ -1,5 +1,5 @@
 import Lean
-import Review.Load
+import Review.System
 import Review.Fresh
 
 open Lean
@@ -15,7 +15,9 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadSession, ``Review.Prefix.Rank.guarantees,
+run_cmd auditAxioms [``Review.loadSystem, ``Review.recovery_secure, ``Review.recovery_failure,
+  ``Review.recovery_real, ``Review.Prefix.Rank.simulate_eq, ``Review.Prefix.Rank.Sampled.publication,
+  ``Review.Prefix.Rank.Sampler.total, ``Review.loadSession, ``Review.Prefix.Rank.guarantees,
   ``Review.Prefix.Rank.adaptiveInputs, ``Review.Prefix.Rank.fromCache, ``Review.Prefix.priorCharge,
   ``Review.Prefix.Rank.normalized, ``Review.Prefix.Rank.releasedAt, ``Review.Prefix.Rank.joint,
   ``Review.Prefix.Rank.replaceAt, ``Review.Forest.outerFrom, ``Review.Raw.unsafeBound, ``Review.Raw.Slots.hide,
@@ -96,7 +98,7 @@ run_cmd auditAxioms [``Review.loadSession, ``Review.Prefix.Rank.guarantees,
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := [``Review.loadSession, ``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
+  let loader := [``Review.loadSystem, ``Review.loadSession, ``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
     ``Review.loadGuarded].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
@@ -154,6 +156,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "review" ``Review.Secure
+  traceReview "recovery-system" ``Review.loadSystem
   traceReview "recovery-session" ``Review.loadSession
   traceReview "recovery-complete" ``Review.loadRecovery
   traceReview "recovery-attempt" ``Review.loadAttempt
