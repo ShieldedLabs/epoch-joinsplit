@@ -10,6 +10,8 @@ import Boundary.Compression.Implementation
 Review/Circuit.lean states the contract and selects the Recovery file.
 Check that the loader returns exactly the matrices from the certified layout. -/
 #print Review.R1CS.Satisfies
+#print Review.Spec.Witness
+#print Review.Spec.Satisfies
 #check Review.opens_iff
 #print Review.CheckedCircuit
 #print Review.loadRecovery
@@ -27,14 +29,20 @@ example : Review.loadCircuit = (do
     let bridge : Review.RecoveryBridge cert := Review.checkedCircuit cert
     return ⟨(Review.key cert.dimensions).r1cs, bridge⟩) := rfl
 
-example {k} (c : Review.CheckedCircuit k) :
-    ∀ x w, k.Satisfies (Review.publicInput x) w → Ironwood.Security.Opens x (c.decode w) :=
-  c.sound
+-- Specialize the bridge to the actual key and decoder. No bridge is assumed.
+section
+open Review Ironwood.Boundary
+variable {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C)
 
-example {k} (c : Review.CheckedCircuit k) :
-    ∀ x t, Ironwood.Security.Opens x t →
-      ∃ w, k.Satisfies (Review.publicInput x) w ∧ c.decode w = t :=
-  c.complete
+example : ∀ x w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w →
+    Spec.Satisfies x (decode cert w) :=
+  (checkedCircuit cert).sound
+
+example : ∀ x t, Spec.Satisfies x t →
+    ∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w ∧ decode cert w = t :=
+  (checkedCircuit cert).complete
+
+end
 
 /-! ## 2. Inner reduction
 The inner experiment fixes the assignment before the adversary runs. -/

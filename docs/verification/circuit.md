@@ -1,8 +1,9 @@
 # Recovery JoinSplit circuit verification
 
-Start with [Circuit.lean](../../verification/Review/Circuit.lean) for the generic binary R1CS,
-JoinSplit specification, witness bridge and the concrete `circuits/recovery.iwk`
-check. [The key](../../verification/Review/Key.lean) comes from the certified layout.
+[Circuit.lean](../../verification/Review/Circuit.lean) relates binary R1CS with
+linear copy constraints to the JoinSplit specification. Section 4 identifies
+`circuits/recovery.iwk`. [The key](../../verification/Review/Key.lean) comes
+from the certified layout.
 
 **Soundness is proved for the certified spending-key circuit.**
 [`Ironwood.Recovery.sound`](../../lean/Proofs/Recovery/Soundness.lean) takes

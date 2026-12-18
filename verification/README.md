@@ -8,9 +8,13 @@ from the repository root to check this file and the individual audits.
 
 ## Circuit
 
-[Circuit.lean](Review/Circuit.lean) defines generic binary R1CS, expands
-the shared [opening predicate](../lean/Security/Opening.lean) by definitional
-equality, and states the two witness guarantees. Follow
+[Circuit.lean](Review/Circuit.lean) defines two witness relations.
+`R1CS.Satisfies` checks the public prefix, multiplication equations and linear
+copy equations. `Spec.Satisfies` checks a transfer against the same public bytes
+using the shared [opening predicate](../lean/Security/Opening.lean).
+`CheckedCircuit.sound` proves that decoding any satisfying assignment yields a
+valid transfer. `CheckedCircuit.complete` proves that every valid transfer has
+a satisfying assignment that decodes back to it. Follow
 [transferRules and Sequential.defined](../lean/Spec/RecoveryJoinSplit.lean)
 for the full transaction relation.
 

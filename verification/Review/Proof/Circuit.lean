@@ -2,7 +2,7 @@ import Review.Circuit
 import Review.Proof.Verifier
 import Boundary.Witness
 
-/-! Interpret the verifier's four matrices as ordinary binary R1CS. -/
+/-! Relate the four matrices to the packed witness, then decode a transfer. -/
 noncomputable section
 namespace Review
 open Drift Ironwood Boundary
@@ -40,11 +40,9 @@ theorem Key.r1cs_iff (k : Key) (x : Security.Public) (w : Flat) :
       exact (h ⟨j.val, hj⟩).trans (prefix_eq x _ j rfl)
     · intro h j
       exact (h (j.castLE k.r1cs.publicFits) j.isLt).trans (prefix_eq x j _ rfl).symm
-  simp only [Key.r1cs]
-  rw [← constraintIndex.forall_congr_right]
-  simp only [combine, Function.comp_apply, Equiv.symm_apply_apply,
-    Sum.forall, Prod.forall, Sum.elim_inl, Sum.elim_inr, Function.uncurry,
-    BinaryR1CS.parity, List.foldr_nil, Bool.false_and, eq_comm (a := false)]
+  simp only [Key.r1cs, ← (linearIndex 21).forall_congr_right,
+    ← (linearIndex 17).forall_congr_right, linearize, Function.comp_apply,
+    Equiv.symm_apply_apply, Prod.forall, Function.uncurry, BinaryR1CS.parity]
 
 variable {C : Ironwood.R1CS.ChipCircuit} (dims : Dimensions C)
 variable (x : Security.Public) (w : Flat)
@@ -87,18 +85,18 @@ theorem satisfies_iff (width : C.publicWords = 26) :
 
 variable (cert : Certified C)
 
-def decode (w : Flat) : RecoveryJoinSplit.Transfer :=
+def decode (w : Flat) : Spec.Witness :=
   Recovery.transferOfWitness cert.certificate (Boundary.words cert.dimensions w)
 
 theorem circuit_sound (sat : (key cert.dimensions).r1cs.Satisfies (publicInput x) w) :
-    Security.Opens x (decode cert w) := by
+    Spec.Satisfies x (decode cert w) := by
   have hw := (satisfies_iff cert.dimensions x w cert.certificate.publicSize).mp sat
   obtain ⟨s, _, _, enc, _⟩ := Recovery.sound cert.certificate x _ hw
   refine ⟨s, enc, Recovery.transferOfWitness_opens cert.certificate s _ ?_⟩
   rwa [enc]
 
 open Ironwood.R1CS.Circuit.JoinSplit RecoveryJoinSplit in
-theorem circuit_complete (t : Transfer) (valid : Security.Opens x t) :
+theorem circuit_complete (t : Transfer) (valid : Spec.Satisfies x t) :
     ∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w ∧ decode cert w = t := by
   obtain ⟨s, rfl, rules⟩ := valid
   obtain ⟨v, sat, decoded⟩ := Recovery.openingComplete cert.certificate rules
@@ -109,7 +107,7 @@ theorem circuit_complete (t : Transfer) (valid : Security.Opens x t) :
   exact (Prod.mk.inj (Option.some.inj decoded)).2
 
 theorem circuit_iff :
-    (∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w) ↔ ∃ t, Security.Opens x t := by
+    (∃ w, (key cert.dimensions).r1cs.Satisfies (publicInput x) w) ↔ ∃ t, Spec.Satisfies x t := by
   constructor
   · rintro ⟨v, sat⟩
     exact ⟨decode cert v, circuit_sound x v cert sat⟩

@@ -32,8 +32,8 @@ the assumptions of each result.
 [loadCircuit](../verification/Review/Proof/Circuit.lean) returns the checked
 matrices, decoder and both proofs on success. Lean proves that these generic
 equations accept exactly the assignments accepted by the [compiled circuit](Model.lean).
-For each linear copy constraint, the first two forms are empty and the third
-is the copy parity. The [transfer reader](Proofs/Transaction/Transfer.lean)
+The copy matrix has its own index range. Each copy constraint requires the
+selected witness bits to XOR to zero. The [transfer reader](Proofs/Transaction/Transfer.lean)
 uses the certified witness locations. [Soundness](Proofs/Recovery/Soundness.lean)
 and [completeness](Proofs/Recovery/Completeness.lean) establish the two directions.
 [Tests/Circuit.lean](Tests/Circuit.lean) audits the underlying proofs independently

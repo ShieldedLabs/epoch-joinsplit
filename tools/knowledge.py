@@ -160,12 +160,17 @@ def review_sections(reader):
         # unexpected dependency from the reader to make the audit pass.
         if set(modules(r1cs | bridge)) != {"Review.Circuit"} or not r1cs or not bridge:
             raise ValueError("Unexpected dependencies in the R1CS definition or witness bridge")
-        if any(m != "Security.Opening" and not m.startswith("Spec.") for m in modules(spec)):
+        if any(m not in {"Security.Opening", "Review.Circuit"} and not m.startswith("Spec.")
+               for m in modules(spec)):
             raise ValueError("The opening predicate depends on a non-specification module")
+        interface = {name for mod, name, _ in declarations(TARGET / "opening-deps.txt")
+                     if mod == "Review.Circuit"}
+        if interface != {"Review.Spec.Witness", "Review.Spec.Satisfies"}:
+            raise ValueError(f"Unexpected specification interface: {interface}")
         if not arrays or not arrays <= spec:
             raise ValueError("Missing Orchard parameters in the opening predicate")
         return {
-            "Binary R1CS": r1cs,
+            "Binary R1CS with copies": r1cs,
             "JoinSplit specification": spec - arrays,
             "Witness bridge": bridge,
             "Orchard parameters": arrays,
@@ -218,11 +223,12 @@ Section 4 of `verification/Review/Circuit.lean` selects the concrete
 artifact and specializes the bridge to its matrices. Run `./check review` for the
 separate byte comparison and parameter checks."""
         notes = {
-            "Binary R1CS": """**Which assignments satisfy the equations?** The first `p` bits of
+            "Binary R1CS with copies": """**Which assignments satisfy the equations?** The first `p` bits of
 `w` must match the public bits `x`. Each list of indices selects bits to XOR.
-For every constraint, the AND of the first two results must equal the third.
-This definition works for any number of public bits, private bits and constraints.""",
-            "JoinSplit specification": """**Which transfers open the public bytes?** Start at `Opens`.
+For each multiplication constraint, the AND of the first two results must equal
+the third. Each linear copy constraint must XOR to zero. The two families can
+have different sizes.""",
+            "JoinSplit specification": """**Which transfers open the public bytes?** Start at `Spec.Satisfies` and follow `Opens`.
 Check the encoding of the statement, the two inputs and outputs, and the signed
 balance. The predicate `opens` requires both `transferRules` and `Sequential.defined`.
 The latter checks that all five sequential hashes are defined. The remaining
@@ -306,7 +312,7 @@ The experiments reach {count(seen):,} definition lines, including {drift_lines(s
     else:
         guide = ["| Chapter | Lines in isolation | New lines |", "|---|---:|---:|"]
     parts = []
-    first = {"JoinSplit specification": "Security.Opening",
+    first = {"JoinSplit specification": "Review.Circuit",
              "Knowledge soundness": "Review.Protocol.Extract",
              "Honest acceptance": "Review.Protocol.Complete",
              "Zero knowledge": "Review.Protocol.ZeroKnowledge"}
@@ -321,7 +327,7 @@ The experiments reach {count(seen):,} definition lines, including {drift_lines(s
         grouped = modules(added)
         def order(m):
             if reader == "circuit":
-                return (m != first.get(title), m != "Spec.RecoveryJoinSplit", m)
+                return (m != first.get(title), m != "Security.Opening", m != "Spec.RecoveryJoinSplit", m)
             return (m != first.get(title), not m.startswith("Review.Protocol."), m)
 
         for mod in sorted(grouped, key=order):

@@ -54,7 +54,8 @@ Rust and concrete hashing.
 
 ## Review the proofs in Lean
 
-Start with two Lean files. Both use the same binary R1CS and public bytes.
+Start with two Lean files. Both use the same binary R1CS with linear copy
+constraints and the same 200 public bytes.
 
 1. [Circuit.lean](verification/Review/Circuit.lean) defines satisfaction, expands
    the JoinSplit specification and states both directions of the witness

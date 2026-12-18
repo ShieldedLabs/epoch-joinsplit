@@ -17,20 +17,11 @@ def matrices (I : Circuit) : Key := ⟨I.a,I.b,I.c,I.copy⟩
 def key {C : R1CS.ChipCircuit} (d : Dimensions C) : Key :=
   matrices (binary d (Vector.replicate 200 0))
 
-namespace Key
-
-/-- Number the gate equations first, followed by the copy equations. -/
-abbrev Index (n : Nat) := Fin 64 × Binary.Bits n
-
-def linearIndex (n : Nat) : Index n ≃ Fin (64 * 2^n) :=
+/-- Flatten the lane and packet indices of a single matrix. -/
+def Key.linearIndex (n : Nat) : (Fin 64 × Binary.Bits n) ≃ Fin (64 * 2^n) :=
   (Equiv.prodCongr (Equiv.refl _) (Coding.index n)).trans finProdFinEquiv
 
-def constraintIndex :
-    (Index 21 ⊕ Index 17) ≃ Fin (64 * 2^21 + 64 * 2^17) :=
-  (Equiv.sumCongr (linearIndex 21) (linearIndex 17)).trans finSumFinEquiv
+def Key.linearize {n : Nat} (m : Matrix n) :=
+  Function.uncurry m ∘ (linearIndex n).symm
 
-def combine (gates : Matrix 21) (copies : Matrix 17) :=
-  Sum.elim (Function.uncurry gates) (Function.uncurry copies) ∘ constraintIndex.symm
-
-end Key
 end Review

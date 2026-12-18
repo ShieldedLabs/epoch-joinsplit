@@ -10,6 +10,17 @@ set_option maxHeartbeats 0
 example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
 
+-- With no gates, a single copy [0, 1] must still enforce equality.
+example (w : Fin 2 → Bool) :
+    let k : Review.R1CS 0 := {
+      witnessBits := 2, publicFits := by decide
+      constraints := 0, copies := 1
+      a := Fin.elim0, b := Fin.elim0, c := Fin.elim0
+      copy := fun _ => [0, 1]
+    }
+    k.Satisfies Fin.elim0 w ↔ w 0 = w 1 := by
+  simp [Review.R1CS.Satisfies, List.foldr]
+
 run_cmd auditAxioms [``Review.opens_iff, ``Review.loadCircuit, ``Review.circuit_sound, ``Review.circuit_complete,
   ``Review.circuit_iff, ``Review.Key.r1cs_iff, ``Review.satisfies_iff,
   ``Review.Protocol.Recovery.loadSession, ``Review.Protocol.Recovery.load]
@@ -75,7 +86,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     let unique := target.isAppOf ``Fintype || target.isAppOf ``DecidableEq
     let deps := if unique then c.type.getUsedConstantsAsSet else c.getUsedConstantsAsSet
     for d in deps do pending := pending.push d
-    if [``Ironwood.Security.Opens, ``Review.loadCircuit, ``Review.Protocol.Recovery.loadSession].contains root then
+    if [``Review.Spec.Satisfies, ``Review.loadCircuit, ``Review.Protocol.Recovery.loadSession].contains root then
       graph := graph.push (owner n, deps.toList.toArray.map owner)
     if unique then continue
     if let .opaqueInfo _ := c then throwError "Opaque dependency {n}"
@@ -103,8 +114,12 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     spans := spans.push s!"{mod} {a} {b} {n}"
   if graph.size > 1 then
     IO.FS.writeFile s!"../target/{file}-graph.json" (toJson graph).compress
+  if root == ``Review.R1CS.Satisfies then
+    for n in [``Review.R1CS.a, ``Review.R1CS.b, ``Review.R1CS.c, ``Review.R1CS.copy] do
+      unless seen.contains n do throwError "{root} lost {n}"
   if root == ``Review.loadCircuit then
-    for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Ironwood.Security.Opens, ``Review.publicInput,
+    for n in [``Review.CheckedCircuit, ``Review.R1CS.Satisfies, ``Review.publicInput,
+        ``Review.Spec.Witness, ``Review.Spec.Satisfies, ``Ironwood.Security.Opens,
         ``RecoveryJoinSplit.transferRules, ``RecoveryJoinSplit.Sequential.defined] do
       unless seen.contains n do throwError "{root} lost {n}"
   -- Check each guarantee separately. A dependency in another conjunct
@@ -121,7 +136,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
     | ``Review.Protocol.Recovery.Session.WitnessKnowledge =>
       [``Review.R1CS.Satisfies, ``Review.publicInput, ``Review.Protocol.Recovery.recovered,
        ``Review.Protocol.Recovery.verify, ``Review.FailureBound, ``Ironwood.Security.Opens,
-       ``Review.CheckedCircuit.decode]
+       ``Review.Spec.Satisfies, ``Review.CheckedCircuit.decode]
     | ``Review.Protocol.Recovery.load =>
       [``Review.Protocol.Recovery.Knowledge, ``Review.Protocol.Recovery.verify, ``Review.check,
        ``Review.Cost, ``Review.FailureBound, ``Ironwood.Security.Opens]
@@ -151,7 +166,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "r1cs" ``Review.R1CS.Satisfies
-  traceReview "opening" ``Ironwood.Security.Opens
+  traceReview "opening" ``Review.Spec.Satisfies
   traceReview "circuit" ``Review.loadCircuit
   traceReview "observer" ``Review.Protocol.Recovery.observerBound
   traceReview "session" ``Review.Protocol.Recovery.loadSession

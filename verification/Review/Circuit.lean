@@ -2,23 +2,25 @@ import Security.Opening
 import Proofs.Recovery.Check
 import Review.Key
 
-/-! # Circuit correctness
+/-! # Recovery JoinSplit
 
-Sections 1–3 state the mathematical contract. Section 4 selects the Recovery
-artifact and specializes that contract to its constraints. -/
+A circuit witness is a vector of bits. A specification witness is a transfer.
+Both describe the same 200 public bytes. -/
 namespace Review
 open Ironwood.Security RecoveryJoinSplit
 
-/-! ## 1. Binary R1CS
+/-! ## 1. Binary R1CS with linear copy constraints
 
-The first p witness bits are public. Addition is XOR and multiplication is AND. -/
+The first p witness bits are public. Each list selects bits to XOR.
+A copy list must XOR to zero. For example, [i, j] requires w i = w j. -/
 
 structure R1CS (p : Nat) where
   witnessBits : Nat
   publicFits : p ≤ witnessBits
   constraints : Nat
-  -- Each list selects the witness bits to XOR in one linear form.
+  copies : Nat
   (a b c : Fin constraints → List (Fin witnessBits))
+  copy : Fin copies → List (Fin witnessBits)
 
 abbrev R1CS.Witness {p : Nat} (k : R1CS p) :=
   Fin k.witnessBits → Bool
@@ -26,59 +28,59 @@ abbrev R1CS.Witness {p : Nat} (k : R1CS p) :=
 def R1CS.Satisfies {p : Nat} (k : R1CS p) (x : Fin p → Bool) (w : k.Witness) : Prop :=
   let dot := fun indices => List.foldr (fun j b => w j ^^ b) false indices
   (∀ j : Fin p, w (j.castLE k.publicFits) = x j) ∧
-  (∀ i, (dot (k.a i) && dot (k.b i)) = dot (k.c i))
+  (∀ i, (dot (k.a i) && dot (k.b i)) = dot (k.c i)) ∧
+  (∀ i, dot (k.copy i) = false)
 
 /-! ## 2. JoinSplit specification
 
-Opens is the same predicate used by the proof system. This equality holds
-by definition. Follow transferRules and Sequential.defined in
-Spec/RecoveryJoinSplit.lean for the transaction rules and the five hashes. -/
-theorem opens_iff (x : Public) (t : Transfer) :
-    Opens x t ↔ ∃ s : Statement, s.encode = x ∧
+The private transfer contains the spending key, two inputs and two outputs.
+It must open a statement that encodes to exactly the public bytes x. -/
+
+abbrev Spec.Witness := Transfer
+
+def Spec.Satisfies (x : Public) (t : Spec.Witness) : Prop :=
+  Opens x t
+
+theorem opens_iff (x : Public) (t : Spec.Witness) :
+    Spec.Satisfies x t ↔ ∃ s : Statement, s.encode = x ∧
       transferRules Orchard.parameters s t ∧ Sequential.defined Orchard.parameters s t :=
   Iff.rfl
 
-/-! ## 3. Witness bridge -/
-/-- The 64-bit integer one, then the statement bytes, low bit first. -/
+/-! ## 3. Witness bridge
+
+The circuit's public prefix is the 64-bit integer one followed by x, low bit first.
+The decoder reads only the witness and preserves the public statement. -/
+
 def publicInput (x : Public) (j : Fin (64 + 200 * 8)) : Bool :=
   if j.val < 64 then decide (j.val = 0)
   else
     let i := j.val - 64
     (x[i / 8]'(by omega)).toBitVec.getLsbD (i % 8)
 
-structure CheckedCircuit (key : R1CS (64 + 200 * 8)) where
-  decode : key.Witness → Transfer
-  -- Every satisfying witness opens the same public statement.
-  sound : ∀ x w, key.Satisfies (publicInput x) w → Opens x (decode w)
-  -- Every valid transfer has a witness that decodes back to that transfer.
-  complete : ∀ x t, Opens x t → ∃ w, key.Satisfies (publicInput x) w ∧ decode w = t
+structure CheckedCircuit (k : R1CS (64 + 200 * 8)) where
+  decode : k.Witness → Spec.Witness
+  sound : ∀ x w, k.Satisfies (publicInput x) w → Spec.Satisfies x (decode w)
+  complete : ∀ x t, Spec.Satisfies x t → ∃ w, k.Satisfies (publicInput x) w ∧ decode w = t
 
 /-! ## 4. Recovery circuit
 
-The checker compiles JoinSplit.compiledRecovery, certifies its layout and
-requires its serialization to match the entire file before returning. -/
-open Ironwood.Boundary
+The checker requires a byte-for-byte match with the certified layout.
+Each of its four matrices keeps its own equations. -/
 
 def loadRecovery := checkedDimensions "circuits/recovery.iwk"
 
-noncomputable section
-open Ironwood
-
-open Key in
-/-- A copy parity D·w = 0 becomes the rank-one equation 0 · 0 = D·w.
-Both kinds of constraint use the original witness with no extra bits. -/
-def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
-  witnessBits := Composition.N * 128
+noncomputable def Key.r1cs (k : Key) : R1CS (64 + 200 * 8) where
+  witnessBits := Ironwood.Composition.N * 128
   publicFits := by decide
-  constraints := 64 * 2^21 + 64 * 2^17
-  a := combine k.a (fun _ _ => [])
-  b := combine k.b (fun _ _ => [])
-  c := combine k.c k.copy
+  constraints := 64 * 2^21
+  copies := 64 * 2^17
+  a := linearize k.a
+  b := linearize k.b
+  c := linearize k.c
+  copy := linearize k.copy
 
-/-- Review/Proof/Circuit.lean constructs this bridge in checkedCircuit.
-Both loadCircuit and the proof system use the certificate from loadRecovery. -/
-abbrev RecoveryBridge {C : Ironwood.R1CS.ChipCircuit} (cert : Certified C) :=
+/-- Review/Proof/Circuit.lean proves both directions for these matrices. -/
+abbrev RecoveryBridge {C : Ironwood.R1CS.ChipCircuit} (cert : Ironwood.Boundary.Certified C) :=
   CheckedCircuit (key cert.dimensions).r1cs
 
-end
 end Review
