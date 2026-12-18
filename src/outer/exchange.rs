@@ -170,15 +170,20 @@ impl Exchange {
         Ok(v)
     }
 
-    pub fn positions(&mut self, s: Stage) -> Result<Vec<usize>, String> {
+    pub fn positions(&mut self, s: Stage, linked: bool) -> Result<Vec<usize>, String> {
         #[cfg(test)]
         if let Some(trace) = &self.audit {
             return Ok(trace.positions(s));
         }
         // Each profile permits at most 64 draws per nonce, including duplicates.
         // Three words fit in counter zero and eight more blocks suffice.
-        let sample =
-            |xof: &mut crate::transcript::XofCursor| xof.read_positions(s.log_n, s.queries);
+        // A linked pair differing only in bit zero has the same suffix.
+        // Skip that nonce before committing the sample. The last stage
+        // has no successor and takes any distinct positions.
+        let sample = |xof: &mut crate::transcript::XofCursor| {
+            let xs = xof.read_positions(s.log_n, s.queries)?;
+            (!linked || xs.windows(2).all(|p| p[0] / 2 != p[1] / 2)).then_some(xs)
+        };
         let bound = 1u64 << 32;
         let (nonce, v) = self
             .channel
@@ -193,6 +198,39 @@ impl Exchange {
 mod tests {
     use super::*;
     use crate::outer::STAGES;
+
+    #[test]
+    fn skip_paired_nonce_only_when_linking() {
+        // Make a pair common. Both choices must replay in the same verifier.
+        let s = Stage {
+            log_n: 5,
+            queries: 9,
+            query_bits: 2,
+            ..STAGES[0]
+        };
+        let sample = |seed, linked| {
+            let mut io = Exchange {
+                channel: ChainedChannel::new(seed),
+                wire: vec![],
+                audit: None,
+            };
+            let xs = io.positions(s, linked).unwrap();
+            let mut read =
+                crate::transcript::OracleChannel::new(seed, crate::compression::Blake3Compression);
+            assert_eq!(
+                read_and_verify_positions(&mut WireReader::new(&io.wire), &mut read, s).unwrap(),
+                xs
+            );
+            assert_eq!(read.channel, io.channel);
+            xs
+        };
+        let paired = |xs: &[usize]| xs.windows(2).any(|p| p[0] / 2 == p[1] / 2);
+        let seed = (0..32)
+            .map(|i| [i; 32])
+            .find(|&k| paired(&sample(k, false)))
+            .unwrap();
+        assert!(!paired(&sample(seed, true)));
+    }
 
     #[test]
     fn query_draw_limit_applies_to_both_sides() {
@@ -215,7 +253,10 @@ mod tests {
             wire: Vec::new(),
             audit: None,
         };
-        assert_eq!(write.positions(stage).unwrap_err(), "query space exhausted");
+        assert_eq!(
+            write.positions(stage, true).unwrap_err(),
+            "query space exhausted"
+        );
         assert_eq!(write.channel, channel);
         assert!(write.wire.is_empty());
     }

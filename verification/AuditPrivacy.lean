@@ -51,14 +51,13 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 ## 2. What remains to prove for the sender?
 
 Read Sender.base for the three RS encoders and the public samples.
-Sender.Pass specifies the scalar exclusions, terminal reconstruction
-and final carry check. Query.Certificate has three open obligations.
+Sender.Pass specifies the scalar exclusions and terminal reconstruction.
+The first fold of stages two and three absorbs all 56 and 38 inherited
+readings respectively. Query.Certificate has two open obligations.
 
-1. covered. A complete band of new openings determines every old
-   reading omitted by Sender.incoming.
-2. positions. The public position checker must let low coefficients
+1. positions. The public position checker must let low coefficients
    prescribe Sender.old while preserving the new openings.
-3. localZero. A mask change invisible in the view and reserved tails
+2. localZero. A mask change invisible in the view and reserved tails
    must have zero direct readings wherever it fixes the fold exit.
 
 The position checker decides which query patterns reach the sender.
@@ -69,8 +68,7 @@ Sender.Pass performs no rank test on OOD or sumcheck messages.
 #print Query.Sender
 #print Query.Sender.base
 #print Query.Sender.Pass
-#print Query.Sender.incoming
-#print Offline.Covered
+#print Query.Fold.inherited
 #print Query.Sender.old
 #print Query.Fold.PositionTest
 #print Query.LocalZero
@@ -91,7 +89,7 @@ coordinates are distinct, even across stage boundaries.
 
 At fixed positions each fold has rank failure probability at most 2⁻²³⁷. On good draws,
 a mask translation reproduces every claim-preserving field change.
-Redundant readings are allowed.
+The solver targets 2,247 wire coordinates and 126 reserved coefficients.
 
 Each reserved polynomial vanishes at all opened positions. One more
 evaluation identifies its leading coefficient. Consequently every
@@ -139,7 +137,7 @@ run_cmd auditAxioms [
   ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
   ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
   ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
-  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.Pattern.count, ``Query.LocalZero.solve, ``Query.Certificate.solve,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.count, ``Query.LocalZero.solve, ``Query.Certificate.solve,
   ``Query.sufficient, ``Query.Certificate.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

@@ -1,7 +1,7 @@
 import Privacy.Local
 
 /-! The direct coordinates of a fold are its new openings, the inherited
-readings carried to this step and the high coefficients of reserved lanes. -/
+readings at a stage boundary and the high coefficients of reserved lanes. -/
 noncomputable section
 namespace Ironwood.Privacy.RS.Query.Block
 open Fold Offline
@@ -9,8 +9,8 @@ open scoped Classical
 variable {n : ℕ} {i : Fin 13} (b : Block n i)
 
 abbrev Reserved (i : Fin 13) := { l : Lanes i // (recovery i).lanes ≤ l.val }
-abbrev Index :=
-  (Lanes i × Fin (stage i).queries) ⊕ Fin b.positions.carried ⊕ (Reserved i × Fin (extra i))
+abbrev Index (_ : Block n i) :=
+  (Lanes i × Fin (stage i).queries) ⊕ Fin (inherited i) ⊕ (Reserved i × Fin (extra i))
 
 def read (v : Fin (recovery i).prefixSize → F) : b.Index → F :=
   let x := grid i v

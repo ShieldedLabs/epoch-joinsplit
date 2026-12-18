@@ -172,67 +172,20 @@ structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
     disclose p.first Plan.start v = 0 → disclose p.second p.middle v = 0 →
     disclose p.third p.last v = 0 → p.terminal v = 0 → Equation.dot (scatter p.weights) v = 0
 
-/-- A position-only RS identity. The old evaluation factors through the
-new sampled evaluations after splitting the coefficients into lanes.
-Only the two encoders and addresses enter this test. -/
-def Covered {u : Ironwood.Outer.Schedule} (old : Coins s) (next : Coins u)
-    (split : Table F s.shape.m 0 ≃ₗ[F] Table F u.shape.m u.shape.depth)
-    (q : Fin s.queries) : Prop :=
-  ∀ t : Table F s.shape.m 0,
-    (∀ k j, next.code.encode (split t j) (next.sample k) = 0) →
-    old.code.encode (t Fin.elim0) (old.sample q) = 0
-
-private theorem openingZero (c : Coins s) (t : Input s) (v : Word)
-    (h : (disclose c t v).1 = 0) (q : Fin s.queries) (j : Bits s.shape.depth) :
-    c.code.encode (t v j) (c.sample q) = 0 := by
-  have e := congrFun (congrFun h q) j
-  change c.code.encode (t v j) (addr _ ((addr _).symm (c.sample q))) = 0 at e
-  rwa [(addr s.logN).apply_symm_apply (c.sample q)] at e
-
-/-- Only the folded reading of a covered position can be omitted. -/
-structure Links (p : Plan) (keep : Finset Index) : Prop where
-  first : ∀ j, Sum.inl j ∉ keep → ∃ q, j = .inl (q,0) ∧
-    Covered p.first p.second (Ironwood.Outer.Link.splitColumn F 4 12) q
-  second : ∀ j, Sum.inr (.inl j) ∉ keep → ∃ q, j = .inl (q,0) ∧
-    Covered p.second p.third (Ironwood.Outer.Link.splitColumn F 5 7) q
-  last : ∀ j, Sum.inr (.inr j) ∈ keep
-
-/-- Public observations used by the solver. The observer still sees the full view. -/
-def kept (p : Plan) (keep : Finset Index) : Word →ₗ[F] (↥keep → F) :=
-  LinearMap.pi fun j => (LinearMap.proj j.val).comp p.wire
-
-/-- Recover the terminal openings first. They determine omitted readings
-in the middle stage, which in turn determines those in the first stage. -/
-theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
-    (e : Equations p c) (links : Links p keep)
-    (v : Word) (eq : c.form v = 0) (h : kept p keep v = 0) : p.view v = 0 := by
-  have known (i : Index) (hi : i ∈ keep) : p.wire v i = 0 := congrFun h ⟨i,hi⟩
-  have last (j) : p.wire v (.inr (.inr j)) = 0 := known _ (links.last j)
+/-- Recover the terminal head and last opening from the wire. The first
+two stages transmit their folded readings directly. -/
+theorem Equations.replay {p : Plan} {c : Claim} (e : Equations p c)
+    (v : Word) (eq : c.form v = 0) (h : p.wire v = 0) : p.view v = 0 := by
+  have last (j) : p.wire v (.inr (.inr j)) = 0 := congrFun h _
   have fields (i : StageIndex S₃ 31) :
       readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))
         (disclose p.third p.last v) i = 0 := last (.inl i)
   have t := terminal p v e.head (fun i => last (.inr i)) (messages _ _ fields)
   have d := lastOpen p v (fun i => (e.third i).2) t fields
-  have middle (j) : p.wire v (.inr (.inl j)) = 0 := by
-    by_cases hj : Sum.inr (.inl j) ∈ keep
-    · exact known _ hj
-    obtain ⟨q,rfl,covered⟩ := links.second j hj
-    change linkLane p.second 0 ((disclose p.second p.middle v).1 q) = 0
-    refine (readLink _ _ _ _).trans ((combineFour _ p.second.r p.middle v).trans ?_)
-    exact covered (reduce p.second.r 0 4 le_rfl p.middle v)
-      (openingZero p.third p.last v (congrArg Prod.fst d))
-  have b : disclose p.second p.middle v = 0 :=
-    openLink p.second (fun i => (e.second i).2) _ middle
-  have first (j) : p.wire v (.inl j) = 0 := by
-    by_cases hj : Sum.inl j ∈ keep
-    · exact known _ hj
-    obtain ⟨q,rfl,covered⟩ := links.first j hj
-    change linkLane p.first 0 ((disclose p.first Plan.start v).1 q) = 0
-    refine (readLink _ _ _ _).trans ((combineFour _ p.first.r Plan.start v).trans ?_)
-    exact covered (reduce p.first.r 0 4 le_rfl Plan.start v)
-      (openingZero p.second p.middle v (congrArg Prod.fst b))
-  have a : disclose p.first Plan.start v = 0 :=
-    openLink p.first (fun i => (e.first i).2) _ first
+  have b := openLink p.second (fun i => (e.second i).2) (disclose p.second p.middle v)
+    (fun j => congrFun h (.inr (.inl j)))
+  have a := openLink p.first (fun i => (e.first i).2) (disclose p.first Plan.start v)
+    (fun j => congrFun h (.inl j))
   exact Prod.ext (e.announcement v eq a b d t) (Prod.ext a (Prod.ext b (Prod.ext d t)))
 
 end Ironwood.Privacy.RS.Offline

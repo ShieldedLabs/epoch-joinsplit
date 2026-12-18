@@ -89,10 +89,8 @@ these inputs are uniform before refusal, even when the shift depends on
 the OOD points. [Propagation](../../verification/Privacy/Propagation.lean)
 follows the masks across both stage boundaries, proves that all 128
 terminal values can be set and checks that a local change leaves every
-later fold input fixed. [Carry](../../verification/Privacy/Carry.lean)
-counts the surviving query suffixes. Each pair contributes one current
-reading and one carry. When the last carry set is empty, the count
-matches the retained wire and reserved coefficients.
+later fold input fixed. The first fold of each new stage absorbs every
+previous query. The solver therefore always has the same dimensions.
 [Endpoints](../../verification/Privacy/Endpoints.lean) recovers both
 anchor endpoints from the entry reading and the successive slopes.
 [Sources](../../verification/Privacy/Sources.lean) shows how the previous
@@ -117,31 +115,26 @@ of coordinates recovers the initial masked equation. The nonzero mask
 multiplier then determines the announcement.
 
 **Remaining assumptions.** [Query.Certificate](../../verification/Privacy/Query.lean)
-still requires the complete-band interpolation identity, the position
-checker's low-degree guarantee and the implication
-from invisible fixed-exit changes to zero direct readings. The
-[offline calculation](../../benchmarks/offline-privacy/README.md) gives
-an independent numerical check.
+still requires the position checker's low-degree guarantee and the
+implication from invisible fixed-exit changes to zero direct readings.
+The [offline calculation](../../benchmarks/offline-privacy/README.md)
+checks the dimensions independently.
 
 The [sender](../../src/outer/protocol.rs) checks public scalar conditions,
 terminal reconstruction and [query positions](../../src/outer/query.rs).
-It skips a rank constraint when the next stage opens a full band of
-positions that determines the inherited reading. The proof still carries
-the reading. The verifier processes 56, 38 and 11 queries. Only the
-multiproof path lengths depend on subtree sharing. The [replay theorem](../../verification/Privacy/Replay.lean)
-derives recovery across both boundaries from `Covered`. This local
-identity says that if all newly sampled lanes vanish, so does the old
-evaluation of the same coefficients. It involves only the encoders,
-the coefficient split and the sampled positions. Checking that the
-Rust selection implies this identity remains part of the human review.
+The first fold at each transition absorbs all 56 or 38 previous queries.
+A pair differing only in the low bit would give identical suffixes. The
+prover skips such nonces while sampling the first two position lists.
+The verifier processes 56, 38 and 11 positions as before. Only multiproof
+path lengths depend on subtree sharing.
 
-For independent uniform position sets the chance that the shortcut
-applies anywhere is at most 1.027 per million. For a band of size
-`h`, multiply the expected number of old hits `k·w·h/N` by the chance
-`choose(j,h)/choose(M,h)` of opening the entire band. Here `k` of `N`
-positions are old, `j` of `M` are new and `w` is the new width. Sum
-over sizes 1, 1, 2, 4, … up to `j` and over both boundaries. This bounds
-use of the shortcut. Other position and field checks can still refuse.
+For a uniform set of k positions among N, the probability of no such
+pair is the product of `(N-2i)/(N-i)` for i from 0 to k-1. This predicts
+about 0.15% and 0.27% extra nonce search work respectively. These are
+estimates for the two searches alone. A dependent position matrix,
+including a reading already determined by a full band of new openings,
+causes a public refusal. The privacy bound includes such refusals and
+does not bound their frequency.
 
 The sender never constructs the OOD or sumcheck rank systems. There is no
 verifier-side privacy check. Earlier mask layouts use a different
@@ -164,17 +157,15 @@ and large matrix operations live in test builds.
   Separately, `./check placement` sends a deterministic address table
   to [Lean](../../verification/CheckPlacement.lean).
 * The [sample](../../src/outer/privacy_audit.rs) freezes the public coins,
-  once with ordinary positions and once with forced overlaps at both
-  boundaries. It runs the outer sender with a random difference adjusted
+  once with ordinary positions and once with clustered positions
+  including a pair at the last stage. It runs the outer sender with a random difference adjusted
   in one coordinate to preserve the claim. It solves for 2,696 mask
   coefficients and runs the sender again. The two executions must agree
   on all 2,248 transmitted fields, every full opened leaf and the entire
   terminal word. Changing one solved mask must break equality.
 * Three more solutions leave these observations unchanged. The actual
   encoder checks that their effects on the three selected lanes form a
-  nonsingular diagonal matrix at **every** unopened address. The forced
-  case also requires the solver to reject a change to one covered
-  opening with every other opening fixed.
+  nonsingular diagonal matrix at **every** unopened address. Both cases must have rank 2,373, including the 126 reserved coefficients.
 
 [Plan.falsePass](../../verification/Privacy/Coverage.lean) proves a
 conditional sampling guarantee. If containment fails on one fixed tape,

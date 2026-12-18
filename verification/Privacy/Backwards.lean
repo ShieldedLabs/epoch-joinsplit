@@ -1,4 +1,4 @@
-import Privacy.Carry
+import Privacy.Direct
 import Privacy.Probes
 import Privacy.Response
 import Privacy.Sumcheck
@@ -21,12 +21,12 @@ set_option maxRecDepth 4096
 
 open Offline
 
-/-- Retained coordinates plus the three high tails at each stage. -/
-abbrev Output (keep : Finset Index) := (↥keep → F) × (Fin 3 → Fin 9 → F) × (Fin 3 → Fin 27 → F) × (Fin 3 → Fin 6 → F)
+/-- Wire coordinates plus the three high tails at each stage. -/
+abbrev Output := Wire × (Fin 3 → Fin 9 → F) × (Fin 3 → Fin 27 → F) × (Fin 3 → Fin 6 → F)
 
-def output (p : Plan) (keep : Finset Index) (m : Masks) : Output keep :=
+def output (p : Plan) (m : Masks) : Output :=
   let v := scatter m
-  (kept p keep v,
+  (p.wire v,
    fun j i => (lane p.first Plan.start v (smallLane j)).coeff (S₁.queries + i.val),
    fun j i => (lane p.second p.middle v (smallLane j)).coeff (S₂.queries + i.val),
    fun j i => (lane p.third p.last v (largeLane j)).coeff (S₃.queries + i.val))
@@ -36,31 +36,31 @@ private theorem output_size_aux (K I : Type) [Fintype K] [Fintype I] [DecidableE
       (Fin 3 → Fin 6 → K)) = Fintype.card K ^ (Fintype.card I + 126) := by
   simp only [Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,← pow_mul,← pow_add]
 
-theorem output_size (keep : Finset Index) :
-    Fintype.card (Output keep) = Fintype.card F ^ (Fintype.card ↥keep + 126) :=
-  output_size_aux F ↥keep
+theorem output_size :
+    Fintype.card (Output) = Fintype.card F ^ (Fintype.card Index + 126) :=
+  output_size_aux F Index
 
-variable {n : ℕ} {keep : Finset Index}
+variable {n : ℕ}
   {blocks : ∀ i, Block n i} {p : Plan}
   {z : Draws n}
 
 /-- The only local question is about a difference invisible to the
 observer. If it reaches a fold as a fixed-exit change, which readings
 of its odd prefix must vanish? -/
-def LocalZero (keep : Finset Index) (blocks : ∀ i, Block n i) (p : Plan) : Prop :=
-  ∀ m, p.view (scatter m) = 0 → (output p keep m).2 = 0 →
+def LocalZero (blocks : ∀ i, Block n i) (p : Plan) : Prop :=
+  ∀ m, p.view (scatter m) = 0 → (output p m).2 = 0 →
     ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).read v = 0
 
 variable {c : Claim}
 
-private theorem LocalZero.detect (s : LocalZero keep blocks p)
+private theorem LocalZero.detect (s : LocalZero blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
-    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c) (links : Links p keep)
-    (m : Masks) (h : output p keep m = 0) :
+    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c)
+    (m : Masks) (h : output p m = 0) :
     terminalMap p m = 0 ∧ ∀ i v, layerMap p i.val m = layerMap p i.val (Fold.change i p v) →
       (blocks i).measure p z v = 0 := by
-  have view := eq.replay links (scatter m) (free m) (congrArg Prod.fst h)
+  have view := eq.replay (scatter m) (free m) (congrArg Prod.fst h)
   have wire : p.wire (scatter m) = 0 := by rw [Plan.wire,LinearMap.comp_apply,view,map_zero]
   constructor
   · funext a
@@ -125,16 +125,23 @@ private theorem Block.ontoBoth {i} (b : Block n i)
 
 abbrev Targets (blocks : ∀ i, Block n i) := (Fin 128 → F) × (∀ i, Coordinates (blocks i))
 
+/-- The thirteen local targets and the terminal word account for
+2,247 transmitted coordinates and 126 reserved coefficients. -/
+theorem count (blocks : ∀ i, Block n i) :
+    128 + ∑ i, (Fintype.card (blocks i).Index + (recovery i).forms) =
+      Fintype.card Index + 126 := by
+  simp only [Block.Index,Lanes,Fintype.card_sum,Fintype.card_prod,Fintype.card_fin]
+  decide +kernel
+
 /-- Choose one odd prefix per local target. Equal outputs force equal
 terminal words. Then consider the last fold where the targets differ.
 Earlier changes vanish there and later changes cancel, leaving just
 one fixed-exit difference. -/
-theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
+theorem LocalZero.solve (s : LocalZero blocks p)
     (sources : ∀ i, (blocks i).Sources p z)
-    (closed : a.Closed) (shape : ∀ i, (blocks i).positions.carried = a.carried i)
-    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c) (links : Links p a.keep)
+    (free : ∀ r, c.form (scatter r) = 0) (eq : Equations p c)
     (good : ∀ i, ¬∀ cols, (((blocks i).actual p z).submatrix id cols).det = 0) :
-    Function.Surjective (output p a.keep) := by
+    Function.Surjective (output p) := by
   choose lift hit using fun i => (blocks i).ontoBoth (good i)
   let part := fun (y : Targets blocks) i => Fold.change i p (lift i (y.2 i))
   let make := fun (y : Targets blocks) => Fold.finish p y.1 + ∑ i, part y i
@@ -143,12 +150,12 @@ theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
   apply (Fintype.bijective_iff_injective_and_card _).2
   refine ⟨?_,?_⟩
   · intro x y h
-    change output p a.keep (make x) = output p a.keep (make y) at h
-    have diff : output p a.keep (make x - make y) = output p a.keep (make x) - output p a.keep (make y) := by
+    change output p (make x) = output p (make y) at h
+    have diff : output p (make x - make y) = output p (make x) - output p (make y) := by
       simp [output,lane]
       exact ⟨rfl,rfl,rfl⟩
     rw [h,sub_self] at diff
-    obtain ⟨ht,detect⟩ := s.detect sources free eq links _ diff
+    obtain ⟨ht,detect⟩ := s.detect sources free eq _ diff
     have top (a) : terminalMap p (make a) = a.1 := by
       simp [make,part,terminal_finish eq,terminal_change _ _ eq]
     rw [map_sub,top,top,sub_eq_zero] at ht
@@ -170,6 +177,6 @@ theorem LocalZero.solve {a : Pattern} (s : LocalZero a.keep blocks p)
   · unfold Targets
     rw [output_size,Fintype.card_prod,Fintype.card_fun,Fintype.card_pi]
     simp only [Coordinates,Fintype.card_prod,Fintype.card_fun,Fintype.card_fin,
-      ← pow_add,Finset.prod_pow_eq_pow_sum,a.count blocks closed shape]
+      ← pow_add,Finset.prod_pow_eq_pow_sum,count blocks]
 
 end Ironwood.Privacy.RS.Query

@@ -113,7 +113,7 @@ impl Entry {
         folds: Option<&[F128]>,
     ) -> Result<(Vec<usize>, Vec<F128>), String> {
         let s = code.shape;
-        let positions = io.positions(s)?;
+        let positions = io.positions(s, folds.is_some())?;
         let (leaves, path) = self.commitment.open(code, &self.word, &positions);
         #[cfg(test)]
         if let Some(trace) = &mut io.audit {

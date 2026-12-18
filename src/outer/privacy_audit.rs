@@ -20,8 +20,7 @@ type Samples = [Vec<usize>; 3];
 type Word = PhaseBuffer<F>;
 
 // Four simultaneous right sides: one difference and three ways of
-// changing the hidden leaves. On the overlap tape also try corrupting
-// just the first omitted link, which must be impossible to reproduce.
+// changing the hidden leaves.
 struct System {
     // A unit mask stays supported at one address through every fold.
     active: Vec<(usize, F)>,
@@ -45,7 +44,7 @@ impl System {
 
     fn equation(&mut self, f: impl Fn(usize) -> F, rhs: F) -> &mut [F] {
         let mut row: Vec<_> = self.active.iter().map(|&(i, a)| a.mul(f(i))).collect();
-        row.extend([rhs, Z, Z, Z, Z]);
+        row.extend([rhs, Z, Z, Z]);
         self.equations.push(row);
         &mut self.equations.last_mut().unwrap()[self.active.len()..]
     }
@@ -99,7 +98,7 @@ impl System {
         }
     }
 
-    fn open(&mut self, code: &Encoder, xs: &[usize], leaves: &[F], corrupt: bool) {
+    fn open(&mut self, code: &Encoder, xs: &[usize], leaves: &[F]) {
         // Use full opened leaves, including lane zero. Folded links and
         // all transmitted fields are compared separately on dense replay.
         std::mem::swap(&mut self.active, &mut self.entry);
@@ -107,7 +106,7 @@ impl System {
         for (&x, leaf) in xs.iter().zip(leaves.chunks_exact(width)) {
             let w = monomial_weights_gf64(&code.domain.coords(x, 0, code.domain.tw.len()));
             for (lane, &y) in leaf.iter().enumerate() {
-                let rhs = self.equation(
+                self.equation(
                     |i| {
                         if i % width == lane {
                             F::from_gf64(w[i / width])
@@ -117,9 +116,6 @@ impl System {
                     },
                     y,
                 );
-                if corrupt && code.id == 0 && x == 0 && lane == 0 {
-                    rhs[4] = O;
-                }
             }
         }
         std::mem::swap(&mut self.active, &mut self.entry);
@@ -127,12 +123,11 @@ impl System {
 
     // Sparse equations first. Dependent equations must have zero residual
     // on every legitimate right side. Free variables are set to zero.
-    fn solve(mut self, corrupt: bool) -> [Vec<F>; 4] {
+    fn solve(mut self) -> [Vec<F>; 4] {
         let n = self.active.len();
         self.equations
             .sort_by_cached_key(|row| row[..n].iter().filter(|&&a| a != Z).count());
         let mut pivots: Vec<Option<Vec<F>>> = vec![None; n];
-        let mut detected = false;
         'row: for mut row in self.equations {
             for j in 0..n {
                 if row[j] == Z {
@@ -153,14 +148,10 @@ impl System {
                 }
             }
             assert_eq!(&row[n..n + 4], &[Z; 4], "inconsistent mask equations");
-            detected |= row[n + 4] != Z;
         }
-        assert_eq!(detected, corrupt, "inconsistent link escaped detection");
         let rank = pivots.iter().flatten().count();
         eprintln!("rank {rank} with {n} masks (including 126 reserve constraints)");
-        if corrupt {
-            eprintln!("rejected inconsistent link");
-        }
+        assert_eq!(rank, 2247 + 126);
         std::array::from_fn(|k| {
             let mut x = vec![Z; n];
             for (i, p) in pivots.iter().enumerate().rev() {
@@ -181,7 +172,6 @@ pub(crate) struct Trace {
     folds: Vec<F>,
     samples: Samples,
     system: Option<System>,
-    overlap: bool,
 }
 
 impl Trace {
@@ -217,7 +207,7 @@ impl Trace {
     pub(super) fn open(&mut self, code: &Encoder, leaves: &[F]) {
         self.reconstructed.extend_from_slice(leaves);
         let Some(sys) = &mut self.system else { return };
-        sys.open(code, &self.samples[code.id as usize], leaves, self.overlap);
+        sys.open(code, &self.samples[code.id as usize], leaves);
     }
 }
 
@@ -250,7 +240,7 @@ fn check_leaves(key: &Key<'_>, samples: &Samples, mut word: Word, direction: usi
     assert_eq!(k, folds.len());
 }
 
-fn trial(key: &Key<'_>, seed: [u8; 32], overlap: bool) {
+fn trial(key: &Key<'_>, seed: [u8; 32], clustered: bool) {
     let stream = |label| BlindingStream::outer(&blake3::derive_key(label, &seed));
     let mut public = stream("outer audit public");
     let samples = (0..8)
@@ -258,9 +248,13 @@ fn trial(key: &Key<'_>, seed: [u8; 32], overlap: bool) {
             let xs: Samples = std::array::from_fn(|i| {
                 let s = STAGES[i];
                 let mut xs = std::collections::BTreeSet::new();
-                if overlap {
-                    // Zero, a nontrivial band and a pair feeding a later fold.
-                    xs.extend([0, 2, 3, [32, 64, 4][i], s.n() - 2, s.n() - 1]);
+                if clustered {
+                    // Close positions with distinct suffixes. The final
+                    // stage can include a pair because it has no successor.
+                    xs.extend([s.n() - 4, s.n() - 2]);
+                    if i == 2 {
+                        xs.insert(s.n() - 1);
+                    }
                 }
                 while xs.len() < s.queries {
                     xs.insert(public.next_field().lo() as usize % s.n());
@@ -294,7 +288,6 @@ fn trial(key: &Key<'_>, seed: [u8; 32], overlap: bool) {
                 folds: vec![],
                 samples: samples.clone(),
                 system,
-                overlap,
             }),
         };
         key.execute(&mut io, word, |_, _| {
@@ -318,7 +311,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], overlap: bool) {
     delta[pivot] = delta[pivot].xor(dot(&delta, &q).mul(q[pivot].inv().unwrap()));
     assert_eq!(dot(&delta, &q), Z);
     let mut target = run(delta, Some(System::new(key.masks)));
-    let solutions = target.system.take().unwrap().solve(overlap);
+    let solutions = target.system.take().unwrap().solve();
     for (i, x) in solutions.into_iter().enumerate() {
         let mut word = Word::zeroed_field(WORD_LEN);
         for (addr, a) in key.masks.marked_addresses().zip(x) {
@@ -352,7 +345,7 @@ fn trial(key: &Key<'_>, seed: [u8; 32], overlap: bool) {
             );
         }
     }
-    eprintln!("overlap={overlap}: all fields replayed and all three leaf directions checked");
+    eprintln!("clustered={clustered}: all fields replayed and all three leaf directions checked");
 }
 
 #[test]
@@ -375,7 +368,7 @@ fn containment() {
     );
     trial(
         &key,
-        blake3::derive_key("forced overlap", seed.as_bytes()),
+        blake3::derive_key("forced clustered", seed.as_bytes()),
         true,
     );
 }

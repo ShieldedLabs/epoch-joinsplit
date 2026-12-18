@@ -21,18 +21,17 @@ set_option maxRecDepth 4096
 variable {s : Ironwood.Outer.Schedule}
 
 structure Certificate (o : Sender) (c : Claim) where
-  covered : ∀ z, o.Pass c z → o.pattern.CoveredLinks (o.plan c z)
   positions : o.PositionTest
-  localZero : ∀ z, o.Pass c z → LocalZero o.pattern.keep (o.fold positions) (o.plan c z)
+  localZero : ∀ z, o.Pass c z → LocalZero (o.fold positions) (o.plan c z)
 
 variable {o : Sender} {c : Claim}
 
 theorem Certificate.solve (cert : Certificate o c)
     (free : ∀ r, c.form (scatter r) = 0) (z) (pass : o.Pass c z)
     (good : ∀ i, ¬(o.fold cert.positions i).bad ((o.fold cert.positions i).inputs (o.plan c) z)) :
-    Function.Surjective (output (o.plan c z) o.pattern.keep) := by
-  apply (cert.localZero z pass).solve (o.sources c cert.positions pass) pass.closed (fun _ => rfl) free
-    (o.equations c pass) (o.pattern.links (cert.covered z pass))
+    Function.Surjective (output (o.plan c z)) := by
+  apply (cert.localZero z pass).solve (o.sources c cert.positions pass) free
+    (o.equations c pass)
   intro i
   rw [Block.actual_eq _ _ pass.alpha (o.equations c pass)]
   exact good i
@@ -40,17 +39,10 @@ theorem Certificate.solve (cert : Certificate o c)
 /-!
 ## Matching inherited readings to src/outer/query.rs
 
-At a stage boundary, Covered means the new openings determine an old
-evaluation. The sender recognizes full bands [h,2h) for powers of two h
-and treats zero separately. To justify skipping those readings, show
-the high basis coordinates are fixed throughout the band and interpolate
-the h remaining basis elements from the h openings.
-
 At fixed exit E = (1+r)U + rV, an inherited reading U + sV has
 coefficient s + r/(1+r) on V. The subfield check excludes zero.
-Paired addresses differing in the current bit specify one reading
-on V and one on E. Carry the latter and reject any final carry.
-LocalZero must identify the resulting readings with the odd prefix.
+The first fold absorbs every inherited reading. Later folds
+only need the openings of the current stage.
 
 For PositionTest let G vanish at the new openings, w be the stage
 width and L_x send new basis element j to old element w·j at x.
@@ -121,20 +113,19 @@ to hide the witness. Then vary the tails with zero observed fields to
 hide the unopened leaves. -/
 theorem sufficient {p : Plan} {c : Claim} (shape : Bases p)
     (free : ∀ r, c.form (scatter r) = 0) (eqs : Equations p c)
-    {keep : Finset Index} (links : Links p keep)
-    (solve : Function.Surjective (output p keep)) : p.Private c := by
+    (solve : Function.Surjective (output p)) : p.Private c := by
   constructor
   · intro delta valid
-    obtain ⟨u,h⟩ := solve (kept p keep delta,0,0,0)
-    have hu : kept p keep (scatter u) = kept p keep delta := congrArg Prod.fst h
-    have hv := eqs.replay links (delta - scatter u)
+    obtain ⟨u,h⟩ := solve (p.wire delta,0,0,0)
+    have hu : p.wire (scatter u) = p.wire delta := congrArg Prod.fst h
+    have hv := eqs.replay (delta - scatter u)
       (by rw [map_sub,valid,free,sub_zero]) (by rw [map_sub,hu,sub_self])
     rw [map_sub,sub_eq_zero] at hv
     exact ⟨u,hv.symm⟩
   · choose u spec using fun a => solve (0,tail a 9,tail a 27,tail a 6)
     let v := scatter ∘ u
     have fixed (a) : p.view (v a) = 0 :=
-      eqs.replay links (scatter (u a)) (free _) (congrArg Prod.fst (spec a))
+      eqs.replay (scatter (u a)) (free _) (congrArg Prod.fst (spec a))
     refine ⟨u,fixed,?_,?_,?_⟩
     · exact moves (s := S₁) (view := p.view) (stage := p.tape.first) p.first Plan.start smallLane (k := 9) (by decide) rfl
         (fun j => ⟨j,rfl⟩) v fixed (fun a => shape.first (u a)) (fun a => congrArg (fun y => y.2.1) (spec a))
@@ -156,7 +147,7 @@ theorem Certificate.exception (cert : Certificate o c)
   have pass : o.Pass c z := of_decide_eq_true pass
   by_contra! no
   exact h (sufficient (o.ordered c z) free (o.equations c pass)
-    (o.pattern.links (cert.covered z pass)) (cert.solve free z pass no))
+    (cert.solve free z pass no))
 
 def error (a b : ℕ) : ℝ := ((a:ℝ) + b) / 2^384 + 13 * ((2:ℝ)^19 / 2^256)
 

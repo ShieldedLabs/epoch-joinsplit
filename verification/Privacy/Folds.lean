@@ -20,7 +20,7 @@ RS readings. On later folds reserve one such degree even if no pair survives. -/
 private def atStage (s : Outer.Schedule) (carried extra offset m : ℕ) : Fold :=
   let n := s.shape.depth - (offset+1)
   let w := 2^n
-  let h := if offset = 0 then extra else min 1 extra
+  let h := if offset = 0 then extra else 0
   let incoming := if offset = 0 then carried else s.shape.fresh (n+1)
   ⟨m,w,if offset = 0 then w-3 else w,s.queries+h,incoming+s.shape.anchors+s.shape.fresh n⟩
 

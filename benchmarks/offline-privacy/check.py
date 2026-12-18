@@ -28,7 +28,6 @@ def check():
     for stage, depth, reserve in zip(schedule, [0, 12, 3], [9, 27, 6], strict=True):
         t, anchors = int(stage["queries"]), int(stage["anchors"])
         fresh = list(map(int, stage["fresh"].split("/")))
-        # Paired addresses move one reading to a later fold, preserving the count.
         direct += ((1 << len(fresh)) - 1) * t + inherited + 3 * reserve
         for i, count in enumerate(fresh):
             m = COUNTS[step]
@@ -41,9 +40,7 @@ def check():
             if i == 0:
                 assert m == width * (t + reserve)
                 assert inherited <= lanes * depth
-            # Later folds use at most one extra degree for carried pairs.
-            # Check with that degree reserved even when no pair reaches us.
-            h = depth if i == 0 else int(inherited != 0)
+            h = depth if i == 0 else 0
             pivots = [j for j in range(width*(t+h), m) if j % width < lanes]
             bits = (m-1).bit_length()
             for bit in range(bits):

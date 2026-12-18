@@ -174,12 +174,13 @@ def profile (i : Fin 13) : {code : Ironwood.Outer.RS.Code (stage i) F // Ordered
   rw [stage,ite_eq_right h,ite_eq_right g]
   exact ⟨exitCode, additive_ordered _ _⟩
 
-/-- Position data for one fold. The sampled locations fix both the
-opening map and the surviving suffix readings of the preceding stage. -/
+/-- The first fold of each new stage absorbs all previous queries. -/
+def inherited (i : Fin 13) :=
+  if i.val = 4 then S₁.queries else if i.val = 8 then S₂.queries else 0
+
 structure Positions (i : Fin 13) where
   sample : Fin (stage i).queries ↪ (stage i).Position
-  carried : ℕ
-  old : Grid i →ₗ[F] (Fin carried → F)
+  old : Grid i →ₗ[F] (Fin (inherited i) → F)
   pass : PositionTest ⟨(profile i).val,sample⟩ old
 
 def Positions.sites (p : Positions i) : Sites (stage i) := ⟨(profile i).val,p.sample⟩
