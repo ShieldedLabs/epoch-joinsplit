@@ -34,7 +34,7 @@ inductive Question where
   | frob (n : ℕ) (x : Frobenius.State Unit GF128 N (n+1)) (message : GF128)
   | unused
 
-abbrev Skip := {z : GF128 // ∀ i, z ≠ LaneSkip.lane skipNodes i}
+abbrev Skip := {z : GF128 // ∀ i, z ≠ gridLane i}
 abbrev Step (y : GF128) := {r : GF128 // Sumcheck.eqWeight y r ≠ 0}
 
 /-- Answer, work bits and the number of excluded draws. -/

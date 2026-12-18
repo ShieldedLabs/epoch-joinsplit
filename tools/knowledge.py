@@ -144,9 +144,9 @@ def review_paths():
               "Each step follows a dependency in a Lean type or definition. "
               "Constructors count with their type. The walk follows generated helpers "
               "without counting them as reading steps. Ties show one longest path."]
-    for root, name, limit in [("recovery-system", "loadSystem", 24),
-                              ("system-verifier", "loadVerifier", 25),
-                              ("recovery-session", "loadSession", 31)]:
+    for root, name, limit in [("recovery-system", "loadSystem", 23),
+                              ("system-verifier", "loadVerifier", 24),
+                              ("recovery-session", "loadSession", 30)]:
         path = longest_path(root)
         if not path or len(path) > limit:
             raise ValueError(f"Review depth for {name} is {len(path)}. Inspect {[d['name'] for d in path]}")
@@ -398,9 +398,11 @@ def render():
     review_paths()
     system = write_reader("system", ["recovery-system"], "")
     contract = spans("recovery-system")
-    if system > 890 or not contract <= spans("system-verifier"):
+    if system > 884 or not contract <= spans("system-verifier"):
         raise ValueError("Recovery contract grew or lost its verifier link. See target/system.md.")
-    verifier = appendix("system-verifier", "High-level verifier for the returned system", 380,
+    # The verifier still needs interpolation nodes absent from the games.
+    # Cap the full closure, including all shared definitions exactly once.
+    verifier = appendix("system-verifier", "High-level verifier for the returned system", 1270 - system,
                         contract, ["[Security statement](system.md)"],
                         first=("Review.Verifier", "Review.Inner", "Boundary.VerifyInner", "Boundary.VerifyOuter"))
     session = write_reader("recovery", ["recovery-session"], "")
