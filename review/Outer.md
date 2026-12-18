@@ -99,6 +99,11 @@ tag in order. A miss gets its own fresh answer. A hit uses the
 preselected answer. Exhaustion discards it. This preserves the joint
 distribution of the result and the entire log, including on refusal.
 
+**Point draws.** [PointDraw.assemble](../verification/Review/PointDraw.lean)
+is a bijection. The 1,041 field coordinates used for entry points and
+fresh probes match the three stages exactly. The other tape entries
+supply the 2,696 public mask weights and the multiplier.
+
 **A full folding stage.** [Fields.stage](../verification/Review/FoldDraw.lean)
 draws every probe, fold scalar and closing weight in advance. The remaining
 work searches produce the same joint probability of release and any

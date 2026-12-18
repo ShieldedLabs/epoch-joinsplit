@@ -22,7 +22,7 @@ case "${1:-}" in
         ./check security
         ;;
     security)
-        (cd verification && lake --wfail build Review.Load Review.Observer Review.FoldDraw)
+        (cd verification && lake --wfail build Review.Load Review.Observer Review.FoldDraw Review.PointDraw)
         review_security
         if python3 -c 'import markdown_it; from pygments.lexers import Lean4Lexer' 2>/dev/null; then
             python3 tools/knowledge_html.py
