@@ -94,8 +94,8 @@ for profile in epoch hinoki; do
 done
 ```
 
-The runner cross-compiles the Mac command-line wrappers with an
-[Android driver](android/driver.rs), pushes them and the circuit to
+The runner cross-compiles the [shared command-line driver](cli/driver.rs)
+for Android, pushes the executable and any changed Epoch circuit to
 `/data/local/tmp/epoch-comparison` and launches them through `adb shell`.
 The sweep matches the Mac. Before each launch the runner waits up to 90
 seconds for a thermal status of none and for the kernel to restore every
@@ -130,7 +130,7 @@ The decoder reads the circuit on a pool worker.
 - **Proof size and memory** use all worker counts for a device and profile.
   We report the median proof length and maximum proving footprint, including
   resident prepared state. iPhone samples every 2 ms and can miss short
-  peaks. The [Mac driver](mac/driver.rs) resets the interval peak after
-  preparation and reads it before verification. The Android driver does
+  peaks. On macOS the [driver](cli/driver.rs) resets the interval peak after
+  preparation and reads it before verification. On Android it does
   the same with the peak resident set size, which also counts file-backed
   pages and is not a physical footprint. One MB is 1,000,000 bytes.
