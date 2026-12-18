@@ -2,7 +2,7 @@ import Lean
 import Review.Load
 import Review.Fresh
 import Review.Games
-import Review.TerminalRank
+import Review.StageRisk
 
 open Lean
 set_option maxHeartbeats 0
@@ -15,6 +15,7 @@ noncomputable example : IO {i : Review.Instance //
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Sender.roundsRisk, ``Review.Sender.nextRisk, ``Review.Sender.terminalRisk,
   ``Review.Sender.irregular, ``Review.Sender.regularAdvance,
   ``Review.OuterProof.challengesBound, ``Review.OuterProof.senderDraws,
   ``Review.OuterProof.replay, ``Review.Sender.nextCorrect, ``Review.Sender.terminalCorrect,

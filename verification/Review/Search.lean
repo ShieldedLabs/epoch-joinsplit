@@ -39,7 +39,7 @@ theorem winner (l : Log O) (ids : List I) (j : I) (z : A)
 
 variable [∀ q, Fintype (O q)] [∀ q, Nonempty (O q)] [Fintype A] [Nonempty A]
 
-private theorem splitTag (m : ℕ) [NeZero m] (pay : A → ℝ) (rest : ℝ) :
+theorem splitTag (m : ℕ) [NeZero m] (pay : A → ℝ) (rest : ℝ) :
     (𝔼 y : Fin m × A, if y.1 = 0 then pay y.2 else rest) =
       (1 / (m : ℝ)) * (𝔼 z, pay z) + (1 - 1 / (m : ℝ)) * rest := by
   calc
