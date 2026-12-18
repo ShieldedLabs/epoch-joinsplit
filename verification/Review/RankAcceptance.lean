@@ -16,12 +16,6 @@ attribute [local irreducible] Attempt.prove InnerSender.send independent
 variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 
-def failure :=
-  𝔼 r, 𝔼 m, 𝔼 id,
-    (Review.prove dims p x w r m id >>= fun proof =>
-      Check.need (release (some proof)) >>= fun q => check (key dims) p.layout x q).run.expect []
-      (fun _ out => if out.isSome then 0 else 1)
-
 private theorem add {A : Type} (q : Algo Online.Oracle A) (h : Online.Log) (f g : Online.Log → A → ℝ) :
     q.expect h (fun l a => f l a + g l a) = q.expect h f + q.expect h g := by
   induction q generalizing h with

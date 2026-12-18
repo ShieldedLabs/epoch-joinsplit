@@ -15,7 +15,13 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     Review.Fields.Guard.Joint i.dims i.width ∧ Review.Fields.Complete i.dims i.width ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
-run_cmd auditAxioms [``Review.loadAttempt, ``Review.Prefix.recoveryPrivacy,
+run_cmd auditAxioms [``Review.loadSession, ``Review.Prefix.Rank.guarantees,
+  ``Review.Prefix.Rank.adaptive, ``Review.Prefix.Rank.probability, ``Review.Prefix.Rank.privacy,
+  ``Review.Prefix.Rank.erasedBound, ``Review.Prefix.Rank.matchMass, ``Review.Prefix.Rank.rate,
+  ``Review.Root.bound, ``Review.Root.guessed, ``Review.Root.entropy,
+  ``Review.Prefix.Rank.indistinguishable, ``Review.Prefix.Rank.releasedPrivacy,
+  ``Review.Prefix.Rank.acceptance, ``Review.Prefix.Rank.rankLoss,
+  ``Review.loadAttempt, ``Review.Prefix.recoveryPrivacy,
   ``Review.Prefix.releaseBound, ``Review.Prefix.refusal, ``Review.Prefix.sampleBound,
   ``Review.Prefix.pathBound, ``Review.Prefix.draw, ``Review.Prefix.pathPrivacy,
   ``Review.Prefix.disclose, ``Review.Prefix.recorded, ``Review.Prefix.resume, ``Review.Prefix.score,
@@ -86,7 +92,7 @@ run_cmd auditAxioms [``Review.loadAttempt, ``Review.Prefix.recoveryPrivacy,
 def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit := do
   let env ← getEnv
   let some decl := env.find? root | throwError "Missing {root}"
-  let loader := [``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
+  let loader := [``Review.loadSession, ``Review.loadAttempt, ``Review.loadRecovery, ``Review.loadWithOuter,
     ``Review.loadGuarded].contains root
   let contract := decl.isTheorem || root == ``Review.load || loader
   if contract then
@@ -144,6 +150,7 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
 
 run_cmd do
   traceReview "review" ``Review.Secure
+  traceReview "recovery-session" ``Review.loadSession
   traceReview "recovery-complete" ``Review.loadRecovery
   traceReview "recovery-attempt" ``Review.loadAttempt
   traceReview "recovery-observer" ``Review.RecoveryObserver.replace

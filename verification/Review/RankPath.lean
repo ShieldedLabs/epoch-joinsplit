@@ -1,4 +1,4 @@
-import Review.RecoveryPrivacy
+import Review.RankSession
 import Review.Availability
 
 /-! Restrict the observer to releases passing the public rank test.
@@ -18,12 +18,6 @@ open Commitment
 open Outer Binary Folding Privacy.RS.Concrete in
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance
-
-def release (out : Option Reference.Proof) :=
-  out.filter fun p => decide (Guard.Allowed p.stages)
-
-def only (after : Follow) : Follow := fun id out =>
-  (release out).elim (.done false) fun p => after id (some p)
 
 def result (pass : Bool) (ok : Prop) := if pass then ok else ¬ok
 

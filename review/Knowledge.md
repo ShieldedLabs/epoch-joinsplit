@@ -11,18 +11,15 @@ p − ε. Here q bounds the combined number of prover and verifier queries,
 and ε = q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶. For p > 0 the conditional
 failure probability given acceptance is at most ε / p.
 
-**Honest acceptance**  [The Recovery reader](../review/Recovery.md) and
-`target/recovery.md` combine extraction, honest acceptance and two
-simulation claims on the same typed oracle. For a satisfying witness and
-covering placement, the bound on refusal or rejection is 289 / 2¹²⁸ +
-n / 2²⁵⁶ for n prior calls.
-This includes the inner and bridge searches and excludes the rank guard.
-
-**Typed Recovery simulation**  With an empty prior history, the full
-unguarded attempt has a public release simulator. Its 9.216% bound
-charges position rank failure and all real refusals. The observer may
-make up to 2⁶³ adaptive calls on release. The separate search simulation
-is exact for a fixed stamp, entry pin, mask and arbitrary prior history.
+**Full Recovery**  Start at `Review.loadSession` in the
+[Recovery reader](../review/Recovery.md) and `target/recovery.md`.
+With a satisfying witness and covering placement, the public rank
+guard gives honest failure at most 9.216% on a fresh attempt.
+The simulation bound is 3560 / 2¹²⁸ for up to 2⁶³ adaptive calls
+before and after release or refusal. The observer retains state.
+Sender inputs are fixed before the first call. The inner and bridge
+searches run on the typed oracle. The unguarded comparison and exact
+fixed-entry simulation are in `target/recovery-attempt.md`.
 
 **Ideal privacy**  For a checked covering placement and satisfying assignment,
 one attempt with ideal challenges and an indexed leaf oracle has a public

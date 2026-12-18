@@ -16,8 +16,6 @@ attribute [local irreducible] Review.prove Attempt.prove InnerSender.send indepe
 variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 
-def guarded : Follow := fun d out => after d (release out)
-
 def erased : Follow := fun d _ => after d none
 
 theorem center :
@@ -55,9 +53,6 @@ private theorem centered (parent : Privacy.Trees.Parent) :
   norm_num
 
 variable {A : Type} (start : Algo Online.Oracle A) (observe : A → Follow)
-
-def session := RecoveryObserver.view dims start (fun _ => p) (fun _ => x) (fun _ => w)
-  (fun a => guarded (observe a)) Algo.expect
 
 theorem delay :
     session x p dims w start observe =

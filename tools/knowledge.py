@@ -192,8 +192,8 @@ def sections(reader, roots):
         order_by_chapter = {
             "Guarantees": order_by_chapter.pop("Guarantees"),
             "Knowledge": order_by_chapter.pop("Knowledge"),
-            "Contract": """Review.RecoveryComplete Review.RecoveryPrivacy Review.RecoveryObserver
-                Review.RecoveryHybrid Review.Attempt""",
+            "Contract": """Review.RankSession Review.Guard Review.RecoveryComplete Review.RecoveryPrivacy
+                Review.RecoveryObserver Review.RecoveryHybrid Review.Attempt""",
             "Searches": """Review.PrefixObserver Review.InnerPublic Review.BridgeLaw Review.Logged
                 Review.PathDraw Review.PathMean Review.PrefixTape Review.BridgeTape Review.SearchDraw""",
             "Disclosure": """Review.PrefixField Review.PrefixScore Review.RandomObserver Review.FieldGame
@@ -332,9 +332,15 @@ def render():
     write_reader("outer", OUTER, counts + extra)
     guarded = write_reader("guarded", GUARDED, "")
     added = count(spans("outer-guarded") - spans("security"))
-    if guarded > 2415 or added > 264:
+    if guarded > 2414 or added > 263:
         raise ValueError("Guarded review budget exceeded. See target/guarded.md.")
-    attempt = write_reader("recovery", ["recovery-attempt"], "")
+    session = write_reader("recovery", ["recovery-session"], "")
+    shared_session = spans("recovery-session")
+    if session > 2933:
+        raise ValueError("Guarded Recovery review budget exceeded. See target/recovery.md.")
+    extra_attempt = appendix("recovery-attempt", "Unguarded sender and fixed-entry simulation", 51,
+                             shared_session, ["[Recovery reader](recovery.md)"])
+    attempt = count(spans("recovery-attempt")) - sizes["Parameters"]
     simulation = count(spans("recovery-attempt") - spans("recovery-complete"))
     complete = count(spans("recovery-complete")) - sizes["Parameters"]
     if attempt != complete + simulation or simulation > 660:
@@ -343,7 +349,7 @@ def render():
     if complete > 2237 or increment > 154:
         raise ValueError("Recovery acceptance review budget exceeded. See target/recovery.md.")
     adaptive = appendix("recovery-observer", "Adaptive Recovery challenge replacement", 13,
-                        spans("recovery-attempt"), ["[Recovery reader](recovery.md)"])
+                        shared_session, ["[Recovery reader](recovery.md)"])
     joint = appendix("outer-joint", "Additional guarantees for the original sender", 279,
                      spans("security") | spans("outer-guarded"),
                      ["[Recovery reader](knowledge.md)", "[guarded sender](guarded.md)"],
@@ -354,11 +360,12 @@ def render():
 | **Both Recovery guarantees including the specification** | **{full:,}** |
 | [Guarded simulation and both extraction claims](guarded.md), including the specification | {guarded:,} |
 | Additional definitions for `loadGuarded` beyond the Recovery reader | {added:,} |
-| [Recovery extraction and honest acceptance](recovery.md), including the specification | {complete:,} |
-| Additional lines for `loadRecovery` beyond the ideal privacy and guarded readers | {increment:,} |
-| Additional lines for the two simulation claims | {simulation:,} |
-| **[All four guarantees in `loadAttempt`](recovery.md)** | **{attempt:,}** |
-| Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadAttempt` | {adaptive:,} |
+| **[Extraction, guarded acceptance and simulation in `loadSession`](recovery.md)** | **{session:,}** |
+| Additional lines for [the unguarded sender and fixed-entry simulation](recovery-attempt.md) | {extra_attempt:,} |
+| Additional lines for [adaptive challenge replacement](recovery-observer.md) beyond `loadSession` | {adaptive:,} |
+| Unguarded extraction and acceptance in `loadRecovery`, including the specification | {complete:,} |
+| Additional lines for `loadRecovery` beyond the ideal privacy and guarded outer readers | {increment:,} |
+| Additional lines for the two simulation claims in `loadAttempt` beyond `loadRecovery` | {simulation:,} |
 | Additional lines for [the original typed sender](outer-joint.md) after both readers | {joint:,} |
 | Orchard arrays checked separately | {sizes['Parameters']:,} |
 

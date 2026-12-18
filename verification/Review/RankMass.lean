@@ -17,12 +17,6 @@ attribute [local irreducible] Review.prove Attempt.prove InnerSender.send indepe
 variable (x : Security.Public) (p : Placement.Checked) (d : Digest) (h : Online.Log)
   {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 
-def accept : Follow := fun _ _ => .done true
-
-def mass (parent : Privacy.Trees.Parent) :=
-  let I := binary dims x
-  sample I fun s t => pathSim x d I p.layout s t (only accept) parent
-
 variable (kernel : Certified C) (covers : Placement.covers p.data C)
     (sat : C.Satisfies (R1CS.Circuit.JoinSplit.Public.packFor kernel.certificate.publicSize x) w)
 variable (parent : Privacy.Trees.Parent)
@@ -34,7 +28,7 @@ private theorem approximate :
   let I := binary kernel.dimensions x
   have same (a : Reference.Proof) : select true d (some a) = only accept d (some a) := by
     by_cases ok : Guard.Allowed a.stages <;> simp [only,select,accept,release,Option.filter,result,ok]
-  unfold weight mass
+  unfold weight mass published
   simp only [same,fun m => prepare x d [] (fun l proof => yes l (only accept d (some proof))) p w m
     kernel covers sat]
   rw [draw I x d [] p w (only accept)]

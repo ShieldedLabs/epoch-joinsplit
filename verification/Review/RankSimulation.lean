@@ -18,16 +18,12 @@ variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
     {C : R1CS.ChipCircuit} (dims : Dimensions C) (w : R1CS.Witness C.numWords)
 variable (parent : Privacy.Trees.Parent)
 
-def simulate :=
-  simulator x p (only after) dims parent +
-    𝔼 d, (1 - mass x p d dims parent) * yes [] (after d none)
-
 open Outer Binary Folding Privacy.RS.Concrete in
 local instance {n k : ℕ} : Nonempty (Weights F n k) := by
   cases n <;> simp only [Weights] <;> infer_instance
 
 private theorem atMostOne (d : Digest) : mass x p d dims parent ≤ 1 := by
-  unfold mass
+  unfold mass published
   apply sample_le zero_le_one
   intro s t
   unfold pathSim simulated withSim
@@ -60,6 +56,9 @@ theorem privacy (cap : ∀ d out, Reference.maxCalls (after d out) ≤ 2^63) :
   have no := erasedBound x p w kernel covers sat after parent (fun d => cap d none)
   have law := center x p after kernel.dimensions w
   unfold simulate
+  rw [expect_add_distrib]
+  unfold published
+  unfold simulator at yes
   simp only [sub_mul,one_mul,expect_sub_distrib]
   rw [abs_le] at yes no ⊢
   constructor <;> linarith only [law,yes.1,yes.2,no.1,no.2]
@@ -72,5 +71,11 @@ theorem adaptive {A : Type} (start : Algo Online.Oracle A) (observe : A → Foll
         3560 / 2^128 := by
   rw [delay]
   exact privacy x p _ w parent kernel covers sat budget
+
+theorem guarantees {C : R1CS.ChipCircuit} (cert : Certified C) :
+    Guarantees cert.dimensions cert.certificate.publicSize := by
+  intro p x w covers sat
+  exact ⟨acceptance x p w cert covers sat, fun parent =>
+    ⟨probability x p w parent cert covers sat, adaptive x p w parent cert covers sat⟩⟩
 
 end Review.Prefix.Rank

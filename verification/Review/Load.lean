@@ -1,7 +1,7 @@
 import Proofs.Recovery.Check
 import Review.Proof.Verifier
 import Review.GuardedJoint
-import Review.RecoveryPrivacy
+import Review.RankSimulation
 
 /-! A successful check gives one circuit for both experiments. Extraction works
 for every layout. Privacy needs a covering placement and a satisfying witness.
@@ -25,6 +25,11 @@ def Guarantees (i : Instance) : Prop :=
 def bundle {C : R1CS.ChipCircuit} (cert : Certified C) : {i : Instance // Guarantees i} :=
   ⟨⟨C, cert.dimensions, cert.certificate.publicSize⟩,
     Review.sound cert, Ironwood.Boundary.privacy cert⟩
+
+/-- Extraction, guarded acceptance and simulation on the same checked circuit. -/
+def loadSession : IO {i : Instance // Secure (key i.dims) ∧ Prefix.Rank.Guarantees i.dims i.width} := do
+  let ⟨_, cert⟩ ← checkedDimensions
+  return ⟨⟨_, cert.dimensions, cert.certificate.publicSize⟩, sound cert, Prefix.Rank.guarantees cert⟩
 
 /-- Fix the commitment and entry evaluations before sampling fresh
 pads and helpers. Both observers keep the same prior oracle cache. -/

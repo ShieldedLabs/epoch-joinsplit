@@ -67,6 +67,19 @@ Both experiments retain cached compression and use the witness.
 [Simulating both searches](verification/Review/RecoveryHybrid.lean)
 while keeping the real outer word costs at most twice that bound in total.
 
+The [guarded Recovery contract](verification/Review/RankSession.lean)
+covers the full attempt on the shared typed oracle. It samples all inner
+and bridge challenges and withholds proofs that fail the public rank
+check. With a covering placement and satisfying witness, a fresh attempt
+fails to release an accepting proof with probability at most 9.216%.
+Fix the sender inputs before any calls. The observer retains arbitrary
+state and makes at most 2⁶³ adaptive calls in total before the attempt
+and after receipt of the identifier and either a proof or a refusal.
+Its positive response probability differs from that in the
+[witness-free simulation](verification/Review/RankSimulation.lean)
+by at most 3560 / 2¹²⁸. Neither side conditions on release.
+Full simulation for inputs chosen from prior answers remains open.
+
 The [unguarded Recovery comparison](verification/Review/RecoveryPrivacy.lean)
 starts with an empty history. The simulator takes no witness and samples
 the inner and bridge searches. It reconstructs the full proof and oracle
@@ -126,9 +139,8 @@ fixed before the first call. The advantage is at most
 failure bound is 9.216% + n / 2²⁵⁶ for a prior history of length n.
 This [upper bound](review/Guarded.md) includes rank failure.
 Both outer-only simulations fix the inner tape and three bridge scalars
-with a nonzero response challenge. The full Recovery simulation still
-needs the rank guard, direct handling of simulated refusals and support
-for sender inputs chosen from prior answers.
+with a nonzero response challenge. The full guarded experiment above
+samples these challenges on the shared oracle.
 
 The [privacy theorem](verification/AuditPrivacy.lean) assumes a satisfying
 assignment, a checked covering placement, ideal independent field draws

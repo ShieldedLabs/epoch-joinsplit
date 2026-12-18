@@ -60,10 +60,11 @@ the first commitment at more than the cutoff number of positions.
 
 <!-- outer-knowledge -->
 
-**Scope.** This guarded experiment fixes the inner tape and bridge
-challenges externally. The [unguarded Recovery comparison](../review/Recovery.md)
-includes the searches with an empty prior history and a much looser
-bound. The native certificate checker and file reads remain trusted. Run `./check security` for the exact
+**Scope.** This outer experiment fixes the inner tape and bridge
+challenges externally. The [full guarded contract](../review/Recovery.md)
+runs both searches on the typed oracle. It gives a simulation bound of
+3560 / 2¹²⁸ including refusals for fixed sender inputs.
+The native certificate checker and file reads remain trusted. Run `./check security` for the exact
 statements and their transitive definitions. The [Recovery reader](../review/Knowledge.md)
 explains counting and the separate parameter check.
 

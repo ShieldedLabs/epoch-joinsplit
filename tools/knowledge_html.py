@@ -111,13 +111,14 @@ GUARDED_ROUTES = {
 
 RECOVERY_ROUTES = {
     "Extraction": ROUTES["Claim"],
-    "Acceptance": ["Complete", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
+    "Acceptance": ["Rank.Guarantees", "Rank.failure", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
     "Inner": ["InnerSender.send", "seek", "InnerSender.rounds", "InnerSender.switches"],
     "Bridge": ["Batching.send", "Batching.work", "Search.find"],
-    "Observation": ["Prefix.Simulation", "Prefix.observation", "RecoveryObserver.view", "Prefix.simulator"],
+    "Observation": ["Rank.session", "RecoveryObserver.view", "Rank.guarded", "Rank.release"],
+    "Release": ["Guard.Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings"],
+    "Refusal": ["Rank.simulate", "Rank.mass", "Rank.published", "Rank.only", "Prefix.yes"],
     "Simulation": ["Prefix.sample", "InnerSender.simulate", "Prefix.pathSim", "Prefix.simulated",
                    "Prefix.watchPath", "Fields.watch", "Fields.publicWork", "Post.run"],
-    "Fixed entry": ["Prefix.Private", "Prefix.actual", "Prefix.ideal", "Batching.simulate"],
     "Verifier": ["verify", "Review.check", "inner", "bridge", "equation", "affine", "verifyStages"],
     "Outer": ROUTES["Outer"],
 }
@@ -243,4 +244,4 @@ if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
     render("guarded", GUARDED, GUARDED_ROUTES)
-    render("recovery", ["recovery-attempt"], RECOVERY_ROUTES)
+    render("recovery", ["recovery-session"], RECOVERY_ROUTES)
