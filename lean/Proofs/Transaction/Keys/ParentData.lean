@@ -9,7 +9,7 @@ structure Layout where
   externalIvk : Nat
   internalIvk : Nat
 
-def region (l : Layout) (i : Fin 17) : BusWriter.Region :=
+def region (l : Layout) (i : Fin 18) : BusWriter.Region :=
   match i.val with
   | 0 => ⟨1,256⟩
   | 1 => ⟨257,512⟩
@@ -27,9 +27,10 @@ def region (l : Layout) (i : Fin 17) : BusWriter.Region :=
   | 13 => ⟨l.internalIvk-510,510⟩
   | 14 => ⟨l.externalIvk-765,255⟩
   | 15 => ⟨l.externalIvk+255,255⟩
-  | _ => ⟨l.internalIvk+255,255⟩
+  | 16 => ⟨l.internalIvk+255,255⟩
+  | _ => ⟨4352,510⟩
 
-def data (s : Statement) (t : Transfer) (i : Fin 17) (k : Nat) : Bool :=
+def data (s : Statement) (t : Transfer) (i : Fin 18) (k : Nat) : Bool :=
   let materialFor := fun ix => material s t (.key ix)
   let key := keys Orchard.parameters t.spendingKey
   match i.val with
@@ -48,12 +49,13 @@ def data (s : Statement) (t : Transfer) (i : Fin 17) (k : Nat) : Bool :=
   | 12 => TransferInputs.TransferAddition.pointBit (TransferInputs.TransferAddition.viewPair s t false).2 k
   | 13 => TransferInputs.TransferAddition.pointBit (TransferInputs.TransferAddition.viewPair s t true).2 k
   | 14 => TransferInputs.TransferAddition.squareBit (TransferInputs.TransferAddition.viewPair s t false).1 k
+  | 17 => TransferInputs.TransferAddition.pointBit (TransferInputs.TransferAddition.viewPair s t false).1 k
   | _ =>
     let a := TransferInputs.TransferAddition.viewPair s t (decide (i.val=16))
     TransferInputs.TransferAddition.pointBit (a.1.add a.2) (255+k)
 
 def Values (l : Layout) (s : Statement) (t : Transfer) (w : Nat → Bool) :=
-  ∀ (i : Fin 17) k, k<(region l i).width → w ((region l i).start+k)=data s t i k
+  ∀ (i : Fin 18) k, k<(region l i).width → w ((region l i).start+k)=data s t i k
 
 private theorem existsBit (x : Nat) (small : x<2^255) (nz : x≠0) : ∃ k : Fin 255, x.testBit k.val=true := by
   by_contra h

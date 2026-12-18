@@ -27,8 +27,10 @@ root, keys, four note frames and their callers, signed balance, both paths,
 binds [these constructors](../../lean/Proofs/Recovery/Opening.lean) to the
 groups and root copy addresses used in extraction.
 
-Lean also constructs local witnesses for the five Sinsemilla hashes,
-including the equal-point case. **Full packed completeness remains open.**
+The five Sinsemilla chains read the key and note messages from that same
+assignment and agree with all 510 result bits per caller. The lookup,
+positional and product frames inside the chains still have local witnesses.
+**Full packed completeness remains open.**
 All remaining child invocations and physical copy lanes must hold on that
 same assignment to apply [`CompiledWitness.satisfies`](../../lean/Proofs/Compiler/Witness/Assembly.lean).
 
@@ -155,8 +157,8 @@ The separate addition of commitment randomness uses complete addition.
   the arithmetic inputs, gates and child connections.
   [`hashComplete`](../../lean/Proofs/Hash/Sinsemilla/Sequential/Construction.lean) joins
   them into a full local hash chain. [`transferHashesComplete`](../../lean/Proofs/Recovery/Completeness.lean)
-  also supplies the corresponding caller input and result spans. Their
-  joint placement in the full packed witness is the outstanding step.
+  ties every chain to the key and note frames of the decoded transfer.
+  Physical placement of the internal invocations remains open.
 
 ## Deployment image
 

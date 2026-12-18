@@ -63,16 +63,13 @@ theorem callCopies {C : ChipCircuit} {g : RootGroups} {hash ports constants} {pa
     | true =>
       have parent := raw.inputs j 8 k.val k.isLt
       change _=noteReturn _ k.val at parent
-      have args : noteOperands s t (invocation j true)=((t.inputs j).toOpening,
-          recipient (keys Orchard.parameters t.spendingKey) (t.inputs j).toInputNote,(t.inputs j).rho) := by fin_cases j <;> rfl
-      simp only [args] at out
+      simp only [inputOperands] at out
       simp only [ite_true,evalForm]
       exact parent.trans out.symm
     | false =>
       have parent := raw.outputs j 5 k.val k.isLt
       change _=noteReturn _ k.val at parent
-      have args : noteOperands s t (invocation j false)=((t.outputs j).toOpening,(t.outputs j).pk,s.nullifier j) := by fin_cases j <;> rfl
-      simp only [args] at out
+      simp only [outputOperands] at out
       simp only [Bool.false_eq_true,ite_false,evalForm]
       exact parent.trans out.symm
 

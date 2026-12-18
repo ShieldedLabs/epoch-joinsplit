@@ -15,20 +15,16 @@ private theorem natAtOfBits {w : Nat → Bool} {a : Nat} (b : Base)
 
 attribute [local irreducible] noteOperands openNote Orchard.parameters keys expandSeed
 
-/-- Rebuild the byte array seen by each real note PRF from its caller pins,
-including the padded field encodings in the second expansion. -/
-theorem Values.record {C : ChipCircuit} {W : Witness C.numWords} {note cm s t j} (v : Values cm s t j (note.pinVal W j.val))
-    (random : Bool) : (noteRecord note j.val 1601 random).bytes W=(material s t (noteUse j random)).message := by
-  let w := note.pinVal W j.val
+/-- The hash and the long expansion read exactly the same fields, rho and psi. -/
+theorem Values.hashOperands {cm s t j w} (v : Values cm s t j w) :
+    let (o,pk,rho) := noteOperands s t j
+    NoteInput.payload w = NoteInput.fields o.gd pk o.value ∧
+    natAt w 577 = rho.val ∧ natAt w 1601 = (baseFromNat (expandSeed o.seed 9 (le 32 rho.val).toArray)).val := by
   let operands := noteOperands s t j
   let o := operands.1
   let pk := operands.2.1
   let rho := operands.2.2
   let psi := baseFromNat (expandSeed o.seed 9 (le 32 rho.val).toArray)
-  have key : NoteInput.seed w=o.seed := by
-    apply Path.bytesEq;intro k hk
-    rw [NoteInput.seed,Path.readBit _ _ _ _ hk]
-    exact v 2 k (by exact hk)
   have fields : NoteInput.payload w=NoteInput.fields o.gd pk o.value := by
     apply Path.bytesEq;intro k hk
     rw [NoteInput.payload,Path.readBit _ _ _ _ hk]
@@ -40,6 +36,22 @@ theorem Values.record {C : ChipCircuit} {W : Witness C.numWords} {note cm s t j}
     have val := v 4 k.val k.isLt
     change w (1601+k.val)=(reduced (material s t (.psi j)) (.psi j)).testBit k.val at val
     exact val
+  exact ⟨fields,r,ps⟩
+
+/-- Rebuild the byte array seen by each real note PRF from its caller pins,
+including the padded field encodings in the second expansion. -/
+theorem Values.record {C : ChipCircuit} {W : Witness C.numWords} {note cm s t j} (v : Values cm s t j (note.pinVal W j.val))
+    (random : Bool) : (noteRecord note j.val 1601 random).bytes W=(material s t (noteUse j random)).message := by
+  let w := note.pinVal W j.val
+  let operands := noteOperands s t j
+  let o := operands.1
+  let rho := operands.2.2
+  let psi := baseFromNat (expandSeed o.seed 9 (le 32 rho.val).toArray)
+  have key : NoteInput.seed w=o.seed := by
+    apply Path.bytesEq;intro k hk
+    rw [NoteInput.seed,Path.readBit _ _ _ _ hk]
+    exact v 2 k (by exact hk)
+  obtain ⟨fields,r,ps⟩ := v.hashOperands
   let record := noteRecord note j.val 1601 random
   change (PrfExport.seedBytes record W).toArray ++ #[record.tag] ++ (PrfExport.dataBytes record W).toArray=_
   have seed := (NoteInput.recordSeed W note j.val 1601 random).trans key

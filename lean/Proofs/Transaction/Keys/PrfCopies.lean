@@ -44,18 +44,11 @@ private theorem natWord {w start x} (limit : x<2^255) (read : ∀ k : Fin 255, w
 attribute [local irreducible] Orchard.parameters keys expandSeed
 set_option maxRecDepth 8192
 
-/-- Recover the personalized byte arrays of all four key expansions from
-the packed key frame, including the little-endian internal-scope key seed. -/
-theorem Values.record {C : ChipCircuit} {key l s t} {W : Witness C.numWords} (v : Values l s t (key.pinVal W 0)) (j : Fin 4) :
-    (keyRecord key 1024 2561 3329 j).bytes W=(material s t (.key j)).message := by
-  let w := key.pinVal W 0
+/-- Both the internal expansion and Sinsemilla see these key coordinates. -/
+theorem Values.hashOperands {l s t w} (v : Values l s t w) :
+    let k := keys Orchard.parameters t.spendingKey
+    natAt w 1024 = k.authorizationPoint.extract.val ∧ natAt w 2561 = k.nk.val := by
   let k := keys Orchard.parameters t.spendingKey
-  let ext := RecoveryJoinSplit.scalar (expandSeed t.spendingKey 8)
-  let recd := keyRecord key 1024 2561 3329 j
-  have seed : KeyDerivation.spendingKey w=t.spendingKey := by
-    apply Path.bytesEq;intro i hi
-    rw [KeyDerivation.spendingKey,Path.readBit _ _ _ _ hi]
-    exact v 0 i (by exact hi)
   have auth : natAt w 1024=k.authorizationPoint.extract.val := by
     apply natWord (k.authorizationPoint.extract.isLt.trans (by decide))
     intro i
@@ -66,6 +59,20 @@ theorem Values.record {C : ChipCircuit} {key l s t} {W : Witness C.numWords} (v 
     have q := v.reducedBit 1 i
     unfold k keys
     exact q
+  exact ⟨auth,nk⟩
+
+/-- Recover the personalized byte arrays of all four key expansions from
+the packed key frame, including the little-endian internal-scope key seed. -/
+theorem Values.record {C : ChipCircuit} {key l s t} {W : Witness C.numWords} (v : Values l s t (key.pinVal W 0)) (j : Fin 4) :
+    (keyRecord key 1024 2561 3329 j).bytes W=(material s t (.key j)).message := by
+  let w := key.pinVal W 0
+  let ext := RecoveryJoinSplit.scalar (expandSeed t.spendingKey 8)
+  let recd := keyRecord key 1024 2561 3329 j
+  have seed : KeyDerivation.spendingKey w=t.spendingKey := by
+    apply Path.bytesEq;intro i hi
+    rw [KeyDerivation.spendingKey,Path.readBit _ _ _ _ hi]
+    exact v 0 i (by exact hi)
+  obtain ⟨auth,nk⟩ := v.hashOperands
   have external : natAt w 3329=ext.val := by
     apply natWord (ext.isLt.trans (by decide));intro i
     have q := v.reducedBit 2 i
