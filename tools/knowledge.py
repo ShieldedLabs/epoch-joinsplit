@@ -450,12 +450,13 @@ def write_reader(reader, roots, summary):
 def rsm4_reader():
     """Show the exact joint closure, keeping the two experiments separate."""
     roots = {
-        "rsm4-knowledge": "Extraction in the typed oracle",
+        "rsm4-knowledge": "Outer word extraction",
         "rsm4-complete": "Honest acceptance in the typed oracle",
         "rsm4-publish": "Publication in the typed oracle",
         "rsm4-privacy": "Simulation for one independent attempt",
         "rsm4-refusal": "Public scalar refusal",
         "rsm4-field": "Refusal or singular reconstruction",
+        "rsm4-recovery": "Recovery opening extraction",
     }
     types = context("rsm4", roots)
     seen = set()
@@ -472,18 +473,24 @@ def rsm4_reader():
         grouped = modules(added)
         for mod in sorted(grouped, key=lambda m: (not m.startswith("RankFree."), m)):
             parts.append(excerpt(mod, grouped[mod], types[mod], "rsm4")[1])
+    outer = set().union(*(spans(root) for root in roots if root != "rsm4-recovery"))
     intro = f"""# RSM4 outer proof
 
-These statements reach **{count(seen):,} definition lines**, including {drift_lines(seen):,}
-from Drift. Each section shows only the definitions it adds. Lean follows
+The outer statements reach **{count(outer):,} definition lines**, including
+{drift_lines(outer):,} from Drift. Stop before Recovery opening extraction for an
+outer-only review. That last section adds {count(seen - outer):,} lines for a total
+of {count(seen):,}, including {drift_lines(seen):,} from Drift.
+
+Each section shows only the definitions it adds. Lean follows
 the statements and their definitions recursively. Proof terms are outside
 this count. See the [proof guide](../docs/verification/rank-free.md).
 
-Extraction allows any public rule for choosing the basis from the first
-stamp. The honest sender uses its first 128 state bits for the basis.
+Recovery extraction uses the first 128 state bits of the first commitment
+for the basis, as does the honest sender. The separate outer theorem
+allows any public rule for choosing the basis from the first stamp.
 Acceptance and publication cover a supplied linear claim and include
 nonce searches. Simulation uses independent challenges and ideal indexed
-leaf hashing. The last two bounds cover field draws including the mask
+leaf hashing. The two field bounds include the mask
 multiplier. Simulation on the shared typed oracle remains open."""
     (TARGET / "rsm4.md").write_text("\n\n".join([intro, "\n".join(guide), *parts]) + "\n")
 

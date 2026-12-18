@@ -52,29 +52,32 @@ theorem backward : Cost View.log inputs table Backward.price := by
   apply Backward.cost <;> apply Cost.input <;>
     simp only [Set.mem_insert_iff,Set.mem_singleton_iff] <;> tauto
 
-variable {g : Bank View} (hp : Cost View.log g pub 0) (ht : Cost View.log g table 0)
+section
+variable {U : Type} {history : U → History} {g : Bank U}
+    {bits : U → Fin (N*128) → Bool} {word : U → Word}
+    (hp : Cost history g bits 0) (ht : Cost history g word 0)
 include hp ht
 
 private theorem fieldBit (u : Fin N) (k : ℕ) (hk : k < 128) :
-    Cost View.log g (fun v => (LaneCodec.bits (packed atWord v u)).getLsbD k) 1 := by
-  unfold packed Layout.restore
+    Cost history g (fun v => (LaneCodec.bits (Layout.restore atWord (bits v) (word v) u)).getLsbD k) 1 := by
+  unfold Layout.restore
   by_cases b : u.val < 13
   · simp only [ite_eq_left b,packed_bits,BitVec.getLsbD_append]
     by_cases d : k < 64
     · simp only [ite_eq_left d]
       exact ((hp.atIdx (finProdFinEquiv (u,(⟨k,d⟩ : Fin 64).castAdd 64))).pad
-        (by decide : 0 ≤ 1)).rewrite fun v => (R1CS.getLsbD_pack64 (fun i => pub v (finProdFinEquiv (u,i.castAdd 64))) ⟨k,d⟩).symm
+        (by decide : 0 ≤ 1)).rewrite fun v => (R1CS.getLsbD_pack64 (fun i => bits v (finProdFinEquiv (u,i.castAdd 64))) ⟨k,d⟩).symm
     · simp only [ite_eq_right d]
       let j : Fin 64 := ⟨k-64,by omega⟩
       exact ((hp.atIdx (finProdFinEquiv (u,Fin.natAdd 64 j))).pad
-        (by decide : 0 ≤ 1)).rewrite fun v => (R1CS.getLsbD_pack64 (fun i => pub v (finProdFinEquiv (u,Fin.natAdd 64 i))) j).symm
+        (by decide : 0 ≤ 1)).rewrite fun v => (R1CS.getLsbD_pack64 (fun i => bits v (finProdFinEquiv (u,Fin.natAdd 64 i))) j).symm
   · simp only [ite_eq_right b]
     cases atWord u with
     | none => exact (Cost.fixed ((LaneCodec.bits 0).getLsbD k)).pad (by decide : 0 ≤ 1)
     | some i => exact ((ht.atIdx i.1).atIdx i.2).bit k
 
 private theorem pin (i k : ℕ) :
-    Cost View.log g (fun v => (readPacked (packed atWord v)).bit i k) 1 := by
+    Cost history g (fun v => (readPacked (Layout.restore atWord (bits v) (word v))).bit i k) 1 := by
   unfold R1CS.Witness.bit
   by_cases b : i < 2^21
   · simp only [dite_eq_left b,readPacked,half]
@@ -90,13 +93,18 @@ private theorem pin (i k : ℕ) :
   · simp only [dite_eq_right b]
     exact (Cost.fixed _).pad (by decide : 0 ≤ 1)
 
-omit hp ht in
+theorem readCost :
+    Cost history g (fun v => Output.read groups
+      (readPacked (Layout.restore atWord (bits v) (word v)))) 32768 :=
+  Output.cost groups fun _ _ _ => pin atWord hp ht _ _
+end
+
 theorem cost : Cost View.log inputs (compute groups atWord) (2^54) := by
   refine Cost.pad (backward.use ?_) Backward.small
   intro t inc prev
   have src : Cost View.log inputs pub 0 := by
     simp only [inputs,exitInputs,publicBits_eq]
     exact .input (Set.mem_insert ..)
-  exact Output.cost groups fun _ _ _ => pin atWord (src.more inc) prev _ _
+  exact readCost groups atWord (src.more inc) prev
 
 end Review.Extract

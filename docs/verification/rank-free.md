@@ -1,14 +1,16 @@
 # RSM4 outer proof prototype
 
-**Scope.** Lean checks typed outer knowledge, publication and acceptance for the two new codes.
+**Scope.** Lean checks typed extraction through the original Recovery
+opening predicate, plus publication and acceptance for the outer call.
 It checks privacy for a single outer attempt with independent
 challenges and ideal indexed leaf hashing. The existing
 [Fiat–Shamir system](../../verification/Review/System.lean) still uses
 the RSM3 position guard. Its 9.216% upper bound is specific to that
 experiment. That bound does not apply to this version.
 
-Run `./check security` and open `target/rsm4.md` for the outer theorem
+Run `./check security` and open `target/rsm4.md` for the theorem
 statements and the definitions Lean reaches from them. Read in order.
+The last section adds Recovery opening extraction to the outer review.
 Each section adds only new definitions. The original 878-line Recovery
 contract in `target/system.md` describes a different scope and version.
 
@@ -157,10 +159,27 @@ mask multiplier. Counting zero as refusal raises the latter bound to
 `657/2^128 + h/2^256`. This experiment takes the inner tape and bridge
 scalars as inputs. It covers the outer call only.
 
+## Recovery extraction
+
+[Recovery.load](../../verification/RankFree/Extract.lean) fixes the verifier
+key on successful certificate checking. The prover chooses the public
+bytes, the first commitment identifier and the rest of the proof together.
+The verifier runs the inner check and bridge on the same entry pin and
+uses the basis from the first identifier for both outer links.
+
+The extractor receives the statement bits, basis scalar, verifier exits
+and compression history. Within 2⁵⁴ gates it must return a transfer
+satisfying the original `Security.Opens` predicate on the submitted bytes.
+For q total calls, including speculative queries, its failure probability
+is bounded by `q/2^128 + 4q(q+1)/2^256`. This argument permits a malicious
+choice of basis. It relies on successful loading and the existing trusted
+native artifact checks.
+
 ## Remaining high-level proof
 
-Connect the independent field simulation to the shared oracle and compose with
-the bridge. Carry outer extraction through the bridge to the original statement.
+Connect the independent field simulation to the shared oracle and compose
+with the bridge. Run the honest inner and bridge programs in the same
+acceptance experiment as the outer sender.
 Concrete hashing and Rust correspondence are outside this target.
 
 ## Local regression measurements
