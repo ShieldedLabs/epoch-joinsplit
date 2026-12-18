@@ -41,6 +41,15 @@ def advantage :=
   |draws.mean (fun z => if o.release c z then masked (tape z) (D z) x else abort) -
    draws.mean (fun z => if o.release c z then fromPublic (tape z) (D z) c.dummy else abort)|
 
+theorem maskedUnit {Y : Type} [AddCommGroup Y] [Module F Y]
+    (p : Tape Y) (observe : Observe Y) (y : Composition.Word) :
+    |masked p observe x - fromPublic p observe y| ≤ 1 := by
+  unfold masked fromPublic
+  apply Tape.average
+  intro m
+  unfold actual ideal
+  exact unit _ _ (inRange _ _) (fun _ => inRange _ _)
+
 theorem privacy (valid : ∀ m, c.claim.holds (x + scatter m))
     {q : ℕ} (cap : ∀ z, Limited q (D z)) :
     advantage o c abort x D ≤ error q + 13 * ((2:ℝ)^19 / 2^256) := by
@@ -53,12 +62,7 @@ theorem privacy (valid : ∀ m, c.claim.holds (x + scatter m))
   refine le_trans ?_ (add_le_add_right (o.exception c free) (error q))
   unfold advantage
   refine Plan.compareRelease _ _ _ _ _ _ (positive q) ?_ ?_
-  · intro z
-    unfold masked fromPublic
-    apply Tape.average
-    intro m
-    unfold actual ideal
-    refine unit _ _ (inRange _ _) (fun _ => inRange _ _)
+  · exact fun _ => maskedUnit _ _ _ _
   intro z ok
   refine between _ _ _ _ ok.leaves ?_ (cap z)
   obtain ⟨m,hm⟩ := ok.fields (x - c.dummy) (by rw [map_sub,clear,c.solves x clear,sub_self])
