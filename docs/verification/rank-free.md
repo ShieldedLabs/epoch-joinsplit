@@ -73,21 +73,30 @@ This argument covers consecutive positions too.
   for both links.
   The bound allows publication on exceptional draws.
 * [Field loss](../../verification/RankFree/Availability.lean) is at most
-  `1340/2^128` for every basis scalar and sample pattern, averaging over
+  `639/2^128` for every basis scalar and sample pattern, averaging over
   uniform field and fold draws. This contributes to completeness.
   It excludes nonce exhaustion and does not prove full verifier acceptance.
 
 | Event | Completeness charge × 2¹²⁸ | Privacy charge × 2¹²⁸ |
 |---|---:|---:|
 | Zero mask multiplier | 1 | 0 |
-| OOD coordinate equals one | 1,041 | 0 |
+| Checked OOD suffix coordinate equals one | 340 | 0 |
 | Carried point collides with a fold challenge | 48 | 0 |
 | Fold challenge equals zero or one | 26 | 0 |
 | Singular terminal system | 224 | 0 |
 | Exceptional link scalar | 0 | 94 |
 
+An OOD point evaluates a mask prefix of length m. Its first
+`ceil(log₂ m)` coordinates vary within the prefix. Each later coordinate
+x contributes the same factor `1-x` to every term. Only those factors
+need a nonzero check. Projection drops coordinates from the front, so
+the [suffix proof](../../verification/RankFree/Suffix.lean) checks each
+point once, including points carried to the next stage. The stages
+test the last 9, 5 and 2 coordinates of 18, 18 and 44 points respectively.
+That is 340 comparisons across 1,041 uniform OOD draws.
+
 The first four events give a [refusal bound](../../verification/RankFree/Availability.lean)
-of `1116/2^128`. Both experiments return the same refusal on these
+of `415/2^128`. Both experiments return the same refusal on these
 draws. Only [48 of the 248 probes](../../verification/Review/PointLoss.lean)
 come from a preceding fold. The terminal charge covers all singular
 draws, including any already counted among refusals.

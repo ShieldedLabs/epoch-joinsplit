@@ -1,4 +1,5 @@
 import RankFree.Readings
+import RankFree.Suffix
 
 /-! Single outer attempt in the independent challenge and indexed leaf
 model. The release decision has no position test. An exceptional choice of
@@ -17,7 +18,8 @@ abbrev TapeDraw := Draws OOD.count
 
 structure Pass (z : TapeDraw) : Prop where
   alpha : Draws.alpha z ≠ 0
-  points : OOD.Regular z (plan o a c z)
+  suffix : ∀ j, Draws.ordinary z (OOD.checked j) ≠ 1
+  carry : OOD.Carried z (plan o a c z)
   first : ∀ i, o.first.r i ≠ 0 ∧ o.first.r i ≠ 1
   second : ∀ i, o.second.r i ≠ 0 ∧ o.second.r i ≠ 1
   third : ∀ i, o.third.r i ≠ 0 ∧ o.third.r i ≠ 1
@@ -39,7 +41,7 @@ theorem solve (ok : covers o a) (free : ∀ r, c.lhs (scatter r) = 0) (z : TapeD
     rw [Block.actual_eq _ _ pass.alpha eq]
     exact full i
   intro i
-  apply OOD.sources _ _ pass.points
+  apply OOD.sourcesOfHigh _ _ (OOD.highOfChecks pass.suffix) pass.carry
   intro s d coins t stage
   cases stage <;> exact ⟨rfl,rfl⟩
 

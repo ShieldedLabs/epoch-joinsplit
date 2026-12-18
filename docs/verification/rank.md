@@ -158,8 +158,9 @@ After `./check prepare`, run `./check privacy-sample`. Replay a run with
 * The [sample](../../src/outer/privacy_audit.rs) freezes the public coins,
   using ordinary positions, consecutive positions starting at zero,
   and consecutive positions with a singular terminal system. The last
-  case makes two probes agree on the low five coordinates and checks
-  that verifier reconstruction fails. Each trial runs the outer sender
+  case makes two probes agree on the low five coordinates, setting the
+  first coordinate to one. The sender must allow this low coordinate
+  and verifier reconstruction must fail. Each trial runs the outer sender
   without retries, using a random difference adjusted
   in one coordinate to preserve the claim. It solves for 2,696 mask
   coefficients and runs the sender again. The two executions must agree

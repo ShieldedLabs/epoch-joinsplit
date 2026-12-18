@@ -73,14 +73,16 @@ candidate owns a disjoint family of 128-subsets of its 134 or more hits.
 Entry checks distinguish candidate polynomials. Fresh points constrain
 the possible parent and child pairs at each fold.
 The [knowledge theorem](../verification/knowledge.md) uses the RSM3 bases.
-The same code bounds hold for every RSM4 scalar. Extending the
-end-to-end extractor remains open.
+The [RSM4 outer extractor](../../verification/RankFree/Knowledge.lean)
+allows any public scalar fixed by the first stamp. Extending it through
+the bridge to the original statement remains open.
 
 ## Proof release
 
 The prover uses distinct positions and allows low-bit pairs in every
-stage. It checks a nonzero mask multiplier, excludes OOD coordinates
-equal to one and rejects fold challenges equal to zero, one or the
+stage. It checks a nonzero mask multiplier, excludes one in the last
+9, 5 or 2 coordinates of each OOD point in stages one, two and three
+respectively, and rejects fold challenges equal to zero, one or the
 head of an incoming projected point. It sends the last 96 terminal
 values. Only the verifier solves for the omitted 32 and rejects a
 singular system. There is no runtime privacy rank test or resampling

@@ -38,10 +38,13 @@ private theorem unchangedRound (o : Query.Sender) (z : TapeDraw) (i : Fin 13) :
 /-- Only these public scalar tests can cause refusal on the field tape.
 The same refusal is visible to both sides of the simulation. -/
 theorem refusal :
-    Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2) 1116 := by
-  refine (conditional (scalarChecks k) (fun y => Tests.scalarPoints (k.sender y) c)).weaken ?_
+    Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2) 415 := by
+  have h := conditional (scalarChecks k) (fun y =>
+    Tests.scalarPointsAt (k.sender y) c OOD.checked)
+  rw [OOD.checks] at h
+  refine h.weaken ?_
   rintro ⟨y,z⟩ ⟨⟨one,two,three⟩,alpha,coords,carry⟩
-  refine ⟨alpha,⟨coords,?_⟩,one,two,three⟩
+  refine ⟨alpha,coords,?_,one,two,three⟩
   intro i j fromPrev
   rw [unchangedRound]
   exact carry i j fromPrev
@@ -51,9 +54,9 @@ reconstruction. No conditioning on publication or on rank. -/
 theorem fieldLoss :
     (𝔼 y : Winners, 𝔼 z : TapeDraw,
       if release (k.sender y) a c z = true ∧
-        Offline.Head (plan (k.sender y) a c z).third then (0:ℝ) else 1) ≤ 1340 / 2^128 := by
+        Offline.Head (plan (k.sender y) a c z).third then (0:ℝ) else 1) ≤ 639 / 2^128 := by
   have h : Bound (fun v : Winners × TapeDraw => Pass (k.sender v.1) a c v.2 ∧
-      Offline.Head (plan (k.sender v.1) a c v.2).third) 1340 := by
+      Offline.Head (plan (k.sender v.1) a c v.2).third) 639 := by
     have terminal := conditional (P := fun _ : Winners => True) (n := 0)
       (by simp [Bound,miss]) (fun y => Tests.headBound (k.sender y) c)
     refine ((refusal k a c).both terminal).weaken ?_

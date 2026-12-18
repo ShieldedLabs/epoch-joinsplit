@@ -209,6 +209,8 @@ impl Trace {
     pub(super) fn adjust_points(&self, points: &mut [Vec<F>], dim: usize) {
         if self.singular && dim == 7 {
             let (first, rest) = points.split_first_mut().unwrap();
+            // A low coordinate of one must pass the suffix check.
+            first[0] = F::ONE;
             rest[0][..5].copy_from_slice(&first[..5]);
             assert_ne!(first[5], rest[0][5]);
         }

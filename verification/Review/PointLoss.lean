@@ -93,19 +93,27 @@ private theorem carried (i : Fin 13) (j : OOD.Probe i) :
   rw [fixedRound,OOD.draws,OOD.stream,dite_eq_left lt]
   exact good
 
-theorem scalarPoints :
-    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z)) 1090 := by
+theorem scalarPointsAt {I : Type} [Fintype I] (pick : I → Fin OOD.count) :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧
+      (∀ i, Draws.ordinary z (pick i) ≠ 1) ∧ OOD.Carried z (o.plan c z))
+      (1 + (Fintype.card I + 48)) := by
   have alpha := atDraw (Fin.natAdd _ (Fin.last OOD.count)) 0
-  have ones := Bound.all (fun j : Fin OOD.count => fun z : Draws OOD.count =>
-      Draws.ordinary z j ≠ 1) (fun j => atDraw (Fin.natAdd _ j.castSucc) 1)
+  have ones := Bound.all (fun j : I => fun z : Draws OOD.count =>
+      Draws.ordinary z (pick j) ≠ 1) (fun j => atDraw (Fin.natAdd _ (pick j).castSucc) 1)
   have pairs := Bound.all (I := Carried)
     (fun k z => OOD.draws z (OOD.offset k.val.1 k.val.2 - 1) ≠ (Fold.round k.val.1 (o.plan c z)).1)
     (fun k => (carried o c k.val.1 k.val.2).weaken (fun _ h => h k.property))
   rw [pointCount] at pairs
-  rw [Fintype.card_fin] at ones
+  rw [mul_one] at ones
   refine (alpha.both (ones.both pairs)).weaken ?_
   rintro z ⟨a,b,d⟩
   exact ⟨a,b,fun i j prev => d ⟨⟨i,j⟩,prev⟩⟩
+
+theorem scalarPoints :
+    Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z)) 1090 := by
+  have h := scalarPointsAt o c id
+  rw [Fintype.card_fin] at h
+  exact h
 
 theorem points :
     Bound (fun z => Draws.alpha z ≠ 0 ∧ OOD.Regular z (o.plan c z) ∧

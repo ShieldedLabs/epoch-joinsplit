@@ -92,6 +92,10 @@ pub const STAGES: [Stage; 3] = [
     },
 ];
 
+// High coordinates beyond the local mask prefix, by stage. Projection
+// only drops low coordinates. See RankFree/Suffix.lean.
+const MASK_SUFFIX: [usize; 3] = [9, 5, 2];
+
 pub(crate) const MASK_BITS: u32 = 8;
 pub(crate) const LINK_BITS: u32 = 13;
 
@@ -199,6 +203,17 @@ fn privacy_mask_prefixes() {
     let counts = MaskSchedule::COUNTS;
     assert_eq!(masks.total_masks, TERMINAL + counts.iter().sum::<usize>());
     assert_eq!(masks.total_folds, counts.len());
+    let mut depth = 0;
+    let mut checks = 0;
+    for (stage, width) in STAGES.into_iter().zip(MASK_SUFFIX) {
+        checks += (stage.anchors + stage.fresh.iter().sum::<usize>()) * width;
+        for i in 0..stage.fresh.len() {
+            let bits = counts[depth].next_power_of_two().ilog2() as usize;
+            assert!(stage.dim() - i - 1 - bits <= width);
+            depth += 1;
+        }
+    }
+    assert_eq!(checks, 340);
     for (depth, count) in counts.into_iter().enumerate() {
         for pair in 0..WORD_LEN >> (depth + 1) {
             let left = (2 * pair) << depth;

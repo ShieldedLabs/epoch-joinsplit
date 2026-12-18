@@ -49,13 +49,10 @@ impl Entry {
         claim: &mut Running,
     ) -> Result<Exit, String> {
         let s = code.shape;
-        // A coordinate of one can annihilate a whole masked prefix.
-        if self
-            .anchors
-            .live
-            .iter()
-            .any(|e| e.point.contains(&F128::ONE))
-        {
+        // Only a high coordinate of one annihilates the whole prefix.
+        let width = super::MASK_SUFFIX[code.id as usize];
+        let degenerate = |p: &[F128]| p[p.len() - width..].contains(&F128::ONE);
+        if self.anchors.live.iter().any(|e| degenerate(&e.point)) {
             return Err("degenerate outer anchor".into());
         }
         let mut folded = PhaseBuffer::default();
@@ -67,7 +64,7 @@ impl Entry {
             let slopes = self.anchors.slopes();
             io.fields(&slopes);
             let points = io.points(z, s.dim() - 1 - i);
-            if points.iter().any(|p| p.contains(&F128::ONE)) {
+            if points.iter().any(|p| degenerate(p)) {
                 return Err("degenerate outer evaluation".into());
             }
             let pairs = probes::endpoints(word, &points);
