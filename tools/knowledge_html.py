@@ -115,6 +115,10 @@ SYSTEM_ROUTES = {
     "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
     "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
+    "Verifier": ROUTES["Verifier"],
+    "Inner": ROUTES["Inner"],
+    "Outer": ROUTES["Outer"],
+    "Openings": ROUTES["Openings"],
 }
 
 
@@ -136,9 +140,18 @@ RECOVERY_ROUTES = {
 def render(reader, roots, paths):
     md = MarkdownIt("commonmark").enable("table")
     source = (TARGET / f"{reader}.md").read_text()
-    inferred = (TARGET / f"{reader}-types.md").read_text()
-    types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", inferred, re.M))
     links = dict(re.findall(r"\[(\w+)\]\(#\w+\) \((\d+)\)", source))
+    # The verifier appendix contains exactly the extra definitions. Its
+    # signature file covers the union, including shared types and calls.
+    if reader == "system":
+        appendix = (TARGET / "system-verifier.md").read_text().split("\n", 1)[1]
+        links["Verifier"] = str(sum(map(int, re.findall(r"^\[.+? · (\d+)$", appendix, re.M))))
+        source = source.replace("[`system-verifier.md`](system-verifier.md)", "[Verifier](#verifier)")
+        source = source.replace("## Parameters", "## Verifier\n" + appendix.replace(
+            "[Security statement](system.md)", "[Security statement](#start)") + "\n## Parameters")
+    signatures_file = "system-verifier" if reader == "system" else reader
+    inferred = (TARGET / f"{signatures_file}-types.md").read_text()
+    types = dict(re.findall(r"^## (.+?)\n\n````lean\n([\s\S]+?)\n````", inferred, re.M))
     source = re.sub(r"^\[\w+\]\(#\w+\) \(\d+\).*?$", "", source, flags=re.M)
     intro, *chapters = re.split(r"^## (.+)$", source, flags=re.M)
     body = [md.render(intro)]
@@ -253,5 +266,5 @@ if __name__ == "__main__":
     render("knowledge", ["review"], ROUTES)
     render("outer", OUTER, OUTER_ROUTES)
     render("guarded", GUARDED, GUARDED_ROUTES)
-    render("system", ["recovery-system"], SYSTEM_ROUTES)
+    render("system", ["system-verifier"], SYSTEM_ROUTES)
     render("recovery", ["recovery-session"], RECOVERY_ROUTES)

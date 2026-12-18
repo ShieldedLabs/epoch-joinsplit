@@ -68,6 +68,9 @@ Run `./check security` to generate the review in `target/`.
 | `system-verifier.md` | The equality to the high-level verifier and the extra definitions it uses. |
 | `system-paths.md` | The longest dependency chain for each statement, with source links. |
 
+The optional `system.html` combines the security statement and verifier
+in one page. Follow the links from each experiment through the shared oracle
+and from the verifier through the inner rounds, outer folds and openings.
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
 <details>
