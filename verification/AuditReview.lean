@@ -203,6 +203,8 @@ def traceReview (file : String) (root : Name) : Elab.Command.CommandElabM Unit :
   let required := match root with
     | ``Review.RSM4.Recovery.loadSession =>
       [``Review.RSM4.Recovery.Knowledge, ``Review.RSM4.Recovery.Complete,
+       ``Review.RSM4.Recovery.ZeroKnowledge, ``Review.RSM4.Recovery.realView,
+       ``Review.Prefix.Rank.Sampler.run, ``Review.Prefix.Rank.Preserves, ``Review.Attempt.send,
        ``Review.RSM4.Recovery.verify, ``Review.check, ``Review.RSM4.Recovery.sender,
        ``Ironwood.Security.Opens, ``Ironwood.Boundary.Placement.covers]
     | ``Review.RSM4.Recovery.observerBound =>
