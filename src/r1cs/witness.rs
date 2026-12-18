@@ -94,7 +94,7 @@ struct FrameWriter<'a> {
     circuit: &'a CircuitLayout,
     private: &'a [u8],
     unit: u64,
-    deferred: Deferral,
+    deferred: Deferral<'a>,
 }
 
 impl<'a> FrameWriter<'a> {
