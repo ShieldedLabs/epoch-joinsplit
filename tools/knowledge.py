@@ -109,7 +109,7 @@ def count(lines):
     return sum(excerpt(mod, numbers, {})[0] for mod, numbers in modules(lines).items())
 
 
-PROVER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete")
+PROVER = ("outer-knowledge", "outer-privacy", "outer-replay", "outer-prover", "outer-complete", "outer-commitments")
 OUTER = (*PROVER, "outer-observer")
 
 

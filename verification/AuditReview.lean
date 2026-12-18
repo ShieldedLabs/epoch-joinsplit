@@ -15,6 +15,7 @@ noncomputable example : IO {i : Review.Instance //
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
   ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
+  ``Review.Forest.commitments,
   ``Review.Forest.outerPrivacy, ``Review.Forest.between, ``Review.Forest.coupled, ``Review.Forest.realCommit,
   ``Review.Raw.Leaves.hide, ``Review.Raw.Leaves.digest,
   ``Review.OuterProof.observerBound,
@@ -106,6 +107,7 @@ run_cmd do
   traceReview "outer-complete" ``Review.OuterProof.completeness
   traceReview "outer-observer" ``Review.OuterProof.observerBound
   traceReview "outer-privacy" ``Review.Forest.outerPrivacy
+  traceReview "outer-commitments" ``Review.Forest.commitments
 
 #check Review.OuterProof.knowledge
 #check Review.load

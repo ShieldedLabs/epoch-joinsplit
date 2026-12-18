@@ -82,4 +82,24 @@ theorem outerPrivacy (valid : ∀ m, c.claim.holds (x + scatter m))
   generalize advantage o c abort x D = gain at bound ⊢
   exact bound.trans_lt (budget queries)
 
+open Commitment Outer Review.OuterProof
+
+/-- All three commitments on the actual public plan, including unopened
+positions, are the sender's raw oracle programs for these input tables. -/
+theorem commitments (z : Query.Draws Query.OOD.count) :
+    let p := o.plan c z
+    Boundary.scope .raw (realTree p.tape.first x LaneCodec.first) =
+      commit (s := First.schedule) (n := 4) 0 rfl (encoded First.schedule x) ∧
+    Boundary.scope .raw (realTree p.tape.middle x LaneCodec.second) =
+      commit (s := Second.schedule) (n := 4) 1 rfl (encoded Second.schedule (p.middle x)) ∧
+    Boundary.scope .raw (realTree p.tape.last x LaneCodec.third) =
+      commit (s := Third.schedule) (n := 8) 2 rfl (encoded Third.schedule (p.last x)) := by
+  let p := o.plan c z
+  exact ⟨realCommit x p p.first Plan.start (fun u => u.2.1) (fun _ => rfl)
+      (by decide) (by decide) rfl 0 (n := 4) rfl,
+    realCommit x p p.second p.middle (fun u => u.2.2.1) (fun _ => rfl)
+      (by decide) (by decide) rfl 1 (n := 4) rfl,
+    realCommit x p p.third p.last (fun u => u.2.2.2.1) (fun _ => rfl)
+      (by decide) (by decide) rfl 2 (n := 8) rfl⟩
+
 end Review.Forest

@@ -31,9 +31,7 @@ the distinguishing advantage is below 2⁻¹²⁸.
 
 The simulator masks a public solution, hashes the opened leaves and
 samples independent digests for the hidden ones. It computes all parent
-hashes normally. For the sender’s Reed–Solomon code,
-[realCommit](../verification/Review/Forest.lean) identifies each real
-tree with the sender’s commitment algorithm at the corresponding input.
+hashes normally.
 
 The [proof](../verification/Review/Hiding.lean) swaps only the answers
 at the final compression keys of hidden leaves. On a safe history, a
@@ -62,6 +60,14 @@ sender refuses on exhaustion, a zero opening coefficient or a singular
 terminal system.
 
 <!-- outer-replay -->
+
+**Commitment agreement.** At the input tables specified by the public
+plan, the three real trees in the privacy theorem are exactly the
+sender’s commitment programs, including every unopened position.
+The later input tables still need to be identified with the sender’s
+folded columns for the same challenges.
+
+<!-- outer-commitments -->
 
 **Independent challenges.** Sample a public 256-bit trial identifier
 uniformly and use it as the state in all three typed stamps. Commitments
