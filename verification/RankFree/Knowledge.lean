@@ -16,10 +16,10 @@ set_option maxHeartbeats 1200000
 variable (basis : Stamp → F)
 
 def primary : Encoding First.schedule :=
-  fun a t i => Boundary.encode (shear first firstFits (basis a) t) i.val
+  fun a t i => Boundary.encode (Shear.shear primaryTaps (basis a) t) i.val
 
 def secondary : Encoding Second.schedule :=
-  fun a t i => Boundary.encode (shear second secondLow (basis a) t) i.val
+  fun a t i => Boundary.encode (Shear.shear secondaryTaps (basis a) t) i.val
 
 def verifier (x : Statement) (p : Proof) :=
   OuterProof.verifyWith (primary basis) (secondary basis) x p
@@ -35,13 +35,13 @@ def inputs : Bank Observation :=
 theorem primary_eq (a : Stamp) :
     primary basis a = (setup (basis a)).first.encode := by
   funext t i
-  simp only [primary,setup,encode]
+  simp only [primary,setup,Shear.encode_apply]
   exact encode_eq (s := First.schedule) (by decide) (by decide) _ i
 
 theorem secondary_eq (a : Stamp) :
     secondary basis a = (setup (basis a)).second.encode := by
   funext t i
-  simp only [secondary,setup,encode]
+  simp only [secondary,setup,Shear.encode_apply]
   exact encode_eq (s := Second.schedule) (by decide) (by decide) _ i
 
 theorem knowledge :

@@ -1,7 +1,6 @@
 import RankFree.LinkShear
-import Ironwood.Online.Setup
 
-/-! Recovery's proposed two new bases. The RS decoder and list bounds
+/-! Privacy of the two RSM4 links. The RS decoder and list bounds
 work for every scalar, even if an adversary chooses it. Only the honest
 privacy argument averages over the scalar. -/
 noncomputable section
@@ -13,49 +12,22 @@ set_option synthInstance.maxSize 5000
 set_option maxRecDepth 4096
 set_option maxHeartbeats 800000
 
-variable {s : Schedule} {i : Fin 13} (t : Fin s.queries ↪ Pivot i)
-    (fit : fitsSource t s.queries) (z : F)
+open Shear
+variable {s : Schedule} {i : Fin 13} (u : Taps s) (z : F)
 
-def changeBasis : s.Column F ≃ₗ[F] s.Column F where
-  toFun := shear t fit z
-  invFun := shear t fit (-z)
-  left_inv := undo t fit z
-  right_inv x := by simpa using undo t fit (-z) x
-  map_add' a b := by
-    unfold shear
-    rw [show readTaps t fit (a+b) = readTaps t fit a + readTaps t fit b from rfl,
-      padded_add,smul_add,add_add_add_comm]
-  map_smul' a b := by
-    funext j
-    simp only [shear,Pi.add_apply,Pi.smul_apply,padded,readTaps,RingHom.id_apply]
-    split <;> simp [mul_add,mul_left_comm]
-
-def code (base : RS.Code s F) : RS.Code s F :=
-  ⟨base.points,(changeBasis t fit z).trans base.basis⟩
-
-theorem encode (base : RS.Code s F) (v : s.Column F) :
-    (code t fit z base).encode v = base.encode (shear t fit z v) := rfl
-
-theorem ordered (base : RS.Code s F) (h : Ordered base) : Ordered (code t fit z base) := by
+theorem ordered (base : RS.Code s F) (h : Ordered base) : Ordered (code u z base) := by
   intro x d lo
-  apply h (shear t fit z x)
+  apply h (shear u z x)
   intro b large
-  simp only [shear,Pi.add_apply,lo b large,zero_add,Pi.smul_apply,padded,readTaps]
+  simp only [shear,Pi.add_apply,lo b large,zero_add,Pi.smul_apply,correction]
   split
   · rename_i small
-    rw [lo _ (by rw [Equiv.apply_symm_apply]; exact large.trans_le (small.le.trans (fit _).1)),
+    rw [lo _ (by rw [Equiv.apply_symm_apply]; exact large.trans_le (small.le.trans (u.above _))),
       smul_zero]
   exact smul_zero _
 
-theorem secondLow : fitsSource second S₂.queries := by decide +kernel
-
-def setup : Online.Setup :=
-  ⟨code first firstFits z RS.primary,code second secondLow z RS.secondary⟩
-
-theorem valid : Online.Valid (setup z) := Online.Setup.valid _
-
 theorem orderedSetup : Ordered (setup z).first ∧ Ordered (setup z).second :=
-  ⟨ordered _ _ _ _ (additive_ordered _ _),ordered _ _ _ _ (additive_ordered _ _)⟩
+  ⟨ordered _ _ _ (additive_ordered _ _),ordered _ _ _ (additive_ordered _ _)⟩
 
 /-- At fixed exit the two children U,V satisfy (1-r)U+rV=0 on
 differences. Use V as the independent variable. -/
@@ -79,13 +51,14 @@ def inherited (i : Fin 13) (base : RS.Code s F) (xs : Query.Sample s) (r : F) :
     Grid i →ₗ[F] (Fin s.queries → F) :=
   LinearMap.pi fun j => (LinearMap.proj (xs j)).comp (base.encode.comp (columnAt i s r))
 
-theorem readings (base : RS.Code s F) (xs : Query.Sample s) (r : F) :
-    inherited i (code t fit z base) xs r =
+theorem readings {t : Fin s.queries ↪ Pivot i} (matchTaps : Matches t u)
+    (base : RS.Code s F) (xs : Query.Sample s) (r : F) :
+    inherited i (code u z base) xs r =
       inherited i base xs r + z • bonus ⟨base,xs⟩ t := by
   apply LinearMap.ext
   intro x
   funext j
-  exact contribution ⟨base,xs⟩ t fit z (columnAt i s r x) x (odd r x) j
+  exact contribution ⟨base,xs⟩ t u matchTaps z (columnAt i s r x) x (odd r x) j
 
 
 /-- These are proof obligations on a fixed tape, never sender tests. -/
@@ -101,12 +74,12 @@ theorem exceptional (xs : Query.Positions) (r u : F) :
   obtain ⟨p,q⟩ := h a ha
   unfold good setup
   dsimp only
-  rw [readings,readings]
+  rw [readings _ _ primary_matches,readings _ _ secondary_matches]
   refine ⟨fun y => ?_,q⟩
   obtain ⟨x,lo,op,eq⟩ := p y
   refine ⟨x,lo,?_,eq⟩
   funext l j
-  have eq := (encode second secondLow a RS.secondary (padded (x l))).trans
+  have eq := (encode_apply secondaryTaps a RS.secondary (padded (x l))).trans
     (congrArg RS.secondary.encode (middle a (x l)))
   exact (congrFun eq (xs.2.1 j)).trans (congrFun (congrFun op l) j)
 

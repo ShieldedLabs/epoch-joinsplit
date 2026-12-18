@@ -1,3 +1,4 @@
+import RankFree.Basis
 import Review.Rank.PositionColumn
 import Privacy.Sender
 import Mathlib.LinearAlgebra.Eigenspace.Charpoly
@@ -196,55 +197,55 @@ open Drift.Coding Review.Fields.Tests
 /-- In the old column the new grid occupies the odd member of each pair. -/
 def source (j : Fin s.queries) := 2 * (peak (t j)).val + 1
 
-abbrev fitsSource (k : ℕ) :=
-  ∀ j, k ≤ source t j ∧ source t j < 2^s.shape.m
+open Outer.Shear
 
-theorem firstFits : fitsSource first S₁.queries := by decide +kernel
-theorem secondFits : fitsSource second (Height 4) := by decide +kernel
+/-- The executable schedule selects exactly the pivots in the interpolation
+proof. These finite equalities cover all 56 and 38 taps respectively. -/
+def Matches (u : Taps s) : Prop := ∀ j, (u.atQuery j).val = source t j
 
-def readTaps (fit : fitsSource t s.queries) (v : s.Column F) (j : Fin s.queries) :=
-  v ((index _).symm ⟨source t j,(fit j).2⟩)
+theorem primary_matches : Matches first primaryTaps := by
+  unfold Matches
+  decide +kernel
 
-/-- Change the low coefficients before RS evaluation. -/
-def shear (fit : fitsSource t s.queries) (z : F) (v : s.Column F) : s.Column F :=
-  v + z • padded (readTaps t fit v)
+theorem secondary_matches : Matches second secondaryTaps := by
+  unfold Matches
+  decide +kernel
 
-theorem undo (fit : fitsSource t s.queries) (z : F) (v : s.Column F) :
-    shear t fit (-z) (shear t fit z v) = v := by
-  have same : readTaps t fit (shear t fit z v) = readTaps t fit v := by
-    funext j
-    simp [readTaps,shear,padded,not_lt.mpr (fit j).1]
-  rw [shear,same,shear,neg_smul,add_neg_cancel_right]
-
-theorem unchanged {k : ℕ} (fit : fitsSource t s.queries) (high : fitsSource t k)
+theorem unchanged {k : ℕ} (u : Taps s) (high : ∀ j, k ≤ (u.atQuery j).val)
     (z : F) (v : Fin k → F) :
-    shear t fit z (padded v) = padded v := by
-  have zero : readTaps t fit (padded v) = 0 := by
-    funext j
-    simp [readTaps,padded,not_lt.mpr (high j).1]
-  have pad : padded (s := s) (0 : Fin s.queries → F) = 0 := by funext j; simp [padded]
-  rw [shear,zero,pad,smul_zero,add_zero]
+    shear u z (padded v) = padded v := by
+  have zero : correction u (padded v) = 0 := by
+    funext b
+    unfold correction
+    split
+    · simp [padded,not_lt.mpr (high _)]
+    · rfl
+  rw [shear,zero,smul_zero,add_zero]
 
-/-- In particular the second change leaves every grid used for the
-first link untouched, even when both changes use the same scalar. -/
+/-- The second basis change leaves every grid used for the first link
+untouched, even when both changes use the same scalar. -/
 theorem middle (z : F) (v : Fin (Height 4) → F) :
-    shear second (by decide +kernel) z (padded v) = padded v :=
-  unchanged second _ secondFits z v
+    shear secondaryTaps z (padded v) = padded v :=
+  unchanged secondaryTaps (by decide +kernel) z v
 
 /-- At a fixed exit a difference has arbitrary odd coefficients x and
 even coefficients determined by the fold. Only the odd values matter
 for the contribution of the shear. -/
-theorem contribution (fit : fitsSource t s.queries) (z : F)
+theorem contribution (u : Taps s) (matchTaps : Matches t u) (z : F)
     (v : s.Column F) (x : Grid i)
     (odd : ∀ b, ∀ k : Fin (recovery i).prefixSize, (index _ b).val = 2*k.val+1 →
       v b = x ((addressOf i).symm k).2 ((addressOf i).symm k).1) (j : Fin s.queries) :
-    d.code.encode (shear t fit z v) (d.sample j) =
+    d.code.encode (shear u z v) (d.sample j) =
       d.code.encode v (d.sample j) + z * bonus d t x j := by
-  have eq : readTaps t fit v = tap t x := by
-    funext a
-    unfold readTaps
-    rw [odd _ (peak (t a)) (by simp [source])]
-    simp [peak,tap]
+  have eq : correction u v = padded (tap t x) := by
+    funext b
+    unfold correction padded
+    split
+    · rename_i lo
+      let a : Fin s.queries := ⟨_,lo⟩
+      rw [odd _ (peak (t a)) (by rw [Equiv.apply_symm_apply]; exact matchTaps a)]
+      simp [peak,tap,a]
+    · rfl
   rw [shear,eq,map_add,map_smul]
   rfl
 

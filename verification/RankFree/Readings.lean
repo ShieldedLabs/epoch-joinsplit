@@ -74,7 +74,7 @@ def blocks (ok : covers o a) (i : Fin 13) : Block OOD.count i :=
         obtain ⟨x,lo,op,eq⟩ := ok.1 y
         refine ⟨x,lo,?_,eq⟩
         funext l j
-        have same := (encode second secondLow a RS.secondary (padded (x l))).trans
+        have same := (Shear.encode_apply secondaryTaps a RS.secondary (padded (x l))).trans
           (congrArg RS.secondary.encode (middle a (x l)))
         exact (congrFun same.symm (o.samples.2.1 j)).trans (congrFun (congrFun op l) j)
       · exact ok.2
@@ -88,13 +88,13 @@ def blocks (ok : covers o a) (i : Fin 13) : Block OOD.count i :=
     exact add_left_cancel (by rw [← openings_add _ 0 0,add_zero,add_zero])⟩
 
 
-private theorem short {n : ℕ} (t : Fin s.queries ↪ Pivot i) (fit : fitsSource t s.queries)
+private theorem short {n : ℕ} (t : Shear.Taps s)
     (base : RS.Code s F) (xs : Query.Sample s) (v : Fin (s.queries + n) → F)
-    (high : fitsSource t (s.queries + n)) :
-    Offline.readings ⟨code t fit a base,xs⟩ n v = Offline.readings ⟨base,xs⟩ n v := by
-  have e := unchanged t fit high a v
+    (high : ∀ j, s.queries + n ≤ (t.atQuery j).val) :
+    Offline.readings ⟨Shear.code t a base,xs⟩ n v = Offline.readings ⟨base,xs⟩ n v := by
+  have e := unchanged t high a v
   apply Prod.ext
-  · exact funext fun j => congrFun ((encode t fit a base (padded v)).trans
+  · exact funext fun j => congrFun ((Shear.encode_apply t a base (padded v)).trans
       (congrArg base.encode e)) (xs j)
   exact congrArg (fun u => fun j : Fin n => (base.basis u).val.coeff (s.queries+j.val)) e
 
@@ -104,12 +104,12 @@ private theorem same (i : Fin 13) (x : Fin (Height i) → F) :
     Offline.readings (sitesAt (plan o a claim z) i) (extra i) x =
       Offline.readings ⟨(profile i).val,o.sample i⟩ (extra i) x := by
   fin_cases i
-  · exact short (n := 9) a first firstFits RS.primary o.samples.1 x (by decide +kernel)
-  · exact short (n := 9) a first firstFits RS.primary o.samples.1 x (by decide +kernel)
-  · exact short (n := 9) a first firstFits RS.primary o.samples.1 x (by decide +kernel)
-  · exact short (n := 13) a first firstFits RS.primary o.samples.1 x (by decide +kernel)
+  · exact short (n := 9) a primaryTaps RS.primary o.samples.1 x (by decide +kernel)
+  · exact short (n := 9) a primaryTaps RS.primary o.samples.1 x (by decide +kernel)
+  · exact short (n := 9) a primaryTaps RS.primary o.samples.1 x (by decide +kernel)
+  · exact short (n := 13) a primaryTaps RS.primary o.samples.1 x (by decide +kernel)
   all_goals first
-    | exact short (n := 27) a second secondLow RS.secondary o.samples.2.1 x secondFits
+    | exact short (n := 27) a secondaryTaps RS.secondary o.samples.2.1 x (by decide +kernel)
     | rfl
 
 private theorem oldZero (eq : Equations (plan o a claim z) claim)
