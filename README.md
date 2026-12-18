@@ -41,7 +41,7 @@ There is no end-to-end security or zero-knowledge theorem for the Rust system.
 | [Typed knowledge extraction](verification/Review/Knowledge.lean) | One fixed circuit extracts a transfer for the submitted bytes. Lean bounds the joint probability of acceptance and extraction failure for any adaptive prover in the typed oracle model. |
 | [Single-oracle extraction](verification/Boundary/Compression.lean) | For arbitrary proof bytes and one ideal BLAKE3-shaped compression function, Lean bounds acceptance together with failure to extract a valid private transfer opening the exact 200 public bytes. |
 | [Rust correspondence](verification/Rust/Prepared.lean) | Lean transfers the single-oracle bound to a successful call of the [translated Rust driver](verification/Rust/Verification.lean), including key assembly, all three stages, the final comparison and exact consumption. The result is conditional on circuit preparation, dimensions and the production [circuit evaluation](verification/Rust/Application.lean). |
-| [Privacy](verification/Privacy/RSEndToEnd.lean) | Given the public rank certificate, a satisfying assignment and checked placement, Lean bounds distinguishing advantage including rejection in the ideal challenge and indexed leaf model. |
+| [Privacy](verification/Privacy/RSEndToEnd.lean) | For any satisfying assignment and checked placement, Lean proves privacy of the mathematical sender, including refusal, with ideal challenges and indexed leaf hashing. |
 
 For a human review, run `./check review` after preparation and open
 `target/knowledge.md`. With `markdown-it-py` and `Pygments` installed,
@@ -51,12 +51,15 @@ comments and expand Lean signatures. The [guide](review/Knowledge.md) follows th
 and [witness relation](lean/Spec/RecoveryJoinSplit.lean). For the shared compression function
 and the production correspondence, see the [single-oracle guide](docs/verification/compression.md).
 
-The [privacy audit](verification/AuditPrivacy.lean) starts with the two
-experiments and identifies the human assumptions. The prover uses 2,696
-masks and checks only [query positions](src/outer/query.rs) for rank.
-The [offline calculation](benchmarks/offline-privacy/check.py) checks the
-dimensions and leading indices of the other equations. The [argument joining them](verification/Privacy/Query.lean)
-requires human review. Knowledge and privacy use the same placement.
+The [privacy audit](verification/AuditPrivacy.lean) shows the real
+experiment and simulator. Lean proves a per-attempt advantage below
+2⁻²³³ for up to 2¹²⁸ leaf queries. The prover uses 2,696 masks and
+checks two [position matrices](src/outer/query.rs). Lean derives the
+remaining rank bounds across all thirteen folds. Rust correspondence,
+seed expansion, Fiat–Shamir and BLAKE3 security are outside this
+privacy theorem. The optional [sample audit](docs/verification/rank.md#sampling-the-rust-sender)
+checks field disclosures and hidden leaves on individual challenge tapes.
+Knowledge and privacy use the same placement.
 
 See [the verification boundary](SECURITY.md) for assumptions and open questions.
 
@@ -71,8 +74,9 @@ See [the verification boundary](SECURITY.md) for assumptions and open questions.
 | `./check reference` | For maintainers, audits the reference implementation behind the knowledge theorem. |
 | `./check compression` | Audits the single-oracle byte verifier, extractor and implementation transfer theorem. |
 | `./check rust` | Regenerates the Rust translation, checks correspondence lemmas and audits the conditional bound. Requires [Charon and Aeneas](docs/verification/compression.md). |
-| `./check placement` | Checks the Rust allocation against the circuit, transfer addresses and mask layout after preparation. |
-| `./check privacy` | Checks ideal privacy, rank tests and the full fixture replay after preparation. |
+| `./check placement` | Exports one Rust allocation and checks its addresses in Lean against the pinned circuit and mask layout. Run after preparation. |
+| `./check privacy` | Audits the ideal privacy theorem, fold dimensions, query checks and fixture replay after preparation. |
+| `./check privacy-sample` | Samples two tapes and solves for matching masks and three independent hidden changes. Run after preparation. |
 | `./check proofs` | Builds the verification package and audits circuit, inner, knowledge and privacy theorems. |
 | `./check integration` | Exercises the Rust implementation, deterministic proof vector, altered inputs and rejection cases. Run after preparation. |
 | `./check pricing` | Checks the Recovery schedule and calculates wire costs with Python 3. |

@@ -8,7 +8,7 @@ open Mask (marked count even_slot odd_slot)
 open scoped Classical
 set_option synthInstance.maxSize 4096
 
-private theorem prefixMarked (k i : ℕ) (hk : k < 13) (hi : i < count k) : marked k i := by
+theorem prefixMarked (k i : ℕ) (hk : k < 13) (hi : i < count k) : marked k i := by
   induction k generalizing i with
   | zero => rfl
   | succ k ih =>
@@ -108,15 +108,6 @@ structure Bases (p : Plan) : Prop where
   one : Ordered p.first.code
   two : Ordered p.second.code
   three : Ordered p.third.code
-
-/-- Match the three encoders to the standard Recovery profile. -/
-structure Encoders (p : Plan) : Prop where
-  first : p.first.code = Ironwood.Outer.RS.primary
-  second : p.second.code = Ironwood.Outer.RS.secondary
-  third : p.third.code = Ironwood.Outer.RS.exitCode
-
-theorem Encoders.ordered {p : Plan} (e : Encoders p) : Bases p :=
-  ⟨e.first ▸ additive_ordered _ _, e.second ▸ additive_ordered _ _, e.third ▸ additive_ordered _ _⟩
 
 variable {p : Plan}
 

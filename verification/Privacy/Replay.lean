@@ -1,4 +1,5 @@
 import Privacy.Wire
+import Privacy.Endpoints
 
 /-! Reconstruct the public field view on a difference of two words.
 A transmitted zero at every coordinate must imply a zero full view. -/
@@ -71,7 +72,7 @@ private theorem done (f : Cube m F →ₗ[F] F) (r : Fin 0 → F) (t : Table F m
   simp only [basis,Finset.univ_eq_empty,Finset.prod_empty,one_mul]
   exact congrArg (fun i => f (t i)) (Subsingleton.elim _ _)
 
-private theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queries) :
+theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queries) :
     linkLane c 0 ((disclose c t v).1 j) = combine
       ((LinearMap.proj (c.sample j)).comp c.code.encode) (c.r ∘ Fin.rev) (t v) := by
   simp only [linkLane,Fin.val_zero,ite_true,LinearMap.sum_apply,
@@ -80,6 +81,11 @@ private theorem readLink (c : Coins s) (t : Input s) (v : Word) (j : Fin s.queri
   intro i _
   change _ * c.code.encode (t v i) (addr _ ((addr _).symm (c.sample j))) = _
   rw [(addr s.logN).apply_symm_apply (c.sample j)]
+  rfl
+
+theorem combineFour (f : Cube m F →ₗ[F] F) (r : Fin 4 → F) (t : Layer m 4) (v : Word) :
+    combine f (r ∘ Fin.rev) (t v) = f (reduce r 0 4 le_rfl t v Fin.elim0) := by
+  rw [peel,peel,peel,peel,done]
   rfl
 
 private theorem combineFive (f : Cube m F →ₗ[F] F) (r : Fin 5 → F) (t : Layer m 5) (v : Word) :
@@ -103,47 +109,10 @@ def Head (c : Coins S₃) : Prop :=
     (∀ j, eval (suffixPoint (c.anchors j) (Nat.zero_le _)) t = 0) →
     (∀ j, eval (c.fresh ⟨0,by decide⟩ j) t = 0) → t = 0
 
-private theorem project (q : Point F m (n+1)) (t : Table F m (n+1)) (r : F)
-    (atQ : eval q t = 0)
-    (slope : Equation.dot (weight (Fin.tail q.1,q.2)) (side true t - side false t) = 0) :
-    eval (Fin.tail q.1,q.2) (fold r t) = 0 := by
-  rw [map_sub,sub_eq_zero] at slope
-  have step := eval_split (⟨q,0⟩ : Evaluation F m (n+1)) t
-  rw [eval_fold] at step
-  change eval _ (side true t) = eval _ (side false t) at slope
-  change eval q t = (1-q.1 0) * eval (Fin.tail q.1,q.2) (side false t) +
-    q.1 0 * eval (Fin.tail q.1,q.2) (side true t) at step
-  rw [eval_fold,slope]
-  rw [atQ,slope] at step
-  linear_combination -step
-
-private theorem projected (p : Plan) (v : Word) (h : (disclose p.third p.last v).2 = 0)
-    (j : Fin S₃.shape.anchors) :
-    eval (suffixPoint (p.third.anchors j) (Nat.zero_le _)) (p.terminal v) = 0 := by
-  let t (n : ℕ) (hn : n ≤ 5) := atDepth p.last p.third.r n hn v
-  let q (n : ℕ) (hn : n ≤ 5) := suffixPoint (n := n) (p.third.anchors j) hn
-  have step (i : Fin 5) (e : eval (q (i.val+1) i.isLt) (t (i.val+1) i.isLt) = 0) :
-      eval (q i.val i.isLt.le) (t i.val i.isLt.le) = 0 := by
-    have slope := congrFun (congrArg Prod.fst (congrArg Prod.snd
-      (congrFun (congrArg Prod.snd h) i))) j
-    have tail : (Fin.tail (q (i.val+1) i.isLt).1,(q (i.val+1) i.isLt).2) =
-        q i.val i.isLt.le := by
-      refine Prod.ext (funext fun a => ?_) rfl
-      dsimp [q, suffixPoint,Fin.tail]
-      apply congrArg (p.third.anchors j).1
-      exact Fin.ext (by change 5 - (i.val + 1) + (a.val+1) = 5 - i.val + a.val; omega)
-    have ht : t i.val i.isLt.le = fold (p.third.r i) (t (i.val+1) i.isLt) := by
-      fin_cases i <;> rfl
-    rw [ht,← tail]
-    apply project _ _ _ e
-    rw [tail]
-    exact slope
-  exact step 0 (step 1 (step 2 (step 3 (step 4 (congrFun (congrArg Prod.fst h) j)))))
-
 private theorem terminal (p : Plan) (v : Word) (head : Head p.third)
     (tail : ∀ j : Fin 96, p.terminal v Fin.elim0 ((index 7).symm ⟨32+j.val,by omega⟩) = 0)
     (h : (disclose p.third p.last v).2 = 0) : p.terminal v = 0 := by
-  apply head _ tail (projected p v h)
+  apply head _ tail (fun j => (AtStage.third (p := p)).projected h j 0 (Nat.zero_le _))
   intro j
   let i : Fin S₃.shape.depth := ⟨0,by decide⟩
   have endpoints := congrFun (congrArg Prod.snd (congrArg Prod.snd
@@ -171,23 +140,7 @@ private theorem lastOpen (p : Plan) (v : Word) (reg : ∀ i, p.third.r i ≠ 1)
     · rcases w with ⟨k,b⟩
       exact h (.inr (.inr ⟨j,.inr (.inr (k,b))⟩))
 
-/-- Before and after one fold, in reverse order. The after form excludes
-the next mix. Both are pulled back to the same input coordinates. -/
-def pairings (c : Coins s) (t : Input s) : List (Scalar × Scalar) :=
-  List.ofFn fun i : Fin s.shape.depth =>
-    let u := atDepth t c.r (i.val+1) i.isLt
-    ((Equation.dot (c.coeff i)).comp u,
-     (Equation.dot (fold (c.r i) (c.coeff i))).comp (Mask.folded (c.r i) u))
-
-/-- Every gap between consecutive pairings is a public combination
-of transmitted fields (fresh endpoints, projected anchors and links). -/
-def Batches (wire : Word →ₗ[F] Wire) : List (Scalar × Scalar) → Scalar → Scalar → Prop
-  | [], finish, initial => finish = initial
-  | (before,after) :: rest, finish, initial =>
-    (∃ mix : Wire →ₗ[F] F, finish = after + mix.comp wire) ∧
-    Batches wire rest before initial
-
-private theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
+theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
     (a : Equation.dot (side false q) (side false t) = 0)
     (b : Equation.dot (side true q - side false q) (side true t - side false t) = 0)
     (exit : Equation.dot (fold r q) (fold r t) = 0) : Equation.dot q t = 0 := by
@@ -205,92 +158,34 @@ private theorem cancelPair (q t : Table F m (n+1)) (r : F) (nz : r ≠ 0)
   change 0 = (z.message t).atPoint (Equation.dot q t) r at step
   simpa [Sum.Cubic.atPoint,low,high,top,nz,eq_comm] using step
 
-private theorem backwards {c : Coins s} {t : Input s} {v : Word}
-    (nz : ∀ i, c.r i ≠ 0) (sent : (disclose c t v).2 = 0)
-    (w : Scalar × Scalar) (hw : w ∈ pairings c t) : w.2 v = 0 → w.1 v = 0 := by
-  obtain ⟨i,rfl⟩ := List.mem_ofFn.mp hw
-  have h := congrArg Prod.fst (congrFun (congrArg Prod.snd sent) i)
-  exact cancelPair (c.coeff i) (atDepth t c.r (i.val+1) i.isLt v)
-    (c.r i) (nz i) (congrArg Prod.fst h) (congrArg Prod.snd h)
-
-private theorem traceBack {v : Word} {wire : Word →ₗ[F] Wire} (hw : wire v = 0)
-    {l : List (Scalar × Scalar)} {y x : Scalar} (b : Batches wire l y x)
-    (step : ∀ w ∈ l, w.2 v = 0 → w.1 v = 0) (hy : y v = 0) : x v = 0 := by
-  induction l generalizing y with
-  | nil => exact (congrArg (fun f : Scalar => f v) b).symm.trans hy
-  | cons w l ih =>
-    obtain ⟨⟨mix,rfl⟩,rest⟩ := b
-    rw [LinearMap.add_apply,LinearMap.comp_apply,hw,map_zero,add_zero] at hy
-    exact ih rest (fun a h => step a (List.mem_cons_of_mem _ h)) (step w List.mem_cons_self hy)
-
-/-- These are local public identities, with no witness or masks to solve for.
-The first pairing adds the mask equation. The final pairing evaluates
-the terminal word. Intermediate mixes may use arbitrary public weights. -/
-structure Equations (p : Plan) (c : Claim) : Prop where
-  masks : ∀ r, c.form (scatter r) = 0
+/-- The public checks on the fold challenges and the terminal system. -/
+structure Regular (p : Plan) : Prop where
   head : Head p.third
   first : ∀ i, p.first.r i ≠ 0 ∧ p.first.r i ≠ 1
   second : ∀ i, p.second.r i ≠ 0 ∧ p.second.r i ≠ 1
   third : ∀ i, p.third.r i ≠ 0 ∧ p.third.r i ≠ 1
-  updates : ∃ (α : F) (final : Table F 7 0 →ₗ[F] F), α ≠ 0 ∧ Batches p.wire
-    (pairings p.third p.last ++ pairings p.second p.middle ++ pairings p.first Plan.start)
-    (final.comp p.terminal) (c.form + α • Equation.dot (scatter p.weights))
 
-/-- The solver may omit a reading only if zero openings in the following
-stage force it to vanish on every word. The terminal stage is kept intact. -/
-structure Links (p : Plan) (keep : Finset Index) : Prop where
-  first : ∀ j, Sum.inl j ∉ keep → ∀ v : Word,
-    (disclose p.second p.middle v).1 = 0 → p.wire v (.inl j) = 0
-  second : ∀ j, Sum.inr (.inl j) ∉ keep → ∀ v : Word,
-    (disclose p.third p.last v).1 = 0 → p.wire v (.inr (.inl j)) = 0
-  last : ∀ j, Sum.inr (.inr j) ∈ keep
+/-- The mask announcement is determined by the bridge, disclosures
+and terminal word. The sender proves this by reversing the folds. -/
+structure Equations (p : Plan) (c : Claim) : Prop extends Regular p where
+  announcement : ∀ v, c.form v = 0 →
+    disclose p.first Plan.start v = 0 → disclose p.second p.middle v = 0 →
+    disclose p.third p.last v = 0 → p.terminal v = 0 → Equation.dot (scatter p.weights) v = 0
 
-/-- Public observations used by the solver. The observer still sees the full view. -/
-def kept (p : Plan) (keep : Finset Index) : Word →ₗ[F] (↥keep → F) :=
-  LinearMap.pi fun j => (LinearMap.proj j.val).comp p.wire
-
-/-- Recover the terminal openings first. They determine omitted readings
-in the middle stage, which in turn determines those in the first stage. -/
-theorem Equations.replay {p : Plan} {c : Claim} {keep : Finset Index}
-    (e : Equations p c) (links : Links p keep)
-    (x : Word) (hx : c.form x = 0) (r : Masks) (h : kept p keep (x - scatter r) = 0) :
-    p.view (x - scatter r) = 0 := by
-  let v := x - scatter r
-  have known (i : Index) (hi : i ∈ keep) : p.wire v i = 0 := congrFun h ⟨i,hi⟩
-  have last (j) : p.wire v (.inr (.inr j)) = 0 := known _ (links.last j)
+/-- Recover the terminal head and last opening from the wire. The first
+two stages transmit their folded readings directly. -/
+theorem Equations.replay {p : Plan} {c : Claim} (e : Equations p c)
+    (v : Word) (eq : c.form v = 0) (h : p.wire v = 0) : p.view v = 0 := by
+  have last (j) : p.wire v (.inr (.inr j)) = 0 := congrFun h _
   have fields (i : StageIndex S₃ 31) :
       readField (s := S₃) (n := 31) (fun j => LinearMap.proj ((index 5).symm j.succ))
         (disclose p.third p.last v) i = 0 := last (.inl i)
   have t := terminal p v e.head (fun i => last (.inr i)) (messages _ _ fields)
   have d := lastOpen p v (fun i => (e.third i).2) t fields
-  have middle (j) : p.wire v (.inr (.inl j)) = 0 :=
-    if hj : Sum.inr (.inl j) ∈ keep then known _ hj
-    else links.second j hj v (congrArg Prod.fst d)
-  have b : disclose p.second p.middle v = 0 :=
-    openLink p.second (fun i => (e.second i).2) _ middle
-  have first (j) : p.wire v (.inl j) = 0 :=
-    if hj : Sum.inl j ∈ keep then known _ hj
-    else links.first j hj v (congrArg Prod.fst b)
-  have a : disclose p.first Plan.start v = 0 :=
-    openLink p.first (fun i => (e.first i).2) _ first
-  have hw : p.wire v = 0 := by
-    funext i
-    rcases i with i|i|i
-    · exact first i
-    · exact middle i
-    · exact last i
-  obtain ⟨α,final,nz,updates⟩ := e.updates
-  have firstZero := traceBack (v := v) hw updates (by
-    intro w h
-    rcases List.mem_append.mp h with h|h
-    · rcases List.mem_append.mp h with h|h
-      · exact backwards (fun i => (e.third i).1) (congrArg Prod.snd d) w h
-      · exact backwards (fun i => (e.second i).1) (congrArg Prod.snd b) w h
-    · exact backwards (fun i => (e.first i).1) (congrArg Prod.snd a) w h)
-    (by rw [LinearMap.comp_apply,t,map_zero])
-  have eq : c.form v = 0 := by unfold v; rw [map_sub,hx,e.masks,sub_zero]
-  rw [LinearMap.add_apply,eq,zero_add,LinearMap.smul_apply,smul_eq_mul] at firstZero
-  exact Prod.ext ((mul_eq_zero.mp firstZero).resolve_left nz)
-    (Prod.ext a (Prod.ext b (Prod.ext d t)))
+  have b := openLink p.second (fun i => (e.second i).2) (disclose p.second p.middle v)
+    (fun j => congrFun h (.inr (.inl j)))
+  have a := openLink p.first (fun i => (e.first i).2) (disclose p.first Plan.start v)
+    (fun j => congrFun h (.inl j))
+  exact Prod.ext (e.announcement v eq a b d t) (Prod.ext a (Prod.ext b (Prod.ext d t)))
 
 end Ironwood.Privacy.RS.Offline

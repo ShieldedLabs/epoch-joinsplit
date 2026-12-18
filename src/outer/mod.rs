@@ -5,6 +5,8 @@ pub(crate) mod exchange;
 pub(crate) mod layout;
 mod leaf;
 mod opening;
+#[cfg(test)]
+mod privacy_audit;
 mod probes;
 mod protocol;
 mod query;

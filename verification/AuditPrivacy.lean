@@ -4,36 +4,39 @@ import Privacy.RSEndToEnd
 /-!
 # Recovery privacy
 
-Start at the theorem below. Use Go to Definition on each name in order.
-The first two sections are the review boundary. The third gives the
-proof steps that Lean checks.
+Start with Boundary.privacy for the complete mathematical sender.
+Query.outerPrivacy isolates the outer proof. Follow the names below
+to inspect the experiments. The proof lemmas after them are optional.
 
-## 1. What does the observer see?
+## 1. The experiment
 
-Fix the public transaction, certified circuit and checked placement.
-For every satisfying witness compare the real proof with a simulation
-from the public claim. The observer sees the inner message, outer field
-draws and disclosures, roots and authentication paths. Both experiments
-also expose refusal to publish.
+Fix the public transaction, checked placement and certified circuit.
+For every satisfying witness, compare a real attempt with a simulation
+from public inputs. On release the observer gets the inner response,
+field draws, full field view, roots and requested paths. On refusal
+both experiments return the same fixed outcome.
 
-Let a bound the prior leaf queries and b bound the subsequent adaptive
-leaf queries. The distinguishing advantage is at most
+With a prior and b subsequent adaptive leaf queries the bound is
 
     (a + b) / 2^384 + 13 · 2^19 / 2^256.
 
-For a + b ≤ 2^128 this is strictly below 2^(-233) per attempt.
-The first term pays for guesses of hidden leaf inputs. The second
-bounds the probability of publishing on a draw where one of the two
-conditions below fails. It averages over independent uniform field draws
-for each certified query pattern. The sender can miss such draws.
+It is below 2⁻²³³ for a + b ≤ 2^128. The first term pays for hidden
+leaf guesses. Fix the positions, fold challenges and mixing scalars.
+The second term averages over independent uniform OOD coordinates,
+mask weights and the mask multiplier. A bad draw may go undetected.
+The bound includes refusals. It does not condition on successful release.
+
+Challenges and indexed leaf hashing are ideal. The deterministic parent
+hash is arbitrary. Rust correspondence, seed expansion, Fiat–Shamir and
+concrete BLAKE3 security are outside this model.
 -/
 open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.Concrete
 
+#check Ironwood.Boundary.privacy
 #check Query.outerPrivacy
-#check Query.privacy
+#print Query.Sender.advantage
 #print Query.error
 #check Query.budget
-#check Ironwood.Boundary.privacy
 #print PublicTape.real
 #print PublicTape.simulate
 #print PublicTape.publish
@@ -41,126 +44,88 @@ open Ironwood.Boundary Ironwood.Privacy Ironwood.Privacy.RS Ironwood.Privacy.RS.
 #print Claim.dummy
 #print Plan.view
 #print Tape.simulateFrom
+#print Trees.Tree.simulate
+#print Trees.Limited
 
 /-!
-## 2. What must I check?
+## 2. How is an attempt generated?
 
-**Fields.** Fix every challenge. Can a linear combination of messages
-cancel the masks and still distinguish two words satisfying the same
-claim? Covers rules this out. A repeated answer is harmless when the
-same relation holds on the whole word.
+The simulator samples the inner response uniformly. It solves the
+public bridge equation using one nonzero coefficient, or the zero
+word if the form vanishes. It runs the same sender with fresh masks,
+hashes the opened leaves and samples digests for the hidden leaves.
 
-**Leaves.** A leaf is known when every word giving these field messages
-gives the same tuple there. This can happen without requesting a path.
-Can three hidden values vary independently at every other leaf?
-Protected requires this. Only guesses of those hidden inputs cost anything.
--/
-#print Plan.Covers
-#check Plan.covers_iff
-#print Stage.Known
-#check Stage.opened_known
-#check Stage.visible_eq
-#print Stage.Moves
-#print Tape.Protected
-#print Plan.Private
-#check Plan.Private.privacy
-#check Plan.advantage
-
-/-!
-**Experiment.** Match the intended public coins, independent private
-masks and public abort rule to PublicTape. Model indexed leaf hashing
-as an ideal oracle. The public parent function is arbitrary. The simulator
-hashes known leaves and samples the other digests. In both experiments
-only requested paths are returned.
-Rust byte encoding, seed expansion, Fiat–Shamir and concrete BLAKE3
-security are outside the theorem.
-
-**Sender.** Match the three schedules, mask order, field observations
-and running claim to the definitions below. Query failure maps to none.
-Release requires a nonzero mask multiplier, an invertible terminal
-system, folds other than zero and one and OOD coordinates unequal
-to one. For subfield folds check the inherited projection coefficients
-for nonvanishing. Each incoming projected evaluation must have head different
-from the next fold. All these decisions use public data alone.
+Sender.base fixes the three RS encoders. Sender.Pass checks the public
+scalars, terminal reconstruction and position matrices. These matrices
+depend only on positions. There is no runtime rank check on the OOD
+or sumcheck messages.
 -/
 #print PublicTape
-#print Concrete.Outer
-#print Trees.Oracle
-#print Trees.Limited
-#print Trees.Forest.simulate
-#print Trees.Tree.simulate
-#print Mask.counts
-#print scatter
-#print Concrete.Plan
-#print disclose
-#print observe
-#print linkLane
-#print independent
+#print Query.Sender
+#print Query.Sender.base
+#print Query.Sender.Pass
+#print Query.Sender.projects
+#print Query.Sender.FullRank
+#print Query.Fold.FullRank
+#print Query.Fold.positionMatrix
+#check Query.Fold.column
+#print Offline.Head
+#print Query.OOD.Regular
 
 /-!
-**Fold certificates.** Read the argument next to Query.Certificate.
-For each position pattern accepted by src/outer/query.rs, check the
-encoder identities, pairing updates and the local linear systems.
-For every omitted reading check Links on all words. Check three
-facts per fold.
+## 3. What does Lean prove?
 
-* Pivots.recover identifies one fresh coin per input coordinate.
-* Pencils.isolate leaves a nonzero two-by-two determinant after
-  specializing all other forms to coordinate vectors.
-* Steps.agrees, diagonal and later describe each change to the mask
-  word and its effect on this fold and all subsequent folds.
+The first fold of each new stage absorbs every previous query.
+The two position matrices have sizes 56 × 60 and 38 × 39.
+A full rank check supplies the low coefficients needed to change old
+readings while preserving new ones. Sender.localZero proves that a
+change invisible in the view and reserved tails has zero direct
+readings at a fixed fold exit.
 
-The offline script checks dimensions and leading indices for
-all thirteen folds. Lean does not certify the script, the Rust code or
-the construction of a certificate from their results.
+Checked placement preserves the bridge equation for every mask and
+the inner permutation makes the response uniform. The sender folds
+the bridge coefficients and adds fresh evaluations. At each boundary
+it also mixes projected anchors and authenticated openings. Lean
+reverses those steps to recover the mask announcement.
+
+The sender and the proof use the same 1,041 OOD coordinates. A projected point
+keeps its suffix. Lean checks that within a fold the selected
+coordinates are distinct, even across stage boundaries.
+
+At fixed positions each fold has rank failure probability at most 2⁻²³⁷. On good draws,
+a mask translation reproduces every claim-preserving field change.
+The solver targets 2,247 wire coordinates and 126 reserved coefficients.
+
+Each reserved polynomial vanishes at all opened positions. One more
+evaluation identifies its leading coefficient. Consequently every
+unopened leaf distinguishes all three hidden scalars. The simulator
+hashes opened leaves and samples the remaining digests. The same
+three scalars protect all three trees.
 -/
-#print PublicTape.Audited
-#print Query.Certificate
-#print Query.Block
-#print Query.Pivots
-#print Crossing.Pencils
-#print Crossing.Isolated
-#print Query.Steps
-#print Query.output
-#print Crossing.deficient
-#print Offline.Encoders
-#check Offline.Encoders.ordered
-#print Offline.Links
-#print Offline.Equations
-
-/-!
-## 3. How does the proof fit together?
-
-Lean bounds each fold's rank loss by 2^(-237), using a second draw
-only in the proof. On good draws a translation of the 2,696 masks
-matches the retained wire fields. Replay recovers the rest of the
-2,247 fields and the remaining messages.
-Each of three polynomials per stage has one prescribed leading coefficient.
-At any hidden address a guessed tuple determines all three, even
-after conditioning on the fields. The same triple serves all trees.
-
-For Recovery, the inner permutation gives a uniform response and
-checked placement supplies the required bridge equation.
--/
-#check Query.Pivots.uniform
-#check Crossing.Isolated.nonzero
-#check Crossing.Pencils.doubled
-#check Crossing.Pencils.certificate
-#check Crossing.squared
-#check Query.Steps.solve
-#print Query.Reserve
-#print Query.Fill
-#check Query.Certificate.solve
-#check Query.Certificate.exception
-#check Query.sufficient
-#check wire_size
-#check Offline.Equations.replay
-#check Tape.between
-#check Tape.line
-#check Bridge.exchange
+#check Placement.Checked.rsMasked
 #check PublicTape.correct
+#check Bridge.exchange
 #check PublicTape.joint
-#check Plan.dense
+#check Query.OOD.total
+#check Query.Sender.sources
+#check Query.Sender.equations
+#check Query.Fold.rankLoss
+#check Query.Block.failure
+#check Query.Fold.FullRank.test
+#check Query.Sender.localZero
+#check Query.LocalZero.solve
+#check Offline.Equations.replay
+#check Query.Sender.solve
+#check Query.sufficient
+#print Plan.Private
+#check Plan.advantage
+
+/-! **Optional development test.** Freeze one public tape. If containment
+fails, a uniform claim-preserving difference is reproducible with probability
+at most 2⁻¹²⁸. The Rust sample uses pseudorandom differences and checks exact
+matches. This lemma concerns only the fixed tape and the linear model.
+The privacy theorem is independent of these samples. -/
+#check Plan.falsePass
 
 run_cmd do
   for n in (← Lean.getEnv).header.moduleNames do
@@ -170,9 +135,18 @@ run_cmd do
 run_cmd auditAxioms [
   ``Ironwood.Boundary.privacy, ``PublicTape.joint, ``PublicTape.correct, ``Query.privacy, ``Query.outerPrivacy,
   ``Plan.dense, ``Crossing.Pencils.certificate, ``Crossing.squared, ``Query.budget,
-  ``Stage.opened_known, ``Stage.visible_eq,
-  ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
-  ``Query.Pivots.uniform, ``Crossing.Isolated.nonzero, ``Query.Steps.solve, ``Query.Certificate.solve,
-  ``Query.sufficient, ``Query.Certificate.exception,
+  ``Stage.visible_eq,
+  ``Plan.falsePass, ``Plan.covers_iff, ``Plan.Private.privacy, ``Plan.advantage,
+  ``Query.Fold.valid, ``Query.Fold.directions, ``Query.Fold.pencils, ``Crossing.Leading.independent,
+  ``Query.Fold.terminal_finish, ``Query.Fold.terminal_change, ``Query.Fold.later,
+  ``Offline.interpolate, ``Query.Fold.FullRank.test, ``Query.Block.onto, ``Query.Block.fixed,
+  ``Query.OOD.total, ``Query.Sender.sources, ``Query.Sender.ordered, ``Query.Sender.equations,
+  ``AtStage.endpoints, ``Query.Evaluation.Matches.zero, ``Query.Fold.Source.zero, ``Query.Block.probe_zero,
+  ``Query.Fold.sums_change, ``Query.Fold.sums_congr,
+  ``Query.Fold.coefficient, ``Query.Block.project, ``Query.Block.normalized, ``Query.Block.actual_eq,
+  ``Query.Fold.rankLoss, ``Query.Block.failure, ``Query.Fold.change_effect, ``Query.uniform, ``Crossing.Isolated.nonzero, ``Query.count,
+  ``Query.Fold.new_zero, ``Query.Fold.old_zero, ``Query.Fold.tail_zero, ``Query.Sender.localZero,
+  ``Query.LocalZero.solve, ``Query.Sender.solve,
+  ``Query.sufficient, ``Query.Sender.exception,
   ``Placement.Checked.rsInstall, ``Placement.Checked.rsMasked, ``wire_size,
   ``Offline.Equations.replay, ``Tape.between, ``Tape.line]

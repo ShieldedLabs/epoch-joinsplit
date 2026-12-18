@@ -77,6 +77,10 @@ impl Entry {
                 return Err("singular leaf projection".into());
             }
 
+            #[cfg(test)]
+            if let Some(trace) = &mut io.audit {
+                trace.fold(code, claim.coefficients(), &self.anchors.live, &points, r);
+            }
             challenges.push(r);
             self.anchors.project(r, &slopes);
             claim.fold(poly, r);
@@ -109,8 +113,12 @@ impl Entry {
         folds: Option<&[F128]>,
     ) -> Result<(Vec<usize>, Vec<F128>), String> {
         let s = code.shape;
-        let positions = io.positions(s)?;
+        let positions = io.positions(s, folds.is_some())?;
         let (leaves, path) = self.commitment.open(code, &self.word, &positions);
+        #[cfg(test)]
+        if let Some(trace) = &mut io.audit {
+            trace.open(code, &leaves);
+        }
         // Terminal values are reconstructed by the verifier and never sent.
         let mut values = Vec::new();
         if let Some(folds) = folds {
@@ -376,6 +384,10 @@ impl Key<'_> {
                 entry = next_entry;
             } else {
                 terminal::exchange(io, &exit.pending, &exit.folded)?;
+                #[cfg(test)]
+                if let Some(trace) = &mut io.audit {
+                    trace.terminal(&exit.folded);
+                }
                 let (positions, _) = entry.open(io, code, None)?;
                 samples[i] = positions;
                 super::query::check(&self.encoders, &samples)?;

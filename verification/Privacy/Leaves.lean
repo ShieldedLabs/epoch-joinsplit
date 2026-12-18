@@ -23,22 +23,21 @@ abbrev Opening (d : ℕ) := Digest × (BitPath d → Option (MerkleProof Digest 
 
 structure Tree (F Ω : Type) (tag d : ℕ) where
   opened : BitPath d → Prop
-  known : BitPath d → Prop
   real : Ω → BitPath d → Leaf F
   publicLeaf : BitPath d → Leaf F
   stage : ∀ r i, (real r i).1 = tag
   distinct : ∀ r, Function.Injective (real r)
-  agrees : ∀ r i, known i → real r i = publicLeaf i
+  agrees : ∀ r i, opened i → real r i = publicLeaf i
 
 variable {F Ω : Type} {d a b : ℕ}
 namespace Tree
 variable (t : Tree F Ω a d)
 
 def secret (r : Ω) : Finset (Oracles.Key (Oracle F)) :=
-  hiddenKeys t.known fun i => ⟨.leaf,t.real r i⟩
+  hiddenKeys t.opened fun i => ⟨.leaf,t.real r i⟩
 
 theorem member {r : Ω} {k : Oracles.Key (Oracle F)} (h : k ∈ t.secret r) :
-    ∃ i, ¬t.known i ∧ t.real r i = k.2 := by
+    ∃ i, ¬t.opened i ∧ t.real r i = k.2 := by
   obtain ⟨i,hi,rfl⟩ := mem_image.mp h
   exact ⟨i,(mem_filter.mp hi).2,rfl⟩
 
@@ -60,11 +59,11 @@ def commit (r : Ω) : PAlgo (Oracle F) (Opening d) := do
   let res ← tree (fun x y => pure (parent x y)) d (fun i => PAlgo.call (O := Oracle F) Index.leaf (t.real r i))
   pure (res.1, restrictOpenings t.opened res.2)
 
-/-- Query the oracle for every determined leaf, including any recovered
-from other stages. Only the requested paths go on the wire. -/
+/-- Hash exactly the opened leaves. Sample all other digests and compute
+the authentication paths with the public parent function. -/
 def simulate : PAlgo (Oracle F) (Opening d) := do
   let res ← tree (fun x y => pure (parent x y)) d fun i =>
-    if t.known i then PAlgo.call Index.leaf (t.publicLeaf i) else PAlgo.draw (Draw.uniform Digest)
+    if t.opened i then PAlgo.call Index.leaf (t.publicLeaf i) else PAlgo.draw (Draw.uniform Digest)
   pure (res.1, restrictOpenings t.opened res.2)
 
 set_option maxRecDepth 4096 in
@@ -77,9 +76,9 @@ theorem hides (r : Ω) {B : Finset (Oracles.Key (Oracle F))}
   have sub : t.secret r ⊆ B := fun k h => (scope k (t.label h)).mpr h
   unfold commit simulate
   refine HidesP.map (hides_tree (fun x y => pure (parent x y)) (fun _ _ => Hides.pure _)
-    t.known key inj sub _ _ ?_) (fun res => (res.1, restrictOpenings t.opened res.2))
+    t.opened key inj sub _ _ ?_) (fun res => (res.1, restrictOpenings t.opened res.2))
   intro i
-  by_cases h : t.known i
+  by_cases h : t.opened i
   · have outside : key i ∉ B := by
       rw [scope _ (t.stage r i)]
       intro hit
