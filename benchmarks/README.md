@@ -4,6 +4,12 @@ Run `./check prepare` once to generate the public parameter tables and circuit
 file. The file is part of the deployed input. Every fresh prover process
 still pays for loading it, checking its digest and compiling the operands.
 
+## Recorded results
+
+The [results index](results/README.md) compares four proof pairings on
+iPhone 16 and MacBook Air M4. It links to the raw launches, phase timings,
+six-worker follow-up and earlier experiments.
+
 ## Epoch and Hinoki
 
 The [comparison runner](comparison/README.md) measures Epoch and Hinoki

@@ -1,10 +1,10 @@
 # Recovery JoinSplit with the two crossed masking choices
 
-[Four-pairing slides](Recovery-JoinSplit-Four-Pairings.pdf) · [Data behind the slides](study/mixing-sweep/README.md) · [Six-worker study](study/README.md)
+[Results](../../results/README.md) · [Measured launches](../../results/runs.csv) · [Six-worker study](../../results/six-worker/README.md)
 
-[Worker medians](measurements.csv) · [Proof size and memory](summary.csv) · [All measured launches](runs.csv) · [Mean phases](phases.csv) · [Per-launch phases](phase-trials.csv) · [Initial launches](initial-launches.csv) · [Conditions](conditions.csv)
+Filter the results on `sweep = crossed` for this experiment and `sweep = control` for the matched baseline.
 
-These are end-to-end performance experiments. Each implementation keeps its inner proof, bridge, field, code, fold schedule, out-of-domain evaluations and query workload. We changed the masking at the opening boundary and adapted the prover, verifier, key binding and wire format together. Compare each entry with its corresponding [December 16 control](../current/measurements.csv).
+These are end-to-end performance experiments. Each implementation keeps its inner proof, bridge, field, code, fold schedule, out-of-domain evaluations and query workload. We changed the masking at the opening boundary and adapted the prover, verifier, key binding and wire format together. Compare each entry with its corresponding [December 16 control](../../results/measurements.csv).
 
 | December 17 experiment | December 16 control | Opening schedule |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Each device uses the same five worker counts and five rounds as the controls. Ea
 
 * First proof is the median of preparation plus proving **within** each launch. The through-verification statistic also includes verification. Proof size is the serialized length, including the variable Merkle paths.
 * The summary reports the median size and maximum proving memory over 25 launches per profile and device. The Mac uses interval peak physical footprint. The iPhone samples every 2 ms and can miss brief peaks. Through-proof peak includes preparation.
-* Phase tables use arithmetic means. The top-level phases sum to the measured totals before rounding. Additional fields beginning with `p_` and `v_` can overlap. The [control phase definitions](../current/README.md#phase-charts) apply. For R1CS, generating and applying the mixer before encoding counts toward the outer phase, as does transforming the verification weights. The equality table now feeds the mixer and is timed with the outer phase. The inherited `v_linear_with_eq_ms` column therefore measures just the downstream linear evaluation. The initial commitment timer still spans encoding and tree construction. Hinoki's initial commitment timer includes placement. Compare combined commitment and outer times when looking at masking costs.
+* Phase tables use arithmetic means. The top-level phases sum to the measured totals before rounding. Additional fields beginning with `p_` and `v_` can overlap. The [control phase definitions](../../results/README.md#phase-timings) apply. For R1CS, generating and applying the mixer before encoding counts toward the outer phase, as does transforming the verification weights. The equality table now feeds the mixer and is timed with the outer phase. The inherited `v_linear_with_eq_ms` column therefore measures just the downstream linear evaluation. The initial commitment timer still spans encoding and tree construction. Hinoki's initial commitment timer includes placement. Compare combined commitment and outer times when looking at masking costs.
 * Trial 0 is excluded from every measured summary. The conditions file records iPhone thermal readings and Low Power Mode, or Mac CPU utilization over a short interval before launch (normally 0.6 seconds). The Mac runner with `--quiet` waits for a reading below 20% before each launch. This measures load before the launch and cannot exclude activity during it.
 
 ## What changed
@@ -61,4 +61,4 @@ python3 "$D/mac.py" "$W" variants --quiet
 python3 "$D/collect.py" "$W"
 ```
 
-The collector writes the CSV files in this directory. Use a separate checkout to preserve an existing set of results.
+The collector writes a fresh set of CSVs in `target/cross-replay/results/`. The archived measurements stay unchanged.

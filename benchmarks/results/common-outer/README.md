@@ -4,10 +4,10 @@
 
 This captures an earlier Johnson schedule (RSB1) and circuit. It predates
 RSM2 and uses a different mask layout. The public input matched across both
-implementations. Run `python3 benchmarks/common-outer/report.py` to validate
+implementations. Run `python3 benchmarks/results/common-outer/report.py` to validate
 the accounting and recompute the means from the archived samples.
 The generator for this dataset used a separate experimental source tree.
-For current benchmarks see [the comparison runner](../comparison/README.md).
+For current benchmarks see [the comparison runner](../../comparison/README.md).
 
 ## December 16, 2026 on Apple M4
 

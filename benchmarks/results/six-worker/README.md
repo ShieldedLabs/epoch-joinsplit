@@ -2,7 +2,7 @@
 
 [Per-launch measurements](launches.csv) · [Medians](medians.csv) · [Buffered reader patch](buffer.patch)
 
-This follow-up uses the [crossed benchmark revisions](../README.md#replay) and keeps the original worker sweeps intact. We reran the Fast configuration and the Hinoki configuration with each masking method. Each pair keeps its circuit, bridge, field, code, fold schedule, queries and out-of-domain work fixed. Fast commits to 1,048,576 field elements and Hinoki commits to 32,768. Comparing across the two sizes changes much more than the masking algorithm. The crossed implementations are performance experiments. No equivalent hiding or security guarantee follows from these tests.
+This follow-up uses the [crossed benchmark revisions](../../comparison/crossed/README.md#replay) and keeps the original worker sweeps intact. We reran the Fast configuration and the Hinoki configuration with each masking method. Each pair keeps its circuit, bridge, field, code, fold schedule, queries and out-of-domain work fixed. Fast commits to 1,048,576 field elements and Hinoki commits to 32,768. Comparing across the two sizes changes much more than the masking algorithm. The crossed implementations are performance experiments. No equivalent hiding or security guarantee follows from these tests.
 
 ## Results
 
@@ -43,7 +43,7 @@ For four fixed seeds the original and buffered Hinoki sampling loops produced id
 
 ## Reading the timings
 
-The [original phase definitions](../../current/README.md#phase-charts) apply. Later commitments are part of outer proving. In the Fast mixing port, preparing the mixed message happens before the initial encoding timer and counts toward outer proving. In Hinoki, preparing the message is inside the initial commitment timer. Fast direct placement fills masks during witness generation and draws mask coefficients in the bridge timer. Compare combined outer proving within a fixed workload, and use full proof times for totals.
+The [original phase definitions](../README.md#phase-timings) apply. Later commitments are part of outer proving. In the Fast mixing port, preparing the mixed message happens before the initial encoding timer and counts toward outer proving. In Hinoki, preparing the message is inside the initial commitment timer. Fast direct placement fills masks during witness generation and draws mask coefficients in the bridge timer. Compare combined outer proving within a fixed workload, and use full proof times for totals.
 
 The evaluation column includes Hinoki's projections or the Fast final equation. Hinoki's projections occur before the outer opening. The Fast mixing verifier normally charges the mixer to outer checks and the subsequent general contraction to evaluation. The explicit variant charges coefficient construction and extension to evaluation. Compare outer checks plus evaluation to account for these boundaries.
 
@@ -51,12 +51,10 @@ The additional timer columns are nested. Hinoki's message preparation and verifi
 
 The iPhone 16 ran one variant at a time in fresh launches. All thermal readings before and after the launches were nominal and Low Power Mode was off. The M4 MacBook Air rotated the variants within each group and alternated which group ran first. An earlier Mac warm-up stopped when another verifier benchmark started. The reported series restarted from warm-up with a CPU gate below 22%. Lean jobs remained active intermittently. CPU utilization immediately before measured launches ranged from 13.8% to 21.4% with a median of 17.0%. These readings cannot rule out work during a launch. The Mac data are useful for checking large effects. Small time differences need a quiet rerun.
 
-Each CSV records the timing boundaries above. Trial 0 is the warm-up in the per-launch data. No measured samples were dropped. The figures are exploratory and specific to six workers. Original worker curves are still available in the [control](../../current/phases.csv) and [crossed](../phases.csv) datasets. They use the original code and arithmetic means.
+Each CSV records the timing boundaries above. Trial 0 is the warm-up in the per-launch data. No measured samples were dropped. The figures are exploratory and specific to six workers. The [phase means](../phases.csv) from the worker sweeps use the original code.
 
 ## Interpreting the comparisons
 
-The [original controls](../../current/phases.csv) and [crossed sweeps](../phases.csv) offer a sensitivity check beyond these six-worker measurements. For each R1CS configuration, device and worker count, divide the sum of the two verification phase means for mixing by the corresponding sum for placement. Across all 30 matches the ratio ranged from 2.66 to 4.14. Commitment plus outer proving varied much less, from 0.98 to 1.24. The measurements support a verifier effect in this implementation. The result does not generalize to every packed claim or opening protocol.
+The [control and crossed sweeps](../phases.csv) offer a sensitivity check beyond these six-worker measurements. For each R1CS configuration, device and worker count, divide the sum of the two verification phase means for mixing by the corresponding sum for placement. Across all 30 matches the ratio ranged from 2.66 to 4.14. Commitment plus outer proving varied much less, from 0.98 to 1.24. The measurements support a verifier effect in this implementation. The result does not generalize to every packed claim or opening protocol.
 
 On the iPhone, Hinoki's verifier spent 3.81 ms extending weights with its original mixer. Buffering reduced that to 0.94 ms. Placement took 0.58 ms for the comparable slot and mask work. The full outer checks plus evaluation ranged from 39.61 to 42.83 ms for buffered mixing and from 37.84 to 50.13 ms for placement. Five measurements cannot establish a winner for that total.
-
-The [four-pairing slides](../Recovery-JoinSplit-Four-Pairings.pdf) use the [worker sweeps](mixing-sweep/README.md) for the device comparisons. The additional variants in this study help explain differences in verifier time.
