@@ -76,9 +76,7 @@ pub trait ProverChannel {
     /// Squeeze one `F128` challenge, grinding an unbounded `u64` nonce when `pow_bits > 0`.
     #[inline]
     fn sample_with_pow(&mut self, pow_bits: u32) -> (u64, F128) {
-        let (nonce, mut v) = self
-            .sample_filtered_vec_with_pow(pow_bits, u64::MAX, 1, |_| true)
-            .expect("64-bit PoW nonce space exhausted");
+        let (nonce, mut v) = self.sample_vec_with_pow(pow_bits, 1);
         (nonce, v.pop().unwrap())
     }
 
@@ -225,21 +223,15 @@ impl ChainedChannel {
     }
 
     pub fn seed_from_four_parts(a: &[u8], b: &[u8], c: &[u8], d: &[u8]) -> [u8; 32] {
-        let mut buf = Vec::with_capacity(32 + a.len() + b.len() + c.len() + d.len());
-        Self::push_seed_part(&mut buf, a);
-        Self::push_seed_part(&mut buf, b);
-        Self::push_seed_part(&mut buf, c);
-        Self::push_seed_part(&mut buf, d);
-        crate::compression::hash_bytes(&buf)
+        Self::seed_from_parts(&[a, b, c, d])
     }
 
     /// Hash arbitrary domain-separation slices into an initial 32-byte `seed` via standard BLAKE3.
     pub fn seed_from_parts(parts: &[&[u8]]) -> [u8; 32] {
-        let mut buf = Vec::new();
-        let mut i = 0;
-        while i < parts.len() {
-            Self::push_seed_part(&mut buf, parts[i]);
-            i += 1;
+        let capacity = parts.iter().map(|part| 8 + part.len()).sum();
+        let mut buf = Vec::with_capacity(capacity);
+        for part in parts {
+            Self::push_seed_part(&mut buf, part);
         }
         crate::compression::hash_bytes(&buf)
     }

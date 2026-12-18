@@ -154,7 +154,7 @@ pub(crate) fn write_private(
     }
     let dst = &mut witness[root.base..root.base + n.div_ceil(64)];
     dst.copy_from_slice(&public[1..]);
-    if n % 64 != 0 {
+    if !n.is_multiple_of(64) {
         dst[n / 64] &= (1 << (n % 64)) - 1;
     }
     writer.exec_node(root, witness)?;
@@ -228,7 +228,7 @@ impl<'w> Destination<'w> {
     fn private(&mut self, bytes: &[u8], mut at: usize, mut len: usize) {
         while len > 0 {
             let tail = &bytes[at / 8..];
-            let (n, value) = if at % 8 == 0 && len >= 64 {
+            let (n, value) = if at.is_multiple_of(8) && len >= 64 {
                 (64, u64::from_le_bytes(tail[..8].try_into().unwrap()))
             } else {
                 (len.min(8 - at % 8), u64::from(tail[0] >> (at % 8)))
