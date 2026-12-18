@@ -22,30 +22,25 @@ variable (kernel : Certified C) (covers : Placement.covers p.data C)
 variable (parent : Privacy.Trees.Parent)
 
 include covers sat in
-private theorem approximate :
-    |weight x p d [] kernel.dimensions w true - mass x p d kernel.dimensions parent| ≤
+private theorem approximate {q : ℕ} (prior : Cache h q) :
+    |weight x p d h kernel.dimensions w true - mass x p d kernel.dimensions h parent| ≤
       1635 / 2^128 := by
-  let I := binary kernel.dimensions x
-  have same (a : Reference.Proof) : select true d (some a) = only accept d (some a) := by
-    by_cases ok : Guard.Allowed a.stages <;> simp [only,select,accept,release,Option.filter,result,ok]
-  unfold weight mass published
-  simp only [same,fun m => prepare x d [] (fun l proof => yes l (only accept d (some proof))) p w m
-    kernel covers sat]
-  rw [draw I x d [] p w (only accept)]
-  apply sampleBound _ (by norm_num)
-  intro s nz t
-  exact path _ _ _ _ _ _ s t _ (fun _ => by simp [accept,Reference.maxCalls]) Cache.empty parent
-    (valid p s kernel x w covers sat nz)
+  have same (a : Reference.Proof) : select true d (some a) = only (fun _ _ => .done true) d (some a) := by
+    by_cases ok : Guard.Allowed a.stages <;> simp [only,select,release,Option.filter,result,ok]
+  unfold weight
+  simp only [same]
+  exact joint x p (fun _ _ => .done true) w kernel covers sat parent h d prior
+    (fun _ => by simp [Reference.maxCalls])
 
 include covers sat in
-theorem matchMass (cap : h.length ≤ 2^63) :
-    |chance x p d h kernel.dimensions w - mass x p d kernel.dimensions parent| ≤ 1925 / 2^128 := by
-  have yes := weight_le x p d [] w kernel covers sat true
-  have no := weight_le x p d [] w kernel covers sat false
+theorem matchMass {q : ℕ} (prior : Cache h q) (l : Online.Log) (cap : l.length ≤ 2^63) :
+    |chance x p d l kernel.dimensions w - mass x p d kernel.dimensions h parent| ≤ 1925 / 2^128 := by
+  have yes := weight_le x p d h w kernel covers sat true
+  have no := weight_le x p d h w kernel covers sat false
   simp only [portion,ite_true,Bool.false_eq_true,ite_false] at yes no
-  have sum := total x p d [] kernel.dimensions w
-  have closeness := abs_le.mp (approximate x p d w kernel covers sat parent)
-  have bound := rate x p d h w kernel covers sat cap
+  have sum := total x p d h kernel.dimensions w
+  have closeness := abs_le.mp (approximate x p d h w kernel covers sat parent prior)
+  have bound := rate x p d l w kernel covers sat cap
   rw [abs_le]
   constructor <;> linarith only [yes,no,sum,closeness.1,closeness.2,bound.1,bound.2]
 

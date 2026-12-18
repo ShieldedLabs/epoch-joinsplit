@@ -32,9 +32,9 @@ variable {A : Type} (start : Algo Online.Oracle A) (real ideal : Online.Log → 
 theorem priorCharge {n : ℕ} (limit : Reference.maxCalls start ≤ n) {ε : ℝ} (pos : 0 ≤ ε)
     (ok : ∀ l : Online.Log, l.Clean → l.length ≤ n → ∀ a,
       Safe LaneCodec.iv (Online.raw l) → |real l a - ideal l a| ≤ ε)
-    (unit : ∀ l a, |real l a - ideal l a| ≤ 2) :
-    |start.expect [] real - start.expect [] ideal| ≤ ε + 2 * Raw.fee n := by
-  let bound := fun h => ε + 2 * (potential h + Raw.fee n)
+    (unit : ∀ l a, |real l a - ideal l a| ≤ 1) :
+    |start.expect [] real - start.expect [] ideal| ≤ ε + Raw.fee n := by
+  let bound := fun h => ε + (potential h + Raw.fee n)
   suffices aux : ∀ h : Online.Log, h.Clean → h.length + Reference.maxCalls start ≤ n →
       |start.expect h real - start.expect h ideal| ≤ bound h by
     have zero : potential [] = 0 := by
@@ -70,8 +70,7 @@ theorem priorCharge {n : ℕ} (limit : Reference.maxCalls start ≤ n) {ε : ℝ
         (by simp only [List.length_append,List.length_singleton]; exact size y)
       refine le_trans (b := 𝔼 y : Online.Oracle i, bound (h ++ [⟨i,y⟩])) ?_ ?_
       · exact OuterProof.average _ _ _ (fun y => step y)
-      simp only [bound,expect_add_distrib,← mul_expect,Fintype.expect_const]
-      exact add_le_add_right (mul_le_mul_of_nonneg_left
-        (add_le_add_left (drift h clean i hit) _) (by norm_num)) _
+      simp only [bound,expect_add_distrib,Fintype.expect_const]
+      exact add_le_add_right (add_le_add_left (drift h clean i hit) _) _
 
 end Review.Prefix

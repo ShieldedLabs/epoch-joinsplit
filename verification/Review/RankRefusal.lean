@@ -19,11 +19,11 @@ variable (x : Security.Public) (p : Placement.Checked) (d : Digest) (h : Online.
 
 private theorem exchange (g : Algo Online.Oracle Bool)
     (q : Algo Online.Oracle (Option Reference.Proof)) :
-    (q.expect [] fun l out => ((release out).elim (.done false) fun _ => g).expect l (fun _ b => if b then 1 else 0)) =
-      (g.expect [] fun l b => if b then
+    (q.expect h fun l out => ((release out).elim (.done false) fun _ => g).expect l (fun _ b => if b then 1 else 0)) =
+      (g.expect h fun l b => if b then
         q.expect l (fun _ out => if (release out).isSome then 1 else 0) else 0) := by
   let f := fun (b : Bool) out => Algo.done (O := Online.Oracle) (b && (release out).isSome)
-  have swap := exchangeQueries q [] g f (fun b => if b then 1 else 0)
+  have swap := exchangeQueries q h g f (fun b => if b then 1 else 0)
   simp only [Algo.expect_bind,f,Algo.expect] at swap
   have zero {A : Type} (p : Algo Online.Oracle A) (l : Online.Log) : p.expect l (fun _ _ => 0) = 0 := by
     induction p generalizing l with
@@ -42,14 +42,14 @@ private theorem exchange (g : Algo Online.Oracle Bool)
     cases b <;> simp [zero]
 
 theorem erasedView (after : Follow) :
-    observation x p (only (erased after)) dims w =
-      𝔼 id, (after id none).expect [] fun l b => if b then chance x p id l dims w else 0 := by
-  unfold observation RecoveryObserver.view
-  rw [Algo.expect,reorderThree]
+    executed x p (only (erased after)) dims w h =
+      𝔼 id, (after id none).expect h fun l b => if b then chance x p id l dims w else 0 := by
+  unfold executed
+  rw [reorderThree]
   apply expect_congr rfl
   intro id _
   rw [expect_comm]
-  simp only [only,erased,exchange,OuterProof.commute]
+  simp only [only,erased,yes,exchange,OuterProof.commute]
   apply congrArg
   funext l b
   cases b <;> simp only [chance,Bool.false_eq_true,ite_false,Fintype.expect_const,ite_true]
@@ -83,12 +83,13 @@ variable (kernel : Certified C) (covers : Placement.covers p.data C)
 
 include covers sat in
 theorem erasedBound (after : Follow) (parent : Privacy.Trees.Parent)
-    (cap : ∀ id, Reference.maxCalls (after id none) ≤ 2^63) :
-    |observation x p (only (erased after)) kernel.dimensions w -
-      𝔼 id, mass x p id kernel.dimensions parent * yes [] (after id none)| ≤ 1925 / 2^128 := by
+    {q : ℕ} (prior : Cache h q)
+    (cap : ∀ id, h.length + Reference.maxCalls (after id none) ≤ 2^63) :
+    |executed x p (only (erased after)) kernel.dimensions w h -
+      𝔼 id, mass x p id kernel.dimensions h parent * yes h (after id none)| ≤ 1925 / 2^128 := by
   rw [erasedView]
   apply uniform
   intro id
-  exact compare [] _ _ _ (fun l => matchMass x p id l w kernel covers sat parent) (by simpa using cap id)
+  exact compare h _ _ _ (matchMass x p id h w kernel covers sat parent prior) (cap id)
 
 end Review.Prefix.Rank

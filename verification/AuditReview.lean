@@ -16,6 +16,9 @@ noncomputable example : IO {i : Review.Instance // Review.Guarantees i ∧
     ∀ parent, Review.Fields.Joint parent i.dims i.width} := Review.loadWithOuter
 
 run_cmd auditAxioms [``Review.loadSession, ``Review.Prefix.Rank.guarantees,
+  ``Review.Prefix.Rank.adaptiveInputs, ``Review.Prefix.Rank.fromCache, ``Review.Prefix.priorCharge,
+  ``Review.Prefix.Rank.normalized, ``Review.Prefix.Rank.releasedAt, ``Review.Prefix.Rank.joint,
+  ``Review.Prefix.Rank.replaceAt, ``Review.Forest.outerFrom, ``Review.Raw.unsafeBound, ``Review.Raw.Slots.hide,
   ``Review.Prefix.Rank.adaptive, ``Review.Prefix.Rank.probability, ``Review.Prefix.Rank.privacy,
   ``Review.Prefix.Rank.erasedBound, ``Review.Prefix.Rank.matchMass, ``Review.Prefix.Rank.rate,
   ``Review.Root.bound, ``Review.Root.guessed, ``Review.Root.entropy,

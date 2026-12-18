@@ -114,7 +114,7 @@ RECOVERY_ROUTES = {
     "Acceptance": ["Rank.Guarantees", "Rank.failure", "Review.prove", "Attempt.prove", "Attempt.send", "Attempt.finish"],
     "Inner": ["InnerSender.send", "seek", "InnerSender.rounds", "InnerSender.switches"],
     "Bridge": ["Batching.send", "Batching.work", "Search.find"],
-    "Observation": ["Rank.session", "RecoveryObserver.view", "Rank.guarded", "Rank.release"],
+    "Observation": ["RecoveryObserver.view", "Algo.expect", "maxCalls", "Rank.guarded", "Rank.release"],
     "Release": ["Guard.Allowed", "Shows", "Eligible", "PositionTest", "Low", "openings"],
     "Refusal": ["Rank.simulate", "Rank.mass", "Rank.published", "Rank.only", "Prefix.yes"],
     "Simulation": ["Prefix.sample", "InnerSender.simulate", "Prefix.pathSim", "Prefix.simulated",

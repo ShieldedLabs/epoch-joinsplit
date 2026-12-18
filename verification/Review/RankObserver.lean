@@ -18,14 +18,14 @@ variable (x : Security.Public) (p : Placement.Checked) (after : Follow)
 
 def erased : Follow := fun d _ => after d none
 
-theorem center :
-    observation x p (guarded after) dims w - (𝔼 d, yes [] (after d none)) =
-      observation x p (only after) dims w - observation x p (only (erased after)) dims w := by
-  have base : observation x p (erased after) dims w = 𝔼 d, yes [] (after d none) := by
-    simp only [observation,RecoveryObserver.view,Algo.expect,erased,hiddenQueries,yes,
+theorem center (h : Online.Log) :
+    executed x p (guarded after) dims w h - (𝔼 d, yes h (after d none)) =
+      executed x p (only after) dims w h - executed x p (only (erased after)) dims w h := by
+  have base : executed x p (erased after) dims w h = 𝔼 d, yes h (after d none) := by
+    simp only [executed,erased,hiddenQueries,yes,
       Fintype.expect_const]
   rw [← base]
-  simp only [observation,RecoveryObserver.view,Algo.expect,← expect_sub_distrib,expectDiff]
+  simp only [executed,← expect_sub_distrib,expectDiff]
   apply expect_congr rfl
   intro r _
   apply expect_congr rfl
@@ -46,13 +46,20 @@ private theorem centered (parent : Privacy.Trees.Parent) :
     |(observation x p (guarded after) kernel.dimensions w - 𝔼 d, yes [] (after d none)) -
       (simulator x p (only after) kernel.dimensions parent -
        simulator x p (only (erased after)) kernel.dimensions parent)| ≤ 3270 / 2^128 := by
-  rw [center,sub_sub_sub_comm]
+  have law : observation x p (guarded after) kernel.dimensions w - (𝔼 d, yes [] (after d none)) =
+      observation x p (only after) kernel.dimensions w -
+        observation x p (only (erased after)) kernel.dimensions w :=
+    center x p after kernel.dimensions w []
+  rw [law,sub_sub_sub_comm]
   refine (abs_sub _ _).trans ((add_le_add
     (releasedPrivacy x p after w kernel covers sat parent (fun d a => cap d (some a)))
     (releasedPrivacy x p (erased after) w kernel covers sat parent (fun d _ => cap d none))).trans ?_)
   norm_num
 
 variable {A : Type} (start : Algo Online.Oracle A) (observe : A → Follow)
+
+def session := RecoveryObserver.view dims start (fun _ => p) (fun _ => x) (fun _ => w)
+  (fun a => guarded (observe a)) Algo.expect
 
 theorem delay :
     session x p dims w start observe =
