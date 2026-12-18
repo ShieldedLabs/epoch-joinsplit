@@ -9,9 +9,10 @@ example (A : Type) : Subsingleton (Fintype A) := inferInstance
 example (A : Type) : Subsingleton (DecidableEq A) := inferInstance
 noncomputable example : IO {i : Review.Instance //
     (∀ layout, Review.Knowledge (Review.verify (Review.key i.dims) layout)) ∧
-    Review.Private i} := Review.load
+    Ironwood.Boundary.Private i.dims i.width} := Review.load
 
 run_cmd auditAxioms [``Review.load, ``Review.bundle, ``Ironwood.Boundary.privacy,
+  ``Ironwood.Privacy.RS.Concrete.PublicTape.firstClaim,
   ``Review.OuterProof.freshChallenges, ``Review.OuterProof.adaptiveChallenges,
   ``Review.OuterProof.priorQueries, ``Review.OuterProof.knowledge, ``Ironwood.Online.knowledge, ``Ironwood.Privacy.RS.Query.outerPrivacy, ``Review.check_eq, ``Review.certify,
   ``Review.equation_eq, ``Review.inner_eq, ``Review.transpose_eq, ``Review.start_eq,
@@ -91,7 +92,7 @@ run_cmd do
 #check Review.OuterProof.knowledge
 #check Review.load
 #print Review.Guarantees
-#print Review.Private
+#print Ironwood.Boundary.Private
 #print Review.Secure
 #print Review.Knowledge
 #print Review.KnowledgeSound

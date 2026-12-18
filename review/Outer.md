@@ -3,7 +3,7 @@
 Start with the statements below, printed by Lean. Follow the definitions
 in **Knowledge** and **Privacy**, then use the other chapters for the calls
 they make. Shared source lines appear once. Run `./check security` to rebuild
-this guide and the [Recovery reader](knowledge.md).
+this guide and the [Recovery reader](Knowledge.md).
 
 **Extraction.** The prover can choose a commitment, equation and proof after
 adaptive queries. Verification continues on the same typed random oracle.
@@ -16,8 +16,12 @@ q / 2¹²⁸ + 4q(q + 1) / 2²⁵⁶ for q total prover and verifier calls.
 
 <!-- outer-knowledge -->
 
-**Simulation.** Supply the affine equation `c.claim` to the verifier above.
-The hypothesis below requires every masked table to satisfy that equation.
+**Simulation.** The hypothesis below requires every masked table to
+satisfy the public affine equation `c.claim`. In Recovery this is the
+bridge equation before batching. The verifier adds the mask equation
+scaled by the public multiplier. [PublicTape.firstClaim](../verification/Privacy/RSEndToEnd.lean)
+proves that the first fold uses precisely those combined coefficients and
+that the target is the bridge target plus the multiplier times the mask sum.
 The simulator solves the equation using only public coefficients. Compare
 one attempt, including refusal. With a + b ≤ 2¹²⁸ indexed leaf queries,
 the distinguishing advantage is below 2⁻²³³.

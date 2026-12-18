@@ -12,7 +12,7 @@ DRIFT = ROOT / "verification/.lake/packages/drift"
 # Every source module belongs to one chapter. Within a chapter, follow
 # the verifier's call order where possible. Arrays are data from Orchard.
 CHAPTERS = {
-    "Guarantees": "Review.Load Review.Proof.Verifier Review.Proof.Inner",
+    "Guarantees": "Review.Load Privacy.RSEndToEnd Review.Proof.Verifier Review.Proof.Inner",
     "Knowledge": "Review.Knowledge Ironwood.Composition.Budget Boundary.Ideal Ironwood.Online.Backward",
     "Verifier": """Review.Verifier Boundary.Reference Review.Inner Boundary.VerifyInner
         Boundary.VerifyOuter Ironwood.Online.Replay""",
@@ -211,7 +211,7 @@ def sections(reader, roots):
 
 def render():
     blocks, sizes = sections("knowledge", ["security"])
-    guide = (ROOT / "review/Knowledge.md").read_text()
+    guide = (ROOT / "review/Knowledge.md").read_text().replace("](Outer.md)", "](outer.md)")
     knowledge = spans("review")
     extraction = spans("outer-knowledge")
     privacy = spans("outer-privacy")
@@ -225,7 +225,7 @@ def render():
     with_freshness = count(extraction | privacy | spans("outer-fresh"))
     if sum(outer_sizes.values()) != with_freshness:
         raise ValueError("Outer reader does not match the union of the two statements")
-    intro = (ROOT / "review/Outer.md").read_text()
+    intro = (ROOT / "review/Outer.md").read_text().replace("](Knowledge.md)", "](knowledge.md)")
     for root in OUTER:
         statement = (TARGET / f"{root}-statement.txt").read_text()
         intro = intro.replace(f"<!-- {root} -->", f"```lean\n{statement}```")
