@@ -46,11 +46,14 @@ fn form(vals: &[u64], form: &[u32]) -> u64 {
 }
 
 /// Transpose consecutive pins into one little-endian integer per invocation.
-fn integers(pins: &[u64], lanes: usize) -> Vec<Digits> {
-    let mut out = vec![smallvec::smallvec![0u64; pins.len().div_ceil(64)]; lanes];
-    for (limb, chunk) in pins.chunks(64).enumerate() {
+fn integers(mut pins: impl ExactSizeIterator<Item = u64>, lanes: usize) -> Vec<Digits> {
+    let limbs = pins.len().div_ceil(64);
+    let mut out = vec![smallvec::smallvec![0u64; limbs]; lanes];
+    for limb in 0..limbs {
         let mut block = [0; 64];
-        block[..chunk.len()].copy_from_slice(chunk);
+        for (slot, pin) in block.iter_mut().zip(&mut pins) {
+            *slot = pin;
+        }
         transpose(&mut block);
         for (value, word) in out.iter_mut().zip(block) {
             value[limb] = word;
@@ -73,8 +76,9 @@ fn pack_pins(pins: &mut [u64], lanes: usize, word: impl Fn(usize, usize) -> u64)
     }
 }
 
-fn bus_pins(vals: &[u64], bus: &Bus) -> Vec<u64> {
-    bus.iter().map(|f| form(vals, &f)).collect()
+/// Evaluate forms directly into each transpose block.
+fn bus_integers(vals: &[u64], bus: &Bus, lanes: usize) -> Vec<Digits> {
+    integers(bus.iter().map(|f| form(vals, &f)), lanes)
 }
 
 /// The frames of one batch, filled.
@@ -154,7 +158,7 @@ pub fn fill(
     let mut outputs = Vec::new();
     if late.is_empty() {
         run(&chip.program.steps, &mut vals, bases.len())?;
-        outputs = integers(&bus_pins(&vals, &chip.program.output), bases.len());
+        outputs = bus_integers(&vals, &chip.program.output, bases.len());
     } else {
         for &(first, end) in late {
             run(&chip.program.steps[first..end], &mut vals, bases.len())?;
@@ -231,7 +235,7 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
                 }
             }
             Step::DivRem(d) => {
-                let result = d.evaluate(lanes, |x| integers(&bus_pins(vals, x), lanes))?;
+                let result = d.evaluate(lanes, |x| bus_integers(vals, x, lanes))?;
                 let quot = &mut vals[d.quot_pin as usize..][..d.width as usize];
                 pack_pins(quot, lanes, |lane, i| {
                     result[lane].0.get(i).copied().unwrap_or(0)
@@ -249,7 +253,8 @@ fn run(steps: &[Step], vals: &mut [u64], lanes: usize) -> Result<(), String> {
                 in_bits,
                 k,
             } => {
-                let inputs = integers(&vals[*in_pin as usize..][..*in_bits as usize], lanes);
+                let pins = &vals[*in_pin as usize..][..*in_bits as usize];
+                let inputs = integers(pins.iter().copied(), lanes);
                 let dst = &mut vals[*out_pin as usize..][..*k as usize];
                 pack_pins(dst, lanes, |lane, _| {
                     limbs::mersenne(&inputs[lane], 0, 1, *in_bits, *k)
@@ -374,6 +379,30 @@ mod tests {
             });
             assert!(pins[..n].iter().all(|&p| p == 0b101));
             assert!(pins[n..].iter().all(|&p| p == 0));
+        }
+    }
+
+    #[test]
+    fn bus_integers_preserve_each_lane_and_zero_pad_the_last_limb() {
+        use crate::r1cs::bus::tests::{Stream, bus};
+        let mut stream = Stream(0xe810_516c_82fd_aa36);
+        let values: [u64; 129] = std::array::from_fn(|_| stream.next());
+        for bits in [0, 1, 63, 64, 65, 257, 513] {
+            let operand = bus(&mut stream, bits, 128);
+            for lanes in [1, 7, 63, 64] {
+                let actual = bus_integers(&values, &operand, lanes);
+                assert_eq!(actual.len(), lanes);
+                for (i, digits) in actual.iter().enumerate() {
+                    let mut expected = vec![0; bits.div_ceil(64)];
+                    for (bit, pins) in operand.iter().enumerate() {
+                        for &pin in &*pins {
+                            let value = (values[pin as usize] >> i) & 1;
+                            expected[bit / 64] ^= value << (bit % 64);
+                        }
+                    }
+                    assert_eq!(&digits[..], expected);
+                }
+            }
         }
     }
 
