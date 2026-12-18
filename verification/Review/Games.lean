@@ -28,7 +28,7 @@ private theorem commute (p : Algo Online.Oracle A) (h : Online.Log)
       rw [Finset.expect_comm]
       exact Finset.expect_congr rfl fun y _ => ih y _
 
-private theorem rawThen (p : Algo (Online.Reply .raw) A) (f : A → Algo Online.Oracle B)
+theorem rawThen (p : Algo (Online.Reply .raw) A) (f : A → Algo Online.Oracle B)
     (h : Online.Log) (pay : Online.Log → B → ℝ) :
     independent ((scope .raw p).bind f) h pay =
       (scope .raw p).expect h fun l t => independent (f t) l pay := by
