@@ -1,5 +1,6 @@
 import Proofs.Curve.VariableBase.Loop.Placement
 import Proofs.Curve.VariableBase.Wires
+import Proofs.Curve.VariableBase.Recipient
 import Proofs.Transaction.Notes.PrivateChildren
 import Proofs.Hash.Poseidon.Arithmetic.Opening
 
@@ -120,6 +121,7 @@ structure ChildPlan {C : ChipCircuit} (m : Members C) (ports : RecoveryBlake2.Po
   variableBase : GLV.Batch C
   chain : GLV.Chain variableBase
   args : chain.sums.checkArgs
+  recipient : variableBase.checkRecipient m.groups ports
   nf : Nullifiers C m.groups ports
 
 namespace ChildPlan
@@ -141,6 +143,7 @@ instance (groups : List ChipGroup) : Decidable (b.Apart groups) := by unfold Apa
 structure Installed {s t} (valid : transferRules Orchard.parameters s t) (W : Witness C.numWords) : Prop where
   points : ∀ v, (b.points.dest v).Placed W
   variableBase : b.chain.Placed valid W
+  recipients : b.variableBase.RecipientCopies m.groups ports W
   fixed : b.fixed.Installed W
   permutations : b.nf.Installed t W
 
@@ -170,7 +173,8 @@ theorem install {hash constants} {path : Path.CertifiedPaths C m.groups hash por
     exact (bne_iff_ne.mp (List.all_eq_true.mp (List.all_eq_true.mp base a ha) g hg)) (congrArg Prod.fst e)
   have now := motion valid prior pu preserved
   have links := b.nf.links.copies pu.2.2.1 rs ps
-  refine ⟨W,now,fun j => (points j).transport ?_ ?_,variableBase.move (stable (kw.append kn) fixed),
+  have glv := variableBase.move (stable (kw.append kn) fixed)
+  refine ⟨W,now,fun j => (points j).transport ?_ ?_,glv,glv.1.digits.recipient now.2.1 b.recipient,
     scalars.move (stable kn nf),rs,ps,cs,links.1,links.2,ps.boundary now.2.1 now.2.2.1 b.nf.model b.nf.boundary⟩
   · refine later ⟨(PrivateChildren.owner m j.2.1).group,j.1.val⟩
       ⟨(PrivateChildren.owner m j.2.1).member,b.points.active j⟩ ?_

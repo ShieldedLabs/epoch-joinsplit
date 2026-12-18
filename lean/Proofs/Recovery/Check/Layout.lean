@@ -518,8 +518,10 @@ def RecoveryLayout.verify (l : CircuitLayout) (params : Parameters)
   let prf : TransferPrf.Groups C :=
     ⟨comp.group,baseRed.group,scalarRed.group,comp.defn,baseRed.defn,scalarRed.defn⟩
   let fixed : FixedBases C ports := ⟨params,paramCert,fixedBatch,windowChildren,fixedWindows,windowFields,products⟩
+  let some recipient := (if h : glv.checkRecipient g ports then some (PLift.up h) else none)
+    | throw (IO.userError "incorrect GLV input or diversified public key return")
   let children : ChildPlan topMembers ports :=
-    ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,nullifiers⟩
+    ⟨fixed,points,glv,⟨sums,loops,factors⟩,args.down,recipient.down,nullifiers⟩
   let opening ← buildOpening topMembers root.val hash noteMember treeDef noteDef keyDef cm prf ix place.down children
   IO.println "Certified the transaction, key, note, balance, path, expansion, curve and Poseidon batches on one packed witness."
   return ⟨⟨place.down,g,root.val,keyResult.down,old.down,fresh.down⟩,opening.down⟩
