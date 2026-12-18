@@ -40,7 +40,8 @@ CHAPTERS = {
     "Sender": """Ironwood.Privacy.Simulation.Inner Ironwood.Privacy.Simulation.Bridge
         Ironwood.Privacy.Simulation.Plain Ironwood.Privacy.Algebra.Folded
         Ironwood.Composition.Claim Ironwood.Composition.Form Ironwood.Inner.Completeness
-        Ironwood.Inner.Reduction Ironwood.Linear Drift.Sumcheck.BoundIdentity Drift.Sumcheck.Inner""",
+        Ironwood.Inner.Reduction Ironwood.Linear Drift.Sumcheck.BoundIdentity Ironwood.BinaryR1CS.ToPacked
+        Ironwood.BinaryR1CS.Protocol Ironwood.BinaryR1CS.Constraints""",
     "Circuit": "Boundary.Circuit Proofs.Recovery.Dimensions Circuit.PublicInput Model",
     "Codes": "Ironwood.Outer.Additive Ironwood.Outer.Block Ironwood.Outer.ReedSolomon Drift.Coding.Probes",
     "Schedule": """Ironwood.Outer.Schedule Ironwood.Outer.Stages
@@ -49,9 +50,9 @@ CHAPTERS = {
         Ironwood.Commitment.Leaf Ironwood.Commitment.Tree Ironwood.Commitment.TreeLog Ironwood.Commitment.History""",
     "Computation": "Review.Cost",
     "Probability": "Drift.Core.Oracle Drift.FiatShamir.Compression Drift.Core.Reduction Boundary.Program Ironwood.Outer.Family Drift.Oracle.Join",
-    "Tables": "Drift.Binary.Tables Drift.Binary.Index",
-    "Drift": """Drift.Sumcheck.Constraints Drift.Sumcheck.Round Drift.Sumcheck.Switch Drift.Folding.Claims
-        Drift.Sumcheck.LaneSkip Drift.Sumcheck.Protocol Drift.Sumcheck.R1CS Drift.Sumcheck.Frobenius""",
+    "Tables": "Drift.Binary.Tables Drift.Binary.Functional Drift.Binary.Index",
+    "Drift": """Drift.LaneSkip.Interpolation Drift.Sumcheck.Round Drift.Frobenius.Switch Drift.Folding.Claims
+        Drift.LaneSkip.Protocol Drift.Sumcheck.Protocol Drift.Frobenius.Protocol""",
     "Field": "Ironwood.Inner.Tower",
     "Interface": "Security.Opening Review.Payload Drift.Data.Bits Drift.Data.Bytes Spec.Bytes",
     "Transfer": "Spec.RecoveryJoinSplit Spec.Recovery.Primitives Spec.Recovery.Orchard",
@@ -65,8 +66,8 @@ CHAPTERS = {
 VERIFIER_INTERFACES = {
     "Drift.Core.Oracle", "Drift.Oracle.Join", "Drift.FiatShamir.Compression",
     "Drift.Data.Bits", "Drift.Data.Bytes",
-    "Drift.Binary.Tables", "Drift.Binary.Index", "Drift.Binary.Address",
-    "Drift.Sumcheck.Constraints", "Drift.Sumcheck.Round", "Drift.Sumcheck.Switch",
+    "Drift.Binary.Tables", "Drift.Binary.Functional", "Drift.Binary.Index", "Drift.Binary.Address",
+    "Drift.LaneSkip.Interpolation", "Drift.Sumcheck.Round", "Drift.Frobenius.Switch",
     "Drift.Folding.Claims", "Drift.Folding.Projection",
 }
 

@@ -27,6 +27,6 @@ theorem supported {n : ℕ} (w : Ironwood.R1CS.Witness n) :
   have zero : unpackWords (trim p.data w) (finProdFinEquiv (i,j)) = false := by
     change (trim p.data w).bit k _ = false
     simp [Ironwood.R1CS.Witness.bit,trim,off]
-  simp [zero,Drift.R1CS.bit]
+  simp [zero,Drift.Binary.bit]
 
 end Ironwood.Boundary.Placement.Checked

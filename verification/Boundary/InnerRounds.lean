@@ -50,7 +50,7 @@ variable (I : Circuit) (t : InnerTape) {l : History}
 
 abbrev steps (n : ℕ) := Sumcheck.rounds (InnerTape.src I) InnerTape.replies n
 abbrev switches (n : ℕ) := Frobenius.rounds gf128TraceBasis InnerTape.fixed
-  (R1CS.publicHolds I) InnerTape.switchOracle n
+  (Ironwood.BinaryR1CS.publicHolds I) InnerTape.switchOracle n
 
 private theorem cast_step {y z : GF128} (e : y = z) (r : Step y) :
     cast (congrArg Step e) r = extend r z := by

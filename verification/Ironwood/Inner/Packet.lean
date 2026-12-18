@@ -1,5 +1,5 @@
 module
-public import Drift.Sumcheck.Proofs.Inner
+public import Ironwood.BinaryR1CS.Proofs.ToPacked
 public import Drift.Coding.Proofs.Probes
 import Mathlib.Algebra.Order.BigOperators.Expect
 import Mathlib.Algebra.CharP.Two
@@ -10,7 +10,7 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Drift Binary Coding R1CS Finset
+open Drift Binary Coding BinaryR1CS Finset
 open scoped Classical BigOperators
 
 variable {H F : Type} [Field F] {n s t : ℕ}

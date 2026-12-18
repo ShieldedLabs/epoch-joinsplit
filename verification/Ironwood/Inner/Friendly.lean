@@ -9,7 +9,8 @@ Adapted from Ironwood Protocols/Field and Protocols/Inner/R1csToBit. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Finset Polynomial Drift Drift.R1CS
+open Finset Polynomial Drift
+open Drift.Binary (bit)
 open scoped Classical
 set_option maxHeartbeats 4000000
 

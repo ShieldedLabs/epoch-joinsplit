@@ -18,7 +18,7 @@ structure Key where
 /-- Evaluate one matrix column. Interpolate its 64 lanes at the skip
 challenge, then fold at the sumcheck challenges. The copy matrix uses
 the first 17 coordinates of the original packet point. -/
-def transpose (k : Key) (x : State 0) (r : R1CS.Mix F) : Fin (N*128) → F :=
+def transpose (k : Key) (x : State 0) (r : Ironwood.BinaryR1CS.Mix F) : Fin (N*128) → F :=
   let lane v := (LaneSkip.extend skipNodes v).eval x.handle.2
   -- Bit j contributes once if it occurs an odd number of times.
   let column j (l : List (Fin (N*128))) : F := if l.count j % 2 = 1 then 1 else 0
@@ -32,12 +32,12 @@ def transpose (k : Key) (x : State 0) (r : R1CS.Mix F) : Fin (N*128) → F :=
 
 /-- Convert a bit equation into the 128 conjugate equations. Each word
 has 128 consecutive bits, paired against the trace-dual basis. -/
-def start (k : Key) (x : State 0) (m : Pads) (r : R1CS.Mix F) : FState 7 where
+def start (k : Key) (x : State 0) (m : Pads) (r : Ironwood.BinaryR1CS.Mix F) : FState 7 where
   handle := ()
   -- For conjugate i, combine the 128 bit coefficients j of word u.
   q i u := ∑ j, traceDual j * (Frobenius.phi i.val).symm (transpose k x r (finProdFinEquiv (u,j)))
   -- Only the first equation carries the original target.
-  c i := if i.val = 0 then R1CS.rhs x (m.a,m.b) r else 0
+  c i := if i.val = 0 then Ironwood.BinaryR1CS.rhs x (m.a,m.b) r else 0
 
 /-- Return the final states and the coordinate/challenge pairs in draw order. -/
 def rounds : (n : ℕ) → (Fin n → Label) →
@@ -84,7 +84,7 @@ def inner (k : Key) (m : InnerProof) : Check Draw Result := do
     (fun w => startSum high z (clear w)) (fun w => (clear w).rounds)
     (fun w => start_point high z (clear w) (clear zeroPads))
   -- Mix the three gate forms and the copy constraint after the last sumcheck message.
-  let r : R1CS.Mix F ← draw (m.label 23) (fun w => .mix (last w) ((clear w).a,(clear w).b)) (fun _ => rfl)
+  let r : Ironwood.BinaryR1CS.Mix F ← draw (m.label 23) (fun w => .mix (last w) ((clear w).a,(clear w).b)) (fun _ => rfl)
   -- Seven halvings reduce 128 equations to one. rho records the challenges.
   let (out,rho) ← switches 7 m.switchLabel
     (fun w => start k (last w) (clear w) r) (fun w => (clear w).frob)

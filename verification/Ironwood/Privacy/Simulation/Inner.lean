@@ -6,7 +6,7 @@ public import Ironwood.Composition.Tape
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition.InnerTape
-open Drift Ironwood.Inner Ironwood.Privacy R1CS
+open Drift Ironwood.Inner Ironwood.Privacy BinaryR1CS
 open scoped Classical
 variable (t : InnerTape) (I : Circuit)
 
@@ -48,12 +48,12 @@ private theorem consequence {Q : Type} {O : Q → Type} {A B U V M : Type}
     (P : M × V → Prop) (use : ∀ z, q (run o (R.reduce a z.1)) z.2 → P z) :
     P (run o (R.prove a u)) := use _ (complete a u ok)
 
-theorem packed (w : Binary.Bits (N*128)) (ok : R1CS.statement I (fun _ => w) () w) :
+theorem packed (w : Binary.Bits (N*128)) (ok : BinaryR1CS.statement I (fun _ => w) () w) :
     (t.proof I w).2 = Frobenius.pack gf128TraceBasis w :=
   consequence (inner_complete I (fun _ => w) closed t.oracle) () w ok
     (fun p => p.2 = Frobenius.pack gf128TraceBasis w) (fun _ h => h.1.1)
 
-theorem correct (w : Binary.Bits (N*128)) (ok : R1CS.statement I (fun _ => w) () w) :
+theorem correct (w : Binary.Bits (N*128)) (ok : BinaryR1CS.statement I (fun _ => w) () w) :
     Bridge.Correct (t.proof I w).2 (t.clear I w) (t.plan I) :=
   consequence (inner_complete I (fun _ => w) closed t.oracle) () w ok
     (fun p => Bridge.Correct p.2 (unpack p.1) (t.plan I))

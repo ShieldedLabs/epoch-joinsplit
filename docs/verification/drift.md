@@ -19,11 +19,20 @@ shrink. Adding an unrelated module to Drift requires no consumer edit.
 | --- | --- |
 | Which oracle is sampled and when? | `Core.Oracle`, `Oracle.Join`, `FiatShamir.Compression` |
 | How are extracted bits, bytes and addresses interpreted? | `Data.Bits`, `Data.Bytes`, `Binary.Index`, `Binary.Address` |
-| Which equations update the public claims? | `Binary.Tables`, `Sumcheck.Round`, `Sumcheck.Constraints`, `Sumcheck.Switch`, `Folding.Claims`, `Folding.Projection` |
+| Which equations update the public claims? | `Binary.Tables`, `Binary.Functional`, `Sumcheck.Round`, `LaneSkip.Interpolation`, `Frobenius.Switch`, `Folding.Claims`, `Folding.Projection` |
 
 These are module boundaries. The reader includes only the source ranges it
 actually reaches. The application owns the key, field instantiation, parameter
 choices, query routing, privacy construction, verifier and numerical bounds.
+
+## Where the constraints enter
+
+The circuit lives in the root package. The [binary reduction](../../verification/Ironwood/BinaryR1CS/Protocol.lean)
+interprets the four matrices as gates and copy checks. It supplies the tables
+for the 64-lane skip and sumcheck. [ToPacked](../../verification/Ironwood/BinaryR1CS/ToPacked.lean)
+then applies the independent Frobenius switch to the resulting bit claim.
+[AuditInner](../../verification/AuditInner.lean) checks the local reduction
+proofs. The concrete Recovery challenges live in [Inner](../../verification/Ironwood/Inner/).
 
 ## Checking the proofs
 

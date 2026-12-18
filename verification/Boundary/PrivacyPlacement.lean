@@ -73,7 +73,7 @@ variable (sat : p.Satisfies C.toInstance kernel.certificate.publicSize x w)
 include sat
 
 theorem rsStatement :
-    Drift.R1CS.statement (binary kernel.dimensions x) (fun _ => p.rsBits w) () (p.rsBits w) :=
+    Ironwood.BinaryR1CS.statement (binary kernel.dimensions x) (fun _ => p.rsBits w) () (p.rsBits w) :=
   statement_of_satisfies kernel.dimensions kernel.certificate.publicSize x _ sat
 
 theorem rsPlaced (k : InnerTape) :

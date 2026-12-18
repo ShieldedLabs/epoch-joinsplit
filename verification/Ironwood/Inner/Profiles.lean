@@ -9,7 +9,8 @@ This layer is independent of the byte tables and the SIMD kernels. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner.Profiles
-open Drift Frobenius R1CS Finset
+open Drift Frobenius Finset
+open Drift.Binary (Functional bit)
 open scoped Classical
 variable {F H I : Type} [Field F] [Fintype F] [CharP F 2] {N : ℕ} (B : Basis F)
 

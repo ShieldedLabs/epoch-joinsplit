@@ -28,15 +28,15 @@ structure Switches (n : ℕ) where
 variable (I : Circuit) (bits : Bits) (p : Pads)
 
 def skipMessage (h : High GF128 10 4) : LaneSkip.Message GF128 :=
-  let g := LaneSkip.actual skipNodes (R1CS.gates I (fun _ => bits)) ((),packetPoint h) bits
+  let g := LaneSkip.actual skipNodes (Ironwood.BinaryR1CS.gates I (fun _ => bits)) ((),packetPoint h) bits
   fun i => g.eval (skipNodes (.inr i))
 
 def pair {n : ℕ} (x : State (n+1)) :=
-  let g := Sumcheck.actual (R1CS.source I (fun _ => bits) skipNodes) x bits
+  let g := Sumcheck.actual (Ironwood.BinaryR1CS.source I (fun _ => bits) skipNodes) x bits
   (g.coeff 1,g.coeff 2)
 
 def values (x : State 0) :=
-  let v := R1CS.values I skipNodes x bits
+  let v := Ironwood.BinaryR1CS.values I skipNodes x bits
   (v.a default,v.b default)
 
 /-- Only the current message is in the trial key. The rest of each

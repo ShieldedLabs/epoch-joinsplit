@@ -27,7 +27,7 @@ theorem assemble (m : Msg 21) (y : State 0) (s : Messages GF128 7)
       ⟨skipMessage I bits t.high,m,(values I bits y).1,(values I bits y).2,s⟩ := by
   simp only [InnerTape.clear,InnerTape.proof,Ironwood.Inner.inner,Ironwood.Inner.protocol,
     Sumcheck.plain,Frobenius.protocol,Reduction.repack,Reduction.compose,Inner.run_bind t.oracle,
-    Ironwood.Inner.packet,R1CS.skip,Sumcheck.init,R1CS.batch,Frobenius.enter,Inner.run]
+    Ironwood.Inner.packet,Ironwood.BinaryR1CS.skip,Sumcheck.init,Ironwood.BinaryR1CS.batch,Frobenius.enter,Inner.run]
   unfold scRun at sc
   unfold scEnd at last
   simp only [InnerTape.oracle,show gf128Grid.nodes = skipNodes from rfl]

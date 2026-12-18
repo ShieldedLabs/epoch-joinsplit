@@ -9,7 +9,8 @@ has to obey the fresh-query rule. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Composition
-open Drift Ironwood.Inner R1CS
+open Drift Ironwood.Inner BinaryR1CS
+open Drift.Binary (Functional)
 open scoped Classical
 
 def read (p : Pads) (e : Entry Draw) : Entry Trial :=
@@ -70,7 +71,7 @@ theorem solves_iff (I : Circuit) (w : Packed) :
       (∀ i j, (parity (bits w) (I.a i j) && parity (bits w) (I.b i j)) =
         parity (bits w) (I.c i j)) ∧
       (∀ i j, parity (bits w) (I.copy i j) = false) := by
-  simp only [Solves,satisfies,statement,R1CS.bound,fixed,bits,true_and]
+  simp only [Solves,satisfies,statement,BinaryR1CS.bound,fixed,bits,true_and]
 
 variable (I : Circuit) (w : Packed)
 

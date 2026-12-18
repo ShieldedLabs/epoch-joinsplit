@@ -39,19 +39,19 @@ theorem read (w : Flat) (r : BitRef) :
     simp only [Witness.bit,dite_eq_right a,address,dite_eq_right (not_and_of_not_left _ b)]; rfl
 
 theorem parity (w : Flat) (f : BitForm) :
-    evalBitForm (words d w) f = Drift.R1CS.parity w (flatten f) := by
-  rw [evalBitForm,← Array.foldl_toList,Drift.R1CS.parity,flatten]
+    evalBitForm (words d w) f = Ironwood.BinaryR1CS.parity w (flatten f) := by
+  rw [evalBitForm,← Array.foldl_toList,Ironwood.BinaryR1CS.parity,flatten]
   suffices ∀ (l : List BitRef) (b : Bool),
       l.foldl (fun acc r => acc ^^ (words d w).bit r.word r.bit) b =
-      (b ^^ Drift.R1CS.parity w (l.filterMap address)) by
-    simpa only [Bool.false_xor,Drift.R1CS.parity] using this f.toList false
+      (b ^^ Ironwood.BinaryR1CS.parity w (l.filterMap address)) by
+    simpa only [Bool.false_xor,Ironwood.BinaryR1CS.parity] using this f.toList false
   intro l
   induction l with
-  | nil => simp [Drift.R1CS.parity]
+  | nil => simp [Ironwood.BinaryR1CS.parity]
   | cons r l ih =>
     intro b
     rw [List.foldl_cons,ih,read,List.filterMap_cons]
-    cases address r <;> simp [Drift.R1CS.parity]
+    cases address r <;> simp [Ironwood.BinaryR1CS.parity]
 
 def packets : Bits (7+10+4) ≃ Fin C.numPackets :=
   (Drift.Coding.index _).trans (finCongr d.packets.symm)
@@ -76,7 +76,7 @@ theorem publicPrefix (x : Security.Public) : Layout.Public (binary d x) := by
   simp [Witness.bit, Public.pack]
 
 theorem publicHolds (size : C.publicWords = 26) (x : Security.Public) (w : Flat)
-    (ok : Drift.R1CS.publicHolds (binary d x) () w) :
+    (ok : Ironwood.BinaryR1CS.publicHolds (binary d x) () w) :
     C.toInstance.PublicHolds (Public.packFor size x) (words d w) := by
   have enough : C.publicWords ≤ C.numWords := by rw [size,d.words]; decide
   refine ⟨show 0 < C.publicWords by omega,enough,?_,?_⟩
@@ -97,7 +97,7 @@ theorem publicHolds (size : C.publicWords = 26) (x : Security.Public) (w : Flat)
 
 theorem lane (w : Flat) (f : PacketRow) (k : Fin 64) :
     (evalPacketRow (words d w) f).getLsbD k.val =
-    Drift.R1CS.parity w (flatten (f k)) :=
+    Ironwood.BinaryR1CS.parity w (flatten (f k)) :=
   (evalPacketRow_getLsbD _ _ k).trans (parity d w _)
 
 theorem satisfies (size : C.publicWords = 26) (x : Security.Public) (w : Packed)

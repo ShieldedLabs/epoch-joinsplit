@@ -114,7 +114,7 @@ SYSTEM_ROUTES = {
     "Extraction": ["Knowledge", "FailureBound", "Cost", "unpack", "Opens"],
     "Specification": ["Statement.encode", "RecoveryJoinSplit.opens", "transferRules",
                       "Transfer.balanced", "openInput", "membershipRoot", "Sequential.defined"],
-    "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "R1CS.parity", "kept"],
+    "Equations": ["Review.Key", "Key.Satisfies", "publicBits", "BinaryR1CS.parity", "kept"],
     "Simulation": ["Rank.Sampler", "Rank.Preserves", "Sampler.run", "Prefix.yes"],
     "Oracle": ["family", "Question.shape", "Masked", "Algo.expect", "Log.lookup", "maxCalls"],
     "Verifier": ROUTES["Verifier"],

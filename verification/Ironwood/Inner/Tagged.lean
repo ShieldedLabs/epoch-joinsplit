@@ -6,7 +6,7 @@ public import Ironwood.Inner.Certified
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Drift Binary R1CS
+open Drift Binary BinaryR1CS
 open scoped Classical
 
 namespace Attempts

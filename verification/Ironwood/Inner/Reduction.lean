@@ -6,7 +6,7 @@ draw. The original fully random packet keys are unused and uncharged. -/
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Drift Binary R1CS
+open Drift Binary BinaryR1CS
 open scoped Classical BigOperators
 
 variable {H F D : Type} [Field F] {N s t : ℕ} (P : Prefix F)
@@ -29,12 +29,12 @@ instance [∀ q, Nonempty (later q)] (q : H ⊕ D) : Nonempty (extra F s t later
   | inr q => exact inferInstanceAs (Nonempty (later q))
 
 abbrev Query (H F D : Type) [Field F] (N s t : ℕ) :=
-  Drift.Inner.Query H F (H ⊕ D) N (7+s+t)
+  BinaryR1CS.ToPacked.Query H F (H ⊕ D) N (7+s+t)
 
 abbrev reply (H : Type) (F : Type) (N s t : ℕ) (later : D → Type) :=
-  Drift.Inner.reply (H := H) (F := F) (N := N) (extra (H := H) F s t later)
+  BinaryR1CS.ToPacked.reply (H := H) (F := F) (N := N) (extra (H := H) F s t later)
 
-abbrev Answer (q : Query H F D N s t) := R1CS.Answer nodes (reply H F N s t later) q
+abbrev Answer (q : Query H F D N s t) := BinaryR1CS.Answer nodes (reply H F N s t later) q
 
 def packet : Reduction (O := Answer (H := H) (N := N) (s := s) (t := t) nodes later)
     (.input (statement I fixed) (Bits (N*128)))
@@ -52,7 +52,7 @@ variable [Fintype F] [CharP F 2] (B : Frobenius.Basis F)
 
 def protocol :=
   let r := reply H F N s t later
-  let o := Drift.Inner.oracle (H := H) (N := N) (b := 7+s+t) nodes
+  let o := BinaryR1CS.ToPacked.oracle (H := H) (N := N) (b := 7+s+t) nodes
     (extra (H := H) F s t later)
   (((packet P I fixed nodes later).compose (skip I fixed nodes r)).compose
     ((Sumcheck.plain (source I fixed nodes) (Replies nodes r)).compose
@@ -90,7 +90,7 @@ theorem packet_sound : Sound (packet P I fixed nodes later) (Log.weightedCount h
 
 def rate (q : Query H F D N s t) :=
   let r := reply H F N s t later
-  let o := Drift.Inner.oracle (H := H) (N := N) (b := 7+s+t) nodes
+  let o := BinaryR1CS.ToPacked.oracle (H := H) (N := N) (b := 7+s+t) nodes
     (extra (H := H) F s t later)
   ((highRate q + skipRate nodes q) + (Sumcheck.rate (Replies nodes r) (7+s+t) q + mixRate q))
     + Frobenius.rate o 7 q
@@ -102,7 +102,7 @@ theorem verified : Sound (protocol P I fixed nodes later B) (Log.weightedCount (
     ((Sumcheck.plain_sound (source I fixed nodes) (Replies nodes r)).composeRates
       (batch_sound I fixed nodes r))).composeRates
     (Frobenius.verified H F N B fixed (publicHolds I) _ _
-      (Drift.Inner.oracle nodes (extra F s t later)))
+      (BinaryR1CS.ToPacked.oracle nodes (extra F s t later)))
 
 theorem knowledge {Y V M : Type} {accept : Y → Prop}
     (tail : Reduction (O := Answer (H := H) (N := N) (s := s) (t := t) nodes later)

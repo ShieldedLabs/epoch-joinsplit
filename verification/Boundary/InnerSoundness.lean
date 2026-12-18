@@ -15,7 +15,7 @@ open scoped Classical
 abbrev Message := Option ((((Unit × LaneSkip.Message GF128) ×
     ((Unit × Messages (Sumcheck.Message GF128) 21) × GF128 × GF128)) ×
     Messages GF128 7) × List Attempts.Label)
-abbrev Claim := Drift.R1CS.Functional Unit GF128 N
+abbrev Claim := Drift.Binary.Functional Unit GF128 N
 
 /-- Rejection yields no claim. -/
 def holds (w : Packed) (y : Option Claim) :=
@@ -53,9 +53,9 @@ local notation "I" => binary k.dimensions s.encode
 the claim unchanged. Only extraction reads the transfer from the returned bits. -/
 def caller : Scope (O := Trial)
     (.input (fun _ : Unit => RecoveryJoinSplit.opens RecoveryJoinSplit.Orchard.parameters s) Flat)
-    (.input (Drift.R1CS.statement I (fixed w)) Flat)
+    (.input (Ironwood.BinaryR1CS.statement I (fixed w)) Flat)
     (.input (Attempts.lifted (Frobenius.output gf128TraceBasis (fixed w)
-      (Drift.R1CS.publicHolds I))) (Option Packed))
+      (Ironwood.BinaryR1CS.publicHolds I))) (Option Packed))
     (.input (fun y v => v = w ∧ holds v y) (Option Packed))
     Message Message Unit Unit where
   enter _ _ := .done ()
@@ -87,7 +87,7 @@ theorem extract_eq (l : Log Trial) (x : Unit) (m : Message) (v : Packed) :
 /-- Every extracted R1CS solution gives a valid transfer. At the other end,
 the public prefix and final equation give a valid tagged output. These two
 implications bound the caller's contribution by zero on every replay. -/
-theorem caller_bounds (pub : Drift.R1CS.publicHolds I () (bits w)) :
+theorem caller_bounds (pub : Ironwood.BinaryR1CS.publicHolds I () (bits w)) :
     (caller k s w).Bounds (check I w) (fun _ => 0) := by
   intro p valid choose
   apply Algo.expect_le_of_replay
@@ -111,11 +111,11 @@ theorem caller_bounds (pub : Drift.R1CS.publicHolds I () (bits w)) :
         obtain ⟨d,eq,dot⟩ := ok.2
         have pack : v = Frobenius.pack gf128TraceBasis (bits w) :=
           ok.1.trans (Frobenius.pack_unpack gf128TraceBasis w).symm
-        have prefixOk : Drift.R1CS.publicHolds I () (bits v) := by rw [ok.1]; exact pub
+        have prefixOk : Ironwood.BinaryR1CS.publicHolds I () (bits v) := by rw [ok.1]; exact pub
         rw [ite_eq_left ⟨d,eq,⟨pack,prefixOk⟩,dot⟩]
       · split <;> simp
 
-theorem reduction_sound (pub : Drift.R1CS.publicHolds I () (bits w)) :
+theorem reduction_sound (pub : Ironwood.BinaryR1CS.publicHolds I () (bits w)) :
     Sound (reduction k s w) (Log.weightedCount (fun i => cost work i.1)) := by
   have h := Scope.sound (caller_bounds k s w pub) (tagged_sound work I (fixed w) closed tries)
   have prices : price (H := Unit) (N := N) (s := 10) (t := 4) work closed =
@@ -129,7 +129,7 @@ statement, the probability of this event is bounded by the expected
 sum of trial costs. The public run uses a dummy opening throughout. -/
 theorem sound (C : Ironwood.R1CS.ChipCircuit) (k : Certified C)
     (s : RecoveryJoinSplit.Statement) (w : Packed)
-    (pub : Drift.R1CS.publicHolds (binary k.dimensions s.encode) () (bits w))
+    (pub : Ironwood.BinaryR1CS.publicHolds (binary k.dimensions s.encode) () (bits w))
     (adv : Algo Trial (Unit × Message)) :
     let I := binary k.dimensions s.encode
     let run := (check I 0).run adv

@@ -22,8 +22,8 @@ structure System {Q : Type} (O : Q → Type) (P : Type) where
 /-- Read the same four binary matrices as the verifier. -/
 def Key.Satisfies (k : Key) (x : Security.Public) (w : Flat) :=
   (∀ j : Fin (Composition.N*128), j.val < 26*64 → w j = publicBits x j) ∧
-  (∀ i j, (R1CS.parity w (k.a i j) && R1CS.parity w (k.b i j)) = R1CS.parity w (k.c i j)) ∧
-  ∀ i j, R1CS.parity w (k.copy i j) = false
+  (∀ i j, (Ironwood.BinaryR1CS.parity w (k.a i j) && Ironwood.BinaryR1CS.parity w (k.b i j)) = Ironwood.BinaryR1CS.parity w (k.c i j)) ∧
+  ∀ i j, Ironwood.BinaryR1CS.parity w (k.copy i j) = false
 
 /-- Keep the public prefix and the private pairs assigned a slot. -/
 def kept (p : Placement.Checked) (w : Flat) : Flat :=

@@ -15,7 +15,7 @@ set_option maxHeartbeats 900000
 set_option maxRecDepth 6000
 
 theorem coord (x : F128) (j : Fin 128) :
-    Profiles.coord gf128TraceBasis x j = R1CS.bit ((LaneCodec.bits x).getLsbD j.val) := by
+    Profiles.coord gf128TraceBasis x j = Drift.Binary.bit ((LaneCodec.bits x).getLsbD j.val) := by
   let w : Binary.Bits (1*128) := fun i => (LaneCodec.bits x).getLsbD (finProdFinEquiv.symm i).2.val
   have packedWord : Frobenius.pack gf128TraceBasis w 0 = x := by
     have p := Statement.pack_pair (lowLimb x) (highLimb x)
@@ -23,7 +23,7 @@ theorem coord (x : F128) (j : Fin 128) :
     simpa only [Frobenius.pack,w,Equiv.symm_apply_apply] using p.symm
   have unpack := congrFun (Frobenius.unpack_pack gf128TraceBasis w) (finProdFinEquiv (0,j))
   simp only [Frobenius.unpack,Equiv.symm_apply_apply,packedWord] at unpack
-  simpa only [Profiles.coord,w,Equiv.symm_apply_apply] using congrArg (R1CS.bit (F := F128)) unpack
+  simpa only [Profiles.coord,w,Equiv.symm_apply_apply] using congrArg (Drift.Binary.bit (F := F128)) unpack
 
 abbrev Basis := Std.Array F128 128#usize
 
@@ -40,7 +40,7 @@ theorem represents {a : Basis} {tab : Table 16#usize} (valid : Built a tab 16)
     refine Finset.sum_congr rfl fun j _ => ?_
     rw [coord,BitVec.testBit_toNat]
     rw [lookup,values,List.getElem?_eq_getElem (by simpa only [List.length_ofFn] using j.isLt),List.getElem_ofFn]
-    simp [R1CS.bit,ite_mul]
+    simp [Drift.Binary.bit,ite_mul]
   rw [← eq]
   exact read128 valid x
 

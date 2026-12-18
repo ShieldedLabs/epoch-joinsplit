@@ -7,7 +7,7 @@ import Mathlib.Tactic.LinearCombination
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Drift Binary R1CS Polynomial Finset
+open Drift Binary BinaryR1CS Polynomial Finset
 open scoped Classical
 
 variable {Q : Type} {O : Q → Type} (draw : ∀ q, O q)
@@ -181,7 +181,7 @@ theorem complete : Correct o (protocol P I fixed nodes later B) :=
     (Correct.compose o
       (Correct.compose o (packet_complete P I fixed nodes later o) (skip_complete I fixed nodes later o))
       (Correct.compose o (sc_plain _ _ o) (batch_complete I fixed nodes later o)))
-    (switch_complete o fixed B (publicHolds I) (Drift.Inner.oracle nodes (extra F s t later)))
+    (switch_complete o fixed B (publicHolds I) (BinaryR1CS.ToPacked.oracle nodes (extra F s t later)))
 
 end Switch
 end Ironwood.Inner

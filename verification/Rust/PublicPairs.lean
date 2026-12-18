@@ -38,7 +38,7 @@ private theorem expand (x : BitVec 64) :
 
 theorem pack_pair (lo hi : BitVec 64) :
     LaneCodec.bits.symm (hi ++ lo) =
-      ∑ j : Fin 128, gf128TraceBasis.basis j * R1CS.bit ((hi ++ lo).getLsbD j.val) := by
+      ∑ j : Fin 128, gf128TraceBasis.basis j * Drift.Binary.bit ((hi ++ lo).getLsbD j.val) := by
   rw [Verifier.Arithmetic.pack]
   change pair _ _ = ∑ j : Fin (64+64), _
   rw [pair,expand,expand,map_sum,map_sum,Finset.sum_mul,Fin.sum_univ_add]
@@ -46,11 +46,11 @@ theorem pack_pair (lo hi : BitVec 64) :
   · refine Finset.sum_congr rfl fun i _ => ?_
     rw [basis_low,gf64FromU64_shiftLeft_one]
     erw [BitVec.getLsbD_append (x := hi) (y := lo)]
-    simp [i.isLt,R1CS.bit,pair,apply_ite gf64Hom]
+    simp [i.isLt,Drift.Binary.bit,pair,apply_ite gf64Hom]
   · refine Finset.sum_congr rfl fun i _ => ?_
     rw [basis_high,gf64FromU64_shiftLeft_one]
     erw [BitVec.getLsbD_append (x := hi) (y := lo)]
-    simp [R1CS.bit,pair,apply_ite gf64Hom,ite_mul]
+    simp [Drift.Binary.bit,pair,apply_ite gf64Hom,ite_mul]
 
 def publicPair {C : R1CS.ChipCircuit} (d : Boundary.Dimensions C)
     (x : Security.Public) (i : Fin 13) : GF128 :=

@@ -13,15 +13,15 @@ set_option maxHeartbeats 350000
 variable (I : Circuit) (bits : Bits) (p : Pads) (h : History) (t : InnerTape)
 
 def scRun (n : ℕ) (x : State n) :=
-  run t.oracle ((Sumcheck.rounds (R1CS.source I (fun _ => bits) skipNodes)
+  run t.oracle ((Sumcheck.rounds (Ironwood.BinaryR1CS.source I (fun _ => bits) skipNodes)
     InnerTape.replies n).prove x bits)
 
 def scEnd (n : ℕ) (x : State n) (m : Msg n) :=
-  run t.oracle ((Sumcheck.rounds (R1CS.source I (fun _ => bits) skipNodes)
+  run t.oracle ((Sumcheck.rounds (Ironwood.BinaryR1CS.source I (fun _ => bits) skipNodes)
     InnerTape.replies n).reduce x m)
 
 def swRun (packed : Packed) (n : ℕ) (x : FState n) :=
-  run t.oracle ((Frobenius.rounds gf128TraceBasis (fun _ => bits) (R1CS.publicHolds I)
+  run t.oracle ((Frobenius.rounds gf128TraceBasis (fun _ => bits) (Ironwood.BinaryR1CS.publicHolds I)
     InnerTape.switchOracle n).prove x packed)
 
 theorem scStep (n : ℕ) (x : State (n+1)) :

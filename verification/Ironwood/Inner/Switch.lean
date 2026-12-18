@@ -5,7 +5,8 @@ import Mathlib.Tactic.Ring
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner.Switch
-open Drift Frobenius R1CS Finset
+open Drift Frobenius Finset
+open Drift.Binary (Functional bit)
 open scoped Classical
 
 variable {H Q F : Type} [Field F] [Fintype F] [CharP F 2] {N k : ℕ} {O : Q → Type}

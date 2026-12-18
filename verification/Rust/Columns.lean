@@ -97,6 +97,6 @@ theorem subset (input : Pairs f n pair a w) :
   refine Eq.trans (Finset.sum_apply _ _ _) ?_
   refine sum_congr rfl fun i _ => ?_
   rw [ByteTable.coord]
-  simp [term,contribution,BitVec.testBit_toNat,R1CS.bit,mul_ite]
+  simp [term,contribution,BitVec.testBit_toNat,Drift.Binary.bit,mul_ite]
 
 end Ironwood.Verifier.Rust.Native.Columns

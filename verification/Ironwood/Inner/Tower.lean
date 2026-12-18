@@ -1,5 +1,5 @@
 module
-public import Drift.Sumcheck.Frobenius
+public import Drift.Frobenius.Protocol
 public import Mathlib.FieldTheory.Finite.Trace
 public import Mathlib.LinearAlgebra.BilinearForm.DualLattice
 public import Mathlib.RingTheory.AdjoinRoot

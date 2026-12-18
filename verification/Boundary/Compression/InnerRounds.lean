@@ -46,10 +46,10 @@ def frob : (n : ℕ) → (Pads → FState n) → (Pads → Messages GF128 n) →
 
 variable {t h s p blocks} (I : Circuit)
 
-abbrev src := R1CS.source I InnerTape.fixed gf128Grid.nodes
+abbrev src := Ironwood.BinaryR1CS.source I InnerTape.fixed gf128Grid.nodes
 abbrev steps (n : ℕ) := Sumcheck.rounds (src I) InnerTape.replies n
 abbrev switch (n : ℕ) := Frobenius.rounds gf128TraceBasis InnerTape.fixed
-  (R1CS.publicHolds I) InnerTape.switchOracle n
+  (Ironwood.BinaryR1CS.publicHolds I) InnerTape.switchOracle n
 
 theorem steps_follow (n : ℕ) (x : Pads → State n) (m : Pads → Msg n)
     (r : sc t h s p blocks n x m) :

@@ -6,7 +6,7 @@ import Mathlib.Tactic.Positivity
 @[expose] public section
 noncomputable section
 namespace Ironwood.Inner
-open Drift Binary R1CS
+open Drift Binary BinaryR1CS
 open scoped Classical
 
 variable {H F D W Q : Type} [Field F] [Fintype F] {N s t b : ℕ}
@@ -144,6 +144,6 @@ theorem certified : Certified (protocol P I fixed nodes later B) (Frobenius.unpa
     split <;> positivity
   exact ((pkt.compose sk).compose ((certified_plain (source I fixed nodes)
     (Replies nodes r)).compose mix)).compose
-    (certified_frob B fixed (publicHolds I) (Drift.Inner.oracle nodes (extra F s t later)))
+    (certified_frob B fixed (publicHolds I) (BinaryR1CS.ToPacked.oracle nodes (extra F s t later)))
 
 end Ironwood.Inner
